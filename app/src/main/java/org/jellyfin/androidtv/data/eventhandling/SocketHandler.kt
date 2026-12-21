@@ -11,7 +11,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
@@ -243,7 +242,8 @@ class SocketHandler(
 			append(text)
 		}
 
-		runBlocking(Dispatchers.Main) {
+		// Don't hold up the socket's message handling until the main thread shows the toast
+		lifecycle.coroutineScope.launch(Dispatchers.Main) {
 			Toast.makeText(context, toastMessage, Toast.LENGTH_LONG).show()
 		}
 	}
