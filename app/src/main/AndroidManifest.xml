@@ -94,11 +94,8 @@
             android:name=".integration.MediaContentProvider"
             android:authorities="${applicationId}.content"
             android:exported="true"
-            android:initOrder="10">
-            <path-permission
-                android:pathPrefix="/suggestions"
-                android:readPermission="android.permission.GLOBAL_SEARCH" />
-        </provider>
+            android:initOrder="10"
+            android:readPermission="android.permission.GLOBAL_SEARCH" />
 
         <provider
             android:name=".integration.provider.ImageProvider"
