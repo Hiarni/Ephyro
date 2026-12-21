@@ -37,10 +37,14 @@ class PreferencesRepository(
 
 	// The mutex is only ever held on IO: a holder resuming on the main thread would wait forever while
 	// the blocking getter above keeps the main thread waiting for the same mutex
-	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = withContext(Dispatchers.IO) {
+	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = loadLibraryPreferences(preferencesId, keepOnFailure = true)
+
+	// keepOnFailure = false drops a store that couldn't be loaded, so opening the library retries instead of
+	// working with empty defaults (which the next commit would write over the settings on the server)
+	private suspend fun loadLibraryPreferences(preferencesId: String, keepOnFailure: Boolean): LibraryPreferences = withContext(Dispatchers.IO) {
 		libraryMutex.withLock {
 			val store = libraryPreferences.getOrPut(preferencesId) { LibraryPreferences(preferencesId, api) }
-			if (store.shouldUpdate) store.update()
+			if (store.shouldUpdate && !store.update() && !keepOnFailure) libraryPreferences.remove(preferencesId)
 			store
 		}
 	}
@@ -53,7 +57,7 @@ class PreferencesRepository(
 		if (preferencesIds.isEmpty()) return
 		prefetchJob?.cancel()
 		prefetchJob = prefetchScope.launch {
-			for (id in preferencesIds.distinct()) loadLibraryPreferences(id)
+			for (id in preferencesIds.distinct()) loadLibraryPreferences(id, keepOnFailure = false)
 		}
 	}
 
