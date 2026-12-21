@@ -52,6 +52,7 @@ import org.koin.java.KoinJavaComponent;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 
 import kotlin.Lazy;
 import timber.log.Timber;
@@ -97,6 +98,8 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
 
     private final Object currentlyRetrievingSemaphore = new Object();
     private boolean currentlyRetrieving = false;
+    // Raised whenever sorting, filter or start letter change, so answers to an older query are dropped
+    private int queryGeneration = 0;
 
     private boolean preferParentThumb = false;
     private boolean staticHeight = false;
@@ -364,8 +367,20 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         return totalItems;
     }
 
+    public int getQueryGeneration() {
+        return queryGeneration;
+    }
+
+    // The loaded items belong to the old query: keeping them would mix them into the new result
+    private void onQueryChanged() {
+        queryGeneration++;
+        itemsLoaded = 0;
+        clear();
+    }
+
     public void setSortBy(BrowseGridFragment.SortOption option) {
         if (!option.value.equals(mSortBy) || !option.order.equals(sortOrder)) {
+            boolean initial = mSortBy == null;
             mSortBy = option.value;
             sortOrder = option.order;
             switch (queryType) {
@@ -382,6 +397,7 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
             if (!ItemSortBy.SORT_NAME.equals(option.value)) {
                 setStartLetter(null);
             }
+            if (!initial) onQueryChanged();
         }
     }
 
@@ -409,6 +425,7 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
             default:
                 mQuery = ItemRowAdapterHelperKt.setItemsFilter(mQuery, filters.getFilters());
         }
+        queryGeneration++;
         removeRow();
     }
 
@@ -424,6 +441,9 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
     }
 
     public void setStartLetter(String value) {
+        if (value != null && value.equals("#")) value = null;
+        if (Objects.equals(value, getStartLetter())) return;
+        onQueryChanged();
         switch (queryType) {
             case Artists:
                 if (value != null && value.equals("#")) {

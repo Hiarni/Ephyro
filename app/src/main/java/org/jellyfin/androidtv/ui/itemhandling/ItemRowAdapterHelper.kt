@@ -500,6 +500,7 @@ fun ItemRowAdapter.retrieveAlbumArtists(
 	startIndex: Int,
 	batchSize: Int
 ) {
+	val generation = queryGeneration
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
@@ -510,6 +511,9 @@ fun ItemRowAdapter.retrieveAlbumArtists(
 					)
 				).content
 			}
+
+			// Sorting, filter or start letter changed meanwhile: a newer request is on its way
+			if (generation != queryGeneration) return@launch
 
 			totalItems = response.totalRecordCount
 			setItems(
@@ -537,6 +541,7 @@ fun ItemRowAdapter.retrieveArtists(
 	startIndex: Int,
 	batchSize: Int
 ) {
+	val generation = queryGeneration
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
@@ -547,6 +552,9 @@ fun ItemRowAdapter.retrieveArtists(
 					)
 				).content
 			}
+
+			// Sorting, filter or start letter changed meanwhile: a newer request is on its way
+			if (generation != queryGeneration) return@launch
 
 			totalItems = response.totalRecordCount
 			setItems(
@@ -574,6 +582,7 @@ fun ItemRowAdapter.retrieveItems(
 	startIndex: Int,
 	batchSize: Int
 ) {
+	val generation = queryGeneration
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
@@ -584,6 +593,9 @@ fun ItemRowAdapter.retrieveItems(
 					)
 				).content
 			}
+
+			// Sorting, filter or start letter changed meanwhile: a newer request is on its way
+			if (generation != queryGeneration) return@launch
 
 			totalItems = response.totalRecordCount
 			setItems(
