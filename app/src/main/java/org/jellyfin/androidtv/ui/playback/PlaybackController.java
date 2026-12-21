@@ -564,7 +564,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         return internalOptions;
     }
 
+    // Raised for every stream request and on stop: an answer to an older request is out of date
+    private int mStreamRequest = 0;
+
     private void playInternal(final BaseItemDto item, final Long position, final VideoOptions internalOptions) {
+        final int request = ++mStreamRequest;
         if (isLiveTv) {
             updateTvProgramInfo();
             TvManager.setLastLiveTvChannel(item.getId());
@@ -576,7 +580,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     if (!isActive()) return;
                     if (mVideoManager == null)
                         return;
-                    if (isStaleResponse(item, response)) return;
+                    if (isStaleResponse(request, item, response)) return;
                     mCurrentOptions = internalOptions;
                     startItem(item, position, response);
                 }
@@ -584,6 +588,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 @Override
                 public void onError(Exception exception) {
                     if (!isActive()) return;
+                    if (isStaleRequest(request, item)) {
+                        Timber.w(exception, "Ignoring error of an out of date stream request");
+                        return;
+                    }
                     handlePlaybackInfoError(exception);
                 }
             });
@@ -595,7 +603,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     Timber.i("Internal player would %s", internalResponse.getPlayMethod().equals(PlayMethod.TRANSCODE) ? "transcode" : "direct stream");
                     if (mVideoManager == null)
                         return;
-                    if (isStaleResponse(item, internalResponse)) return;
+                    if (isStaleResponse(request, item, internalResponse)) return;
                     mCurrentOptions = internalOptions;
                     updateBurningSubs(internalResponse);
                     startItem(item, position, internalResponse);
@@ -604,6 +612,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 @Override
                 public void onError(Exception exception) {
                     if (!isActive()) return;
+                    if (isStaleRequest(request, item)) {
+                        Timber.w(exception, "Ignoring error of an out of date stream request");
+                        return;
+                    }
                     // Show why and close, instead of leaving a black screen that waits forever
                     handlePlaybackInfoError(exception);
                 }
@@ -614,9 +626,13 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     // After a quick next/previous or channel switch, the answer for the item before can arrive late (or
     // after the newer one). Starting it would play the wrong item, so drop it. A live stream it opened
     // is closed on the server, otherwise it keeps a tuner busy.
-    private boolean isStaleResponse(BaseItemDto item, StreamInfo response) {
+    private boolean isStaleRequest(int request, BaseItemDto item) {
         BaseItemDto current = getCurrentlyPlayingItem();
-        if (current != null && current.getId().equals(item.getId()) && mPlaybackState == PlaybackState.BUFFERING) return false;
+        return request != mStreamRequest || current == null || !current.getId().equals(item.getId());
+    }
+
+    private boolean isStaleResponse(int request, BaseItemDto item, StreamInfo response) {
+        if (!isStaleRequest(request, item)) return false;
 
         Timber.i("Dropping stream info for %s: no longer the current item", item.getId());
         if (mFragment != null && response.getMediaSource() != null && response.getMediaSource().getLiveStreamId() != null) {
@@ -928,6 +944,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     public void stop() {
+        // A stream request still on its way must not start playback after this
+        mStreamRequest++;
         refreshCurrentPosition();
         Timber.i("stop called at %s", mCurrentPosition);
         stopReportLoop();
