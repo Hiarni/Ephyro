@@ -54,6 +54,7 @@ import org.jellyfin.androidtv.databinding.HorizontalGridBrowseBinding;
 import org.jellyfin.androidtv.databinding.PopupEmptyBinding;
 import org.jellyfin.androidtv.preference.LibraryPreferences;
 import org.jellyfin.androidtv.preference.UserPreferences;
+import org.jellyfin.androidtv.ui.home.HomeBackdrop;
 import org.jellyfin.androidtv.preference.PreferencesRepository;
 import org.jellyfin.androidtv.ui.AlphaPickerView;
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem;
@@ -1101,7 +1102,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         public void run() {
             if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
 
-            backgroundService.getValue().setBackground(mCurrentItem.getBaseItem());
+            if (HomeBackdrop.isLibraryEnabled(userPreferences.getValue(), mFolder.getId())) backgroundService.getValue().setBackground(mCurrentItem.getBaseItem());
+            else backgroundService.getValue().clearBackgrounds();
             setItem(mCurrentItem);
         }
     };

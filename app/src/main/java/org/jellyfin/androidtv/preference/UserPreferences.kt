@@ -366,14 +366,35 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var techDetailsEnabled = booleanPreference("tech_details_enabled", true)
 
 		/**
+		 * Cast and crew row on details pages, and the height of its cards in dp
+		 */
+		var castEnabled = booleanPreference("details_cast_enabled", true)
+		var castSize = intPreference("details_cast_size_dp", 130)
+
+		/**
+		 * Chapters row on details pages
+		 */
+		var chaptersEnabled = booleanPreference("details_chapters_enabled", true)
+
+		/**
+		 * App for trailers from the internet: "" lets Android decide, "ask" asks every time, otherwise a package name
+		 */
+		var trailerPlayer = stringPreference("trailer_player", "")
+
+		/**
 		 * Gap between covers in rows and library grids, in dp
 		 */
 		var coverSpacing = intPreference("cover_spacing_dp", 8)
 
 		/**
-		 * Home sections whose rows show no backdrop, serialized section names separated by commas
+		 * Home rows that show no backdrop, keys from HomeBackdrop separated by commas
 		 */
 		var homeBackdropOff = stringPreference("home_backdrop_off", "")
+
+		/**
+		 * Libraries whose grid shows no backdrop, library ids separated by commas
+		 */
+		var libraryBackdropOff = stringPreference("library_backdrop_off", "")
 	}
 
 	init {

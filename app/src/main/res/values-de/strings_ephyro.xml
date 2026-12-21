@@ -67,10 +67,8 @@
 	<string name="pref_cover_spacing_normal">Normal (Standard)</string>
 	<string name="pref_cover_spacing_wide">Breit</string>
 	<string name="pref_cover_spacing_very_wide">Sehr breit</string>
-	<string name="home_backdrop_sections">Hintergrund je Reihe</string>
-	<string name="home_backdrop_sections_description">Zeigt das Hintergrundbild des gewählten Titels hinter dem Kopfbereich. Gilt zusätzlich zu „Hintergründe anzeigen“ unter Personalisierung</string>
 	<string name="pref_details_backdrop">Hintergrund auf Detailseiten</string>
-	<string name="pref_details_backdrop_description">Scharfes Bild des Titels hinter den Details, unabhängig von der Einstellung darüber</string>
+	<string name="pref_details_backdrop_description">Scharfes Bild des Titels hinter den Details, unabhängig von „Hintergründe anzeigen“</string>
 	<string name="tech_details">Technische Details</string>
 	<string name="tech_details_enabled">Technische Details anzeigen</string>
 	<string name="tech_details_enabled_description">Video-, Ton- und Untertitelspuren unten auf Detailseiten</string>
@@ -95,4 +93,21 @@
 		<item quantity="one">%1$d Staffel</item>
 		<item quantity="other">%1$d Staffeln</item>
 	</plurals>
+	<string name="backdrop_areas">Hintergrund je Reihe und Bibliothek</string>
+	<string name="backdrop_areas_caption">Wählen, wo das Hintergrundbild erscheint</string>
+	<string name="backdrop_areas_description">Für jede Reihe der Startseite und jede Bibliothek einzeln an- oder ausschalten. Die Einstellung „Hintergründe anzeigen“ gilt weiterhin für alle.</string>
+	<string name="backdrop_areas_libraries">Bibliotheken</string>
+	<string name="pref_details_page">Detailseite</string>
+	<string name="pref_details_page_caption">Hintergrund, Darsteller, Kapitel, technische Details, Trailer</string>
+	<string name="pref_cast_enabled">Darsteller und Mitwirkende anzeigen</string>
+	<string name="pref_cast_size">Größe der Darstellerbilder</string>
+	<string name="pref_cast_size_small">Klein</string>
+	<string name="pref_cast_size_normal">Normal (Standard)</string>
+	<string name="pref_cast_size_large">Groß</string>
+	<string name="pref_cast_size_very_large">Sehr groß</string>
+	<string name="pref_chapters_enabled">Kapitel anzeigen</string>
+	<string name="pref_trailer_player">Trailer abspielen mit</string>
+	<string name="pref_trailer_player_description">Für Trailer aus dem Internet. Trailer, die auf dem Server liegen, spielt immer Ephyro ab.</string>
+	<string name="pref_trailer_player_default">Standard-App (Standard)</string>
+	<string name="pref_trailer_player_ask">Jedes Mal fragen</string>
 </resources>

@@ -18,13 +18,7 @@ class HomeFragmentLatestRow(
 	private val userViews: Collection<BaseItemDto>,
 ) : HomeFragmentRow {
 	override fun addToRowsAdapter(context: Context, cardPresenter: CardPresenter, rowsAdapter: MutableObjectAdapter<Row>) {
-		// Get configuration (to find excluded items)
-		val configuration = userRepository.currentUser.value?.configuration
-
-		// Create a list of views to include
-		val latestItemsExcludes = configuration?.latestItemsExcludes.orEmpty()
-		userViews
-			.filterNot { item -> item.collectionType in EXCLUDED_COLLECTION_TYPES || item.id in latestItemsExcludes }
+		includedViews(userRepository, userViews)
 			.map { item ->
 				// Create query and add it to a new row
 				val request = GetLatestMediaRequest(
@@ -43,7 +37,16 @@ class HomeFragmentLatestRow(
 			}
 	}
 
+	/** The libraries in the order of their rows, so each row can be matched to its library */
+	fun includedViews(): List<BaseItemDto> = includedViews(userRepository, userViews)
+
 	companion object {
+		/** Libraries that get a "Latest in …" row: all but the excluded types and those the user excluded on the server */
+		fun includedViews(userRepository: UserRepository, userViews: Collection<BaseItemDto>): List<BaseItemDto> {
+			val latestItemsExcludes = userRepository.currentUser.value?.configuration?.latestItemsExcludes.orEmpty()
+			return userViews.filterNot { item -> item.collectionType in EXCLUDED_COLLECTION_TYPES || item.id in latestItemsExcludes }
+		}
+
 		// Collections excluded from latest row based on app support and common sense
 		private val EXCLUDED_COLLECTION_TYPES = arrayOf(
 			CollectionType.PLAYLISTS,

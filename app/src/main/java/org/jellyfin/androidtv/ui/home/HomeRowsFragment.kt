@@ -186,8 +186,13 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				for ((section, row) in rows) {
 					val before = sectionRowsAdapter.size()
 					row.addToRowsAdapter(requireContext(), cardPresenter, sectionRowsAdapter)
-					// Remember which section each row belongs to, the backdrop can be turned off per section
-					for (i in before until sectionRowsAdapter.size()) sectionRowsAdapter.get(i)?.let { rowSections[it] = section }
+					// Remember which row this is, the backdrop can be turned off per row; the "Latest in …" rows come in the
+					// order of their libraries
+					val latestViews = (row as? HomeFragmentLatestRow)?.includedViews()
+					for (i in before until sectionRowsAdapter.size()) sectionRowsAdapter.get(i)?.let {
+						val library = latestViews?.getOrNull(i - before)
+						rowKeys[it] = if (library != null) HomeBackdrop.latestKey(library.id) else HomeBackdrop.homeKey(section)
+					}
 				}
 
 				// Wire up Live TV sibling rows so the On Now row removes the buttons row when empty
@@ -358,7 +363,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				itemRowAdapter?.loadMoreItemsIfNeeded(itemRowAdapter.indexOf(item))
 
 				// Sharp: on the home screen the backdrop belongs to the header and fades out towards the rows
-				if (HomeBackdrop.isEnabled(userPreferences, rowSections[row])) backgroundService.setBackground(item.baseItem, sharp = true)
+				if (HomeBackdrop.isHomeRowEnabled(userPreferences, rowKeys[row])) backgroundService.setBackground(item.baseItem, sharp = true)
 				else backgroundService.clearBackgrounds()
 				prefetchRowBelow(row)
 			}
@@ -368,8 +373,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	// Rows whose images were already prefetched, so moving within a row does not repeat it
 	private val prefetchedRows = java.util.WeakHashMap<Row, Unit>()
 
-	// The home section of each row, for the backdrop setting per section
-	private val rowSections = java.util.WeakHashMap<Row, HomeSectionType>()
+	// The backdrop key of each row (see HomeBackdrop), for the backdrop setting per row
+	private val rowKeys = java.util.WeakHashMap<Row, String>()
 
 	private fun prefetchRowBelow(row: Row) {
 		@Suppress("UNCHECKED_CAST")

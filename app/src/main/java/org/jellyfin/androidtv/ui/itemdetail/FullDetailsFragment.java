@@ -549,8 +549,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 }
 
                 //Cast/Crew
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
-                    ItemRowAdapter castAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, 130), adapter);
+                if (castEnabled() && mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
+                    ItemRowAdapter castAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, castSize()), adapter);
                     addItemRow(adapter, castAdapter, 1, getString(R.string.lbl_cast_crew));
                 }
 
@@ -565,7 +565,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 }
 
                 //Chapters
-                if (mBaseItem.getChapters() != null && !mBaseItem.getChapters().isEmpty()) {
+                if (chaptersEnabled() && mBaseItem.getChapters() != null && !mBaseItem.getChapters().isEmpty()) {
                     List<ChapterItemInfo> chapters = BaseItemExtensionsKt.buildChapterItems(mBaseItem);
                     ItemRowAdapter chapterAdapter = new ItemRowAdapter(requireContext(), chapters, new CardPresenter(true, 120), adapter);
                     addItemRow(adapter, chapterAdapter, 2, getString(R.string.lbl_chapters));
@@ -580,8 +580,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             case TRAILER:
 
                 //Cast/Crew
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
-                    ItemRowAdapter castAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, 130), adapter);
+                if (castEnabled() && mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
+                    ItemRowAdapter castAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, castSize()), adapter);
                     addItemRow(adapter, castAdapter, 0, getString(R.string.lbl_cast_crew));
                 }
 
@@ -621,8 +621,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 ItemRowAdapter upcomingAdapter = new ItemRowAdapter(requireContext(), BrowsingUtils.createUpcomingEpisodesRequest(mBaseItem.getId()), new CardPresenter(), adapter);
                 addItemRow(adapter, upcomingAdapter, 2, getString(R.string.lbl_upcoming));
 
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
-                    ItemRowAdapter seriesCastAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, 130), adapter);
+                if (castEnabled() && mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
+                    ItemRowAdapter seriesCastAdapter = new ItemRowAdapter(mBaseItem.getPeople(), requireContext(), new CardPresenter(true, castSize()), adapter);
                     addItemRow(adapter, seriesCastAdapter, 3, getString(R.string.lbl_cast_crew));
                 }
 
@@ -644,19 +644,19 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 }
 
                 //Guest stars
-                if (mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
+                if (castEnabled() && mBaseItem.getPeople() != null && !mBaseItem.getPeople().isEmpty()) {
                     List<BaseItemPerson> guests = new ArrayList<>();
                     for (BaseItemPerson person : mBaseItem.getPeople()) {
                         if (person.getType() == PersonKind.GUEST_STAR) guests.add(person);
                     }
                     if (!guests.isEmpty()) {
-                        ItemRowAdapter castAdapter = new ItemRowAdapter(guests, requireContext(), new CardPresenter(true, 130), adapter);
+                        ItemRowAdapter castAdapter = new ItemRowAdapter(guests, requireContext(), new CardPresenter(true, castSize()), adapter);
                         addItemRow(adapter, castAdapter, 0, getString(R.string.lbl_guest_stars));
                     }
                 }
 
                 //Chapters
-                if (mBaseItem.getChapters() != null && !mBaseItem.getChapters().isEmpty()) {
+                if (chaptersEnabled() && mBaseItem.getChapters() != null && !mBaseItem.getChapters().isEmpty()) {
                     List<ChapterItemInfo> chapters = BaseItemExtensionsKt.buildChapterItems(mBaseItem);
                     ItemRowAdapter chapterAdapter = new ItemRowAdapter(requireContext(), chapters, new CardPresenter(true, 120), adapter);
                     addItemRow(adapter, chapterAdapter, 1, getString(R.string.lbl_chapters));
@@ -668,6 +668,18 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             default:
                 addInfoRows(adapter);
         }
+    }
+
+    private boolean castEnabled() {
+        return userPreferences.getValue().get(UserPreferences.Companion.getCastEnabled());
+    }
+
+    private int castSize() {
+        return userPreferences.getValue().get(UserPreferences.Companion.getCastSize());
+    }
+
+    private boolean chaptersEnabled() {
+        return userPreferences.getValue().get(UserPreferences.Companion.getChaptersEnabled());
     }
 
     private void addInfoRows(MutableObjectAdapter<Row> adapter) {

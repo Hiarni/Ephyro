@@ -17,6 +17,10 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationThemeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationUiScaleScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropAreasScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationCastSizeScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationDetailsScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationTrailerPlayerScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationCoverSpacingScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationWatchedIndicatorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitleTextStrokeColorScreen
@@ -80,6 +84,10 @@ object Routes {
 	const val CUSTOMIZATION_BACKDROP = "/customization/backdrop"
 	const val CUSTOMIZATION_UI_SCALE = "/customization/ui-scale"
 	const val CUSTOMIZATION_COVER_SPACING = "/customization/cover-spacing"
+	const val CUSTOMIZATION_BACKDROP_AREAS = "/customization/backdrop-areas"
+	const val CUSTOMIZATION_DETAILS = "/customization/details"
+	const val CUSTOMIZATION_CAST_SIZE = "/customization/details/cast-size"
+	const val CUSTOMIZATION_TRAILER_PLAYER = "/customization/details/trailer-player"
 	const val CUSTOMIZATION_SCREENSAVER = "/customization/screensaver"
 	const val CUSTOMIZATION_SCREENSAVER_TIMEOUT = "/customization/screensaver/timeout"
 	const val CUSTOMIZATION_SCREENSAVER_AGE_RATING = "/customization/screensaver/age-rating"
@@ -175,6 +183,18 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.CUSTOMIZATION_COVER_SPACING to {
 		SettingsCustomizationCoverSpacingScreen()
+	},
+	Routes.CUSTOMIZATION_BACKDROP_AREAS to {
+		SettingsCustomizationBackdropAreasScreen()
+	},
+	Routes.CUSTOMIZATION_DETAILS to {
+		SettingsCustomizationDetailsScreen()
+	},
+	Routes.CUSTOMIZATION_CAST_SIZE to {
+		SettingsCustomizationCastSizeScreen()
+	},
+	Routes.CUSTOMIZATION_TRAILER_PLAYER to {
+		SettingsCustomizationTrailerPlayerScreen()
 	},
 	Routes.CUSTOMIZATION_SCREENSAVER to {
 		SettingsScreensaverScreen()

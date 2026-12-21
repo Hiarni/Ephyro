@@ -67,10 +67,8 @@
 	<string name="pref_cover_spacing_normal">Normal (default)</string>
 	<string name="pref_cover_spacing_wide">Wide</string>
 	<string name="pref_cover_spacing_very_wide">Very wide</string>
-	<string name="home_backdrop_sections">Backdrop per row</string>
-	<string name="home_backdrop_sections_description">Shows the backdrop of the selected title behind the header. Applies on top of \"Show backdrops\" under Personalization</string>
 	<string name="pref_details_backdrop">Backdrop on details pages</string>
-	<string name="pref_details_backdrop_description">Sharp picture of the title behind the details, independent of the setting above</string>
+	<string name="pref_details_backdrop_description">Sharp picture of the title behind the details, independent of \"Show backdrops\"</string>
 	<string name="tech_details">Technical details</string>
 	<string name="tech_details_enabled">Show technical details</string>
 	<string name="tech_details_enabled_description">Video, audio and subtitle tracks at the bottom of details pages</string>
@@ -95,4 +93,21 @@
 		<item quantity="one">%1$d season</item>
 		<item quantity="other">%1$d seasons</item>
 	</plurals>
+	<string name="backdrop_areas">Backdrop per row and library</string>
+	<string name="backdrop_areas_caption">Choose where the backdrop shows</string>
+	<string name="backdrop_areas_description">Turn the backdrop on or off for each home row and each library. The setting above still applies to all of them.</string>
+	<string name="backdrop_areas_libraries">Libraries</string>
+	<string name="pref_details_page">Details page</string>
+	<string name="pref_details_page_caption">Backdrop, cast, chapters, technical details, trailers</string>
+	<string name="pref_cast_enabled">Show cast and crew</string>
+	<string name="pref_cast_size">Size of cast pictures</string>
+	<string name="pref_cast_size_small">Small</string>
+	<string name="pref_cast_size_normal">Normal (default)</string>
+	<string name="pref_cast_size_large">Large</string>
+	<string name="pref_cast_size_very_large">Very large</string>
+	<string name="pref_chapters_enabled">Show chapters</string>
+	<string name="pref_trailer_player">Play trailers with</string>
+	<string name="pref_trailer_player_description">For trailers from the internet. Trailers stored on the server always play in Ephyro.</string>
+	<string name="pref_trailer_player_default">Default app (default)</string>
+	<string name="pref_trailer_player_ask">Ask every time</string>
 </resources>

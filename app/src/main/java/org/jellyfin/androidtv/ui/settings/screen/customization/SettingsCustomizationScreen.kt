@@ -88,26 +88,20 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
-			var detailsBackdropEnabled by rememberPreference(userPreferences, UserPreferences.detailsBackdropEnabled)
-
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_details_backdrop)) },
-				trailingContent = { Checkbox(checked = detailsBackdropEnabled) },
-				captionContent = { Text(stringResource(R.string.pref_details_backdrop_description)) },
-				onClick = { detailsBackdropEnabled = !detailsBackdropEnabled },
-				modifier = Modifier.focusKey("details_backdrop_enabled")
+				headingContent = { Text(stringResource(R.string.backdrop_areas)) },
+				captionContent = { Text(stringResource(R.string.backdrop_areas_caption)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_BACKDROP_AREAS) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BACKDROP_AREAS)
 			)
 		}
 
 		item {
-			var techDetailsEnabled by rememberPreference(userPreferences, UserPreferences.techDetailsEnabled)
-
 			ListButton(
-				headingContent = { Text(stringResource(R.string.tech_details_enabled)) },
-				trailingContent = { Checkbox(checked = techDetailsEnabled) },
-				captionContent = { Text(stringResource(R.string.tech_details_enabled_description)) },
-				onClick = { techDetailsEnabled = !techDetailsEnabled },
-				modifier = Modifier.focusKey("tech_details_enabled")
+				headingContent = { Text(stringResource(R.string.pref_details_page)) },
+				captionContent = { Text(stringResource(R.string.pref_details_page_caption)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_DETAILS) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_DETAILS)
 			)
 		}
 

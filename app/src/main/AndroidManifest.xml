@@ -43,6 +43,19 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="video/*" />
         </intent>
+
+        <!-- Trailer player setting: every app that opens YouTube links, like YouTube or SmartTube -->
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data
+                android:host="www.youtube.com"
+                android:scheme="https" />
+        </intent>
+
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:host="youtu.be" android:scheme="https" />
+        </intent>
     </queries>
 
     <application
