@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.browsing;
 
 import static org.koin.java.KoinJavaComponent.inject;
 
+import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.DisplayMetrics;
@@ -11,12 +12,17 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.ImageButton;
+import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.PopupWindow;
+import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.leanback.widget.BaseGridView;
@@ -138,7 +144,6 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         // top + bottom in dp, elements scale with density so adjust accordingly
         mGridHeight = Math.round(display.heightPixels / getResources().getDisplayMetrics().density - 130.6f);
         mGridWidth = Math.round(display.widthPixels / getResources().getDisplayMetrics().density);
-
 
         mActivity = getActivity();
 
@@ -283,7 +288,6 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         gridPresenter.setShadowEnabled(false);
         mGridPresenter = gridPresenter;
     }
-
 
     public void setItem(BaseRowItem item) {
         if (item != null) {
@@ -713,6 +717,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     updateCounter(mAdapter.getTotalItems() > 0 ? 1 : 0);
                 }
                 mLetterButton.setVisibility(ItemSortBy.SORT_NAME.equals(mAdapter.getSortBy()) ? View.VISIBLE : View.GONE);
+                updateLetterRail();
                 if (mAdapter.getItemsLoaded() == 0) {
                     binding.toolBar.requestFocus();
                     mGridView.setFocusable(false);
@@ -742,11 +747,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         retrieveItems();
     }
 
-    private ImageButton mSortButton;
+    private Button mSortButton;
     private ImageButton mSettingsButton;
-    private ImageButton mUnwatchedButton;
-    private ImageButton mFavoriteButton;
-    private ImageButton mLetterButton;
+    private Button mUnwatchedButton;
+    private Button mFavoriteButton;
+    private Button mLetterButton;
 
     private void updateDisplayPrefs() {
         CoroutineUtils.runOnLifecycle(getLifecycle(), (coroutineScope, continuation) -> {
@@ -762,10 +767,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         //Add tools
         int size = Utils.convertDpToPixel(requireContext(), 26);
 
-        mSortButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
-        mSortButton.setImageResource(R.drawable.ic_sort);
-        mSortButton.setMaxHeight(size);
-        mSortButton.setAdjustViewBounds(true);
+        mSortButton = createChip(R.drawable.ic_sort, getString(R.string.lbl_sort_by));
         mSortButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -780,6 +782,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     @Override
                     public boolean onMenuItemClick(MenuItem item) {
                         mAdapter.setSortBy(Objects.requireNonNull(sortOptions.get(item.getItemId())));
+                        updateSortChip();
                         retrieveItems();
                         item.setChecked(true);
                         updateDisplayPrefs();
@@ -792,13 +795,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mSortButton.setContentDescription(getString(R.string.lbl_sort_by));
 
         binding.toolBar.addView(mSortButton);
+        updateSortChip();
 
         if (mRowDef.getQueryType() == QueryType.Items) {
-            mUnwatchedButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
-            mUnwatchedButton.setImageResource(R.drawable.ic_unwatch);
+            mUnwatchedButton = createChip(R.drawable.ic_unwatch, getString(R.string.lbl_unwatched));
             mUnwatchedButton.setActivated(mAdapter.getFilters().isUnwatchedOnly());
-            mUnwatchedButton.setMaxHeight(size);
-            mUnwatchedButton.setAdjustViewBounds(true);
             mUnwatchedButton.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -816,11 +817,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             binding.toolBar.addView(mUnwatchedButton);
         }
 
-        mFavoriteButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
-        mFavoriteButton.setImageResource(R.drawable.ic_heart);
+        mFavoriteButton = createChip(R.drawable.ic_heart, getString(R.string.lbl_favorites));
         mFavoriteButton.setActivated(mAdapter.getFilters().isFavoriteOnly());
-        mFavoriteButton.setMaxHeight(size);
-        mFavoriteButton.setAdjustViewBounds(true);
         mFavoriteButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -838,10 +836,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         binding.toolBar.addView(mFavoriteButton);
 
         JumplistPopup jumplistPopup = new JumplistPopup();
-        mLetterButton = new ImageButton(requireContext(), null, 0, R.style.Button_Icon);
-        mLetterButton.setImageResource(R.drawable.ic_jump_letter);
-        mLetterButton.setMaxHeight(size);
-        mLetterButton.setAdjustViewBounds(true);
+        mLetterButton = createChip(R.drawable.ic_jump_letter, "A–Z");
         mLetterButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -851,6 +846,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         });
         mLetterButton.setContentDescription(getString(R.string.lbl_by_letter));
         binding.toolBar.addView(mLetterButton);
+        setupLetterRail();
 
         if (mFolder.getDisplayPreferencesId() != null) {
             MutableStateFlow<Boolean> settingsVisible = BrowseGridFragmentHelperKt.createSettingsVisibility(BrowseGridFragment.this);
@@ -867,6 +863,79 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             mSettingsButton.setContentDescription(getString(R.string.lbl_settings));
             binding.toolBar.addView(mSettingsButton);
             BrowseGridFragmentHelperKt.addSettings(BrowseGridFragment.this, binding.settings, mFolder.getId(), mFolder.getDisplayPreferencesId(), settingsVisible);
+        }
+    }
+
+    /** A Tiefsee chip: icon and short text in a pill, violet when switched on. */
+    private Button createChip(@DrawableRes int icon, String label) {
+        Button chip = new Button(requireContext(), null, 0, R.style.Button_Chip);
+        chip.setText(label);
+        Drawable drawable = Objects.requireNonNull(ContextCompat.getDrawable(requireContext(), icon)).mutate();
+        int iconSize = Utils.convertDpToPixel(requireContext(), 16);
+        drawable.setBounds(0, 0, iconSize, iconSize);
+        chip.setCompoundDrawablesRelative(drawable, null, null, null);
+        chip.setCompoundDrawableTintList(ContextCompat.getColorStateList(requireContext(), R.color.chip_text));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        params.setMarginStart(Utils.convertDpToPixel(requireContext(), 8));
+        chip.setLayoutParams(params);
+        return chip;
+    }
+
+    /** The sort chip names the current order, e.g. "Name" or "Date added". */
+    private void updateSortChip() {
+        if (mSortButton == null || mAdapter == null || mAdapter.getSortBy() == null) return;
+        SortOption option = getSortOption(mAdapter.getSortBy());
+        if (option != null) mSortButton.setText(option.name);
+        updateLetterRail();
+    }
+
+    /** Letters right of the grid: one press jumps to the titles starting with that letter. */
+    private void setupLetterRail() {
+        binding.letterRail.removeAllViews();
+        String letters = "#" + getString(R.string.byletter_letters);
+        int letterWidth = Utils.convertDpToPixel(requireContext(), 22);
+        int letterHeight = Utils.convertDpToPixel(requireContext(), 14);
+        for (char letter : letters.toCharArray()) {
+            TextView view = new TextView(requireContext());
+            view.setText(String.valueOf(letter));
+            view.setGravity(Gravity.CENTER);
+            view.setTextSize(10);
+            view.setIncludeFontPadding(false);
+            view.setTextColor(ContextCompat.getColorStateList(requireContext(), R.color.letter_rail_text));
+            view.setBackgroundResource(R.drawable.letter_rail_back);
+            view.setFocusable(true);
+            view.setOnClickListener(v -> {
+                String start = String.valueOf(letter);
+                // Same letter again shows everything
+                if (start.equals(mAdapter.getStartLetter())) start = null;
+                mAdapter.setStartLetter(start);
+                loadGrid();
+                markRailLetter();
+            });
+            binding.letterRail.addView(view, new LinearLayout.LayoutParams(letterWidth, letterHeight));
+        }
+        updateLetterRail();
+    }
+
+    private void updateLetterRail() {
+        if (binding == null || mAdapter == null) return;
+        boolean show = ItemSortBy.SORT_NAME.equals(mAdapter.getSortBy()) && binding.letterRail.getChildCount() > 0;
+        binding.letterRail.setVisibility(show ? View.VISIBLE : View.GONE);
+        // Keep the posters clear of the letters
+        ViewGroup.MarginLayoutParams gridParams = (ViewGroup.MarginLayoutParams) binding.rowsFragment.getLayoutParams();
+        int end = show ? Utils.convertDpToPixel(requireContext(), 40) : 0;
+        if (gridParams.getMarginEnd() != end) {
+            gridParams.setMarginEnd(end);
+            binding.rowsFragment.setLayoutParams(gridParams);
+        }
+        markRailLetter();
+    }
+
+    private void markRailLetter() {
+        String start = mAdapter != null ? mAdapter.getStartLetter() : null;
+        for (int i = 0; i < binding.letterRail.getChildCount(); i++) {
+            TextView view = (TextView) binding.letterRail.getChildAt(i);
+            view.setActivated(start != null && start.contentEquals(view.getText()));
         }
     }
 
@@ -887,6 +956,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             alphaPicker.setOnAlphaSelected(letter -> {
                 mAdapter.setStartLetter(letter.toString());
                 loadGrid();
+                markRailLetter();
                 dismiss();
                 return null;
             });

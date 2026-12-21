@@ -37,21 +37,34 @@
         android:layout_alignStart="@+id/title"
         android:layout_marginTop="5sp"
         android:id="@+id/infoRow"
-        android:layout_toStartOf="@+id/clock"/>
+        android:layout_marginEnd="12dp"
+        android:layout_toStartOf="@+id/toolBar"/>
 
     <LinearLayout
         android:id="@+id/toolBar"
-        android:layout_width="250dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_below="@+id/title"
         android:layout_alignParentEnd="true"
         android:layout_marginTop="4dp"
         android:layout_marginEnd="40dp"
-        android:alpha=".75"
         android:dividerPadding="4dp"
         android:gravity="bottom|end"
         android:orientation="horizontal"
         android:showDividers="middle" />
+
+    <!-- Letters to jump to, right of the grid (only when sorted by name) -->
+    <LinearLayout
+        android:id="@+id/letterRail"
+        android:layout_width="24dp"
+        android:layout_height="wrap_content"
+        android:layout_below="@+id/toolBar"
+        android:layout_alignParentEnd="true"
+        android:layout_marginTop="12dp"
+        android:layout_marginEnd="10dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone" />
 
     <TextView
         android:layout_width="wrap_content"
