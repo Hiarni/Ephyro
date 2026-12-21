@@ -393,7 +393,8 @@ public class VideoManager {
             Timber.w("Video path is null cannot continue");
             return;
         }
-        Timber.i("Video path set to: %s", path);
+        // The url carries the access token: log it without
+        Timber.i("Video path set to: %s", path == null ? null : path.replaceAll("(?i)(ApiKey|api_key)=[^&]*", "$1=…"));
 
         try {
             // Add external subtitles

@@ -292,7 +292,8 @@ class ExoPlayerBackend(
 		)
 
 		// Enjoy!
-		Timber.i("Playing ${item.mediaStream?.url}")
+		// The url carries the access token: log it without
+		Timber.i("Playing ${item.mediaStream?.url?.replace(Regex("(?i)(ApiKey|api_key)=[^&]*"), "\$1=…")}")
 		exoPlayer.play()
 	}
 
