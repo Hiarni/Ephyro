@@ -98,10 +98,10 @@ class PlaySessionService(
 		}
 	}
 
-	private suspend fun getQueue(): List<QueueItem> {
+	private suspend fun getQueue(): List<QueueItem> = withContext(Dispatchers.Main) {
 		// The queues are lazy loaded so we only load a small amount of items to set as queue on the
-		// backend.
-		return manager.queue
+		// backend. Peeking can load entries into the queue, which is only changed on the main thread.
+		manager.queue
 			.peekNext(15)
 			.mapNotNull { it.baseItem }
 			.map { QueueItem(id = it.id, playlistItemId = it.playlistItemId) }

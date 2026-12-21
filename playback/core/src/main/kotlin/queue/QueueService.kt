@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -44,6 +45,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 	private val _entries = MutableStateFlow<List<QueueEntry>>(emptyList())
 	override val entries: StateFlow<List<QueueEntry>> get() = _entries.asStateFlow()
 
+	// The queue is not thread-safe: everything that changes it runs on the main thread, like the UI
 	override suspend fun onInitialize() {
 		// Reset calculated next-up indices when playback order changes
 		state.playbackOrder
@@ -54,7 +56,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 					PlaybackOrder.SHUFFLE -> ShuffleOrderIndexProvider()
 				}
 			}
-			.launchIn(coroutineScope)
+			.launchIn(coroutineScope + Dispatchers.Main)
 
 		// Automatically advance or repeat when the current stream ends
 		state.backendEvents
@@ -71,7 +73,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 					setIndex(Queue.INDEX_NONE, true)
 				}
 			}
-			.launchIn(coroutineScope)
+			.launchIn(coroutineScope + Dispatchers.Main)
 	}
 
 	// Entry management
@@ -80,7 +82,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		suppliers.add(supplier)
 
 		if (_entryIndex.value == Queue.INDEX_NONE) {
-			coroutineScope.launch { setIndex(0) }
+			coroutineScope.launch(Dispatchers.Main) { setIndex(0) }
 		}
 	}
 
