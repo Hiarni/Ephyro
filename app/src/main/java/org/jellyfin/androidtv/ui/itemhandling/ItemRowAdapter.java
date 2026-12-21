@@ -53,6 +53,7 @@ import org.koin.java.KoinJavaComponent;
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 import kotlin.Lazy;
 import timber.log.Timber;
@@ -100,6 +101,9 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
     private boolean currentlyRetrieving = false;
     // Raised whenever sorting, filter or start letter change, so answers to an older query are dropped
     private int queryGeneration = 0;
+    // Only keep what comes after this item, at most this many (next episodes of a season)
+    private UUID startAfterItemId = null;
+    private int startAfterLimit = 0;
 
     private boolean preferParentThumb = false;
     private boolean staticHeight = false;
@@ -365,6 +369,19 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
 
     public int getTotalItems() {
         return totalItems;
+    }
+
+    public void setStartAfterItem(UUID itemId, int limit) {
+        startAfterItemId = itemId;
+        startAfterLimit = limit;
+    }
+
+    public @Nullable UUID getStartAfterItemId() {
+        return startAfterItemId;
+    }
+
+    public int getStartAfterLimit() {
+        return startAfterLimit;
     }
 
     public int getQueryGeneration() {

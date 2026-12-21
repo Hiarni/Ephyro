@@ -237,12 +237,13 @@ object BrowsingUtils {
 	)
 
 	@JvmStatic
-	fun createNextEpisodesRequest(seasonId: UUID, indexNumber: Int) = GetItemsRequest(
+	// The whole season in episode order; the row keeps only what follows the current episode (see
+	// ItemRowAdapter.setStartAfterItem). Skipping by episode number broke with absolute numbering or gaps.
+	fun createNextEpisodesRequest(seasonId: UUID) = GetItemsRequest(
 		fields = ItemRepository.itemFields,
 		parentId = seasonId,
 		includeItemTypes = setOf(BaseItemKind.EPISODE),
-		startIndex = indexNumber,
-		limit = 20,
+		sortBy = setOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER, ItemSortBy.SORT_NAME),
 	)
 
 	@JvmStatic

@@ -115,21 +115,24 @@ fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) 
 
 			// Some special flavor for series, used in FullDetailsFragment
 			val firstNextUp = response.items.firstOrNull()
-			if (query.seriesId != null && response.items.size == 1 && firstNextUp?.seasonId != null && firstNextUp.indexNumber != null) {
+			if (query.seriesId != null && response.items.size == 1 && firstNextUp?.seasonId != null) {
 				// If we have exactly 1 episode returned, the series is currently partially watched
 				// we want to query the server for all episodes in the same season starting from
-				// this one to create a list of all unwatched episodes
+				// this one to create a list of all unwatched episodes. Starting at the item itself (not at
+				// its episode number) keeps this right with absolute numbering or missing episodes.
 				val episodesResponse = withContext(Dispatchers.IO) {
-					api.itemsApi.getItems(
-						parentId = firstNextUp.seasonId,
-						startIndex = firstNextUp.indexNumber,
+					api.tvShowsApi.getEpisodes(
+						seriesId = query.seriesId!!,
+						seasonId = firstNextUp.seasonId,
+						startItemId = firstNextUp.id,
+						isMissing = false,
 					).content
 				}
 
-				// Combine the next up episode with the additionally retrieved episodes
+				// The answer starts with the next up episode itself
 				val items = buildList {
 					add(firstNextUp)
-					addAll(episodesResponse.items)
+					addAll(episodesResponse.items.filterNot { it.id == firstNextUp.id })
 				}
 
 				setItems(
@@ -601,9 +604,16 @@ fun ItemRowAdapter.retrieveItems(
 			// Sorting, filter or start letter changed meanwhile: a newer request is on its way
 			if (generation != queryGeneration) return@launch
 
-			totalItems = response.totalRecordCount
+			val startAfter = startAfterItemId
+			val items = if (startAfter == null) response.items else {
+				val index = response.items.indexOfFirst { it.id == startAfter }
+				// The current item isn't in the list: better no row than episodes that don't follow it
+				if (index < 0) emptyList()
+				else response.items.drop(index + 1).take(startAfterLimit)
+			}
+			totalItems = if (startAfter == null) response.totalRecordCount else items.size
 			setItems(
-				items = response.items,
+				items = items,
 				transform = { item, _ ->
 					BaseItemDtoBaseRowItem(
 						item,
