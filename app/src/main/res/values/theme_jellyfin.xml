@@ -84,6 +84,11 @@
         <item name="tile_port_time_bg">@color/tiefsee_tile</item>
 
         <item name="android:dialogTheme">@style/Theme.Jellyfin.Dialog</item>
+    
+        <!-- Player (Tiefsee): violet bar, lavender buffer, violet circle behind the focused button -->
+        <item name="playbackProgressPrimaryColor">@color/ephyro_violet</item>
+        <item name="playbackProgressSecondaryColor">@color/tiefsee_buffer</item>
+        <item name="playbackControlsIconHighlightColor">@color/ephyro_violet</item>
     </style>
 
     <style name="Theme.Jellyfin.Dialog" parent="Theme.AppCompat.Dialog">

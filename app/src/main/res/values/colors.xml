@@ -10,6 +10,7 @@
     <color name="tiefsee_text">#F4F1FF</color>
     <color name="tiefsee_text_secondary">#A9AECB</color>
     <color name="tiefsee_tile">#1C2444</color>
+    <color name="tiefsee_buffer">#66E4DDFF</color>
     <color name="jellyfin_purple">#aa5cc3</color>
     <color name="midnight_blue">#031A6B</color>
     <color name="indigo_dye">#033860</color>
