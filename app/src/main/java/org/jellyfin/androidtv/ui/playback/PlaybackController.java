@@ -1272,6 +1272,12 @@ public class PlaybackController implements PlaybackControllerNotifiable {
             return;
         }
 
+        // Sleep timer set to the end of this item: stop here instead of moving on
+        if (SleepTimer.INSTANCE.consumeAtEndOf(curItem.getId())) {
+            endPlayback(true);
+            return;
+        }
+
         Timber.i("Moving to next queue item. Index: %s", (mCurrentIndex + 1));
         boolean stillWatchingEnabled = userPreferences.getValue().get(UserPreferences.Companion.getStillWatchingBehavior()) != StillWatchingBehavior.DISABLED;
         // "Still watching" only counts when it is due now: otherwise, with next up off, no screen would follow
@@ -1372,6 +1378,10 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     @Override
     public void onProgress() {
         refreshCurrentPosition();
+        if (isPlaying() && SleepTimer.INSTANCE.consumeIfDue(Instant.now())) {
+            pause();
+            if (mFragment != null) Utils.showToast(mFragment.getContext(), mFragment.getString(R.string.sleep_timer_expired));
+        }
         if (isPlaying()) {
             if (!spinnerOff) {
                 if (mStartPosition > 0) {

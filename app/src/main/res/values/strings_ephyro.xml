@@ -39,4 +39,12 @@
     <string name="pref_light_mode_description">For weak sticks: no fading, no blurred placeholders and no blurred backgrounds</string>
     <string name="hero_runtime_hours">%1$d h %2$d min</string>
     <string name="hero_runtime_minutes">%1$d min</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_timer_off">Off</string>
+    <string name="sleep_timer_minutes">%1$d minutes</string>
+    <string name="sleep_timer_end_of_item">End of this episode</string>
+    <string name="sleep_timer_pause_at">Pause at %1$s</string>
+    <string name="sleep_timer_pause_at_end">Pause at the end</string>
+    <string name="sleep_timer_expired">Sleep timer: playback paused</string>
+    <string name="seek_preview_offset">(%1$s)</string>
 </resources>

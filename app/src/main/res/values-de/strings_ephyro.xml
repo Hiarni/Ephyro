@@ -39,4 +39,12 @@
     <string name="pref_light_mode_description">Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und keine unscharfen Hintergründe</string>
     <string name="hero_runtime_hours">%1$d Std. %2$d Min.</string>
     <string name="hero_runtime_minutes">%1$d Min.</string>
+    <string name="sleep_timer">Schlaf-Timer</string>
+    <string name="sleep_timer_off">Aus</string>
+    <string name="sleep_timer_minutes">%1$d Minuten</string>
+    <string name="sleep_timer_end_of_item">Ende dieser Folge</string>
+    <string name="sleep_timer_pause_at">Pause um %1$s</string>
+    <string name="sleep_timer_pause_at_end">Pause am Ende</string>
+    <string name="sleep_timer_expired">Schlaf-Timer: Wiedergabe angehalten</string>
+    <string name="seek_preview_offset">(%1$s)</string>
 </resources>

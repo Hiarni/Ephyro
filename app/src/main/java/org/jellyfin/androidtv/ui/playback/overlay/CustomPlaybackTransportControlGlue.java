@@ -26,6 +26,7 @@ import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.preference.UserPreferences;
 import org.jellyfin.androidtv.preference.constant.ClockBehavior;
 import org.jellyfin.androidtv.ui.playback.PlaybackController;
+import org.jellyfin.androidtv.ui.playback.SleepTimer;
 import org.jellyfin.androidtv.ui.playback.overlay.action.AndroidAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ChannelBarChannelAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ChapterAction;
@@ -42,11 +43,15 @@ import org.jellyfin.androidtv.ui.playback.overlay.action.SelectAudioAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.SelectQualityAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.SkipNextAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.SkipPreviousAction;
+import org.jellyfin.androidtv.ui.playback.overlay.action.SleepTimerAction;
 import org.jellyfin.androidtv.ui.playback.overlay.action.ZoomAction;
 import org.jellyfin.androidtv.util.DateTimeExtensionsKt;
+import org.jellyfin.sdk.model.api.BaseItemDto;
 import org.koin.java.KoinJavaComponent;
 
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 
 public class CustomPlaybackTransportControlGlue extends PlaybackTransportControlGlue<VideoPlayerAdapter> {
@@ -62,6 +67,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
     private SelectQualityAction selectQualityAction;
     private PlaybackSpeedAction playbackSpeedAction;
     private ZoomAction zoomAction;
+    private SleepTimerAction sleepTimerAction;
     private ChapterAction chapterAction;
 
     // TV actions
@@ -114,6 +120,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         selectAudioAction.dismissPopup();
         selectQualityAction.dismissPopup();
         zoomAction.dismissPopup();
+        sleepTimerAction.dismissPopup();
 
         super.onDetachedFromHost();
     }
@@ -202,6 +209,8 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         playbackSpeedAction.setLabels(new String[]{context.getString(R.string.lbl_playback_speed)});
         zoomAction = new ZoomAction(context, this);
         zoomAction.setLabels(new String[]{context.getString(R.string.lbl_zoom)});
+        sleepTimerAction = new SleepTimerAction(context, this);
+        sleepTimerAction.setLabels(new String[]{context.getString(R.string.sleep_timer)});
         chapterAction = new ChapterAction(context, this);
         chapterAction.setLabels(new String[]{context.getString(R.string.lbl_chapters)});
 
@@ -283,6 +292,7 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         }
 
         secondaryActionsAdapter.add(zoomAction);
+        secondaryActionsAdapter.add(sleepTimerAction);
     }
 
     @Override
@@ -314,7 +324,22 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
         long realTimeLeft = round(msLeft / playbackController.getPlaybackSpeed());
 
         LocalDateTime endTime = LocalDateTime.now().plus(realTimeLeft, ChronoUnit.MILLIS);
-        mEndsText.setText(getContext().getString(R.string.lbl_playback_control_ends, DateTimeExtensionsKt.getTimeFormatter(getContext()).format(endTime)));
+        String text = getContext().getString(R.string.lbl_playback_control_ends, DateTimeExtensionsKt.getTimeFormatter(getContext()).format(endTime));
+
+        // Show a running sleep timer next to the end time
+        Instant sleepDeadline = SleepTimer.INSTANCE.getDeadline();
+        BaseItemDto currentItem = playbackController.getCurrentlyPlayingItem();
+        if (sleepDeadline != null) {
+            LocalDateTime pauseTime = LocalDateTime.ofInstant(sleepDeadline, ZoneId.systemDefault());
+            text += " · " + getContext().getString(R.string.sleep_timer_pause_at, DateTimeExtensionsKt.getTimeFormatter(getContext()).format(pauseTime));
+        } else if (currentItem != null && currentItem.getId().equals(SleepTimer.INSTANCE.getEndOfItemId())) {
+            text += " · " + getContext().getString(R.string.sleep_timer_pause_at_end);
+        }
+        mEndsText.setText(text);
+    }
+
+    public void updateSleepTimer() {
+        setEndTime();
     }
 
     private void notifyActionChanged(Action action) {
