@@ -6,6 +6,7 @@ import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.util.DisplayMetrics;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -18,6 +19,7 @@ import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.PopupWindow;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.DrawableRes;
 import androidx.annotation.NonNull;
@@ -72,7 +74,9 @@ import org.jellyfin.sdk.model.api.ItemSortBy;
 import org.jellyfin.sdk.model.api.SortOrder;
 
 import java.text.MessageFormat;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -329,11 +333,15 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     public void setStatusText(String folderName) {
         String text = getString(R.string.lbl_showing) + " ";
         FilterOptions filters = mAdapter.getFilters();
-        if (filters == null || (!filters.isFavoriteOnly() && !filters.isUnwatchedOnly())) {
+        if (filters == null || (!filters.isFavoriteOnly() && !filters.isUnwatchedOnly() && filters.getGenre() == null)) {
             text += getString(R.string.lbl_all_items);
         } else {
-            text += (filters.isUnwatchedOnly() ? getString(R.string.lbl_unwatched) : "") + " " +
-                    (filters.isFavoriteOnly() ? getString(R.string.lbl_favorites) : "");
+            List<String> parts = new ArrayList<>();
+            if (filters.isUnwatchedOnly()) parts.add(getString(R.string.lbl_unwatched));
+            if (filters.isFavoriteOnly()) parts.add(getString(R.string.lbl_favorites));
+            if (parts.isEmpty()) parts.add(getString(R.string.lbl_all_items));
+            if (filters.getGenre() != null) parts.add(getString(R.string.genre_filter_status, filters.getGenre()));
+            text += TextUtils.join(" ", parts);
         }
 
         if (mAdapter.getStartLetter() != null) {
@@ -758,6 +766,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private ImageButton mSettingsButton;
     private Button mUnwatchedButton;
     private Button mFavoriteButton;
+    private Button mGenreButton;
     private Button mLetterButton;
 
     private void updateDisplayPrefs() {
@@ -842,6 +851,38 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mFavoriteButton.setContentDescription(getString(R.string.lbl_favorite));
         binding.toolBar.addView(mFavoriteButton);
 
+        mGenreButton = createChip(R.drawable.ic_masks, getString(R.string.lbl_genres));
+        updateGenreChip();
+        mGenreButton.setOnClickListener(v -> BrowseGridFragmentHelperKt.loadLibraryGenres(this, api.getValue(), mParentId, genres -> {
+            if (binding == null) return null;
+            if (genres.isEmpty()) {
+                Toast.makeText(requireContext(), R.string.genre_filter_none, Toast.LENGTH_SHORT).show();
+                return null;
+            }
+            String current = mAdapter.getFilters() != null ? mAdapter.getFilters().getGenre() : null;
+            PopupMenu genreMenu = new PopupMenu(requireContext(), binding.toolBar, Gravity.END);
+            MenuItem all = genreMenu.getMenu().add(0, 0, 0, getString(R.string.genre_filter_all));
+            all.setChecked(current == null);
+            for (int i = 0; i < genres.size(); i++) {
+                MenuItem item = genreMenu.getMenu().add(0, i + 1, i + 1, genres.get(i));
+                item.setChecked(genres.get(i).equals(current));
+            }
+            genreMenu.getMenu().setGroupCheckable(0, true, true);
+            genreMenu.setOnMenuItemClickListener(item -> {
+                FilterOptions filters = mAdapter.getFilters();
+                if (filters == null) filters = new FilterOptions();
+                filters.setGenre(item.getItemId() == 0 ? null : genres.get(item.getItemId() - 1));
+                mAdapter.setFilters(filters);
+                updateGenreChip();
+                retrieveItems();
+                return true;
+            });
+            genreMenu.show();
+            return null;
+        }));
+        mGenreButton.setContentDescription(getString(R.string.lbl_genres));
+        binding.toolBar.addView(mGenreButton);
+
         JumplistPopup jumplistPopup = new JumplistPopup();
         mLetterButton = createChip(R.drawable.ic_jump_letter, "A–Z");
         mLetterButton.setOnClickListener(new View.OnClickListener() {
@@ -886,6 +927,14 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         params.setMarginStart(Utils.convertDpToPixel(requireContext(), 8));
         chip.setLayoutParams(params);
         return chip;
+    }
+
+    /** The genre chip names the chosen genre and is lit while one is set. */
+    private void updateGenreChip() {
+        if (mGenreButton == null) return;
+        String genre = mAdapter != null && mAdapter.getFilters() != null ? mAdapter.getFilters().getGenre() : null;
+        mGenreButton.setText(genre != null ? genre : getString(R.string.lbl_genres));
+        mGenreButton.setActivated(genre != null);
     }
 
     /** The sort chip names the current order, e.g. "Name" or "Date added". */

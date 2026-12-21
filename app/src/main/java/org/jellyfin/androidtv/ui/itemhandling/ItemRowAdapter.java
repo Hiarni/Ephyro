@@ -434,13 +434,13 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         mFilters = filters;
         switch (queryType) {
             case Artists:
-                mArtistsQuery = ItemRowAdapterHelperKt.setArtistsFilter(mArtistsQuery, filters.getFilters());
+                mArtistsQuery = ItemRowAdapterHelperKt.setArtistsFilter(mArtistsQuery, filters.getFilters(), filters.getGenre());
                 break;
             case AlbumArtists:
-                mAlbumArtistsQuery = ItemRowAdapterHelperKt.setAlbumArtistsFilter(mAlbumArtistsQuery, filters.getFilters());
+                mAlbumArtistsQuery = ItemRowAdapterHelperKt.setAlbumArtistsFilter(mAlbumArtistsQuery, filters.getFilters(), filters.getGenre());
                 break;
             default:
-                mQuery = ItemRowAdapterHelperKt.setItemsFilter(mQuery, filters.getFilters());
+                mQuery = ItemRowAdapterHelperKt.setItemsFilter(mQuery, filters.getFilters(), filters.getGenre());
         }
         queryGeneration++;
         removeRow();

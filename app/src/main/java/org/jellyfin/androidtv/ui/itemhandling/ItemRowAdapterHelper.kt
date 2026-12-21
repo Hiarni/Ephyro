@@ -720,22 +720,28 @@ fun setItemsSorting(
 fun setAlbumArtistsFilter(
 	request: GetAlbumArtistsRequest,
 	filters: Collection<ItemFilter>?,
+	genre: String? = null,
 ) = request.copy(
 	filters = filters,
+	genres = genre?.let { setOf(it) },
 )
 
 fun setArtistsFilter(
 	request: GetArtistsRequest,
 	filters: Collection<ItemFilter>?,
+	genre: String? = null,
 ) = request.copy(
 	filters = filters,
+	genres = genre?.let { setOf(it) },
 )
 
 fun setItemsFilter(
 	request: GetItemsRequest,
 	filters: Collection<ItemFilter>?,
+	genre: String? = null,
 ) = request.copy(
 	filters = filters,
+	genres = genre?.let { setOf(it) },
 )
 
 fun setAlbumArtistsStartLetter(

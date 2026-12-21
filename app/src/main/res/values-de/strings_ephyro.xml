@@ -49,4 +49,7 @@
     <string name="seek_preview_offset">(%1$s)</string>
     <string name="series_continue_episode">S%1$d:E%2$d weiterschauen</string>
     <string name="favorites_empty">Noch keine Favoriten. Markiere Filme, Serien oder Personen auf ihrer Seite mit dem Herz, dann erscheinen sie hier.</string>
+    <string name="genre_filter_all">Alle Genres</string>
+    <string name="genre_filter_none">Diese Bibliothek hat keine Genres</string>
+    <string name="genre_filter_status">im Genre %1$s</string>
 </resources>

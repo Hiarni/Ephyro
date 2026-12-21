@@ -12,6 +12,15 @@ import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsDialog
 import org.jellyfin.androidtv.ui.settings.composable.SettingsRouterContent
 import org.jellyfin.androidtv.ui.settings.routes
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.extensions.genresApi
+import org.jellyfin.sdk.model.api.ItemSortBy
+import timber.log.Timber
 import java.util.UUID
 
 fun BaseGridView.moveGridFocus(event: KeyEvent): Boolean {
@@ -71,5 +80,24 @@ fun BrowseGridFragment.addSettings(
 				SettingsRouterContent()
 			}
 		}
+	}
+}
+
+/** Genres used inside this library, sorted by name; empty when the server can't tell. */
+fun BrowseGridFragment.loadLibraryGenres(
+	api: ApiClient,
+	parentId: UUID,
+	callback: (List<String>) -> Unit,
+) {
+	viewLifecycleOwner.lifecycleScope.launch {
+		val genres = try {
+			withContext(Dispatchers.IO) {
+				api.genresApi.getGenres(parentId = parentId, sortBy = setOf(ItemSortBy.SORT_NAME)).content.items
+			}.mapNotNull { it.name }
+		} catch (e: ApiClientException) {
+			Timber.w(e, "Failed to load genres")
+			emptyList()
+		}
+		callback(genres)
 	}
 }
