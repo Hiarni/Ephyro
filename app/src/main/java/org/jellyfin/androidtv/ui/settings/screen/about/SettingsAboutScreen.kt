@@ -38,7 +38,7 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 		if (!launchedFromLogin) item { UpdateListButton() }
 
 		item {
-			val heading = "Ephyro version"
+			val heading = stringResource(R.string.about_version)
 			val caption = "${org.jellyfin.androidtv.Ephyro.NAME} ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_ephyro), contentDescription = null) },

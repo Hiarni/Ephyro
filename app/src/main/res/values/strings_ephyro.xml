@@ -17,6 +17,7 @@
     <string name="update_error_install">Installation failed</string>
     <string name="update_error_aborted">Installation cancelled</string>
     <string name="update_toast">Ephyro %1$s is available: Settings › About</string>
+    <string name="about_version">Ephyro version</string>
     <string name="about_based_on">Based on Jellyfin for Android TV</string>
     <string name="about_based_on_caption">By the Jellyfin contributors, licensed under GPL-2.0</string>
 </resources>
