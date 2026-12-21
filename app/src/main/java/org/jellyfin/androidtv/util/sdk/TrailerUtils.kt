@@ -15,6 +15,7 @@ object TrailerUtils {
 	private const val YOUTUBE_URL = "https://www.youtube.com/watch?v="
 	private const val YOUTUBE_ID_LENGTH = 11
 	private const val FRAMEWORK_STUB_PACKAGE = "com.android.tv.frameworkpackagestubs"
+	private const val FIRE_TV_INTENT_SUPPORT = "com.amazon.tv.intentsupport"
 
 	@JvmStatic
 	fun getExternalTrailerIntent(src: String): Intent {
@@ -69,6 +70,9 @@ object TrailerUtils {
 				// Some system helpers have no label of their own and show their class name, use the app's name then
 				val label = info.loadLabel(packageManager).toString().takeUnless { it.contains('.') && !it.contains(' ') }
 					?: packageManager.getApplicationLabel(info.activityInfo.applicationInfo).toString()
+						.takeUnless { it.contains('.') && !it.contains(' ') }
+					// Fire TV's own helper that hands links on to the YouTube app of the system
+					?: if (packageName == FIRE_TV_INTENT_SUPPORT) "Fire TV" else packageName
 				packageName to label
 			}
 			.filter { (packageName, _) -> packageName != FRAMEWORK_STUB_PACKAGE && packageName != context.packageName }
