@@ -574,10 +574,14 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
             pendingChannels.clear();
             pendingRows.clear();
 
-            requireActivity().runOnUiThread(new Runnable() {
+            android.app.Activity activity = getActivity();
+            if (activity == null) return;
+            activity.runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
+                    // A newer build of the guide cleared the views meanwhile: these rows belong to the old one
+                    if (isCancelled()) return;
 
                     for (int i = 0; i < rows.size(); i++) {
                         BaseItemDto channel = channels.get(i);
