@@ -361,6 +361,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var detailsBackdropEnabled = booleanPreference("details_backdrop_enabled", true)
 
 		/**
+		 * Video, audio and subtitle tracks at the bottom of details pages
+		 */
+		var techDetailsEnabled = booleanPreference("tech_details_enabled", true)
+
+		/**
 		 * Gap between covers in rows and library grids, in dp
 		 */
 		var coverSpacing = intPreference("cover_spacing_dp", 8)

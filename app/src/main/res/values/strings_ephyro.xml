@@ -71,4 +71,24 @@
 	<string name="home_backdrop_sections_description">Shows the backdrop of the selected title behind the header. Applies on top of \"Show backdrops\" under Personalization</string>
 	<string name="pref_details_backdrop">Backdrop on details pages</string>
 	<string name="pref_details_backdrop_description">Sharp picture of the title behind the details, independent of the setting above</string>
+	<string name="tech_details">Technical details</string>
+	<string name="tech_details_enabled">Show technical details</string>
+	<string name="tech_details_enabled_description">Video, audio and subtitle tracks at the bottom of details pages</string>
+	<string name="tech_video">Video</string>
+	<string name="tech_audio">Audio %1$d</string>
+	<string name="tech_subtitles">Subtitles</string>
+	<string name="tech_resolution">Resolution</string>
+	<string name="tech_framerate">Frame rate</string>
+	<string name="tech_format">Format</string>
+	<string name="tech_bitrate">Bitrate</string>
+	<string name="tech_total">Total %1$s</string>
+	<string name="tech_channels">Channels</string>
+	<string name="tech_samplerate">Sample rate</string>
+	<string name="tech_bitdepth">Bit depth</string>
+	<string name="tech_default">Default</string>
+	<string name="tech_forced">Forced</string>
+	<string name="tech_external">External</string>
+	<string name="tech_interlaced">Interlaced</string>
+	<string name="tech_more">+ %1$d more</string>
+	<string name="tech_unknown_language">Unknown</string>
 </resources>

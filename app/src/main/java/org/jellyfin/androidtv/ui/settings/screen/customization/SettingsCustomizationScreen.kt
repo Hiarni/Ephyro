@@ -100,6 +100,18 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			var techDetailsEnabled by rememberPreference(userPreferences, UserPreferences.techDetailsEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.tech_details_enabled)) },
+				trailingContent = { Checkbox(checked = techDetailsEnabled) },
+				captionContent = { Text(stringResource(R.string.tech_details_enabled_description)) },
+				onClick = { techDetailsEnabled = !techDetailsEnabled },
+				modifier = Modifier.focusKey("tech_details_enabled")
+			)
+		}
+
+		item {
 			ListButton(
 				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
 				captionContent = { Text(uiScaleLabel(userPreferences[UserPreferences.uiScalePercent])) },

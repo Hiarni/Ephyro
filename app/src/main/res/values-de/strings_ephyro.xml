@@ -71,4 +71,24 @@
 	<string name="home_backdrop_sections_description">Zeigt das Hintergrundbild des gewählten Titels hinter dem Kopfbereich. Gilt zusätzlich zu „Hintergründe anzeigen“ unter Personalisierung</string>
 	<string name="pref_details_backdrop">Hintergrund auf Detailseiten</string>
 	<string name="pref_details_backdrop_description">Scharfes Bild des Titels hinter den Details, unabhängig von der Einstellung darüber</string>
+	<string name="tech_details">Technische Details</string>
+	<string name="tech_details_enabled">Technische Details anzeigen</string>
+	<string name="tech_details_enabled_description">Video-, Ton- und Untertitelspuren unten auf Detailseiten</string>
+	<string name="tech_video">Video</string>
+	<string name="tech_audio">Ton %1$d</string>
+	<string name="tech_subtitles">Untertitel</string>
+	<string name="tech_resolution">Auflösung</string>
+	<string name="tech_framerate">Bildrate</string>
+	<string name="tech_format">Format</string>
+	<string name="tech_bitrate">Bitrate</string>
+	<string name="tech_total">Gesamt %1$s</string>
+	<string name="tech_channels">Kanäle</string>
+	<string name="tech_samplerate">Abtastrate</string>
+	<string name="tech_bitdepth">Bit-Tiefe</string>
+	<string name="tech_default">Standard</string>
+	<string name="tech_forced">Erzwungen</string>
+	<string name="tech_external">Extern</string>
+	<string name="tech_interlaced">Zeilensprung</string>
+	<string name="tech_more">+ %1$d weitere</string>
+	<string name="tech_unknown_language">Unbekannt</string>
 </resources>

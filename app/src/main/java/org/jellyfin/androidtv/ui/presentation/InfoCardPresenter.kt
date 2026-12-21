@@ -2,14 +2,14 @@ package org.jellyfin.androidtv.ui.presentation
 
 import android.view.ViewGroup
 import androidx.leanback.widget.Presenter
+import org.jellyfin.androidtv.ui.card.MediaInfoCard
 import org.jellyfin.androidtv.ui.card.MediaInfoCardView
-import org.jellyfin.sdk.model.api.MediaStream
 
 class InfoCardPresenter : Presenter() {
 	class ViewHolder(
 		private val mediaInfoCardView: MediaInfoCardView
 	) : Presenter.ViewHolder(mediaInfoCardView) {
-		fun setItem(mediaStream: MediaStream) = mediaInfoCardView.setMediaStream(mediaStream)
+		fun setItem(card: MediaInfoCard) = mediaInfoCardView.setCard(card)
 	}
 
 	override fun onCreateViewHolder(parent: ViewGroup): ViewHolder {
@@ -22,7 +22,7 @@ class InfoCardPresenter : Presenter() {
 	}
 
 	override fun onBindViewHolder(viewHolder: Presenter.ViewHolder, item: Any?) {
-		if (item !is MediaStream) return
+		if (item !is MediaInfoCard) return
 		if (viewHolder !is ViewHolder) return
 
 		viewHolder.setItem(item)

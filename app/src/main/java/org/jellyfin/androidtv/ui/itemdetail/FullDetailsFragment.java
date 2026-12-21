@@ -1,6 +1,6 @@
 package org.jellyfin.androidtv.ui.itemdetail;
 
-import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import static org.koin.java.KoinJavaComponent.inject;
 
 import android.app.AlertDialog;
@@ -66,6 +66,8 @@ import org.jellyfin.androidtv.ui.playback.MediaManager;
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher;
 import org.jellyfin.androidtv.ui.presentation.CardPresenter;
 import org.jellyfin.androidtv.ui.presentation.CustomListRowPresenter;
+import org.jellyfin.androidtv.ui.card.MediaInfoCard;
+import org.jellyfin.androidtv.ui.card.MediaInfoFormat;
 import org.jellyfin.androidtv.ui.presentation.InfoCardPresenter;
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter;
 import org.jellyfin.androidtv.ui.presentation.MyDetailsOverviewRowPresenter;
@@ -671,19 +673,15 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     }
 
     private void addInfoRows(MutableObjectAdapter<Row> adapter) {
-        if (KoinJavaComponent.<UserPreferences>get(UserPreferences.class).get(UserPreferences.Companion.getDebuggingEnabled()) && mBaseItem.getMediaSources() != null) {
-            for (MediaSourceInfo ms : mBaseItem.getMediaSources()) {
-                if (ms.getMediaStreams() != null && !ms.getMediaStreams().isEmpty()) {
-                    HeaderItem header = new HeaderItem("Media Details" + (ms.getContainer() != null ? " (" + ms.getContainer() + ")" : ""));
-                    ArrayObjectAdapter infoAdapter = new ArrayObjectAdapter(new InfoCardPresenter());
-                    for (MediaStream stream : ms.getMediaStreams()) {
-                        infoAdapter.add(stream);
-                    }
+        if (!userPreferences.getValue().get(UserPreferences.Companion.getTechDetailsEnabled()) || mBaseItem.getMediaSources() == null) return;
+        boolean severalVersions = mBaseItem.getMediaSources().size() > 1;
+        for (MediaSourceInfo ms : mBaseItem.getMediaSources()) {
+            List<MediaInfoCard> cards = MediaInfoFormat.cards(ms);
+            if (cards.isEmpty()) continue;
 
-                    adapter.add(new ListRow(header, infoAdapter));
-
-                }
-            }
+            ArrayObjectAdapter infoAdapter = new ArrayObjectAdapter(new InfoCardPresenter());
+            infoAdapter.addAll(0, cards);
+            adapter.add(new ListRow(new HeaderItem(MediaInfoFormat.header(requireContext(), ms, severalVersions)), infoAdapter));
         }
     }
 
@@ -1234,7 +1232,10 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             // The backdrop belongs to the header, darken it while the rows below have the focus
             if (mScrim != null) {
                 float dim = row == null || row == mDetailsOverviewRow ? 0f : 1f;
-                ObjectAnimator.ofFloat(mScrim, "dim", dim).setDuration(250).start();
+                // A ValueAnimator, not ObjectAnimator by property name: the release build renames the setter
+                ValueAnimator animator = ValueAnimator.ofFloat(mScrim.getDim(), dim).setDuration(250);
+                animator.addUpdateListener(a -> { if (mScrim != null) mScrim.setDim((float) a.getAnimatedValue()); });
+                animator.start();
             }
         }
     }

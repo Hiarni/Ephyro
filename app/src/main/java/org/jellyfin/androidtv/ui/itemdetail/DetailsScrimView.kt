@@ -25,7 +25,6 @@ class DetailsScrimView @JvmOverloads constructor(
 	private val vertical = Paint()
 	private val dimPaint = Paint().apply { color = this@DetailsScrimView.color }
 
-	@Suppress("unused") // Animated by name
 	var dim: Float = 0f
 		set(value) {
 			field = value.coerceIn(0f, 1f)
@@ -54,7 +53,7 @@ class DetailsScrimView @JvmOverloads constructor(
 		canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), horizontal)
 		canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), vertical)
 		if (dim > 0f) {
-			dimPaint.alpha = (dim * 220).toInt()
+			dimPaint.alpha = (dim * 170).toInt()
 			canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), dimPaint)
 		}
 	}
