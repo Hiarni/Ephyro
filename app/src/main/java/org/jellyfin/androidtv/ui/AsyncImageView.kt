@@ -2,8 +2,10 @@ package org.jellyfin.androidtv.ui
 
 import android.app.ActivityManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.util.AttributeSet
+import android.util.LruCache
 import android.widget.ImageView
 import androidx.appcompat.widget.AppCompatImageView
 import androidx.core.content.getSystemService
@@ -21,12 +23,12 @@ import coil3.transform.CircleCropTransformation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.util.BlurHashDecoder
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import kotlin.math.round
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -40,7 +42,6 @@ class AsyncImageView @JvmOverloads constructor(
 	defStyleAttr: Int = 0,
 ) : AppCompatImageView(context, attrs, defStyleAttr), KoinComponent {
 	private val lifeCycleOwner get() = findViewTreeLifecycleOwner()
-	private val styledAttributes = context.obtainStyledAttributes(attrs, R.styleable.AsyncImageView, defStyleAttr, 0)
 	private val imageLoader by inject<ImageLoader>()
 	private var loadJob: Job? = null
 
@@ -48,13 +49,21 @@ class AsyncImageView @JvmOverloads constructor(
 	 * The duration of the crossfade when changing switching the images of the url, blurhash and
 	 * placeholder.
 	 */
-	@Suppress("MagicNumber")
-	var crossFadeDuration = styledAttributes.getInt(R.styleable.AsyncImageView_crossfadeDuration, 100).milliseconds
+	var crossFadeDuration: Duration
 
 	/**
 	 * Shape the image to a circle and remove all corners.
 	 */
-	var circleCrop = styledAttributes.getBoolean(R.styleable.AsyncImageView_circleCrop, false)
+	var circleCrop: Boolean
+
+	init {
+		// Read the attributes once and give the TypedArray back, it is a pooled resource
+		val styledAttributes = context.obtainStyledAttributes(attrs, R.styleable.AsyncImageView, defStyleAttr, 0)
+		@Suppress("MagicNumber")
+		crossFadeDuration = styledAttributes.getInt(R.styleable.AsyncImageView_crossfadeDuration, 100).milliseconds
+		circleCrop = styledAttributes.getBoolean(R.styleable.AsyncImageView_circleCrop, false)
+		styledAttributes.recycle()
+	}
 
 	/**
 	 * Load an image from the network using [url]. When the [url] is null or returns a bad response
@@ -75,13 +84,10 @@ class AsyncImageView @JvmOverloads constructor(
 			var placeholderOrBlurHash = placeholder
 
 			// Only show blurhash if an image is going to be loaded from the network
-			val isLowRamDevice = context.getSystemService<ActivityManager>()?.isLowRamDevice == true
-			if (url != null && blurHash != null && !isLowRamDevice && aspectRatio > 0) withContext(Dispatchers.IO) {
-				val blurHashBitmap = BlurHashDecoder.decode(
-					blurHash,
-					if (aspectRatio > 1) round(blurHashResolution * aspectRatio).toInt() else blurHashResolution,
-					if (aspectRatio >= 1) blurHashResolution else round(blurHashResolution / aspectRatio).toInt(),
-				)
+			if (url != null && blurHash != null && !isLowRamDevice(context) && aspectRatio > 0) {
+				val width = if (aspectRatio > 1) round(blurHashResolution * aspectRatio).toInt() else blurHashResolution
+				val height = if (aspectRatio >= 1) blurHashResolution else round(blurHashResolution / aspectRatio).toInt()
+				val blurHashBitmap = decodeBlurHash(blurHash, width, height)
 				if (blurHashBitmap != null) placeholderOrBlurHash = blurHashBitmap.toDrawable(resources)
 			}
 
@@ -109,4 +115,25 @@ class AsyncImageView @JvmOverloads constructor(
 			imageLoader.enqueue(request).job.await()
 		}
 	}
+}
+
+private object BlurHashCache {
+	// Decoded BlurHashes are tiny (32 px), keeping a few hundred costs well under 2 MB and saves
+	// decoding them again for every card that scrolls back into view
+	@Suppress("MagicNumber")
+	val bitmaps = LruCache<String, Bitmap>(256)
+
+	@Volatile
+	var lowRamDevice: Boolean? = null
+}
+
+private fun isLowRamDevice(context: Context): Boolean = BlurHashCache.lowRamDevice
+	?: (context.getSystemService<ActivityManager>()?.isLowRamDevice == true).also { BlurHashCache.lowRamDevice = it }
+
+private fun decodeBlurHash(blurHash: String, width: Int, height: Int): Bitmap? {
+	val key = "$blurHash:$width:$height"
+	BlurHashCache.bitmaps.get(key)?.let { return it }
+	val bitmap = BlurHashDecoder.decode(blurHash, width, height) ?: return null
+	BlurHashCache.bitmaps.put(key, bitmap)
+	return bitmap
 }
