@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.size.Precision
 import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +39,9 @@ class BackgroundService(
 	companion object {
 		val SLIDESHOW_DURATION = 30.seconds
 		val TRANSITION_DURATION = 800.milliseconds
+
+		// Blurred backdrops are loaded at 1/3 of the screen width
+		private const val BLUR_DOWNSCALE = 3
 	}
 
 	// Async
@@ -45,6 +49,7 @@ class BackgroundService(
 	private var loadBackgroundsJob: Job? = null
 	private var updateBackgroundTimerJob: Job? = null
 	private var lastBackgroundTimerUpdate = 0L
+	private var loadedUrls = emptySet<String>()
 
 	// Current background data
 	private var _backgrounds = emptyList<ImageBitmap>()
@@ -67,14 +72,17 @@ class BackgroundService(
 			return clearBackgrounds()
 
 		// Enable blur for backdrops
-		_blurBackground.value = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR
+		val blur = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR
+		_blurBackground.value = blur
 
-		// Get all backdrop urls
+		// Get all backdrop urls, sized for the screen so the server scales them down. Blurred
+		// backdrops lose their detail anyway, so a fraction of the screen width is enough there.
+		val width = backdropWidth(blur)
 		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
-			.map { it.getUrl(api) }
+			.map { it.getUrl(api, maxWidth = width) }
 			.toSet()
 
-		loadBackgrounds(backdropUrls)
+		loadBackgrounds(backdropUrls, width)
 	}
 
 	/**
@@ -96,32 +104,66 @@ class BackgroundService(
 		val api = jellyfin.createApi(baseUrl = server.address)
 		val splashscreenUrl = api.imageApi.getSplashscreenUrl()
 
-		loadBackgrounds(setOf(splashscreenUrl))
+		loadBackgrounds(setOf(splashscreenUrl), backdropWidth(blur = false))
 	}
 
-	private fun loadBackgrounds(backdropUrls: Set<String>) {
+	private fun backdropWidth(blur: Boolean): Int {
+		val metrics = context.resources.displayMetrics
+		val screenWidth = maxOf(metrics.widthPixels, metrics.heightPixels).coerceIn(640, 3840)
+		return if (blur) screenWidth / BLUR_DOWNSCALE else screenWidth
+	}
+
+	private fun loadBackgrounds(backdropUrls: Set<String>, width: Int) {
 		if (backdropUrls.isEmpty()) return clearBackgrounds()
 
 		// Re-enable backgrounds if disabled
 		_enabled.value = true
 
+		// Moving between items that share their backdrops (episodes of one series, items of one
+		// folder) must not reload and decode the same images again
+		if (backdropUrls == loadedUrls && (_backgrounds.isNotEmpty() || loadBackgroundsJob?.isActive == true)) return
+		loadedUrls = backdropUrls
+
 		// Cancel current loading job
 		loadBackgroundsJob?.cancel()
 		loadBackgroundsJob = scope.launch(Dispatchers.IO) {
-			_backgrounds = backdropUrls.mapNotNull { url ->
-				imageLoader.execute(
-					request = ImageRequest.Builder(context).data(url).build()
-				).image?.toBitmap()?.asImageBitmap()
+			// Without a size Coil decodes at the original resolution (often 4K, ~33 MB each)
+			val height = width * 9 / 16
+			val loaded = mutableListOf<ImageBitmap>()
+			for (url in backdropUrls) {
+				val bitmap = imageLoader.execute(
+					request = ImageRequest.Builder(context)
+						.data(url)
+						.size(width, height)
+						.precision(Precision.INEXACT)
+						.build()
+				).image?.toBitmap()?.asImageBitmap() ?: continue
+				loaded += bitmap
+
+				// Show the first backdrop right away, the others follow in the slideshow
+				if (loaded.size == 1) {
+					_backgrounds = loaded.toList()
+					_currentIndex = 0
+					update()
+				} else {
+					_backgrounds = loaded.toList()
+				}
 			}
 
-			// Go to first background
-			_currentIndex = 0
-			update()
+			if (loaded.isEmpty()) {
+				_backgrounds = emptyList()
+				_currentIndex = 0
+				update()
+			} else if (loaded.size > 1) {
+				// Start the slideshow timer now that more backdrops are known
+				update()
+			}
 		}
 	}
 
 	fun clearBackgrounds() {
 		loadBackgroundsJob?.cancel()
+		loadedUrls = emptySet()
 
 		// Re-enable backgrounds if disabled
 		_enabled.value = true
