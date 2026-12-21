@@ -21,9 +21,13 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | :---: | :---: |
 | <img src=".github/screenshots/startseite.webp" width="420" alt="Startseite"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Bibliothek"> |
 
-| Details | Über und Updates |
+| Details | Player |
 | :---: | :---: |
-| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Über und Updates"> |
+| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/player.webp" width="420" alt="Player"> |
+
+| Favoriten | Über und Updates |
+| :---: | :---: |
+| <img src=".github/screenshots/favoriten.webp" width="420" alt="Favoriten"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Über und Updates"> |
 
 </div>
 
@@ -36,7 +40,8 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
 | **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, installiert nur Versionen mit gültiger Signatur |
 | **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
-| **Eigener Look** | Großer Kopfbereich auf der Startseite, Violett-Rosa statt Jellyfin-Blau, ruhige Poster-Reihen |
+| **Eigener Look „Tiefsee“** | Nachtblauer Grund, runde Knöpfe in Lavendel und Violett, großer Kopfbereich auf der Startseite, dezenter Rahmen um den gewählten Titel |
+| **Favoriten und Filter** | Eigener Reiter für alle Favoriten; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z sowie eine Buchstabenleiste |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer, mit Hinweis, warum der Server gerade umwandelt |
 | **Tunnel-Wiedergabe** | Als Option gegen Ruckeln und Versatz von Ton und Bild |
 | **Leichtmodus** | Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und Hintergründe |

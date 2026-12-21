@@ -10,6 +10,26 @@
 
 </div>
 
+## 0.4.0
+
+- New "Deep Sea" design: night-blue background, round buttons in lavender and violet, a subtle frame around the selected title
+- New "Favorites" tab between Home and Search: all favorites in one place, one row per kind
+- Library with chips for sorting, unwatched, favorites, genre and A–Z, plus a letter rail on the right to jump
+- Detail page with a wide "Resume from 29:18" button, for series with the next episode, such as "Continue S1:E2"
+- Player with a violet progress bar and round buttons
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | No more semi-transparent grey box behind the timeline when it is selected |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The selected cover is no longer cut off at the top edge in the library, on the home screen and on the detail page |
+
+</details>
+
 ## 0.3.0
 
 - Skip with left/right on the remote, directly and without going through the bar, with a preview image of the target position

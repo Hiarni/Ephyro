@@ -10,6 +10,26 @@
 
 </div>
 
+## 0.4.0
+
+- Neues Design „Tiefsee“: nachtblauer Grund, runde Knöpfe in Lavendel und Violett, ein dezenter Rahmen um den gewählten Titel
+- Neuer Reiter „Favoriten“ zwischen Startseite und Suche: alle Favoriten an einem Ort, je Art eine Reihe
+- Bibliothek mit Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z, dazu eine Buchstabenleiste rechts zum Springen
+- Detailseite mit breitem Knopf „Weiterschauen ab 29:18“, bei Serien mit der nächsten Folge, etwa „S1:E2 weiterschauen“
+- Player mit violettem Fortschrittsbalken und runden Knöpfen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Hinter der Zeitleiste liegt kein halb durchsichtiger grauer Kasten mehr, wenn sie gewählt ist |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Das gewählte Cover wird in Bibliothek, Startseite und Detailseite nicht mehr oben am Rand abgeschnitten |
+
+</details>
+
 ## 0.3.0
 
 - Spulen mit Links/Rechts auf der Fernbedienung, direkt und ohne Umweg über die Leiste, mit Vorschaubild der Zielstelle
