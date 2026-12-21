@@ -576,6 +576,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     if (!isActive()) return;
                     if (mVideoManager == null)
                         return;
+                    if (isStaleResponse(item, response)) return;
                     mCurrentOptions = internalOptions;
                     startItem(item, position, response);
                 }
@@ -594,6 +595,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                     Timber.i("Internal player would %s", internalResponse.getPlayMethod().equals(PlayMethod.TRANSCODE) ? "transcode" : "direct stream");
                     if (mVideoManager == null)
                         return;
+                    if (isStaleResponse(item, internalResponse)) return;
                     mCurrentOptions = internalOptions;
                     updateBurningSubs(internalResponse);
                     startItem(item, position, internalResponse);
@@ -607,6 +609,20 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 }
             });
         }
+    }
+
+    // After a quick next/previous or channel switch, the answer for the item before can arrive late (or
+    // after the newer one). Starting it would play the wrong item, so drop it. A live stream it opened
+    // is closed on the server, otherwise it keeps a tuner busy.
+    private boolean isStaleResponse(BaseItemDto item, StreamInfo response) {
+        BaseItemDto current = getCurrentlyPlayingItem();
+        if (current != null && current.getId().equals(item.getId()) && mPlaybackState == PlaybackState.BUFFERING) return false;
+
+        Timber.i("Dropping stream info for %s: no longer the current item", item.getId());
+        if (mFragment != null && response.getMediaSource() != null && response.getMediaSource().getLiveStreamId() != null) {
+            reportingHelper.getValue().reportStopped(mFragment, item, response, 0L);
+        }
+        return true;
     }
 
     private void handlePlaybackInfoError(Exception exception) {
