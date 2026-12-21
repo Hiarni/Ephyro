@@ -1,13 +1,20 @@
 package org.jellyfin.androidtv.ui.shared.toolbar
 
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -17,13 +24,16 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.ui.NowPlayingComposable
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -34,6 +44,7 @@ import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
+import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
@@ -85,6 +96,9 @@ private fun MainToolbar(
 	val sessionRepository = koinInject<SessionRepository>()
 	val settingsViewModel = koinActivityViewModel<SettingsViewModel>()
 	val activity = LocalActivity.current
+	val userViewsRepository = koinInject<UserViewsRepository>()
+	val libraries by remember { userViewsRepository.views }.collectAsState(initial = emptyList())
+	val scope = rememberCoroutineScope()
 	val activeButtonColors = ButtonDefaults.colors(
 		containerColor = JellyfinTheme.colorScheme.buttonActive,
 		contentColor = JellyfinTheme.colorScheme.onButtonActive,
@@ -132,6 +146,8 @@ private fun MainToolbar(
 			ToolbarButtons(
 				modifier = Modifier
 					.focusRequester(focusRequester)
+					// Many libraries or long names don't fit, the bar then scrolls along with the focus
+					.horizontalScroll(rememberScrollState())
 			) {
 				ProvideTextStyle(JellyfinTheme.typography.default.copy(fontWeight = FontWeight.Bold)) {
 					Button(
@@ -147,6 +163,26 @@ private fun MainToolbar(
 						colors = if (activeButton == MainToolbarActiveButton.Home) activeButtonColors else ButtonDefaults.colors(),
 						content = { Text(stringResource(R.string.lbl_home)) }
 					)
+
+					// The user's libraries sit right in the toolbar, so the home screen doesn't need a row of library tiles
+					if (libraries.isNotEmpty()) ToolbarDivider()
+					for (library in libraries) {
+						Button(
+							onClick = {
+								scope.launch { navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(library)) }
+							},
+							content = {
+								Text(
+									text = library.name.orEmpty(),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+									modifier = Modifier.widthIn(max = 220.dp),
+								)
+							}
+						)
+					}
+					if (libraries.isNotEmpty()) ToolbarDivider()
+
 					Button(
 						onClick = {
 							if (activeButton != MainToolbarActiveButton.Favorites) {
@@ -184,3 +220,10 @@ private fun MainToolbar(
 		}
 	)
 }
+
+@Composable
+private fun ToolbarDivider() = Box(
+	modifier = Modifier
+		.size(width = 1.dp, height = 16.dp)
+		.background(JellyfinTheme.colorScheme.onBackground.copy(alpha = 0.25f))
+)

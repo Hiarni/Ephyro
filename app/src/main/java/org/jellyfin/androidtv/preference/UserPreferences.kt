@@ -339,6 +339,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Temporary preference for the 0.20.z branch because Media3 1.11.1 fails to parse fMP4 segments with negative decode timestamps.
 		 */
 		var fmp4TranscodingEnabled = booleanPreference("fmp4_transcoding_enabled", false)
+
+		/**
+		 * Show the "My media" row of library tiles on the home screen. Off by default, the libraries are in the toolbar.
+		 */
+		var homeLibraryTilesEnabled = booleanPreference("home_library_tiles_enabled", false)
 	}
 
 	init {

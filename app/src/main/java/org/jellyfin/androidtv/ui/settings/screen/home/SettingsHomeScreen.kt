@@ -3,12 +3,14 @@ package org.jellyfin.androidtv.ui.settings.screen.home
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
@@ -29,6 +31,18 @@ fun SettingsHomeScreen() {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
 				headingContent = { Text(stringResource(R.string.home_prefs)) },
+			)
+		}
+
+		item {
+			var homeLibraryTilesEnabled by rememberPreference(userPreferences, UserPreferences.homeLibraryTilesEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.home_library_tiles)) },
+				captionContent = { Text(stringResource(R.string.home_library_tiles_description)) },
+				trailingContent = { Checkbox(checked = homeLibraryTilesEnabled) },
+				onClick = { homeLibraryTilesEnabled = !homeLibraryTilesEnabled },
+				modifier = Modifier.focusKey("home_library_tiles")
 			)
 		}
 

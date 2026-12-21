@@ -52,4 +52,6 @@
     <string name="genre_filter_all">Alle Genres</string>
     <string name="genre_filter_none">Diese Bibliothek hat keine Genres</string>
     <string name="genre_filter_status">im Genre %1$s</string>
+	<string name="home_library_tiles">„Meine Medien“ auf der Startseite</string>
+	<string name="home_library_tiles_description">Zeigt die Bibliotheken zusätzlich als Kacheln, sie stehen sonst nur oben in der Leiste</string>
 </resources>
