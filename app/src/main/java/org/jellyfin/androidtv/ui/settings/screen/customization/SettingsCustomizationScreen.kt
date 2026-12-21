@@ -39,7 +39,7 @@ fun SettingsCustomizationScreen() {
 		item {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_customization)) },
+				headingContent = { Text(stringResource(R.string.pref_interface)) },
 			)
 		}
 
@@ -51,6 +51,15 @@ fun SettingsCustomizationScreen() {
 				captionContent = { Text(stringResource(appTheme.nameRes)) },
 				onClick = { router.push(Routes.CUSTOMIZATION_THEME) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_THEME)
+			)
+		}
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
+				captionContent = { Text(uiScaleLabel(userPreferences[UserPreferences.uiScalePercent])) },
+				onClick = { router.push(Routes.CUSTOMIZATION_UI_SCALE) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_UI_SCALE)
 			)
 		}
 
@@ -77,70 +86,6 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
-			var backdropBehavior by rememberPreference(userPreferences, UserPreferences.backdropBehavior)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.lbl_show_backdrop)) },
-				captionContent = { Text(stringResource(backdropBehavior.nameRes)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_BACKDROP) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BACKDROP)
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.backdrop_areas)) },
-				captionContent = { Text(stringResource(R.string.backdrop_areas_caption)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_BACKDROP_AREAS) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BACKDROP_AREAS)
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_details_page)) },
-				captionContent = { Text(stringResource(R.string.pref_details_page_caption)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_DETAILS) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_DETAILS)
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
-				captionContent = { Text(uiScaleLabel(userPreferences[UserPreferences.uiScalePercent])) },
-				onClick = { router.push(Routes.CUSTOMIZATION_UI_SCALE) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_UI_SCALE)
-			)
-		}
-
-		item {
-			val navigationRepository = koinInject<NavigationRepository>()
-			var coverRoundedCorners by rememberPreference(userPreferences, UserPreferences.coverRoundedCorners)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cover_rounded)) },
-				trailingContent = { Checkbox(checked = coverRoundedCorners) },
-				captionContent = { Text(stringResource(R.string.pref_cover_rounded_description)) },
-				onClick = {
-					coverRoundedCorners = !coverRoundedCorners
-					// Cards are drawn when rows are built, start over from a fresh home screen
-					navigationRepository.reset(Destinations.home, clearHistory = true)
-				},
-				modifier = Modifier.focusKey("cover_rounded_corners")
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cover_spacing)) },
-				captionContent = { Text(coverSpacingLabel(userPreferences[UserPreferences.coverSpacing])) },
-				onClick = { router.push(Routes.CUSTOMIZATION_COVER_SPACING) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_COVER_SPACING)
-			)
-		}
-
-		item {
 			var lightModeEnabled by rememberPreference(userPreferences, UserPreferences.lightModeEnabled)
 
 			ListButton(
@@ -161,41 +106,6 @@ fun SettingsCustomizationScreen() {
 				captionContent = { Text(stringResource(R.string.lbl_use_series_thumbnails_description)) },
 				onClick = { seriesThumbnailsEnabled = !seriesThumbnailsEnabled },
 				modifier = Modifier.focusKey("series_thumbnails_enabled")
-			)
-		}
-
-		if (leanbackChannelWorkerAvailable) item {
-			var tvProviderEnabled by rememberPreference(userPreferences, UserPreferences.tvProviderEnabled)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.tv_provider_enabled)) },
-				captionContent = { Text(stringResource(R.string.tv_provider_enabled_description)) },
-				trailingContent = { Checkbox(checked = tvProviderEnabled) },
-				onClick = {
-					tvProviderEnabled = !tvProviderEnabled
-					workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
-				},
-				modifier = Modifier.focusKey("leanback_channels_enabled")
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_browsing)) }) }
-
-		item {
-			ListButton(
-				leadingContent = { Icon(painterResource(R.drawable.ic_grid), contentDescription = null) },
-				headingContent = { Text(stringResource(R.string.pref_libraries)) },
-				onClick = { router.push(Routes.LIBRARIES) },
-				modifier = Modifier.focusKey(Routes.LIBRARIES)
-			)
-		}
-
-		item {
-			ListButton(
-				leadingContent = { Icon(painterResource(R.drawable.ic_house), contentDescription = null) },
-				headingContent = { Text(stringResource(R.string.home_prefs)) },
-				onClick = { router.push(Routes.HOME) },
-				modifier = Modifier.focusKey(Routes.HOME)
 			)
 		}
 	}

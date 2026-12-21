@@ -43,7 +43,7 @@ fun SettingsCustomizationCoverSpacingScreen() {
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.pref_libraries).uppercase()) },
 				headingContent = { Text(stringResource(R.string.pref_cover_spacing)) },
 				captionContent = { Text(stringResource(R.string.pref_cover_spacing_description)) },
 			)

@@ -1,5 +1,11 @@
 package org.jellyfin.androidtv.ui.shared.toolbar
 
+import org.jellyfin.androidtv.update.Updater
+import org.jellyfin.androidtv.update.UpdateState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -206,6 +212,26 @@ private fun MainToolbar(
 		},
 		end = {
 			ToolbarButtons {
+				// A new version is ready: a short note next to the settings, which open on the update
+				val context = LocalContext.current
+				val updateState by Updater.state.collectAsState()
+				LaunchedEffect(Unit) { Updater.restore(context) }
+				val update = (updateState as? UpdateState.Available)?.info
+				if (update != null) {
+					Button(
+						onClick = { settingsViewModel.show() },
+						colors = activeButtonColors,
+					) {
+						Icon(
+							imageVector = ImageVector.vectorResource(R.drawable.ic_update),
+							contentDescription = null,
+							modifier = Modifier.size(18.dp),
+						)
+						Spacer(Modifier.width(6.dp))
+						Text(stringResource(R.string.update_toolbar, update.version))
+					}
+				}
+
 				IconButton(
 					onClick = { settingsViewModel.show() },
 				) {

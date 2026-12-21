@@ -105,6 +105,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
 
     private boolean justLoaded = true;
     private PosterSize mPosterSizeSetting = PosterSize.MED;
+    private int mPosterScale = 100;
     private ImageType mImageType = ImageType.POSTER;
     private GridDirection mGridDirection = GridDirection.HORIZONTAL;
     private boolean determiningPosterSize = false;
@@ -165,6 +166,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mainTitle = mFolder.getName();
         libraryPreferences = preferencesRepository.getValue().getLibraryPreferences(Objects.requireNonNull(mFolder.getDisplayPreferencesId()));
         mPosterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
+        mPosterScale = posterScale();
         mImageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
         mGridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
         mCardFocusScale = getResources().getFraction(R.fraction.card_scale_focus, 1, 1);
@@ -525,6 +527,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
     }
 
+    private int posterScale() {
+        Integer scale = libraryPreferences.get(LibraryPreferences.Companion.getPosterScale());
+        return Math.max(50, Math.min(200, scale));
+    }
+
     private void setAutoCardGridValues() {
         if (mGridPresenter == null) {
             Timber.e("Invalid presenter, cant calculate CardGridValues!");
@@ -542,19 +549,40 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         int numRows = 0;
         int numCols = 0;
 
+        // With a fine adjustment the cards get exactly that size: as many rows or columns as fit, the rest is
+        // shared out as margin. Without one the step's count fills the screen as before.
+        double scale = mPosterScale / 100.0;
+        boolean customSize = mPosterScale != 100;
+        double fixedCardHeight = -1;
+        double fixedCardWidth = -1;
+
         if (mGridPresenter instanceof HorizontalGridPresenter) {
             numRows = ((HorizontalGridPresenter) mGridPresenter).getNumberOfRows();
-            if (numRows == 1) { // reduce size so minimal cards are shown
+            if (customSize) {
+                double baseHeight = (mGridHeight - (numRows - 1) * gap) / (numRows + cardScaling);
+                double height = baseHeight * scale;
+                numRows = Math.max((int) Math.floor((mGridHeight + gap - height * cardScaling) / (height + gap)), 1);
+                fixedCardHeight = Math.min(height, (mGridHeight - (numRows - 1) * gap) / (numRows + cardScaling));
+                ((HorizontalGridPresenter) mGridPresenter).setNumberOfRows(numRows);
+            } else if (numRows == 1) { // reduce size so minimal cards are shown
                 numRows = 0;
                 numCols = MIN_NUM_CARDS;
             }
         } else if (mGridPresenter instanceof VerticalGridPresenter) {
             numCols = ((VerticalGridPresenter) mGridPresenter).getNumberOfColumns();
+            if (customSize) {
+                double width = mGridWidth - LETTER_RAIL_SPACE_DP - 2 * GRID_SIDE_MARGIN_DP;
+                double baseWidth = (width - (numCols - 1) * gap) / (numCols + cardScaling);
+                double cardWidth = baseWidth * scale;
+                numCols = Math.max((int) Math.floor((width + gap - cardWidth * cardScaling) / (cardWidth + gap)), 1);
+                fixedCardWidth = Math.min(cardWidth, (width - (numCols - 1) * gap) / (numCols + cardScaling));
+                ((VerticalGridPresenter) mGridPresenter).setNumberOfColumns(numCols);
+            }
         }
 
         if (numRows > 0) {
             // Half of the growth of a focused card stays free above the first and below the last row
-            double cardHeight = (mGridHeight - (numRows - 1) * gap) / (numRows + cardScaling);
+            double cardHeight = fixedCardHeight > 0 ? fixedCardHeight : (mGridHeight - (numRows - 1) * gap) / (numRows + cardScaling);
             cardHeightInt = (int) Math.floor(cardHeight);
             paddingTopInt = Math.max((mGridHeight - (cardHeightInt * numRows + gap * (numRows - 1))) / 2, 0);
             int cardWidthInt = (int) getCardWidthBy(cardHeightInt, mImageType, mFolder);
@@ -569,7 +597,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             // The letter bar sits at the right edge, the cards must end before it, whether it shows or not
             int railWidth = mGridPresenter instanceof VerticalGridPresenter ? LETTER_RAIL_SPACE_DP : 0;
             int width = mGridWidth - railWidth - 2 * GRID_SIDE_MARGIN_DP;
-            double cardWidth = (width - (numCols - 1) * gap) / (numCols + cardScaling);
+            double cardWidth = fixedCardWidth > 0 ? fixedCardWidth : (width - (numCols - 1) * gap) / (numCols + cardScaling);
             cardHeightInt = (int) Math.floor(getCardHeightBy(cardWidth, mImageType, mFolder));
             // Side padding in pixels: rounding every card up to whole pixels must not make the row wider than the screen,
             // the grid would then scroll sideways when the last column gets the focus
@@ -626,14 +654,16 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         super.onResume();
 
         PosterSize posterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
+        int posterScale = posterScale();
         ImageType imageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
         GridDirection gridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
 
-        if (mImageType != imageType || mPosterSizeSetting != posterSizeSetting || mGridDirection != gridDirection || mDirty) {
+        if (mImageType != imageType || mPosterSizeSetting != posterSizeSetting || mPosterScale != posterScale || mGridDirection != gridDirection || mDirty) {
             determiningPosterSize = true;
 
             mImageType = imageType;
             mPosterSizeSetting = posterSizeSetting;
+            mPosterScale = posterScale;
             mGridDirection = gridDirection;
 
             if (mGridDirection.equals(GridDirection.VERTICAL) && (mGridPresenter == null || !(mGridPresenter instanceof VerticalGridPresenter))) {

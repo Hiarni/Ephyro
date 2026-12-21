@@ -28,7 +28,7 @@ fun SettingsCustomizationClockScreen() {
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
 				headingContent = { Text(stringResource(R.string.pref_clock_display)) },
 			)
 		}

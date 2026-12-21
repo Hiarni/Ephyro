@@ -53,7 +53,7 @@ fun SettingsCustomizationBackdropAreasScreen() {
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.pref_backdrops).uppercase()) },
 				headingContent = { Text(stringResource(R.string.backdrop_areas)) },
 				captionContent = { Text(stringResource(R.string.backdrop_areas_description)) },
 			)

@@ -39,10 +39,16 @@ fun SettingsLibrariesDisplayScreen(itemId: UUID, displayPreferencesId: String) {
 
 		item {
 			var posterSize by rememberPreference(libraryPreferences, LibraryPreferences.posterSize)
+			val posterScale = libraryPreferences[LibraryPreferences.posterScale]
 
 			ListButton(
 				headingContent = { Text(stringResource(R.string.lbl_image_size)) },
-				captionContent = { Text(stringResource(posterSize.nameRes)) },
+				captionContent = {
+					Text(
+						if (posterScale == 100) stringResource(posterSize.nameRes)
+						else "${stringResource(posterSize.nameRes)} · $posterScale %"
+					)
+				},
 				onClick = {
 					router.push(
 						Routes.LIBRARIES_DISPLAY_IMAGE_SIZE,

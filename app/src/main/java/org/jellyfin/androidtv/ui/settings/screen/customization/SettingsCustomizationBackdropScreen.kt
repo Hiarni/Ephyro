@@ -28,7 +28,7 @@ fun SettingsCustomizationBackdropScreen() {
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.pref_backdrops).uppercase()) },
 				headingContent = { Text(stringResource(R.string.lbl_show_backdrop)) },
 			)
 		}

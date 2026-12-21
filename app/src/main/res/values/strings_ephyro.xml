@@ -110,4 +110,24 @@
 	<string name="pref_trailer_player_description">For trailers from the internet. Trailers stored on the server always play in Ephyro.</string>
 	<string name="pref_trailer_player_default">Default app (default)</string>
 	<string name="pref_trailer_player_ask">Ask every time</string>
+	<string name="pref_poster_scale_section">Fine adjustment</string>
+	<string name="pref_poster_scale">Size</string>
+	<string name="pref_poster_scale_apply_all">Use for all libraries</string>
+	<string name="pref_poster_scale_apply_all_description">Size step and fine adjustment for movies, shows, collections and every other library</string>
+	<plurals name="pref_poster_scale_applied">
+		<item quantity="one">Used for %1$d library</item>
+		<item quantity="other">Used for %1$d libraries</item>
+	</plurals>
+	<string name="pref_interface">Interface</string>
+	<string name="pref_interface_caption">Theme, size, clock, watched indicator</string>
+	<string name="pref_home_caption">Rows, continue watching, TV channels</string>
+	<string name="pref_libraries_caption">Covers, gaps, size of each library</string>
+	<string name="pref_backdrops">Backdrops</string>
+	<string name="pref_backdrops_caption">On or off, for each row and library</string>
+	<string name="pref_per_library">Each library</string>
+	<string name="settings_group_look">Look</string>
+	<string name="settings_group_playback">Playback and accounts</string>
+	<string name="settings_group_app">App</string>
+	<string name="pref_servers_accounts">Servers and accounts</string>
+	<string name="update_toolbar">Update %1$s</string>
 </resources>

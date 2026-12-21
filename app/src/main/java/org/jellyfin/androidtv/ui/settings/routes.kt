@@ -17,6 +17,7 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationThemeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationUiScaleScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsBackdropsScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropAreasScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationCastSizeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationDetailsScreen
@@ -86,6 +87,7 @@ object Routes {
 	const val CUSTOMIZATION_COVER_SPACING = "/customization/cover-spacing"
 	const val CUSTOMIZATION_BACKDROP_AREAS = "/customization/backdrop-areas"
 	const val CUSTOMIZATION_DETAILS = "/customization/details"
+	const val CUSTOMIZATION_BACKDROPS = "/customization/backdrops"
 	const val CUSTOMIZATION_CAST_SIZE = "/customization/details/cast-size"
 	const val CUSTOMIZATION_TRAILER_PLAYER = "/customization/details/trailer-player"
 	const val CUSTOMIZATION_SCREENSAVER = "/customization/screensaver"
@@ -189,6 +191,9 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.CUSTOMIZATION_DETAILS to {
 		SettingsCustomizationDetailsScreen()
+	},
+	Routes.CUSTOMIZATION_BACKDROPS to {
+		SettingsBackdropsScreen()
 	},
 	Routes.CUSTOMIZATION_CAST_SIZE to {
 		SettingsCustomizationCastSizeScreen()

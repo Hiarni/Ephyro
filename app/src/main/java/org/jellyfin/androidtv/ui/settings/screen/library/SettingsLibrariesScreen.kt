@@ -1,5 +1,13 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
+import org.koin.compose.koinInject
+import org.jellyfin.androidtv.ui.settings.screen.customization.coverSpacingLabel
+import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.base.form.Checkbox
+import org.jellyfin.androidtv.preference.UserPreferences
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,16 +30,45 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun SettingsLibrariesScreen() {
 	val router = LocalRouter.current
+	val userPreferences = koinInject<UserPreferences>()
 	val viewModel = koinViewModel<SettingsLibrariesScreenViewModel>()
 	val userViews by viewModel.userViews.collectAsState()
 
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
 				headingContent = { Text(stringResource(R.string.pref_libraries)) },
 			)
 		}
+
+		item {
+			val navigationRepository = koinInject<NavigationRepository>()
+			var coverRoundedCorners by rememberPreference(userPreferences, UserPreferences.coverRoundedCorners)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_cover_rounded)) },
+				trailingContent = { Checkbox(checked = coverRoundedCorners) },
+				captionContent = { Text(stringResource(R.string.pref_cover_rounded_description)) },
+				onClick = {
+					coverRoundedCorners = !coverRoundedCorners
+					// Cards are drawn when rows are built, start over from a fresh home screen
+					navigationRepository.reset(Destinations.home, clearHistory = true)
+				},
+				modifier = Modifier.focusKey("cover_rounded_corners")
+			)
+		}
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_cover_spacing)) },
+				captionContent = { Text(coverSpacingLabel(userPreferences[UserPreferences.coverSpacing])) },
+				onClick = { router.push(Routes.CUSTOMIZATION_COVER_SPACING) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_COVER_SPACING)
+			)
+		}
+
+		item { ListSection(headingContent = { Text(stringResource(R.string.pref_per_library)) }) }
 
 		items(userViews) { userView ->
 			val allowGridView = viewModel.allowGridView(userView.collectionType)

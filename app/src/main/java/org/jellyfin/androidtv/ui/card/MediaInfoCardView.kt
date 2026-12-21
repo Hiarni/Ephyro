@@ -21,6 +21,13 @@ class MediaInfoCardView @JvmOverloads constructor(
 	defStyleRes: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr, defStyleRes) {
 	private val binding = ViewCardMediaInfoBinding.inflate(LayoutInflater.from(getContext()), this, true)
+
+	init {
+		// Room around each card: the selected card grows and would otherwise touch or cover its neighbours
+		val space = dp(14)
+		setPadding(space, dp(10), space, dp(10))
+		clipToPadding = false
+	}
 	private val secondary = ContextCompat.getColor(context, R.color.tiefsee_text_secondary)
 	private val primary = ContextCompat.getColor(context, R.color.tiefsee_text)
 

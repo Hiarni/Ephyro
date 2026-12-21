@@ -33,7 +33,7 @@ fun SettingsCustomizationUiScaleScreen() {
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
 				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
 				captionContent = { Text(stringResource(R.string.pref_ui_scale_description)) },
 			)

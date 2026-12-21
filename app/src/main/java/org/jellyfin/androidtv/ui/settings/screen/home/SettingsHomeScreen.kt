@@ -1,5 +1,10 @@
 package org.jellyfin.androidtv.ui.settings.screen.home
 
+import androidx.compose.runtime.remember
+import org.jellyfin.androidtv.integration.LeanbackChannelWorker
+import androidx.work.WorkManager
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,6 +27,9 @@ import org.koin.compose.koinInject
 
 @Composable
 fun SettingsHomeScreen() {
+	val context = LocalContext.current
+	val workManager = koinInject<WorkManager>()
+	val leanbackChannelWorkerAvailable = remember(context) { LeanbackChannelWorker.isAvailable(context) }
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 	val userSettingPreferences = koinInject<UserSettingPreferences>()
@@ -29,7 +37,7 @@ fun SettingsHomeScreen() {
 	SettingsColumn {
 		item {
 			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_customization).uppercase()) },
+				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
 				headingContent = { Text(stringResource(R.string.home_prefs)) },
 			)
 		}
@@ -72,6 +80,21 @@ fun SettingsHomeScreen() {
 				captionContent = { Text(selectedCaption) },
 				onClick = { router.push(Routes.HOME_NEXT_UP_CUTOFF) },
 				modifier = Modifier.focusKey(Routes.HOME_NEXT_UP_CUTOFF)
+			)
+		}
+
+		if (leanbackChannelWorkerAvailable) item {
+			var tvProviderEnabled by rememberPreference(userPreferences, UserPreferences.tvProviderEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.tv_provider_enabled)) },
+				captionContent = { Text(stringResource(R.string.tv_provider_enabled_description)) },
+				trailingContent = { Checkbox(checked = tvProviderEnabled) },
+				onClick = {
+					tvProviderEnabled = !tvProviderEnabled
+					workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
+				},
+				modifier = Modifier.focusKey("leanback_channels_enabled")
 			)
 		}
 	}

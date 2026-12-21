@@ -110,4 +110,24 @@
 	<string name="pref_trailer_player_description">Für Trailer aus dem Internet. Trailer, die auf dem Server liegen, spielt immer Ephyro ab.</string>
 	<string name="pref_trailer_player_default">Standard-App (Standard)</string>
 	<string name="pref_trailer_player_ask">Jedes Mal fragen</string>
+	<string name="pref_poster_scale_section">Feinabstimmung</string>
+	<string name="pref_poster_scale">Größe</string>
+	<string name="pref_poster_scale_apply_all">Für alle Bibliotheken übernehmen</string>
+	<string name="pref_poster_scale_apply_all_description">Stufe und Feinabstimmung für Filme, Serien, Kollektionen und alle anderen Bibliotheken</string>
+	<plurals name="pref_poster_scale_applied">
+		<item quantity="one">Für %1$d Bibliothek übernommen</item>
+		<item quantity="other">Für %1$d Bibliotheken übernommen</item>
+	</plurals>
+	<string name="pref_interface">Oberfläche</string>
+	<string name="pref_interface_caption">Design, Größe, Uhr, Gesehen-Anzeige</string>
+	<string name="pref_home_caption">Reihen, Weiterschauen, TV-Kanäle</string>
+	<string name="pref_libraries_caption">Cover, Abstand, Größe je Bibliothek</string>
+	<string name="pref_backdrops">Hintergründe</string>
+	<string name="pref_backdrops_caption">An oder aus, je Reihe und Bibliothek</string>
+	<string name="pref_per_library">Je Bibliothek</string>
+	<string name="settings_group_look">Darstellung</string>
+	<string name="settings_group_playback">Wiedergabe und Konto</string>
+	<string name="settings_group_app">App</string>
+	<string name="pref_servers_accounts">Server und Konten</string>
+	<string name="update_toolbar">Update %1$s</string>
 </resources>

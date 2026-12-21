@@ -6,6 +6,7 @@ import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.preference.store.DisplayPreferencesStore
 import org.jellyfin.preference.booleanPreference
 import org.jellyfin.preference.enumPreference
+import org.jellyfin.preference.intPreference
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -19,6 +20,9 @@ class LibraryPreferences(
 ) {
 	companion object {
 		val posterSize = enumPreference("PosterSize", PosterSize.MED)
+
+		/** Fine adjustment of the cover size on top of [posterSize], in percent (100 = the size of the step itself) */
+		val posterScale = intPreference("PosterScale", 100)
 		val imageType = enumPreference("ImageType", ImageType.POSTER)
 		val gridDirection = enumPreference("GridDirection", GridDirection.HORIZONTAL)
 		val enableSmartScreen = booleanPreference("SmartScreen", false)
