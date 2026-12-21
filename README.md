@@ -36,6 +36,10 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
 | **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, installiert nur Versionen mit gültiger Signatur |
 | **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
+| **Eigener Look** | Großer Kopfbereich auf der Startseite, Violett-Rosa statt Jellyfin-Blau, ruhige Poster-Reihen |
+| **Transkodieren im Griff** | Automatisch, Nie oder Immer, mit Hinweis, warum der Server gerade umwandelt |
+| **Tunnel-Wiedergabe** | Als Option gegen Ruckeln und Versatz von Ton und Bild |
+| **Leichtmodus** | Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und Hintergründe |
 
 ## Installieren
 

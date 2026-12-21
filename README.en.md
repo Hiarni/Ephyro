@@ -36,6 +36,10 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
 | **Updates from within the app** | Checks GitHub every few hours, installs only versions with a valid signature |
 | **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
+| **A look of its own** | Large header on the home screen, violet and pink instead of Jellyfin blue, calm poster rows |
+| **Transcoding under control** | Automatic, Never or Always, with a note on why the server is converting |
+| **Tunneled playback** | As an option against stutter and audio/video drift |
+| **Light mode** | For weak sticks: no crossfades, no blurred placeholders and backdrops |
 
 ## Install
 
