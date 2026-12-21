@@ -602,9 +602,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 @Override
                 public void onError(Exception exception) {
                     if (!isActive()) return;
-                    Timber.e(exception, "Unable to get stream info for internal player");
-                    if (mVideoManager == null)
-                        return;
+                    // Show why and close, instead of leaving a black screen that waits forever
+                    handlePlaybackInfoError(exception);
                 }
             });
         }

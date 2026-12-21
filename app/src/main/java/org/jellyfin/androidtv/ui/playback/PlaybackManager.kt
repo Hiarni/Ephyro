@@ -16,6 +16,8 @@ import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
 import org.jellyfin.sdk.model.api.PlaybackInfoResponse
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import timber.log.Timber
 
 private fun createStreamInfo(
 	api: ApiClient,
@@ -70,7 +72,8 @@ class PlaybackManager(
 	) = lifecycleOwner.lifecycleScope.launch {
 		getVideoStreamInfoInternal(options, startTimeTicks).fold(
 			onSuccess = { callback.onResponse(it) },
-			onFailure = { callback.onError(Exception(it)) },
+			// Pass PlaybackException on as it is, so its error code (not allowed, no compatible stream) reaches the UI
+			onFailure = { callback.onError(it as? Exception ?: Exception(it)) },
 		)
 	}
 
@@ -82,14 +85,20 @@ class PlaybackManager(
 		callback: Response<StreamInfo>
 	) = lifecycleOwner.lifecycleScope.launch {
 		if (stream.playSessionId != null && stream.playMethod != PlayMethod.DIRECT_PLAY) {
-			withContext(Dispatchers.IO) {
-				api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, stream.playSessionId)
+			// Best effort: the server ends a forgotten transcode on its own, a failure here must not stop the switch
+			try {
+				withContext(Dispatchers.IO) {
+					api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, stream.playSessionId)
+				}
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to stop the previous transcode")
 			}
 		}
 
 		getVideoStreamInfoInternal(options, startTimeTicks).fold(
 			onSuccess = { callback.onResponse(it) },
-			onFailure = { callback.onError(Exception(it)) },
+			// Pass PlaybackException on as it is, so its error code (not allowed, no compatible stream) reaches the UI
+			onFailure = { callback.onError(it as? Exception ?: Exception(it)) },
 		)
 	}
 
