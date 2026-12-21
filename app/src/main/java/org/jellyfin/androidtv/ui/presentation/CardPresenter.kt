@@ -63,7 +63,6 @@ import androidx.compose.ui.unit.Density
 import android.content.Context
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.ui.base.EphyroColors
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.border
 
@@ -321,7 +320,8 @@ private fun BaseRowItem.getDisplayConfig(imageType: ImageType, uniformAspect: Bo
 	)
 }
 
-private val FocusFrameBrush = Brush.linearGradient(listOf(EphyroColors.Violet, EphyroColors.Pink))
+// Subtle focus frame: thin, half see-through lavender; the zoom of the row does the rest
+private val FocusFrameColor = EphyroColors.Text.copy(alpha = 0.45f)
 
 // Shared by the card and prefetchImages(), so both request the image in exactly the same size
 private fun BaseRowItemDisplayConfig.cardAspectRatio(): Float = aspectRatio.takeIf { it >= 0.1f }
@@ -427,7 +427,7 @@ private fun CardViewHolderContent(
 			},
 			modifier = Modifier
 				.size(size)
-				.then(if (focused) Modifier.border(3.dp, FocusFrameBrush, JellyfinTheme.shapes.medium) else Modifier)
+				.then(if (focused) Modifier.border(1.5.dp, FocusFrameColor, JellyfinTheme.shapes.medium) else Modifier)
 		)
 	}
 
