@@ -46,13 +46,17 @@ class HomeFragment : Fragment() {
 		val rowsFocusRequester = remember { FocusRequester() }
 		LaunchedEffect(rowsFocusRequester) { rowsFocusRequester.requestFocus() }
 
+		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
+
 		Column {
-			MainToolbar(MainToolbarActiveButton.Home)
+			MainToolbar(
+				activeButton = MainToolbarActiveButton.Home,
+				onActiveButtonClicked = { rowsSupportFragment?.reloadRows() },
+			)
 
 			// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
 			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
 			// we do switch the focus, we reset the leanback state so it won't cause weird behavior when focus is regained
-			var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
 			AndroidFragment<HomeRowsFragment>(
 				modifier = Modifier
 					.focusGroup()

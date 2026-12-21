@@ -56,6 +56,7 @@ enum class MainToolbarActiveButton {
 @Composable
 fun MainToolbar(
 	activeButton: MainToolbarActiveButton = MainToolbarActiveButton.None,
+	onActiveButtonClicked: (() -> Unit)? = null,
 ) {
 	val userRepository = koinInject<UserRepository>()
 	val api = koinInject<ApiClient>()
@@ -67,6 +68,7 @@ fun MainToolbar(
 	MainToolbar(
 		userImage = userImage,
 		activeButton = activeButton,
+		onActiveButtonClicked = onActiveButtonClicked,
 	)
 }
 
@@ -74,6 +76,7 @@ fun MainToolbar(
 private fun MainToolbar(
 	userImage: String? = null,
 	activeButton: MainToolbarActiveButton,
+	onActiveButtonClicked: (() -> Unit)? = null,
 ) {
 	val focusRequester = remember { FocusRequester() }
 	val navigationRepository = koinInject<NavigationRepository>()
@@ -137,6 +140,9 @@ private fun MainToolbar(
 									Destinations.home,
 									replace = true,
 								)
+							} else {
+								// Pressing "Home" on the home screen reloads it
+								onActiveButtonClicked?.invoke()
 							}
 						},
 						colors = if (activeButton == MainToolbarActiveButton.Home) activeButtonColors else ButtonDefaults.colors(),
