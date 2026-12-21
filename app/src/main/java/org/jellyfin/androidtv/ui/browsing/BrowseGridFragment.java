@@ -930,14 +930,15 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         ItemRowAdapterHelperKt.refreshItem(mAdapter, api.getValue(), this, mCurrentItem, refreshed -> {
             //Now - if filtered make sure we still pass
             // Check the refreshed item: the old one still has the state from before (e.g. not yet played)
-            if (refreshed == null || mAdapter.getFilters() == null) return null;
+            // The screen may have been left while the item was loading
+            if (refreshed == null || binding == null || mAdapter.getFilters() == null) return null;
             if ((mAdapter.getFilters().isFavoriteOnly() && !refreshed.isFavorite()) || (mAdapter.getFilters().isUnwatchedOnly() && refreshed.isPlayed())) {
                 // if we are about to remove the current item, throw focus to toolbar so framework doesn't crash
                 binding.toolBar.requestFocus();
                 int index = mAdapter.indexOf(refreshed);
                 mAdapter.remove(refreshed);
                 mAdapter.setTotalItems(mAdapter.getTotalItems() - 1);
-                updateCounter(index);
+                updateCounter(index + 1);
             }
             return null;
         });
