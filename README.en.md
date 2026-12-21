@@ -1,0 +1,32 @@
+<div align="center">
+
+<img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="README.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
+
+# Ephyro
+
+**Your Jellyfin library on the TV: smooth, fast and always up to date.**
+
+For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account or tracking
+
+![Version](https://img.shields.io/github/v/release/Hiarni/Ephyro?label=Version&color=5b6cff)
+![Android TV](https://img.shields.io/badge/Android_TV-Android_6%2B-3ddc84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7f52ff?logo=kotlin&logoColor=white)
+![License](https://img.shields.io/badge/License-GPL--2.0-f5a623)
+
+[**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
+
+</div>
+
+## What Ephyro does differently
+
+| | |
+|:--|:--|
+| **Smooth library view** | Scroll through movies and shows without stutter, even on weak sticks |
+| **Easy on memory** | Backdrops at screen size instead of full 4K resolution |
+| **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
+
+## Based on
+
+Ephyro builds on [Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv) 0.20.2, written by the
+Jellyfin contributors. It is an independent continuation, not an official Jellyfin project. Like the original,
+Ephyro is licensed under the [GNU GPL 2.0](LICENSE).
