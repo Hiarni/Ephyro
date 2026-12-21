@@ -25,9 +25,9 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | :---: | :---: |
 | <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/player.webp" width="420" alt="Player"> |
 
-| Favoriten | Über und Updates |
+| Favoriten | Personalisierung |
 | :---: | :---: |
-| <img src=".github/screenshots/favoriten.webp" width="420" alt="Favoriten"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Über und Updates"> |
+| <img src=".github/screenshots/favoriten.webp" width="420" alt="Favoriten"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Personalisierung"> |
 
 </div>
 
