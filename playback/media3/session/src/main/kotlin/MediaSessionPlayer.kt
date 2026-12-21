@@ -16,12 +16,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.guava.future
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.model.RepeatMode
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.metadata
 import org.jellyfin.playback.core.queue.queue
 import timber.log.Timber
@@ -35,13 +35,28 @@ internal class MediaSessionPlayer(
 	private val state: org.jellyfin.playback.core.PlayerState,
 	private val manager: PlaybackManager,
 ) : SimpleBasePlayer(looper) {
+	// Neighbours of the current entry. Looking them up may load items from the server, so they are
+	// collected in the background: getState() is called on the main thread and must not block it.
+	private class Neighbours(val current: QueueEntry?, val previous: QueueEntry?, val next: QueueEntry?)
+
+	@Volatile
+	private var neighbours = Neighbours(null, null, null)
+
 	init {
 		// Invalidate mediasession state when certain player state changes
-		manager.queue.entry.invalidateStateOnEach(scope)
+		manager.queue.entry.onEach { updateNeighbours() }.launchIn(scope)
+		manager.queue.entries.onEach { updateNeighbours() }.launchIn(scope)
 		state.playState.invalidateStateOnEach(scope)
 		state.videoSize.invalidateStateOnEach(scope)
 		state.speed.invalidateStateOnEach(scope)
 		state.playbackOrder.invalidateStateOnEach(scope)
+	}
+
+	private suspend fun updateNeighbours() {
+		val current = manager.queue.entry.value
+		neighbours = if (current == null) Neighbours(null, null, null)
+		else Neighbours(current, manager.queue.peekPrevious(), manager.queue.peekNext())
+		withContext(Dispatchers.Main) { invalidateState() }
 	}
 
 	// Little helper function for the init block
@@ -88,12 +103,14 @@ internal class MediaSessionPlayer(
 			// add(COMMAND_GET_TRACKS)
 		}.build())
 
-		runBlocking {
+		run {
 			val current = manager.queue.entry.value
+			// Until the neighbours of a new entry are known, show it alone
+			val known = neighbours.takeIf { it.current == current }
 
 			if (current != null) {
-				val previous = manager.queue.peekPrevious()
-				val next = manager.queue.peekNext()
+				val previous = known?.previous
+				val next = known?.next
 
 				val playlist = listOfNotNull(previous, current, next)
 					.distinctBy { it.metadata.mediaId }
