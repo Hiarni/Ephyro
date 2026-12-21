@@ -183,7 +183,7 @@
     <string name="login_username_field_empty">Імя карыстальніка не можа быць пустым</string>
     <string name="lbl_remove_server">Выдаліць сервер</string>
     <string name="licenses_link">Ліцэнзіі</string>
-    <string name="licenses_link_description">Праглядзіце ліцэнзіі бібліятэк, якія выкарыстоўваюцца Jellyfin</string>
+    <string name="licenses_link_description">Праглядзіце ліцэнзіі бібліятэк, якія выкарыстоўваюцца Ephyro</string>
     <string name="enable_playback_module_description">Гэта эксперыментальная функцыя. Падтрымка не аказваецца.</string>
     <string name="last_use">Апошні раз выкарыстоўваўся</string>
     <string name="alphabetical">Алфавітны</string>
@@ -343,7 +343,7 @@
     <string name="pref_developer_link">Налады распрацоўшчыка</string>
     <string name="image_size_xlarge">Надвялікі</string>
     <string name="discovered_servers_empty">У лакальнай сетцы не знойдзена ніводнага сервера.</string>
-    <string name="no_network_permissions">Jellyfin патрабуе сеткавых дазволаў для працы</string>
+    <string name="no_network_permissions">Ephyro патрабуе сеткавых дазволаў для працы</string>
     <string name="searchable_settings_description">Медыя</string>
     <string name="server_unsupported_notification">Гэты сервер выкарыстоўвае версію Jellyfin %1$s, якая не падтрымліваецца. Калі ласка, абнавіце Jellyfin да %2$s або больш позняй версіі, каб працягваць выкарыстоўваць праграму.</string>
     <string name="pref_crash_reports">Адпраўляць справаздачы аб збоях на сервер</string>
@@ -372,7 +372,7 @@
     <string name="lbl_use_series_thumbnails_description">Выкарыстоўваць мініяцюры серыялаў пры адлюстраванні серый</string>
     <string name="lbl_switch_user">Пераключыць уліковы запіс</string>
     <string name="saved_servers">Захаваныя серверы</string>
-    <string name="welcome_title">Сардэчна запрашаем у Jellyfin!</string>
+    <string name="welcome_title">Сардэчна запрашаем у Ephyro!</string>
     <string name="help">Дапамога</string>
     <string name="live_tv_preferences">Налады тэлеканалаў</string>
     <string name="pref_crash_report_logs_enabled">Журналы будуць уключаны ў справаздачы аб збоях</string>
@@ -480,7 +480,7 @@
     <string name="lbl_record_all">Будуць запісвацца ўсе серыі</string>
     <string name="lbl_start_end_on_schedule">Пачынаючы па раскладзе і заканчваючы па раскладзе</string>
     <string name="home_section_active_recordings">Актыўныя запісы</string>
-    <string name="searchable_hint">Пошук у Jellyfin</string>
+    <string name="searchable_hint">Пошук у Ephyro</string>
     <string name="pref_subtitles_background_title">Уключыць фон</string>
     <string name="home_section_i">Галоўны раздзел %1$d</string>
     <string name="color_green">Зялёны</string>
@@ -560,7 +560,7 @@
     <string name="pref_screensaver_ageratingmax_entry">Узрост да %1$d</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Адключыць максімум</string>
     <string name="pref_screensaver_ageratingrequired_title">Патрабуецца ўзроставы рэйтынг</string>
-    <string name="pref_screensaver_inapp_enabled_description">Паказаць застаўку Jellyfin, калі праграма адкрыта</string>
+    <string name="pref_screensaver_inapp_enabled_description">Паказаць застаўку Ephyro, калі праграма адкрыта</string>
     <string name="runtime_hours_minutes">%1$dг %2$dхв</string>
     <string name="lbl_exit">Выхад</string>
     <string name="lbl_subtitle_text_color">Колер тэксту</string>
@@ -626,7 +626,7 @@
     <string name="playback_video_player">Відэапрайгравальнік</string>
     <string name="video_player_internal">Убудаваны відэапрайгравальнік</string>
     <string name="video_player_external">Знешняя праграма</string>
-    <string name="playback_video_player_external_empty">На вашай прыладзе не ўсталявана праграм для прайгравання відэа, якія б змаглі адкрыць відэа з Jellyfin.</string>
+    <string name="playback_video_player_external_empty">На вашай прыладзе не ўсталявана праграм для прайгравання відэа, якія б змаглі адкрыць відэа з Ephyro.</string>
     <string name="filters">Фільтры</string>
     <string name="pref_subtitles_position">Водступ знізу</string>
     <string name="pref_playback_inactivity_prompt">Паведамленне пра неактыўнасць</string>
@@ -703,7 +703,7 @@
     <string name="hdr_override_disable">Адключыць</string>
     <string name="home_next_up_max_days_disabled">Адключана</string>
     <string name="tv_provider_enabled">Інтэграваць з галоўным экранам Android TV</string>
-    <string name="tv_provider_enabled_description">Паказваць каналы і рэкамендацыі Jellyfin на галоўным экране Android TV</string>
+    <string name="tv_provider_enabled_description">Паказваць каналы і рэкамендацыі Ephyro на галоўным экране Android TV</string>
     <string name="playback_buffer_length">Памер буфера прайгравання</string>
     <string name="playback_buffer_extra_large">Вельмі вялікі</string>
     <string name="codec_level_manual">Ручное перавызначэнне</string>

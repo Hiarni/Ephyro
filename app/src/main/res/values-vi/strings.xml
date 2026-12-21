@@ -304,7 +304,7 @@
     <string name="user_picker_disable_title">Tắt</string>
     <string name="auto_sign_in">Đăng nhập tự động</string>
     <string name="lbl_switch_user">‎Chuyển tài khoản</string>
-    <string name="no_network_permissions">Jellyfin yêu cầu quyền mạng để hoạt động</string>
+    <string name="no_network_permissions">Ephyro yêu cầu quyền mạng để hoạt động</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
     <string name="lbl_name_date">%1$s (%2$s)</string>
     <string name="lbl_episode_range">E%1$d–%2$d</string>
@@ -327,7 +327,7 @@
     <string name="no_user_warning">Chúng tôi không thể tìm thấy bất kỳ tài khoản nào!
 \nThêm tài khoản mới bằng cách nhấn nút \"Thêm tài khoản\".</string>
     <string name="welcome_content">Kết nối với máy chủ của bạn để bắt đầu.</string>
-    <string name="welcome_title">Chào mừng bạn đến với Jellyfin!</string>
+    <string name="welcome_title">Chào mừng bạn đến với Ephyro!</string>
     <string name="saved_servers">Máy chủ đã lưu</string>
     <string name="press_to_close">Nhấn để đóng</string>
     <string name="pref_theme_muted_purple">Tím im lặng</string>
@@ -348,7 +348,7 @@
     <string name="license_artifact">Đồ tạo tác</string>
     <string name="license_version">Phiên bản</string>
     <string name="license_description">Mô tả</string>
-    <string name="licenses_link_description">Xem giấy phép của các thư viện được ứng dụng Jellyfin sử dụng</string>
+    <string name="licenses_link_description">Xem giấy phép của các thư viện được ứng dụng Ephyro sử dụng</string>
     <string name="licenses_link">Giấy phép</string>
     <string name="select_version">Phiên bản</string>
     <string name="home_section_i">Phần trang chủ %1$d</string>
@@ -361,7 +361,7 @@
     <string name="home_prefs">Trang Chủ</string>
     <string name="license_website">Trang web</string>
     <string name="searchable_settings_description">Phương tiện</string>
-    <string name="searchable_hint">Tìm kiếm Jellyfin</string>
+    <string name="searchable_hint">Tìm kiếm Ephyro</string>
     <string name="home_section_none">Không có</string>
     <string name="home_section_livetv">TV Trực Tiếp</string>
     <string name="home_section_next_up">Tiếp theo</string>
@@ -467,7 +467,7 @@
     <plurals name="hours">
         <item quantity="other">%1$s giờ</item>
     </plurals>
-    <string name="pref_screensaver_inapp_enabled_description">Hiển thị trình bảo vệ màn hình Jellyfin khi ứng dụng đang mở</string>
+    <string name="pref_screensaver_inapp_enabled_description">Hiển thị trình bảo vệ màn hình Ephyro khi ứng dụng đang mở</string>
     <string name="disable_ui_mode_warning">Tắt cảnh báo loại thiết bị</string>
     <string name="because_you_watched">Bởi vì bạn đã xem %1$s</string>
     <string name="lbl_hide_watched_checkmark">Khi vãn còn tập</string>
@@ -604,7 +604,7 @@
     <string name="playback_video_player">Trình phát video</string>
     <string name="video_player_internal">Trình phát video tích hợp</string>
     <string name="video_player_external">Ứng dụng bên ngoài</string>
-    <string name="playback_video_player_external_empty">Bạn chưa cài đặt bất kỳ ứng dụng trình phát video nào trên thiết bị của mình có thể mở video Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Bạn chưa cài đặt bất kỳ ứng dụng trình phát video nào trên thiết bị của mình có thể mở video Ephyro.</string>
     <string name="filters">Bộ lọc</string>
     <string name="playback_info">Thông tin phát lại</string>
     <string name="playback_info_play_method">Phương thức phát: %1$s</string>

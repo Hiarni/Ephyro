@@ -308,7 +308,7 @@
     <string name="user_picker_disable_title">Letiltás</string>
     <string name="auto_sign_in">Automatikus bejelentkezés</string>
     <string name="lbl_switch_user">Felhasználóváltás</string>
-    <string name="no_network_permissions">A Jellyfin működéséhez hálózati engedélyekre van szükség</string>
+    <string name="no_network_permissions">A Ephyro működéséhez hálózati engedélyekre van szükség</string>
     <string name="pref_theme_muted_purple">Tompa lila</string>
     <string name="press_to_close">Nyomja meg a bezáráshoz</string>
     <string name="add_user">Felhasználó hozzáadása</string>
@@ -316,7 +316,7 @@
     <string name="no_user_warning">Nem találtunk felhasználói fiókot!
 \nAdjon hozzá egy új felhasználót a \"Felhasználó hozzáadása\" gombbal.</string>
     <string name="welcome_content">Csatlakozzon a kiszolgálóhoz az induláshoz.</string>
-    <string name="welcome_title">Üdvözöljük a Jellyfinben!</string>
+    <string name="welcome_title">Üdvözöljük a Ephyroben!</string>
     <string name="saved_servers">Elmentett szerverek</string>
     <string name="lbl_next_up_minimal">Bélyegkép nélkül</string>
     <string name="lbl_next_up_extended">Bélyegképpel</string>
@@ -354,7 +354,7 @@
     <string name="license_artifact">Műalkotás</string>
     <string name="license_version">Verzió</string>
     <string name="license_description">Leírás</string>
-    <string name="licenses_link_description">Tekintse meg a Jellyfin alkalmazás által használt könyvtárak licenszeit</string>
+    <string name="licenses_link_description">Tekintse meg a Ephyro alkalmazás által használt könyvtárak licenszeit</string>
     <string name="licenses_link">Licenszek</string>
     <string name="home_section_i">Kezdőlap rész %1$d</string>
     <string name="home_section_none">Egyik sem</string>
@@ -369,7 +369,7 @@
     <string name="home_sections">Kezdőoldal szekciók</string>
     <string name="home_prefs">Kezdőlap</string>
     <string name="searchable_settings_description">Média</string>
-    <string name="searchable_hint">Jellyfin keresés</string>
+    <string name="searchable_hint">Ephyro keresés</string>
     <string name="pref_subtitles_size">Felirat mérete</string>
     <string name="pref_subtitles_background_summary">Mutasson fekete hátteret a feliratok mögött</string>
     <string name="pref_subtitles_background_title">Háttér engedélyezése</string>
@@ -472,7 +472,7 @@
         <item quantity="other">%1$s másodpercek</item>
     </plurals>
     <string name="lbl_latest_in">Nemrég hozzáadott %1$s</string>
-    <string name="pref_screensaver_inapp_enabled_description">Jellyfin képernyővédő használata, amíg az alkalmazás nyitva van</string>
+    <string name="pref_screensaver_inapp_enabled_description">Ephyro képernyővédő használata, amíg az alkalmazás nyitva van</string>
     <string name="lbl_album_artists">Album szerzői</string>
     <plurals name="episodes">
         <item quantity="one">%1$s epizód</item>
@@ -632,7 +632,7 @@
     <string name="playback_video_player">Videolejátszó</string>
     <string name="video_player_internal">Beépített videolejátszó</string>
     <string name="video_player_external">Külső alkalmazás</string>
-    <string name="playback_video_player_external_empty">Nincs olyan videolejátszó alkalmazás telepítve az eszközödre, amely meg tudja nyitni a Jellyfin videókat.</string>
+    <string name="playback_video_player_external_empty">Nincs olyan videolejátszó alkalmazás telepítve az eszközödre, amely meg tudja nyitni a Ephyro videókat.</string>
     <string name="filters">Szűrők</string>
     <string name="backdrop_behavior_with_blur">Elmosódott háttér</string>
     <string name="backdrop_behavior_without_blur">Elmosódott háttér</string>
@@ -687,7 +687,7 @@
     <string name="home_next_up_max_days">A következő frissítés határideje</string>
     <string name="home_next_up_max_days_disabled">Letiltva</string>
     <string name="tv_provider_enabled">Integráció az Android TV otthoni rendszerével</string>
-    <string name="tv_provider_enabled_description">Jellyfin-csatornák és -ajánlások megjelenítése az Android TV kezdőképernyőjén</string>
+    <string name="tv_provider_enabled_description">Ephyro-csatornák és -ajánlások megjelenítése az Android TV kezdőképernyőjén</string>
     <plurals name="days">
         <item quantity="one">%1$s. nap</item>
         <item quantity="other">%1$s napok</item>

@@ -134,7 +134,7 @@
     <string name="lbl_hide_unwatched_count">Сокриј бројчаник за негледани</string>
     <string name="user_picker_last_user_summary">Користи ја последната активна сметка</string>
     <string name="saved_servers">Зачувани сервери</string>
-    <string name="welcome_title">Добредојдовте во Jellyfin!</string>
+    <string name="welcome_title">Добредојдовте во Ephyro!</string>
     <string name="welcome_content">Поврзете се со вашиот сервер за да започнете.</string>
     <string name="no_user_warning">Не пронајдовме сметки!
 \nДодајте нова сметка со притискање на копчето \"Додај сметка\".</string>
@@ -144,7 +144,7 @@
     <string name="lbl_start_end_on_schedule">Почнува на време и завршува на време</string>
     <string name="lbl_record_only_new">Ќе се снимат само нови епизоди</string>
     <string name="enable_playback_module_description">Ова е експериментална фунцкија. Поддршката не е обезбедена.</string>
-    <string name="licenses_link_description">Погледни ги лиценците за библиотеките користени од страна на Jellyfin</string>
+    <string name="licenses_link_description">Погледни ги лиценците за библиотеките користени од страна на Ephyro</string>
     <string name="license_description">Опис</string>
     <string name="home_prefs">Почетна</string>
     <string name="home_section_latest_media">Неодамна додадена содржина</string>
@@ -180,7 +180,7 @@
     <string name="pref_enable_media_management_description">Прикажи опција за менаџирање на содржина додека се пребарува</string>
     <string name="item_delete_confirm_title">Избриши ставка</string>
     <string name="pref_screensaver">Заштитник на екран</string>
-    <string name="pref_screensaver_inapp_enabled_description">Прикажи го Jellyfin заштитникот на екран додека е отворена апликацијата</string>
+    <string name="pref_screensaver_inapp_enabled_description">Прикажи го Ephyro заштитникот на екран додека е отворена апликацијата</string>
     <string name="enable_reactive_homepage">Овозможете реактивна почетна страница</string>
     <string name="not_set">Не е поставено</string>
     <string name="disable_ui_mode_warning">Оневозможи предупредување за тип на уред</string>
@@ -426,7 +426,7 @@
     <string name="state_disabled">Оневозможено</string>
     <string name="msg_live_tv_prev">Да се вчитаат претходните %1$d часови?</string>
     <string name="just_one">Само ова</string>
-    <string name="searchable_hint">Пребарај го Jellyfin</string>
+    <string name="searchable_hint">Пребарај го Ephyro</string>
     <string name="searchable_settings_description">Содржина</string>
     <string name="lbl_date_added">Додадено на датум</string>
     <string name="lbl_community_rating">Оценка на заедницата</string>
@@ -467,7 +467,7 @@
     <string name="connect_manually_by_address">Внесете адреса на серверот</string>
     <string name="login_help_title">Потребна ви е помош\?</string>
     <string name="lbl_switch_user">Промени сметка</string>
-    <string name="no_network_permissions">Jellyfin бара дозвола за пристап до мрежата за да функционира</string>
+    <string name="no_network_permissions">Ephyro бара дозвола за пристап до мрежата за да функционира</string>
     <string name="license_artifact">Артефакт</string>
     <string name="license_author">Автор</string>
     <string name="always_authenticate">Секогаш прашувај за податоци</string>

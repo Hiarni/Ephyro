@@ -333,10 +333,10 @@
     <string name="no_user_warning">Ne najdemo nobenega računa!
 \nDodaj nov račun s izbiro na gumb \"Dodaj račun\".</string>
     <string name="welcome_content">Poveži se na strežnik za začetek.</string>
-    <string name="welcome_title">Dobrodošli v Jellyfinu!</string>
+    <string name="welcome_title">Dobrodošli v Ephyrou!</string>
     <string name="saved_servers">Shranjeni strežniki</string>
     <string name="press_to_close">Pritisni za zapiranje</string>
-    <string name="no_network_permissions">Jellyfin zahteva omrežno povezavo za delovanje</string>
+    <string name="no_network_permissions">Ephyro zahteva omrežno povezavo za delovanje</string>
     <string name="pref_theme_muted_purple">Utišana vijolična</string>
     <string name="lbl_switch_user">Zamenjaj račun</string>
     <string name="user_picker_last_user_summary">Uporabi zadnje aktivni račun</string>
@@ -422,7 +422,7 @@
     <string name="pref_subtitles_background_summary">Prikazuj črno ozadje za podnapisi</string>
     <string name="pref_subtitles_background_title">Omogoči ozadje</string>
     <string name="searchable_settings_description">Vsebina</string>
-    <string name="searchable_hint">Išči Jellyfin</string>
+    <string name="searchable_hint">Išči Ephyro</string>
     <string name="home_section_livetv">TV v živo</string>
     <string name="home_section_next_up">Naslednje</string>
     <string name="home_section_active_recordings">Aktivna snemanja</string>
@@ -432,7 +432,7 @@
     <string name="license_license">Licenca</string>
     <string name="license_author">Avtor</string>
     <string name="license_version">Različica</string>
-    <string name="licenses_link_description">Ogled licenc knjižnic, ki jih uporablja aplikacija Jellyfin</string>
+    <string name="licenses_link_description">Ogled licenc knjižnic, ki jih uporablja aplikacija Ephyro</string>
     <string name="advanced_settings">Napredno</string>
     <string name="always_authenticate_description">Vklop te funkcije onemogoči samodejni vpis</string>
     <string name="pref_audio_night_mode">Nočni način zvoka (poskusno)</string>
@@ -455,7 +455,7 @@
     <string name="pref_enable_media_management_description">Pokaži možnost za upravljanje predstavnosti med brskanjem</string>
     <string name="pref_screensaver">Ohranjevalnik zaslona</string>
     <string name="pref_screensaver_inapp_enabled">Uporabite ohranjevalnik zaslona v aplikaciji</string>
-    <string name="pref_screensaver_inapp_enabled_description">Pokaži Jellyfinov ohranjevalnik zaslona, ko je aplikacija odprta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Pokaži Ephyroov ohranjevalnik zaslona, ko je aplikacija odprta</string>
     <string name="pref_screensaver_inapp_timeout">Zaženi ohranjevalnik zaslona po</string>
     <plurals name="tracks">
         <item quantity="one">%1$s sled</item>
@@ -634,7 +634,7 @@
     <string name="playback_video_player">Video predvajalnik</string>
     <string name="video_player_internal">Vgrajeni video predvajalnik</string>
     <string name="video_player_external">Zunanja aplikacija</string>
-    <string name="playback_video_player_external_empty">Na vaši napravi nimate nameščenega nobenega video predvajalnika, ki lahko odpre Jellyfin videje.</string>
+    <string name="playback_video_player_external_empty">Na vaši napravi nimate nameščenega nobenega video predvajalnika, ki lahko odpre Ephyro videje.</string>
     <string name="filters">Filtri</string>
     <string name="backdrop_behavior_with_blur">Ozadje z zameglitvijo</string>
     <string name="backdrop_behavior_without_blur">Ozadje brez zameglitve</string>

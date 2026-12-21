@@ -369,9 +369,9 @@
     <string name="user_picker_last_user_summary">Naudoti paskutinę aktyvią paskyrą</string>
     <string name="user_picker_disable_summary">Visada rodyti prisijungimo langą</string>
     <string name="lbl_switch_user">Perjungti naudotoją</string>
-    <string name="welcome_title">Sveiki prisijungę prie Jellyfin!</string>
+    <string name="welcome_title">Sveiki prisijungę prie Ephyro!</string>
     <string name="pref_theme_muted_purple">Prislopinta violetinė</string>
-    <string name="no_network_permissions">Kad Jellyfin veiktų, reikia tinklo leidimų</string>
+    <string name="no_network_permissions">Kad Ephyro veiktų, reikia tinklo leidimų</string>
     <string name="press_to_close">Paspauskite, kad uždarytumėte</string>
     <string name="lbl_start_end_on_schedule">Prasideda laiku ir baigiasi laiku</string>
     <string name="no_user_warning">Neradome jokių naudotojų! \nPridėkite naują naudotoją paspausdami mygtuką \"Pridėti naudotoją\".</string>
@@ -379,7 +379,7 @@
     <string name="enable_playback_module_description">Tai yra ekspermentinė funkcija kuri neturi palaikymo.</string>
     <string name="lbl_name_date">%1$s (%2$s)</string>
     <string name="last_use">Paskutinį kartą naudotą</string>
-    <string name="licenses_link_description">Peržiūrėti Jellyfin programėlės naudojamų bibliotekų licencijas</string>
+    <string name="licenses_link_description">Peržiūrėti Ephyro programėlės naudojamų bibliotekų licencijas</string>
     <string name="select_version">Versija</string>
     <string name="home_prefs">Pagrindinis</string>
     <string name="license_artifact">Artefaktai</string>
@@ -427,7 +427,7 @@
     <string name="lbl_server">Serveris</string>
     <string name="login_help_title">Reikia pagalbos\?</string>
     <string name="alphabetical">Abėcėlės tvarką</string>
-    <string name="searchable_hint">Ieškoti Jellyfin</string>
+    <string name="searchable_hint">Ieškoti Ephyro</string>
     <string name="searchable_settings_description">Medija</string>
     <string name="msg_live_tv_prev">Krauti buvusias %1$d valandas?</string>
     <string name="server_field_empty">Adresas negali būti tuščias</string>
@@ -550,7 +550,7 @@
     <string name="lbl_hide_watched_checkmark">Kai dar liko serijų</string>
     <string name="item_delete_confirm_title">Ištrinti elementą</string>
     <string name="pref_enable_media_management_description">Rodyti nustatymą valdyti turinį naršant</string>
-    <string name="pref_screensaver_inapp_enabled_description">Rodyti Jellyfin ekrano užsklandą kai programėlė atidaryta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Rodyti Ephyro ekrano užsklandą kai programėlė atidaryta</string>
     <string name="item_delete_confirm_message">Ar tikrai norite ištrinti šį elementą iš serverio? Šio veiksmo atšaukti negalima.</string>
     <string name="dts_x">DTS:X</string>
     <string name="dts_hd">DTS-HD</string>
@@ -638,7 +638,7 @@
     <string name="playback_video_player">Vaizdo leistuvas</string>
     <string name="video_player_internal">Integruotas vaizdo leistuvas</string>
     <string name="video_player_external">Išorinė programėlė</string>
-    <string name="playback_video_player_external_empty">Jūsų įrenginyje nėra įdiegtos jokios vaizdo leistuvo programėlės, kuri galėtų atidaryti Jellyfin vaizdo įrašus.</string>
+    <string name="playback_video_player_external_empty">Jūsų įrenginyje nėra įdiegtos jokios vaizdo leistuvo programėlės, kuri galėtų atidaryti Ephyro vaizdo įrašus.</string>
     <string name="filters">Filtrai</string>
     <string name="backdrop_behavior_with_blur">Fonas su suliejimu</string>
     <string name="backdrop_behavior_without_blur">Fonas be suliejimo</string>
@@ -710,6 +710,6 @@
         <item quantity="other">%1$s dienų</item>
     </plurals>
     <string name="tv_provider_enabled">Integracija su Android TV pagrindiniu ekranu</string>
-    <string name="tv_provider_enabled_description">Rodyti Jellyfin kanalus ir rekomendacijas Android TV pagrindiniame ekrane</string>
+    <string name="tv_provider_enabled_description">Rodyti Ephyro kanalus ir rekomendacijas Android TV pagrindiniame ekrane</string>
     <string name="lbl_3d">3D</string>
 </resources>

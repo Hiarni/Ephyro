@@ -336,10 +336,10 @@
     <string name="no_user_warning">Não foi possível encontrar nenhuma conta!
 \nAdicione uma nova conta pressionando o botão \"Adicionar conta\".</string>
     <string name="welcome_content">Conecte-se ao seu servidor para começar.</string>
-    <string name="welcome_title">Boas-vindas ao Jellyfin!</string>
+    <string name="welcome_title">Boas-vindas ao Ephyro!</string>
     <string name="saved_servers">Servidores salvos</string>
     <string name="press_to_close">Pressione para fechar</string>
-    <string name="no_network_permissions">Jellyfin requer permissões de rede para funcionar</string>
+    <string name="no_network_permissions">Ephyro requer permissões de rede para funcionar</string>
     <string name="pref_theme_muted_purple">Roxo suave</string>
     <string name="pref_next_up_behavior_title">Mostrar as informações do próximo vídeo</string>
     <string name="lbl_fit">Normal</string>
@@ -372,7 +372,7 @@
     <string name="license_website">Site</string>
     <string name="license_version">Versão</string>
     <string name="license_description">Descrição</string>
-    <string name="licenses_link_description">Veja as licenças das bibliotecas utilizadas pelo Jellyfin</string>
+    <string name="licenses_link_description">Veja as licenças das bibliotecas utilizadas pelo Ephyro</string>
     <string name="licenses_link">Licenças</string>
     <string name="server_issue_ssl_handshake">Falha no \"SSL handshake\"</string>
     <string name="server_issue_timeout">A conexão expirou</string>
@@ -459,7 +459,7 @@
     <string name="pref_screensaver_inapp_timeout">Começar protetor de tela após</string>
     <string name="pref_screensaver">Protetor de tela</string>
     <string name="pref_screensaver_inapp_enabled">Usar protetor de tela do aplicativo</string>
-    <string name="pref_screensaver_inapp_enabled_description">Mostrar o protetor de tela do Jellyfin enquanto o aplicativo está aberto</string>
+    <string name="pref_screensaver_inapp_enabled_description">Mostrar o protetor de tela do Ephyro enquanto o aplicativo está aberto</string>
     <plurals name="seconds">
         <item quantity="one">%1$s segundo</item>
         <item quantity="many">%1$s segundos</item>
@@ -619,7 +619,7 @@
     <string name="color_alpha">Transparência</string>
     <string name="playback_video_player">Reprodutor de vídeo</string>
     <string name="video_player_external">Aplicativo externo</string>
-    <string name="playback_video_player_external_empty">Você não tem nenhum reprodutor de vídeo instalado no dispositivo capaz de abrir vídeos do Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Você não tem nenhum reprodutor de vídeo instalado no dispositivo capaz de abrir vídeos do Ephyro.</string>
     <string name="filters">Filtros</string>
     <string name="pref_media_queueing">Adicionar todos os episódios à fila</string>
     <string name="pref_playback_prerolls">Vídeos de introdução</string>
@@ -696,7 +696,7 @@
     <string name="tv_provider_enabled">Integrar com a tela inicial do Android TV</string>
     <string name="dovi_profile_7_description">Camada dupla com Camada de Aprimoramento</string>
     <string name="dovi_profile_8_description">Camada única com alternativa de HDR10</string>
-    <string name="tv_provider_enabled_description">Mostrar canais e recomendações do Jellyfin na tela inicial do Android TV</string>
+    <string name="tv_provider_enabled_description">Mostrar canais e recomendações do Ephyro na tela inicial do Android TV</string>
     <plurals name="days">
         <item quantity="one">%1$s dia</item>
         <item quantity="many">%1$s dias</item>

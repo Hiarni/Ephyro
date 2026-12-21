@@ -341,10 +341,10 @@
     <string name="user_picker_last_user_summary">用返上次用開嗰個帳戶</string>
     <string name="lbl_switch_user">轉換帳戶</string>
     <string name="pref_theme_muted_purple">暗紫</string>
-    <string name="no_network_permissions">Jellyfin 需要有網路權限先至行到</string>
+    <string name="no_network_permissions">Ephyro 需要有網路權限先至行到</string>
     <string name="press_to_close">撳吓嚟閂咗佢</string>
     <string name="saved_servers">儲存咗嘅伺服器</string>
-    <string name="welcome_title">歡迎嚟到 Jellyfin！</string>
+    <string name="welcome_title">歡迎嚟到 Ephyro！</string>
     <string name="welcome_content">連線去你嘅伺服器嚟開始用啦。</string>
     <string name="no_user_warning">我哋搵唔到任何帳戶！\n撳「新增帳戶」掣嚟加個新帳戶。</string>
     <string name="who_is_watching">邊位睇緊？</string>
@@ -378,7 +378,7 @@
     <string name="advanced_settings">進階</string>
     <string name="select_version">版本</string>
     <string name="licenses_link">授權</string>
-    <string name="licenses_link_description">睇吓 Jellyfin 應用程式用緊嘅函式庫授權</string>
+    <string name="licenses_link_description">睇吓 Ephyro 應用程式用緊嘅函式庫授權</string>
     <string name="license_description">描述</string>
     <string name="license_version">版本</string>
     <string name="license_artifact">組件</string>
@@ -398,7 +398,7 @@
     <string name="home_section_livetv">直播電視</string>
     <string name="home_section_none">無</string>
     <string name="home_section_i">首頁板塊 %1$d</string>
-    <string name="searchable_hint">搜尋 Jellyfin</string>
+    <string name="searchable_hint">搜尋 Ephyro</string>
     <string name="searchable_settings_description">媒體</string>
     <string name="pref_subtitles_background_title">開啟背景</string>
     <string name="pref_subtitles_background_summary">喺字幕後面顯示黑色背景</string>
@@ -477,7 +477,7 @@
     <string name="item_delete_confirm_message">你係咪肯定要喺伺服器刪走呢個項目？刪咗就冇得返轉頭。</string>
     <string name="pref_screensaver">螢幕保護程式</string>
     <string name="pref_screensaver_inapp_enabled">用應用程式內置嘅螢幕保護程式</string>
-    <string name="pref_screensaver_inapp_enabled_description">開住個應用程式嗰陣顯示 Jellyfin 螢幕保護程式</string>
+    <string name="pref_screensaver_inapp_enabled_description">開住個應用程式嗰陣顯示 Ephyro 螢幕保護程式</string>
     <string name="pref_screensaver_inapp_timeout">螢幕保護程式啟動時間</string>
     <string name="enable_reactive_homepage">開啟動態首頁</string>
     <string name="not_set">未設定</string>
@@ -572,7 +572,7 @@
     <string name="playback_video_player">影片播放器</string>
     <string name="video_player_internal">內建影片播放器</string>
     <string name="video_player_external">外部應用程式</string>
-    <string name="playback_video_player_external_empty">你部裝置冇裝到任何外部播放器應用程式可以開到 Jellyfin 影片。</string>
+    <string name="playback_video_player_external_empty">你部裝置冇裝到任何外部播放器應用程式可以開到 Ephyro 影片。</string>
     <string name="filters">篩選</string>
     <plurals name="seconds">
         <item quantity="other">%1$s 秒</item>

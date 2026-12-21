@@ -273,7 +273,7 @@
     <string name="lbl_subtitle_track">Selecionar faixa de legendas</string>
     <string name="lbl_audio_track">Selecionar faixa de áudio</string>
     <string name="lbl_pause">Pausar</string>
-    <string name="no_network_permissions">O Jellyfin precisa de permissões de rede para funcionar</string>
+    <string name="no_network_permissions">O Ephyro precisa de permissões de rede para funcionar</string>
     <string name="pref_theme_muted_purple">Roxo</string>
     <string name="lbl_switch_user">Alterar conta</string>
     <string name="user_picker_last_user_summary">Utilizar a última conta ativa</string>
@@ -317,7 +317,7 @@
     <string name="license_artifact">Artefacto</string>
     <string name="license_version">Versão</string>
     <string name="license_description">Descrição</string>
-    <string name="licenses_link_description">Ver as liçensas das bibliotecas usadas pela app do Jellyfin</string>
+    <string name="licenses_link_description">Ver as liçensas das bibliotecas usadas pela app do Ephyro</string>
     <string name="licenses_link">Licenças</string>
     <string name="select_version">Versão</string>
     <string name="advanced_settings">Avançadas</string>
@@ -348,7 +348,7 @@
     <string name="no_user_warning">Não encontrámos nenhuma conta!
 \nAdiciona uma nova conta premindo o botão \"Adicionar conta\".</string>
     <string name="welcome_content">Conecte-se ao seu servidor para começar.</string>
-    <string name="welcome_title">Bem-vindo ao Jellyfin!</string>
+    <string name="welcome_title">Bem-vindo ao Ephyro!</string>
     <string name="saved_servers">Servidores guardados</string>
     <string name="press_to_close">Pressione para fechar</string>
     <string name="pref_next_up_behavior_title">Mostrar as informações do próximo vídeo</string>
@@ -388,7 +388,7 @@
     <string name="pref_subtitles_background_summary">Mostrar fundo negro sob as legendas</string>
     <string name="pref_subtitles_background_title">Ativar fundo</string>
     <string name="searchable_settings_description">Multimédia</string>
-    <string name="searchable_hint">Pesquisar Jellyfin</string>
+    <string name="searchable_hint">Pesquisar Ephyro</string>
     <string name="home_section_i">Secção de início %1$d</string>
     <string name="home_section_none">Nenhum</string>
     <string name="home_section_livetv">TV em direto</string>
@@ -464,7 +464,7 @@
     <string name="enable_reactive_homepage">Ativar pagina inicial reativa</string>
     <string name="pref_screensaver">Papel de parede</string>
     <string name="pref_screensaver_inapp_enabled">Utilizar proteção de ecrã da aplicação</string>
-    <string name="pref_screensaver_inapp_enabled_description">Ver o papel de parede do Jellyfin enquanto a aplicação estiver aberta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Ver o papel de parede do Ephyro enquanto a aplicação estiver aberta</string>
     <string name="pref_screensaver_inapp_timeout">Iniciar o papel de parede depois de</string>
     <string name="not_set">Não definido</string>
     <string name="lbl_album_artists">Artistas do album</string>
@@ -623,7 +623,7 @@
     <string name="playback_video_player">Leitor de vídeo</string>
     <string name="video_player_internal">Leitor de vídeo embutido</string>
     <string name="video_player_external">Leitor de vídeo externo</string>
-    <string name="playback_video_player_external_empty">Não tem nenhum reprodutor de vídeo instalado no seu dispositivo que possa abrir vídeos do Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Não tem nenhum reprodutor de vídeo instalado no seu dispositivo que possa abrir vídeos do Ephyro.</string>
     <string name="filters">Filtros</string>
     <string name="pref_burn_subtitles_when_transcoding_description">Queimar sempre as legendas no vídeo durante a transcodificação. Isto pode corrigir problemas de sincronização das legendas, mas desativa a personalização das mesmas.</string>
     <string name="backdrop_behavior_with_blur">Fundo com efeito desfocado</string>

@@ -341,10 +341,10 @@
     <string name="user_picker_last_user_summary">Tumia akaunti iliyotumika mwisho</string>
     <string name="lbl_switch_user">Badili akaunti</string>
     <string name="pref_theme_muted_purple">Zambarau iliyofifia</string>
-    <string name="no_network_permissions">Jellyfin inahitaji ruhusa za mtandao ili kufanya kazi</string>
+    <string name="no_network_permissions">Ephyro inahitaji ruhusa za mtandao ili kufanya kazi</string>
     <string name="press_to_close">Bonyeza ili kufunga</string>
     <string name="saved_servers">Seva zilizohifadhiwa</string>
-    <string name="welcome_title">Karibu kwenye Jellyfin!</string>
+    <string name="welcome_title">Karibu kwenye Ephyro!</string>
     <string name="welcome_content">Unganisha kwenye seva yako ili uanze.</string>
     <string name="no_user_warning">Hatukuweza kupata akaunti yoyote!\nOngeza akaunti mpya kwa kubonyeza kitufe cha \"Ongeza akaunti\".</string>
     <string name="who_is_watching">Nani anatazama?</string>
@@ -424,7 +424,7 @@
     <string name="advanced_settings">Mahiri</string>
     <string name="select_version">Toleo</string>
     <string name="licenses_link">Leseni</string>
-    <string name="licenses_link_description">Angalia leseni za maktaba zilizotumiwa na programu ya Jellyfin</string>
+    <string name="licenses_link_description">Angalia leseni za maktaba zilizotumiwa na programu ya Ephyro</string>
     <string name="license_description">Maelezo</string>
     <string name="license_version">Toleo</string>
     <string name="license_artifact">Hati</string>
@@ -444,7 +444,7 @@
     <string name="home_section_livetv">TV mubashara</string>
     <string name="home_section_none">Hakuna</string>
     <string name="home_section_i">Sehemu ya nyumbani %1$d</string>
-    <string name="searchable_hint">Tafuta kwenye Jellyfin</string>
+    <string name="searchable_hint">Tafuta kwenye Ephyro</string>
     <string name="searchable_settings_description">Maudhui</string>
     <string name="pref_subtitles_background_title">Washa picha ya mandhari</string>
     <string name="pref_subtitles_background_summary">Onyesha mandharinyuma nyeusi nyuma ya manukuu</string>
@@ -477,7 +477,7 @@
     <string name="item_delete_confirm_message">Una uhakika unataka kufuta kipengele hiki kwenye seva? Kitendo hiki hakiwezi kubatilishwa.</string>
     <string name="pref_screensaver">Kizima-skrini</string>
     <string name="pref_screensaver_inapp_enabled">Tumia kizima-skrini cha programu</string>
-    <string name="pref_screensaver_inapp_enabled_description">Onyesha kizima-skrini cha Jellyfin wakati programu imefunguliwa</string>
+    <string name="pref_screensaver_inapp_enabled_description">Onyesha kizima-skrini cha Ephyro wakati programu imefunguliwa</string>
     <string name="pref_screensaver_inapp_timeout">Anza kizima-skrini baada ya</string>
     <string name="enable_reactive_homepage">Wezesha ukurasa wa nyumbani wenye kuitikia</string>
     <string name="not_set">Haijawekwa</string>
@@ -572,7 +572,7 @@
     <string name="playback_video_player">Kicheza video</string>
     <string name="video_player_internal">Kicheza video asilia</string>
     <string name="video_player_external">Programu mbadala</string>
-    <string name="playback_video_player_external_empty">Huna programu yoyote ya kicheza video kwenye kifaa chako inayoweza kufungua video za Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Huna programu yoyote ya kicheza video kwenye kifaa chako inayoweza kufungua video za Ephyro.</string>
     <string name="filters">Vichujio</string>
     <plurals name="seconds">
         <item quantity="one">Sekunde %1$s</item>

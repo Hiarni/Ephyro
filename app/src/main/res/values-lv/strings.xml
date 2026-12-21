@@ -376,7 +376,7 @@
     <string name="lbl_pause">Pauze</string>
     <string name="image_size_smallest">Vismazākais</string>
     <string name="state_disabled">Atspējots</string>
-    <string name="searchable_hint">Meklēt Jellyfin</string>
+    <string name="searchable_hint">Meklēt Ephyro</string>
     <string name="searchable_settings_description">Multivide</string>
     <string name="who_is_watching">Kas skatās?</string>
     <string name="license_website">Tīmekļa vietne</string>
@@ -387,7 +387,7 @@
     <string name="lbl_manage_servers">Pārvaldīt serverus</string>
     <string name="pref_developer_link">Izstrādātāja iestatījumi</string>
     <string name="welcome_content">Lai sāktu darbu, izveidojiet savienojumu ar serveri.</string>
-    <string name="welcome_title">Laipni lūdzam Jellyfin!</string>
+    <string name="welcome_title">Laipni lūdzam Ephyro!</string>
     <string name="lbl_record_only_new">Ierakstīs tikai jaunas epizodes</string>
     <string name="advanced_settings">Paplašināti</string>
     <string name="license_version">Versija</string>
@@ -396,7 +396,7 @@
     <string name="pref_crash_reports_disabled">Avāriju ziņojumi netiks nosūtīti</string>
     <string name="always_authenticate_description">Ieslēdzot šo funkciju, tiek atspējota automātiskā pierakstīšanās</string>
     <string name="select_version">Versija</string>
-    <string name="licenses_link_description">Skatīt lietotnē Jellyfin izmantoto bibliotēku licences</string>
+    <string name="licenses_link_description">Skatīt lietotnē Ephyro izmantoto bibliotēku licences</string>
     <string name="license_artifact">Artefakts</string>
     <string name="home_section_none">Nav</string>
     <string name="pref_subtitles_background_summary">Rādīt melnu fonu aiz subtitriem</string>
@@ -423,7 +423,7 @@
     <string name="server_issue_invalid_product">Servera programmatūra nav saderīga</string>
     <string name="subtitle_error">Nevar atlasīt subtitrus</string>
     <string name="server_connection_failed">Nevar izveidot savienojumu ar serveri</string>
-    <string name="no_network_permissions">Jellyfin darbības nodrošināšanai ir nepieciešamas tīkla atļaujas</string>
+    <string name="no_network_permissions">Ephyro darbības nodrošināšanai ir nepieciešamas tīkla atļaujas</string>
     <string name="home_section_library">Mana multivide</string>
     <string name="server_connecting">Savienojās ar %1$s</string>
     <string name="lbl_remove_users">Tiks noņemti arī visi saistītie konti</string>
@@ -533,7 +533,7 @@
         <item quantity="other">%1$s dziesmas</item>
     </plurals>
     <string name="color_cyan">Ciāns</string>
-    <string name="pref_screensaver_inapp_enabled_description">Rādīt Jellyfin ekrānsaudzētāju, kamēr ir atvērta lietotne</string>
+    <string name="pref_screensaver_inapp_enabled_description">Rādīt Ephyro ekrānsaudzētāju, kamēr ir atvērta lietotne</string>
     <string name="lbl_special">Īpašs</string>
     <string name="color_red">Sarkans</string>
     <string name="color_black">Melns</string>
@@ -606,7 +606,7 @@
     <string name="video_player_internal">Iebūvētais video atskaņotājs</string>
     <string name="video_player_external">Ārējā lietotne</string>
     <string name="filters">Filtri</string>
-    <string name="playback_video_player_external_empty">Jūsu ierīcē nav instalēta neviena video atskaņotāja, kas varētu atvērt Jellyfin video.</string>
+    <string name="playback_video_player_external_empty">Jūsu ierīcē nav instalēta neviena video atskaņotāja, kas varētu atvērt Ephyro video.</string>
     <string name="color_presets">Sagataves</string>
     <string name="subtitle_preview_text">Subtitri izskatīsies šādi</string>
     <string name="font_weight_900">Melns</string>

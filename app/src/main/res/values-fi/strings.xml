@@ -251,7 +251,7 @@
     <string name="server_issue_unable_to_connect">Yhdistäminen epäonnistui</string>
     <string name="pref_subtitles_size">Tekstin koko</string>
     <string name="pref_subtitles_background_summary">Näytä tekstitysten tausta</string>
-    <string name="searchable_hint">Etsi Jellyfinistä</string>
+    <string name="searchable_hint">Etsi Ephyroistä</string>
     <string name="home_section_i">Päävalikko %1$d</string>
     <string name="home_section_none">Ei mitään</string>
     <string name="home_section_next_up">Seuraavaksi</string>
@@ -272,9 +272,9 @@
     <string name="who_is_watching">Kuka katselee\?</string>
     <string name="no_user_warning">Tilejä ei löytynyt!
 \nLisää uusi tili painamalla \"Lisää tili\".</string>
-    <string name="welcome_title">Tervetuloa Jellyfiniin!</string>
+    <string name="welcome_title">Tervetuloa Ephyroiin!</string>
     <string name="saved_servers">Tallennetut palvelimet</string>
-    <string name="no_network_permissions">Jellyfin tarvitsee toimiakseen verkon käyttöoikeuden</string>
+    <string name="no_network_permissions">Ephyro tarvitsee toimiakseen verkon käyttöoikeuden</string>
     <string name="pref_theme_muted_purple">Vaimea violetti</string>
     <string name="lbl_switch_user">Vaihda tiliä</string>
     <string name="user_picker_last_user_summary">Käytä viimeksi käytettyä tiliä</string>
@@ -368,7 +368,7 @@
     <string name="license_repository">Ohjelmavarasto</string>
     <string name="license_website">Verkkosivusto</string>
     <string name="license_description">Kuvaus</string>
-    <string name="licenses_link_description">Tutki Jellyfin-sovelluksen hyödyntämien kirjastojen lisenssejä</string>
+    <string name="licenses_link_description">Tutki Ephyro-sovelluksen hyödyntämien kirjastojen lisenssejä</string>
     <string name="licenses_link">Lisenssit</string>
     <string name="advanced_settings">Lisäasetukset</string>
     <string name="always_authenticate_description">Tämän valitseminen poistaa automaattisen sisäänkirjautumisen käytöstä</string>
@@ -461,7 +461,7 @@
         <item quantity="one">%1$s minuutti</item>
         <item quantity="other">%1$s minuuttia</item>
     </plurals>
-    <string name="pref_screensaver_inapp_enabled_description">Näytä Jellyfinin näytönsäästäjä sovelluksen ollessa avoinna</string>
+    <string name="pref_screensaver_inapp_enabled_description">Näytä Ephyroin näytönsäästäjä sovelluksen ollessa avoinna</string>
     <string name="pref_screensaver_inapp_timeout">Käynnistä näytönsäästäjä kun on kulunut</string>
     <plurals name="seconds">
         <item quantity="one">%1$s sekunti</item>
@@ -610,7 +610,7 @@
     <string name="playback_video_player">Videosoitin</string>
     <string name="video_player_internal">Sisäänrakennettu videosoitin</string>
     <string name="video_player_external">Ulkoinen äppi</string>
-    <string name="playback_video_player_external_empty">Yhtäkään videosoitinta ei ole asennettuna, joka osaa toistaa Jellyfin videoita.</string>
+    <string name="playback_video_player_external_empty">Yhtäkään videosoitinta ei ole asennettuna, joka osaa toistaa Ephyro videoita.</string>
     <string name="filters">Suodattimet</string>
     <string name="pref_prerolls_enabled">Käytä teatteritilaa</string>
     <string name="pref_playback_media_segments">Mediaosiot</string>
@@ -651,7 +651,7 @@
     <string name="home_next_up_max_days">\"Seuraavaksi\"-kohdan päiväraja</string>
     <string name="home_next_up_max_days_disabled">Pois käytöstä</string>
     <string name="tv_provider_enabled">Integroi Android TV:n kotinäytölle</string>
-    <string name="tv_provider_enabled_description">Näytä Jellyfinin kanavat ja suositukset Android TV:n kotinäytöllä</string>
+    <string name="tv_provider_enabled_description">Näytä Ephyroin kanavat ja suositukset Android TV:n kotinäytöllä</string>
     <string name="playback_buffer_length">Toistopuskurin koko</string>
     <string name="playback_buffer_auto">Auto</string>
     <string name="playback_buffer_large">Suuri</string>

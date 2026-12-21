@@ -315,7 +315,7 @@
     <string name="pref_subtitles_background_summary">Відображає чорне тло за субтитрами</string>
     <string name="pref_subtitles_background_title">Увімкнути тло</string>
     <string name="searchable_settings_description">Медіа</string>
-    <string name="searchable_hint">Пошук в Jellyfin</string>
+    <string name="searchable_hint">Пошук в Ephyro</string>
     <string name="home_section_i">Розділ %1$d</string>
     <string name="home_section_none">Жодного</string>
     <string name="home_section_livetv">Телеканали</string>
@@ -335,7 +335,7 @@
     <string name="license_artifact">Артефакт</string>
     <string name="license_version">Версія</string>
     <string name="license_description">Опис</string>
-    <string name="licenses_link_description">Переглянути ліцензії бібліотек, використаних застосунком Jellyfin</string>
+    <string name="licenses_link_description">Переглянути ліцензії бібліотек, використаних застосунком Ephyro</string>
     <string name="licenses_link">Ліцензії</string>
     <string name="select_version">Версія</string>
     <string name="advanced_settings">Додатково</string>
@@ -362,10 +362,10 @@
     <string name="no_user_warning">Не знайшли жодних облікових записів!
 \nДодати новий обліковий запис можна натиснувши кнопку «Додати обліковий запис».</string>
     <string name="welcome_content">Щоб розпочати роботу, підключіться до свого медіасервера.</string>
-    <string name="welcome_title">Вітаємо в Jellyfin!</string>
+    <string name="welcome_title">Вітаємо в Ephyro!</string>
     <string name="saved_servers">Збережені сервери</string>
     <string name="press_to_close">Натисніть для закриття</string>
-    <string name="no_network_permissions">Jellyfin вимагає дозволів мережі для функціонування</string>
+    <string name="no_network_permissions">Ephyro вимагає дозволів мережі для функціонування</string>
     <string name="pref_theme_muted_purple">Приглушена (фіолетова)</string>
     <string name="lbl_switch_user">Переключити обліковий запис</string>
     <string name="user_picker_last_user_summary">Використовувати останній активний обліковий запис</string>
@@ -471,7 +471,7 @@
     </plurals>
     <string name="lbl_latest_in">Нещодавно додано у %1$s</string>
     <string name="pref_screensaver_inapp_enabled">Використовувати вбудовану заставку</string>
-    <string name="pref_screensaver_inapp_enabled_description">Відображає заставку Jellyfin, коли додаток певний час простоює</string>
+    <string name="pref_screensaver_inapp_enabled_description">Відображає заставку Ephyro, коли додаток певний час простоює</string>
     <string name="pref_screensaver_inapp_timeout">Запустити заставку через</string>
     <plurals name="hours">
         <item quantity="one">%1$s година</item>
@@ -634,7 +634,7 @@
     <string name="playback_video_player">Відеопрогравач</string>
     <string name="video_player_internal">Вбудований відеопрогравач</string>
     <string name="video_player_external">Зовнішній додаток</string>
-    <string name="playback_video_player_external_empty">На вашому пристрої не встановлено програми відеопрогравача, які можуть відкривати відео Jellyfin.</string>
+    <string name="playback_video_player_external_empty">На вашому пристрої не встановлено програми відеопрогравача, які можуть відкривати відео Ephyro.</string>
     <string name="filters">Фільтри</string>
     <string name="backdrop_behavior_with_blur">Фон із розмиттям</string>
     <string name="backdrop_behavior_without_blur">Фон без розмиття</string>
@@ -720,5 +720,5 @@
     <string name="bitstream_truehd">Bitstream Dolby TrueHD</string>
     <string name="lbl_3d">3D</string>
     <string name="tv_provider_enabled">Інтегрувати з головним екраном Android TV</string>
-    <string name="tv_provider_enabled_description">Показувати канали та рекомендації Jellyfin на головному екрані Android TV</string>
+    <string name="tv_provider_enabled_description">Показувати канали та рекомендації Ephyro на головному екрані Android TV</string>
 </resources>

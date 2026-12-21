@@ -325,9 +325,9 @@
     <string name="user_picker_last_user_summary">Използвайте последния активен акаунт</string>
     <string name="lbl_switch_user">Смяна на акаунт</string>
     <string name="pref_theme_muted_purple">Приглушено лилаво</string>
-    <string name="no_network_permissions">Jellyfin изисква мрежови права за да функционира</string>
+    <string name="no_network_permissions">Ephyro изисква мрежови права за да функционира</string>
     <string name="saved_servers">Запазени сървъри</string>
-    <string name="welcome_title">Добре дошли в Jellyfin!</string>
+    <string name="welcome_title">Добре дошли в Ephyro!</string>
     <string name="welcome_content">Свържете се със сървъра си, за да започнете.</string>
     <string name="no_user_warning">Не можахме да намерим акаунти!\nДобавете нов акаунт като натиснете върху бутона \"Добави Акаунт\".</string>
     <string name="who_is_watching">Кой гледа?</string>
@@ -412,7 +412,7 @@
     <string name="home_section_active_recordings">Активни записи</string>
     <string name="home_section_next_up">Следва</string>
     <string name="home_section_livetv">Телевизия на живо</string>
-    <string name="searchable_hint">Търси Jellyfin</string>
+    <string name="searchable_hint">Търси Ephyro</string>
     <string name="pref_subtitles_background_title">Активиране на фон</string>
     <string name="pref_subtitles_size">Размер на текста</string>
     <string name="action_login">Вход</string>
@@ -499,7 +499,7 @@
     <string name="enable_playback_module_description">Това е експериментална функция. Не се предлага поддръжка.</string>
     <string name="always_authenticate">Винаги изисквай данни за вход</string>
     <string name="always_authenticate_description">Активирането на тази функция изключва автоматичното влизане</string>
-    <string name="licenses_link_description">Преглед на лицензите на библиотеките, използвани от приложението Jellyfin</string>
+    <string name="licenses_link_description">Преглед на лицензите на библиотеките, използвани от приложението Ephyro</string>
     <string name="home_section_i">Секция на началния екран %1$d</string>
     <string name="pref_subtitles_background_summary">Показване на черен фон зад субтитрите</string>
     <string name="pref_subtitles_position">Отместване от дъното</string>
@@ -533,7 +533,7 @@
     <string name="pref_enable_media_management_description">Показване на опция за управление на медиите при разглеждане</string>
     <string name="item_delete_confirm_message">Сигурни ли сте, че искате да изтриете този елемент от сървъра? Това действие не може да бъде отменено.</string>
     <string name="pref_screensaver_inapp_enabled">Използване на вграден скрийнсейвър</string>
-    <string name="pref_screensaver_inapp_enabled_description">Показване на скрийнсейвъра на Jellyfin, докато приложението е отворено</string>
+    <string name="pref_screensaver_inapp_enabled_description">Показване на скрийнсейвъра на Ephyro, докато приложението е отворено</string>
     <string name="pref_screensaver_inapp_timeout">Стартиране на скрийнсейвъра след</string>
     <string name="enable_reactive_homepage">Активиране на реактивна начална страница</string>
     <string name="disable_ui_mode_warning">Изключване на предупреждението за тип устройство</string>
@@ -579,7 +579,7 @@
     <string name="subtitle_preview_text">Субтитрите ще изглеждат така</string>
     <string name="color_presets">Предварителни настройки</string>
     <string name="video_player_internal">Вграден видео плейър</string>
-    <string name="playback_video_player_external_empty">Нямате инсталирани приложения за видео плейър на вашето устройство, които могат да отварят Jellyfin видеоклипове.</string>
+    <string name="playback_video_player_external_empty">Нямате инсталирани приложения за видео плейър на вашето устройство, които могат да отварят Ephyro видеоклипове.</string>
     <string name="backdrop_behavior_with_blur">Фон с размазване (blur)</string>
     <string name="backdrop_behavior_without_blur">Фон без размазване</string>
     <string name="user_avc_level">Ниво на H.264 (AVC)</string>

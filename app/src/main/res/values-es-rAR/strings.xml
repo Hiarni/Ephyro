@@ -308,7 +308,7 @@
     <string name="user_picker_disable_title">Inhabilitado</string>
     <string name="auto_sign_in">Registrarse automáticamente</string>
     <string name="lbl_switch_user">Cambiar cuenta</string>
-    <string name="no_network_permissions">Jellyfin necesita permisos de red para funcionar</string>
+    <string name="no_network_permissions">Ephyro necesita permisos de red para funcionar</string>
     <string name="pref_theme_muted_purple">Violeta silenciado</string>
     <string name="press_to_close">Toque para Cerrar</string>
     <string name="add_user">Añadir cuenta</string>
@@ -316,7 +316,7 @@
     <string name="no_user_warning">¡No hemos podido encontrar ninguna cuenta!
 \nAñade una nueva cuenta pulsando el botón \"Añadir cuenta\".</string>
     <string name="welcome_content">Conéctate a tu servidor para empezar.</string>
-    <string name="welcome_title">¡Bienvenido a Jellyfin!</string>
+    <string name="welcome_title">¡Bienvenido a Ephyro!</string>
     <string name="saved_servers">Servidores guardados</string>
     <string name="lbl_next_up_minimal">Sin Miniaturas</string>
     <string name="lbl_next_up_extended">Con Miniaturas</string>
@@ -373,7 +373,7 @@
     <string name="pref_subtitles_background_summary">Muestra un fondo negro detrás de los subtítulos</string>
     <string name="pref_subtitles_background_title">Habilitar fondo</string>
     <string name="searchable_settings_description">Contenido</string>
-    <string name="searchable_hint">Buscar en Jellyfin</string>
+    <string name="searchable_hint">Buscar en Ephyro</string>
     <string name="home_section_i">Sección Principal %1$d</string>
     <string name="home_section_none">Ninguna</string>
     <string name="home_section_livetv">TV en vivo</string>
@@ -393,7 +393,7 @@
     <string name="license_artifact">Artefacto</string>
     <string name="license_version">Versión</string>
     <string name="license_description">Descripción</string>
-    <string name="licenses_link_description">Ver las licencias de las librerías utilizadas por Jellyfin</string>
+    <string name="licenses_link_description">Ver las licencias de las librerías utilizadas por Ephyro</string>
     <string name="licenses_link">Licencias</string>
     <string name="select_version">Versión</string>
     <string name="advanced_settings">Avanzadas</string>
@@ -443,7 +443,7 @@
     <string name="app_notification_beta">Aplicación actualizada a versión %1$s
 \nGracias por participar en el programa beta de Jellyfin.</string>
     <string name="pref_screensaver_inapp_enabled">Usar el salvapantallas de la aplicación</string>
-    <string name="pref_screensaver_inapp_enabled_description">Mostrar el salvapantallas de Jellyfin mientras la aplicación esté abierta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Mostrar el salvapantallas de Ephyro mientras la aplicación esté abierta</string>
     <string name="pref_screensaver">Salvapantallas</string>
     <string name="item_delete_confirm_message">¿Estás seguro de borrar este elemento en el servidor\? Esta acción no puede deshacer.</string>
     <string name="enable_reactive_homepage">Activar página de inicio reactiva</string>
@@ -624,7 +624,7 @@
     <string name="playback_video_player">Reproductor de video</string>
     <string name="video_player_internal">Reproductor de video integrado</string>
     <string name="video_player_external">Aplicación externa</string>
-    <string name="playback_video_player_external_empty">No tenés ninguna aplicación para reproducir video instalada en tu dispositivo que pueda abrir videos de Jellyfin.</string>
+    <string name="playback_video_player_external_empty">No tenés ninguna aplicación para reproducir video instalada en tu dispositivo que pueda abrir videos de Ephyro.</string>
     <string name="filters">Filtros</string>
     <string name="backdrop_behavior_with_blur">Fondo con desenfoque</string>
     <string name="backdrop_behavior_without_blur">Fondo sin desenfoque</string>

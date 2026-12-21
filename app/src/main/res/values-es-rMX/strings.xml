@@ -287,7 +287,7 @@
     <string name="pref_clock_display_browsing">Mientras navega</string>
     <string name="lbl_always">Siempre</string>
     <string name="pref_clock_display">Mostrar reloj</string>
-    <string name="no_network_permissions">Jellyfin requiere permisos de acceso a red para funcionar</string>
+    <string name="no_network_permissions">Ephyro requiere permisos de acceso a red para funcionar</string>
     <string name="pref_theme_muted_purple">Púrpura silencioso</string>
     <string name="lbl_switch_user">Cambiar de cuenta</string>
     <string name="user_picker_last_user_summary">Utilizar la última cuenta activa</string>
@@ -322,7 +322,7 @@
     <string name="help">Ayuda</string>
     <string name="add_user">Agregar cuenta</string>
     <string name="who_is_watching">¿Quién está viendo\?</string>
-    <string name="welcome_title">¡Bienvenido a Jellyfin!</string>
+    <string name="welcome_title">¡Bienvenido a Ephyro!</string>
     <string name="saved_servers">Servidores guardados</string>
     <string name="press_to_close">Presione para cerrar</string>
     <string name="pref_next_up_behavior_title">Mostrar información del siguiente video</string>
@@ -354,10 +354,10 @@
     <string name="license_artifact">Artefacto</string>
     <string name="license_version">Versión</string>
     <string name="license_description">Descripción</string>
-    <string name="licenses_link_description">Ve las licencias de las librerías usadas por la aplicación Jellyfin</string>
+    <string name="licenses_link_description">Ve las licencias de las librerías usadas por la aplicación Ephyro</string>
     <string name="licenses_link">Licencias</string>
     <string name="searchable_settings_description">Contenido</string>
-    <string name="searchable_hint">Buscar en Jellyfin</string>
+    <string name="searchable_hint">Buscar en Ephyro</string>
     <string name="home_section_i">Sección de Inicio %1$d</string>
     <string name="home_section_none">Nada</string>
     <string name="home_section_livetv">TV en vivo</string>
@@ -522,7 +522,7 @@
     <string name="color_green">Verde</string>
     <string name="pref_enable_media_management">Habilitar administración de medios</string>
     <string name="pref_enable_media_management_description">Mostrar opción para administrar los medios mientras navega</string>
-    <string name="pref_screensaver_inapp_enabled_description">Mostrar el salvapantallas de Jellyfin mientras la aplicación está abierta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Mostrar el salvapantallas de Ephyro mientras la aplicación está abierta</string>
     <string name="clear_image_cache_content">Utilizado: %1$s</string>
     <string name="unreleased">Sin estrenar</string>
     <string name="pref_screensaver_ageratingrequired_disabled">Mostrando todos los elementos</string>

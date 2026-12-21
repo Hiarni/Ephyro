@@ -299,7 +299,7 @@
     <string name="lbl_remove_user_content">Eliminar cuenta</string>
     <string name="lbl_remove_users">Esto también eliminará todas las cuentas asociadas</string>
     <string name="lbl_manage_servers">Gestionar servidores</string>
-    <string name="no_network_permissions">Jellyfin necesita permisos de red para funcionar</string>
+    <string name="no_network_permissions">Ephyro necesita permisos de red para funcionar</string>
     <string name="pref_theme_muted_purple">Morado silenciado</string>
     <string name="lbl_switch_user">Cambiar de cuenta</string>
     <string name="user_picker_last_user_summary">Usar la última cuenta activa</string>
@@ -315,7 +315,7 @@
     <string name="no_user_warning">¡No pudimos encontrar ninguna cuenta!
 \nAgregue una nueva cuenta presionando el botón \"Agregar cuenta\".</string>
     <string name="welcome_content">Conéctate a tu servidor para empezar.</string>
-    <string name="welcome_title">¡Bienvenido a Jellyfin!</string>
+    <string name="welcome_title">¡Bienvenido a Ephyro!</string>
     <string name="saved_servers">Servidores guardados</string>
     <string name="press_to_close">Presione para cerrar</string>
     <string name="lbl_next_up_minimal">Sin miniatura</string>
@@ -354,14 +354,14 @@
     <string name="license_artifact">Artefacto</string>
     <string name="license_version">Versión</string>
     <string name="license_description">Descripción</string>
-    <string name="licenses_link_description">Ver las licencias de las librerías usadas por Jellyfin</string>
+    <string name="licenses_link_description">Ver las licencias de las librerías usadas por Ephyro</string>
     <string name="licenses_link">Licencias</string>
     <string name="home_section_resume">Continuar mirando</string>
     <string name="searchable_settings_description">Medios</string>
     <string name="home_section_livetv">Television en vivo</string>
     <string name="home_sections">Secciones de inicio</string>
     <string name="home_prefs">Inicio</string>
-    <string name="searchable_hint">Buscar en Jellyfin</string>
+    <string name="searchable_hint">Buscar en Ephyro</string>
     <string name="home_section_next_up">A continuación</string>
     <string name="home_section_active_recordings">Grabaciones activas</string>
     <string name="home_section_resume_audio">Seguir escuchando</string>
@@ -486,7 +486,7 @@
         <item quantity="many">%1$s pistas</item>
         <item quantity="other">%1$s pistas</item>
     </plurals>
-    <string name="pref_screensaver_inapp_enabled_description">Mostrar el salvapantallas de Jellyfin mientras la aplicación esté abierta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Mostrar el salvapantallas de Ephyro mientras la aplicación esté abierta</string>
     <string name="pref_screensaver_inapp_timeout">Iniciar el salvapantallas después de</string>
     <string name="pref_screensaver">Salvapantallas</string>
     <string name="disable_ui_mode_warning">Deshabilitar advertencia sobre el tipo de dispositivo</string>
@@ -624,7 +624,7 @@
     <string name="video_player_internal">Reproductor de vídeo integrado</string>
     <string name="video_player_external">Aplicación externa</string>
     <string name="pref_playback_prerolls">Intros</string>
-    <string name="playback_video_player_external_empty">No tiene instalada ninguna aplicación de reproducción de vídeo en su dispositivo que pueda abrir vídeos de Jellyfin.</string>
+    <string name="playback_video_player_external_empty">No tiene instalada ninguna aplicación de reproducción de vídeo en su dispositivo que pueda abrir vídeos de Ephyro.</string>
     <string name="filters">Filtros</string>
     <string name="backdrop_behavior_with_blur">Fondo con desenfoque</string>
     <string name="backdrop_behavior_without_blur">Fondo sin desenfoque</string>
@@ -707,7 +707,7 @@
     <string name="bitstream_dts">Bitstream Digital Theater System</string>
     <string name="bitstream_truehd">Bitstream Dolby TrueHD</string>
     <string name="home_next_up_max_days">Fecha límite para la próxima actualización</string>
-    <string name="tv_provider_enabled_description">Mostrar canales y recomendaciones de Jellyfin en la pantalla de inicio de Android TV</string>
+    <string name="tv_provider_enabled_description">Mostrar canales y recomendaciones de Ephyro en la pantalla de inicio de Android TV</string>
     <string name="tv_provider_enabled">Integrar con Android TV Home</string>
     <string name="lbl_3d">3D</string>
 </resources>

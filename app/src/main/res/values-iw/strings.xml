@@ -273,7 +273,7 @@
     <string name="login_invalid_credentials">שם משתמש ו/או סיסמה שגויים</string>
     <string name="login_authenticating">מאמת…</string>
     <string name="server_field_empty">הכתובת אינה יכולה להיות ריקה</string>
-    <string name="no_network_permissions">Jellyfin צריכה הרשאות רשת כדי לפעול</string>
+    <string name="no_network_permissions">Ephyro צריכה הרשאות רשת כדי לפעול</string>
     <string name="pref_theme_muted_purple">סגול מעומעם</string>
     <string name="lbl_switch_user">החלף משתמש</string>
     <string name="user_picker_last_user_summary">השתמש במשתמש הפעיל האחרון</string>
@@ -325,7 +325,7 @@
     <string name="who_is_watching">מי צופה\?</string>
     <string name="no_user_warning">לא הצלחנו למצוא אף משתמש!\nהוסף משתמש חדש על ידי לחיצה על כפתור \"הוסף משתמש\".</string>
     <string name="welcome_content">התחבר לשרת שלך בכדי להתחיל.</string>
-    <string name="welcome_title">ברוכים הבאים ל-Jellyfin!</string>
+    <string name="welcome_title">ברוכים הבאים ל-Ephyro!</string>
     <string name="saved_servers">שרתים שמורים</string>
     <string name="press_to_close">לחץ כדי לסגור</string>
     <string name="pref_next_up_behavior_title">הצג מידע על הסרטון הבא</string>
@@ -363,7 +363,7 @@
     <string name="pref_subtitles_background_summary">הצג רקע שחור מאחורי הכתוביות</string>
     <string name="pref_subtitles_background_title">הפעל רקע לכתוביות</string>
     <string name="searchable_settings_description">מדיה</string>
-    <string name="searchable_hint">חפש ב-Jellyfin</string>
+    <string name="searchable_hint">חפש ב-Ephyro</string>
     <string name="home_section_none">ללא</string>
     <string name="home_section_livetv">טלוויזיה חיה</string>
     <string name="home_section_next_up">הבא בתור</string>
@@ -380,7 +380,7 @@
     <string name="license_website">אתר</string>
     <string name="license_version">גרסה</string>
     <string name="license_description">תיאור</string>
-    <string name="licenses_link_description">הצג את רישיונות הספריות שבשימוש ע\"י אפליקציית Jellyfin</string>
+    <string name="licenses_link_description">הצג את רישיונות הספריות שבשימוש ע\"י אפליקציית Ephyro</string>
     <string name="licenses_link">רישיונות</string>
     <string name="select_version">גרסה</string>
     <string name="advanced_settings">הגדרות מתקדמות</string>
@@ -456,7 +456,7 @@
     <string name="item_deleted">%1$s נמחק</string>
     <string name="item_deletion_failed">לא ניתן למחוק את %1$s</string>
     <string name="pref_screensaver">שומר מסך</string>
-    <string name="pref_screensaver_inapp_enabled_description">הצג את שומר המסך המובנה של Jellyfin בזמן שהיישום פתוח</string>
+    <string name="pref_screensaver_inapp_enabled_description">הצג את שומר המסך המובנה של Ephyro בזמן שהיישום פתוח</string>
     <string name="lbl_album_artists">אמני אלבומים</string>
     <plurals name="tracks">
         <item quantity="one">רצועה %1$s</item>
@@ -625,7 +625,7 @@
     <string name="playback_video_player">נגן וידאו</string>
     <string name="video_player_internal">נגן וידאו מובנה</string>
     <string name="video_player_external">אפליקציה חיצונית</string>
-    <string name="playback_video_player_external_empty">אין לך אפליקציות נגן מותקנות על מכשירך שיודעות לנגן וידאו מ-Jellyfin.</string>
+    <string name="playback_video_player_external_empty">אין לך אפליקציות נגן מותקנות על מכשירך שיודעות לנגן וידאו מ-Ephyro.</string>
     <string name="filters">מסננים</string>
     <string name="playback_buffer_length">גודל באפר לניגון</string>
     <string name="playback_buffer_auto">אוטומטי</string>
@@ -709,6 +709,6 @@
         <item quantity="other">%1$s ימים</item>
     </plurals>
     <string name="tv_provider_enabled">שילוב במסך הבית של Android TV</string>
-    <string name="tv_provider_enabled_description">הצגת ערוצים והמלצות של Jellyfin במסך הבית של Android TV</string>
+    <string name="tv_provider_enabled_description">הצגת ערוצים והמלצות של Ephyro במסך הבית של Android TV</string>
     <string name="lbl_3d">3D</string>
 </resources>

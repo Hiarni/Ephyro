@@ -366,10 +366,10 @@
     <string name="user_picker_last_user_summary">ใช้บัญชีที่มีการใช้งานล่าสุด</string>
     <string name="lbl_switch_user">สลับบัญชี</string>
     <string name="pref_theme_muted_purple">ม่วงโทนหม่น</string>
-    <string name="no_network_permissions">Jellyfin จำเป็นต้องได้รับอนุญาตสิทธิ์เครือข่ายเพื่อทำงาน</string>
+    <string name="no_network_permissions">Ephyro จำเป็นต้องได้รับอนุญาตสิทธิ์เครือข่ายเพื่อทำงาน</string>
     <string name="press_to_close">กดเพื่อปิด</string>
     <string name="saved_servers">เซิร์ฟเวอร์ที่บันทึกไว้</string>
-    <string name="welcome_title">ยินดีต้อนรับสู่ Jellyfin!</string>
+    <string name="welcome_title">ยินดีต้อนรับสู่ Ephyro!</string>
     <string name="welcome_content">เชื่อมต่อกับเซิร์ฟเวอร์ของคุณเพื่อเริ่มใช้งาน</string>
     <string name="no_user_warning">ไม่พบบัญชีใดๆ!\nเพิ่มบัญชีใหม่โดยกดปุ่ม \"เพิ่มบัญชี\"</string>
     <string name="who_is_watching">ใครกำลังรับชมอยู่?</string>
@@ -398,7 +398,7 @@
     <string name="advanced_settings">ขั้นสูง</string>
     <string name="select_version">เวอร์ชัน</string>
     <string name="licenses_link">สัญญาอนุญาต</string>
-    <string name="licenses_link_description">ดูสัญญาอนุญาตของไลบรารีที่ใช้ในแอป Jellyfin</string>
+    <string name="licenses_link_description">ดูสัญญาอนุญาตของไลบรารีที่ใช้ในแอป Ephyro</string>
     <string name="license_description">คำอธิบาย</string>
     <string name="license_version">เวอร์ชัน</string>
     <string name="license_artifact">ไฟล์ประกอบ</string>
@@ -418,7 +418,7 @@
     <string name="home_section_livetv">ทีวีถ่ายทอดสด</string>
     <string name="home_section_none">ไม่มี</string>
     <string name="home_section_i">ส่วนหน้าหลัก %1$d</string>
-    <string name="searchable_hint">ค้นหาใน Jellyfin</string>
+    <string name="searchable_hint">ค้นหาใน Ephyro</string>
     <string name="searchable_settings_description">สื่อ</string>
     <string name="pref_subtitles_background_title">เปิดใช้งานพื้นหลัง</string>
     <string name="pref_subtitles_background_summary">แสดงพื้นหลังสีดำด้านหลังคำบรรยาย</string>
@@ -493,7 +493,7 @@
     <string name="item_delete_confirm_message">คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้ออกจากเซิร์ฟเวอร์? การดำเนินการนี้ไม่สามารถย้อนกลับได้</string>
     <string name="pref_screensaver">โปรแกรมรักษาหน้าจอ</string>
     <string name="pref_screensaver_inapp_enabled">ใช้โปรแกรมรักษาหน้าจอภายในแอป</string>
-    <string name="pref_screensaver_inapp_enabled_description">แสดงโปรแกรมรักษาหน้าจอ Jellyfin ขณะเปิดแอปทิ้งไว้</string>
+    <string name="pref_screensaver_inapp_enabled_description">แสดงโปรแกรมรักษาหน้าจอ Ephyro ขณะเปิดแอปทิ้งไว้</string>
     <string name="pref_screensaver_inapp_timeout">เริ่มโปรแกรมรักษาหน้าจอหลังจาก</string>
     <string name="enable_reactive_homepage">เปิดใช้งานหน้าหลักแบบปรับเปลี่ยนตามการใช้งาน</string>
     <string name="not_set">ไม่ได้ตั้งค่า</string>
@@ -580,7 +580,7 @@
     <string name="color_alpha">ความโปร่งใส</string>
     <string name="video_player_internal">เครื่องเล่นวิดีโอในตัว</string>
     <string name="video_player_external">แอปภายนอก</string>
-    <string name="playback_video_player_external_empty">ไม่พบแอปเครื่องเล่นวิดีโอในอุปกรณ์ที่สามารถเปิดวิดีโอ Jellyfin ได้</string>
+    <string name="playback_video_player_external_empty">ไม่พบแอปเครื่องเล่นวิดีโอในอุปกรณ์ที่สามารถเปิดวิดีโอ Ephyro ได้</string>
     <string name="filters">ตัวกรอง</string>
     <string name="backdrop_behavior_with_blur">ภาพพื้นหลังแบบเบลอ</string>
     <string name="backdrop_behavior_without_blur">ภาพพื้นหลังแบบไม่เบลอ</string>
@@ -672,7 +672,7 @@
     <string name="home_next_up_max_days">วันที่ตัดรอบถัดไป</string>
     <string name="home_next_up_max_days_disabled">ปิดใช้งาน</string>
     <string name="tv_provider_enabled">ผสานการทำงานกับหน้าหลักของ Android TV</string>
-    <string name="tv_provider_enabled_description">แสดงช่องและรายการแนะนำของ Jellyfin บนหน้าจอหลักของ Android TV</string>
+    <string name="tv_provider_enabled_description">แสดงช่องและรายการแนะนำของ Ephyro บนหน้าจอหลักของ Android TV</string>
     <plurals name="days">
         <item quantity="other">%1$s วัน</item>
     </plurals>

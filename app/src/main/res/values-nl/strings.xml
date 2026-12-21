@@ -305,7 +305,7 @@
     <string name="lbl_use_series_thumbnails_description">Serieminiatuur gebruiken bij weergeven van afleveringen</string>
     <string name="lbl_use_series_thumbnails">Voorkeur voor serieminiaturen</string>
     <string name="lbl_sign_out_content">De volgende keer is aanmelden vereist</string>
-    <string name="no_network_permissions">Jellyfin heeft netwerktoestemming nodig om te functioneren</string>
+    <string name="no_network_permissions">Ephyro heeft netwerktoestemming nodig om te functioneren</string>
     <string name="lbl_switch_user">Account wisselen</string>
     <string name="pref_theme_muted_purple">Muted purple</string>
     <string name="lbl_hide_unwatched_count">Als het item is gekeken</string>
@@ -336,7 +336,7 @@
     <string name="no_user_warning">Er zijn geen accounts gevonden!
 \nVoeg een nieuw account toe met de knop \"Account toevoegen\".</string>
     <string name="welcome_content">Maak verbinding met je server om te beginnen.</string>
-    <string name="welcome_title">Welkom bij Jellyfin!</string>
+    <string name="welcome_title">Welkom bij Ephyro!</string>
     <string name="saved_servers">Opgeslagen servers</string>
     <string name="pref_next_up_behavior_title">Informatie volgende video tonen</string>
     <string name="lbl_fit">Normaal</string>
@@ -347,7 +347,7 @@
     <string name="lbl_starting_early_ending_on_schedule">Begint %1$s eerder en eindigt op schema</string>
     <string name="lbl_starting_early_ending_after">Begint %1$s eerder en eindigt %2$s na schema</string>
     <string name="searchable_settings_description">Media</string>
-    <string name="searchable_hint">Jellyfin doorzoeken</string>
+    <string name="searchable_hint">Ephyro doorzoeken</string>
     <string name="home_section_none">Geen</string>
     <string name="home_section_livetv">Live-tv</string>
     <string name="home_section_active_recordings">Actieve opnames</string>
@@ -373,7 +373,7 @@
     <string name="pref_subtitles_background_summary">Toon de ondertiteling met een zwarte achtergrond</string>
     <string name="home_section_next_up">Volgende</string>
     <string name="home_section_library_small">Mijn media (klein)</string>
-    <string name="licenses_link_description">Bekijk de licenties van de bibliotheken die door de Jellyfin-app worden gebruikt</string>
+    <string name="licenses_link_description">Bekijk de licenties van de bibliotheken die door de Ephyro-app worden gebruikt</string>
     <string name="server_issue_unsupported_version">Server gebruikt niet-ondersteunde versie %1$s</string>
     <string name="lbl_playback_speed">Afspeelsnelheid</string>
     <string name="pref_playback_description">Beeld, ondertiteling, live-tv, volgende</string>
@@ -463,7 +463,7 @@
         <item quantity="other">%1$s seconden</item>
     </plurals>
     <string name="pref_screensaver_inapp_enabled">Schermbeveiliging van app gebruiken</string>
-    <string name="pref_screensaver_inapp_enabled_description">Toon de Jellyfin-schermbeveiliging als de app geopend is</string>
+    <string name="pref_screensaver_inapp_enabled_description">Toon de Ephyro-schermbeveiliging als de app geopend is</string>
     <plurals name="minutes">
         <item quantity="one">%1$s minuut</item>
         <item quantity="other">%1$s minuten</item>
@@ -614,7 +614,7 @@
     <string name="video_player_external">Externe app</string>
     <string name="playback_video_player">Videospeler</string>
     <string name="video_player_internal">Ingebouwde videospeler</string>
-    <string name="playback_video_player_external_empty">Je hebt geen apps op je apparaat staan die video\'s van Jellyfin kunnen afspelen.</string>
+    <string name="playback_video_player_external_empty">Je hebt geen apps op je apparaat staan die video\'s van Ephyro kunnen afspelen.</string>
     <string name="filters">Filters</string>
     <string name="backdrop_behavior_with_blur">Achtergrond met vervaging</string>
     <string name="backdrop_behavior_without_blur">Achtergrond zonder vervaging</string>
@@ -696,7 +696,7 @@
     </plurals>
     <string name="home_next_up_max_days_disabled">Uitgeschakeld</string>
     <string name="home_next_up_max_days">Aantal dagen in \'Volgende\'</string>
-    <string name="tv_provider_enabled_description">Toon Jellyfin-kanalen en -aanbevelingen op het startscherm van Android TV</string>
+    <string name="tv_provider_enabled_description">Toon Ephyro-kanalen en -aanbevelingen op het startscherm van Android TV</string>
     <string name="tv_provider_enabled">Integreren met Android TV-startscherm</string>
     <string name="lbl_3d">3D</string>
 </resources>

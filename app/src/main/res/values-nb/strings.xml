@@ -302,7 +302,7 @@
     <string name="lbl_remove_user_content">Fjern konto</string>
     <string name="lbl_remove_users">Dette vil også fjerne alle tilknyttede kontoer</string>
     <string name="lbl_manage_servers">Administrere servere</string>
-    <string name="no_network_permissions">Jellyfin krever nettverkstillatelser for å fungere</string>
+    <string name="no_network_permissions">Ephyro krever nettverkstillatelser for å fungere</string>
     <string name="pref_theme_muted_purple">Nedtonet lilla</string>
     <string name="lbl_switch_user">Bytt bruker</string>
     <string name="user_picker_last_user_summary">Bruk den siste aktive brukeren</string>
@@ -323,7 +323,7 @@
 \nLegg til ny bruker ved å trykke på \"Legg til bruker\" knappen.</string>
     <string name="add_user">Legg til bruker</string>
     <string name="welcome_content">Koble til serveren din for å starte.</string>
-    <string name="welcome_title">Velkommen til Jellyfin!</string>
+    <string name="welcome_title">Velkommen til Ephyro!</string>
     <string name="saved_servers">Lagrede servere</string>
     <string name="press_to_close">Trykk for å lukke</string>
     <string name="pref_next_up_behavior_title">Vis info om neste video</string>
@@ -406,7 +406,7 @@
 \nTakk for at du deltar i Jellyfin beta-programmet.</string>
     <string name="pref_screensaver_inapp_enabled">Bruk skjermsparer i appen</string>
     <string name="enable_reactive_homepage">Aktiver reaktiv hjemmeside</string>
-    <string name="pref_screensaver_inapp_enabled_description">Vis Jellyfin-skjermspareren mens appen er åpen</string>
+    <string name="pref_screensaver_inapp_enabled_description">Vis Ephyro-skjermspareren mens appen er åpen</string>
     <string name="lbl_additional_parts">Flere deler</string>
     <string name="home_section_library_small">Mediene mine (liten)</string>
     <string name="server_issue_timeout">Tilkoblingen ble tidsavbrutt</string>
@@ -416,7 +416,7 @@
         <item quantity="other">%1$s sekunder</item>
     </plurals>
     <string name="last_use">Sist brukt</string>
-    <string name="licenses_link_description">Se lisensene til bibliotekene som brukes av Jellyfin-appen</string>
+    <string name="licenses_link_description">Se lisensene til bibliotekene som brukes av Ephyro-appen</string>
     <string name="license_description">Beskrivelse</string>
     <string name="home_sections">Hjemseksjoner</string>
     <string name="pref_behavior">Oppførsel</string>
@@ -460,7 +460,7 @@
     <string name="pref_playback_description">Video, undertekster, Direkte-TV, neste</string>
     <string name="home_section_resume_book">Fortsett å lese</string>
     <string name="pref_screensaver_inapp_timeout">Start skjermsparer etter</string>
-    <string name="searchable_hint">Søk i Jellyfin</string>
+    <string name="searchable_hint">Søk i Ephyro</string>
     <string name="searchable_settings_description">Medier</string>
     <string name="license_license">Lisens</string>
     <string name="item_delete_confirm_title">Slett element</string>
@@ -614,7 +614,7 @@
     <string name="playback_video_player">Videospiller</string>
     <string name="video_player_internal">Innebygd videospiller</string>
     <string name="video_player_external">Ekstern app</string>
-    <string name="playback_video_player_external_empty">Du har ingen videospillere installert på enheten din som kan åpne videoer fra Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Du har ingen videospillere installert på enheten din som kan åpne videoer fra Ephyro.</string>
     <string name="filters">Filtere</string>
     <string name="backdrop_behavior_with_blur">Bakgrunn med uskarphet</string>
     <string name="backdrop_behavior_without_blur">Bakgrunn uten uskarphet</string>

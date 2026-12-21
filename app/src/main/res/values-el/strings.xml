@@ -274,7 +274,7 @@
     <string name="pref_subtitles_background_summary">Προβολή μαύρου φόντου πίσω από τους υπότιτλους</string>
     <string name="pref_subtitles_background_title">Ενεργοποίηση φόντου</string>
     <string name="searchable_settings_description">Πολυμέσα</string>
-    <string name="searchable_hint">Αναζήτηση στο Jellyfin</string>
+    <string name="searchable_hint">Αναζήτηση στο Ephyro</string>
     <string name="home_section_i">Ενότητα αρχικής σελίδας %1$d</string>
     <string name="home_section_none">Κανένα</string>
     <string name="home_section_livetv">Ζωντανή Τηλεόραση</string>
@@ -294,7 +294,7 @@
     <string name="license_artifact">Ατέλεια εικόνας</string>
     <string name="license_version">Έκδοση</string>
     <string name="license_description">Περιγραφή</string>
-    <string name="licenses_link_description">Προβολή των αδειών των βιβλιοθηκών που χρησιμοποιήθηκαν στην εφαρμογή του Jellyfin</string>
+    <string name="licenses_link_description">Προβολή των αδειών των βιβλιοθηκών που χρησιμοποιήθηκαν στην εφαρμογή του Ephyro</string>
     <string name="licenses_link">Άδειες</string>
     <string name="select_version">Έκδοση</string>
     <string name="advanced_settings">Προχωρημένα</string>
@@ -321,10 +321,10 @@
     <string name="no_user_warning">Δεν μπορέσαμε να βρούμε κανένα χρήστη!
 \nΠροσθέστε ένα νέο χρήστη πατώντας το κουμπί \"Προσθήκη χρήστη\".</string>
     <string name="welcome_content">Συνδεθείτε στο διακομιστή σας για να ξεκινήσετε.</string>
-    <string name="welcome_title">Καλωσορίσατε στο Jellyfin!</string>
+    <string name="welcome_title">Καλωσορίσατε στο Ephyro!</string>
     <string name="saved_servers">Αποθηκευμένοι διακομιστές</string>
     <string name="press_to_close">Πιέστε για να κλείσετε</string>
-    <string name="no_network_permissions">Το Jellyfin απαιτεί δικαιώματα δικτύου για να λειτουργήσει</string>
+    <string name="no_network_permissions">Το Ephyro απαιτεί δικαιώματα δικτύου για να λειτουργήσει</string>
     <string name="lbl_switch_user">Αλλαγή χρήστη</string>
     <string name="user_picker_last_user_summary">Χρήση του τελευταίου ενεργού χρήστη</string>
     <string name="user_picker_last_user_title">Πιο πρόσφατα χρησιμοποιημένα</string>
@@ -455,7 +455,7 @@
         <item quantity="other">%1$s λεπτά</item>
     </plurals>
     <string name="lbl_album_artists">Καλλιτέχνες άλμπουμ</string>
-    <string name="pref_screensaver_inapp_enabled_description">Προβολή της προφύλαξης οθόνης του Jellyfin όσο η εφαρμογή είναι ανοιχτή</string>
+    <string name="pref_screensaver_inapp_enabled_description">Προβολή της προφύλαξης οθόνης του Ephyro όσο η εφαρμογή είναι ανοιχτή</string>
     <plurals name="hours">
         <item quantity="one">%1$s ώρα</item>
         <item quantity="other">%1$s ώρες</item>
@@ -542,7 +542,7 @@
     <string name="pref_customization_subtitles">Υπότιτλοι</string>
     <string name="pref_playback_media_segments">Τμήματα πολυμέσων</string>
     <string name="pref_playback_next_up">Επόμενο</string>
-    <string name="playback_video_player_external_empty">Δεν έχετε εγκατεστημένες εφαρμογές αναπαραγωγής βίντεο στη συσκευή σας που να μπορούν να ανοίξουν βίντεο Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Δεν έχετε εγκατεστημένες εφαρμογές αναπαραγωγής βίντεο στη συσκευή σας που να μπορούν να ανοίξουν βίντεο Ephyro.</string>
     <string name="video_player_external">Εξωτερική εφαρμογή</string>
     <string name="font_weight_300">Σχετικά λεπτό</string>
     <string name="font_weight_400">Κανονικό</string>

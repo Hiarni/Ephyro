@@ -191,9 +191,9 @@
     <string name="user_picker_disable_summary">Vís innritan hvørja ferð</string>
     <string name="user_picker_last_user_title">Seinast brúkta konto</string>
     <string name="lbl_switch_user">Skift brúkara</string>
-    <string name="no_network_permissions">Jellyfin tørvar netrættindir til tess at virka</string>
+    <string name="no_network_permissions">Ephyro tørvar netrættindir til tess at virka</string>
     <string name="saved_servers">Goymdir ambætarar</string>
-    <string name="welcome_title">Vælkomin til Jellyfin!</string>
+    <string name="welcome_title">Vælkomin til Ephyro!</string>
     <string name="welcome_content">Sambind við tín ambætara til tess at koma í gongd.</string>
     <string name="help">Hjálp</string>
     <string name="lbl_next_up_extended">Við smámynd</string>
@@ -215,7 +215,7 @@
     <string name="home_section_latest_media">Nýliga innlagdir miðlar</string>
     <string name="home_section_library">Mínir miðlar</string>
     <string name="home_section_livetv">Beinleiðis sjónvarp</string>
-    <string name="searchable_hint">Leita í Jellyfin</string>
+    <string name="searchable_hint">Leita í Ephyro</string>
     <string name="searchable_settings_description">Miðlar</string>
     <string name="pref_subtitles_background_title">Virkja bakgrund</string>
     <string name="pref_subtitles_background_summary">Vís svarta bakgrund handan undirtekst</string>
@@ -345,7 +345,7 @@
     <string name="item_delete_confirm_message">Vilt tú strika hendan miðilin frá ambætaranum? Gerðin kann ikki vendast aftur.</string>
     <string name="pref_screensaver">Skáaskíggi</string>
     <string name="pref_screensaver_inapp_enabled">Brúka skáaskíggja apparinnar</string>
-    <string name="pref_screensaver_inapp_enabled_description">Vís Jellyfin-skáaskíggjan ímeðan appin er opin</string>
+    <string name="pref_screensaver_inapp_enabled_description">Vís Ephyro-skáaskíggjan ímeðan appin er opin</string>
     <string name="pref_screensaver_inapp_timeout">Byrja skáaskíggjan eftir</string>
     <string name="lbl_album_artists">Útgávutónlistafólk</string>
     <plurals name="items">
@@ -440,7 +440,7 @@
     <string name="speech_error_no_permission">Vantar rættindi at brúka ljóðtakið. Vinaliga játta rættindini í kervistillingum.</string>
     <string name="color_custom">Tillaga lit</string>
     <string name="filters">Filtur</string>
-    <string name="playback_video_player_external_empty">Eingin kykmyndaspælara-app ið kann spæla Jellyfin kykmyndir er innløgd á hesi eindini.</string>
+    <string name="playback_video_player_external_empty">Eingin kykmyndaspælara-app ið kann spæla Ephyro kykmyndir er innløgd á hesi eindini.</string>
     <string name="byletter_letters">AÁBCDEFGHIÍJKLMNOÓPQRSTUÚVWXYÝÆØZ</string>
     <string name="lbl_show_indicators">Vís ávísar fyri</string>
     <string name="lbl_program_ended">Sendingin er liðug</string>
@@ -562,7 +562,7 @@
     <string name="enable_smart_view">Virkja snilt sýni</string>
     <string name="enable_smart_view_description">Snilt sýni vísir miðlar á ein meira viðkomandi hátt heldur enn í eini talvu</string>
     <string name="licenses_link">Loyvir (Licensir)</string>
-    <string name="licenses_link_description">Sí loyvini fyri kotusøvnini ið eru nýtt í Jellyfin-appini</string>
+    <string name="licenses_link_description">Sí loyvini fyri kotusøvnini ið eru nýtt í Ephyro-appini</string>
     <string name="license_license">Loyvi</string>
     <string name="license_description">Lýsing</string>
     <string name="license_repository">Verkætlanarstaður</string>
@@ -693,7 +693,7 @@
     </plurals>
     <string name="home_next_up_max_days_disabled">Óavmarkað</string>
     <string name="home_next_up_max_days">\"Næst á skránni\" tíðarmark</string>
-    <string name="tv_provider_enabled_description">Vís Jellyfin-rásir og tilmælir á Android TV-forsíðuni</string>
+    <string name="tv_provider_enabled_description">Vís Ephyro-rásir og tilmælir á Android TV-forsíðuni</string>
     <string name="tv_provider_enabled">Android TV-forsíðuveiting</string>
     <string name="dovi_profile_7_description">Tveylags við víðkanarlagi</string>
     <string name="lbl_3d">3D</string>

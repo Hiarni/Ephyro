@@ -308,7 +308,7 @@
     <string name="user_picker_disable_title">Zakázat</string>
     <string name="auto_sign_in">Automatické přihlášení</string>
     <string name="lbl_switch_user">Přepnout účet</string>
-    <string name="no_network_permissions">Jellyfin ke svému fungování vyžaduje síťová oprávnění</string>
+    <string name="no_network_permissions">Ephyro ke svému fungování vyžaduje síťová oprávnění</string>
     <string name="pref_theme_muted_purple">Tlumená fialová</string>
     <string name="press_to_close">Stisknutím zavřete</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
@@ -333,7 +333,7 @@
     <string name="no_user_warning">Nebyly nalezeny žádné účty!
 \nNový účet přidejte stisknutím tlačítka „Přidat účet“.</string>
     <string name="welcome_content">Začněte připojením ke svému serveru.</string>
-    <string name="welcome_title">Vítejte v Jellyfin!</string>
+    <string name="welcome_title">Vítejte v Ephyro!</string>
     <string name="saved_servers">Uložené servery</string>
     <string name="pref_next_up_behavior_title">Zobrazit informace o dalším videu</string>
     <string name="enable_playback_module_description">Toto je experimentální funkce. Není poskytována žádná podpora.</string>
@@ -354,7 +354,7 @@
     <string name="license_artifact">Artefakt</string>
     <string name="license_version">Verze</string>
     <string name="license_description">Popis</string>
-    <string name="licenses_link_description">Zobrazit licence knihoven používaných aplikací Jellyfin</string>
+    <string name="licenses_link_description">Zobrazit licence knihoven používaných aplikací Ephyro</string>
     <string name="licenses_link">Licence</string>
     <string name="home_section_i">Sekce Domů %1$d</string>
     <string name="home_section_none">Nic</string>
@@ -369,7 +369,7 @@
     <string name="home_sections">Sekce Domů</string>
     <string name="home_prefs">Domů</string>
     <string name="searchable_settings_description">Média</string>
-    <string name="searchable_hint">Hledat v Jellyfin</string>
+    <string name="searchable_hint">Hledat v Ephyro</string>
     <string name="pref_subtitles_size">Velikost textu</string>
     <string name="pref_subtitles_background_summary">Zobrazit černé pozadí pod titulky</string>
     <string name="pref_subtitles_background_title">Povolit pozadí</string>
@@ -624,7 +624,7 @@
     <string name="playback_video_player">Videopřehrávač</string>
     <string name="video_player_internal">Vestavěný videopřehrávač</string>
     <string name="video_player_external">Externí aplikace</string>
-    <string name="playback_video_player_external_empty">Na vašem zařízení nemáte nainstalované žádné videopřehrávače, které dokáží otevřít videa Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Na vašem zařízení nemáte nainstalované žádné videopřehrávače, které dokáží otevřít videa Ephyro.</string>
     <string name="filters">Filtry</string>
     <string name="backdrop_behavior_with_blur">Pozadí s rozostřením</string>
     <string name="backdrop_behavior_without_blur">Pozadí bez rozostření</string>
@@ -709,6 +709,6 @@
         <item quantity="other">%1$s dní</item>
     </plurals>
     <string name="tv_provider_enabled">Integrace s úvodní obrazovkou Android TV</string>
-    <string name="tv_provider_enabled_description">Zobrazit kanály a doporučení Jellyfin na úvodní obrazovce Android TV</string>
+    <string name="tv_provider_enabled_description">Zobrazit kanály a doporučení Ephyro na úvodní obrazovce Android TV</string>
     <string name="lbl_3d">3D</string>
 </resources>

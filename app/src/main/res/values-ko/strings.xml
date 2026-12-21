@@ -315,7 +315,7 @@
     <string name="pref_direct_stream_live_on">트랜스코딩을 하지 않음</string>
     <string name="input_password">비밀번호</string>
     <string name="pref_crash_report_logs_enabled">충돌 보고서에 로그를 포함합니다</string>
-    <string name="pref_screensaver_inapp_enabled_description">앱이 열려 있을 때 Jellyfin 화면 보호기 활성화</string>
+    <string name="pref_screensaver_inapp_enabled_description">앱이 열려 있을 때 Ephyro 화면 보호기 활성화</string>
     <string name="pref_next_up_timeout_disabled">∞</string>
     <string name="lbl_server">서버</string>
     <string name="help">도움말</string>
@@ -407,7 +407,7 @@
     <string name="lbl_hidden">숨김</string>
     <string name="pref_watched_indicator">시청 여부 표시</string>
     <string name="lbl_switch_user">계정 전환</string>
-    <string name="no_network_permissions">Jellyfin의 작동을 위해서는 네트워크 권한이 필요합니다</string>
+    <string name="no_network_permissions">Ephyro의 작동을 위해서는 네트워크 권한이 필요합니다</string>
     <string name="add_user">계정 생성</string>
     <string name="lbl_season_number">시즌 %1$d</string>
     <string name="lbl_episode_number">에피소드 %1$d</string>
@@ -496,7 +496,7 @@
     <string name="lbl_use_series_thumbnails">시리즈 전체 썸네일 선호</string>
     <string name="image_size_xlarge">더 큼</string>
     <string name="lbl_stretch">늘이기</string>
-    <string name="searchable_hint">Jellyfin 검색</string>
+    <string name="searchable_hint">Ephyro 검색</string>
     <string name="lbl_fit">기본</string>
     <string name="login_username_field_empty">사용자 이름은 비어 있을 수 없습니다</string>
     <string name="login_invalid_credentials">일치하지 않는 사용자 이름 또는 비밀번호</string>
@@ -504,14 +504,14 @@
     <string name="lbl_use_series_thumbnails_description">에피소드 표시할 때 시리즈 전체 썸네일 사용</string>
     <string name="welcome_content">서버에 연결하여 시작하세요.</string>
     <string name="user_picker_disable_title">비활성화</string>
-    <string name="welcome_title">Jellyfin에 오신 것을 환영합니다!</string>
+    <string name="welcome_title">Ephyro에 오신 것을 환영합니다!</string>
     <string name="lbl_starting_early_ending_after">일정보다 %1$s 일찍 시작하고 %2$s 늦게 끝남</string>
     <string name="lbl_starting_early_ending_on_schedule">일정보다 %1$s 일찍 시작하고 일정에 맞춰 끝남</string>
     <string name="lbl_starting_on_schedule_ending_after">일정에 맞춰 시작하고 %1$s 늦게 끝남</string>
     <string name="lbl_name_date">%1$s (%2$s)</string>
     <string name="alphabetical">가나다순</string>
     <string name="always_authenticate">항상 자격 증명 요구</string>
-    <string name="licenses_link_description">Jellyfin에 사용된 라이브러리의 라이선스를 볼 수 있습니다</string>
+    <string name="licenses_link_description">Ephyro에 사용된 라이브러리의 라이선스를 볼 수 있습니다</string>
     <string name="license_description">설명</string>
     <string name="license_version">버전</string>
     <string name="license_license">라이선스</string>

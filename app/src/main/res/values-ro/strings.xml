@@ -318,10 +318,10 @@
     <string name="who_is_watching">Cine se uită\?</string>
     <string name="no_user_warning">Nu se-a găsit niciun cont! \nAdaugă un cont nou apăsând butonul „Adăugă cont”.</string>
     <string name="welcome_content">Conectează-te la serverul tău pentru a începe.</string>
-    <string name="welcome_title">Bun venit la Jellyfin!</string>
+    <string name="welcome_title">Bun venit la Ephyro!</string>
     <string name="saved_servers">Servere favorite</string>
     <string name="press_to_close">Apasă să închizi</string>
-    <string name="no_network_permissions">Jellyfin necesită permisiuni de network pentru a funcționa</string>
+    <string name="no_network_permissions">Ephyro necesită permisiuni de network pentru a funcționa</string>
     <string name="pref_theme_muted_purple">Violet stins</string>
     <string name="lbl_switch_user">Schimba contul</string>
     <string name="pref_next_up_behavior_title">Afișează informațiile despre următorul video</string>
@@ -358,7 +358,7 @@
     <string name="pref_subtitles_background_summary">Afișează un fundal negru în spatele subtitrărilor</string>
     <string name="pref_subtitles_background_title">Activează fundal</string>
     <string name="searchable_settings_description">Media</string>
-    <string name="searchable_hint">Caută în Jellyfin</string>
+    <string name="searchable_hint">Caută în Ephyro</string>
     <string name="home_section_i">Secțiunea de acasă %1$d</string>
     <string name="home_section_none">Niciunul</string>
     <string name="home_section_livetv">TV în Direct</string>
@@ -378,7 +378,7 @@
     <string name="license_artifact">Artefact</string>
     <string name="license_version">Versiunea</string>
     <string name="license_description">Descriere</string>
-    <string name="licenses_link_description">Vizualizează licențele bibliotecilor utilizate de aplicația Jellyfin</string>
+    <string name="licenses_link_description">Vizualizează licențele bibliotecilor utilizate de aplicația Ephyro</string>
     <string name="licenses_link">Liciențe</string>
     <string name="select_version">Versiunea</string>
     <string name="advanced_settings">Avansat</string>
@@ -448,7 +448,7 @@
     <string name="item_delete_confirm_title">Șterge elementul</string>
     <string name="item_delete_confirm_message">Sunteți sigur că doriți să ștergeți acest element de pe server\? Această acțiune nu poate fi anulată.</string>
     <string name="pref_screensaver">Screensaver</string>
-    <string name="pref_screensaver_inapp_enabled_description">Afișează screensaver-ul Jellyfin în timpul utilizării aplicației</string>
+    <string name="pref_screensaver_inapp_enabled_description">Afișează screensaver-ul Ephyro în timpul utilizării aplicației</string>
     <plurals name="seconds">
         <item quantity="one">O secundă</item>
         <item quantity="few">%1$s secunde</item>
@@ -624,7 +624,7 @@
     <string name="playback_video_player">Player de Video</string>
     <string name="video_player_internal">Playyer de Video inclus</string>
     <string name="video_player_external">Aplicatie Externa</string>
-    <string name="playback_video_player_external_empty">Nu ai o aplicatie de redare de video care poate sa deschida videouri din Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Nu ai o aplicatie de redare de video care poate sa deschida videouri din Ephyro.</string>
     <string name="backdrop_behavior_with_blur">Fundal cu blur</string>
     <string name="backdrop_behavior_without_blur">Fundal fără blur</string>
     <string name="playback_info">Informații redare</string>

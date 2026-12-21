@@ -308,7 +308,7 @@
     <string name="user_picker_disable_title">Deaktivieren</string>
     <string name="auto_sign_in">Automatisch anmelden</string>
     <string name="lbl_switch_user">Konto wechseln</string>
-    <string name="no_network_permissions">Jellyfin benötigt zum Funktionieren Netzwerkberechtigungen</string>
+    <string name="no_network_permissions">Ephyro benötigt zum Funktionieren Netzwerkberechtigungen</string>
     <string name="pref_theme_muted_purple">Gedämpftes Violett</string>
     <string name="press_to_close">Zum Schließen drücken</string>
     <string name="add_user">Konto hinzufügen</string>
@@ -316,7 +316,7 @@
     <string name="no_user_warning">Wir konnten keine Konten finden!
 \nFüge ein neues Konto hinzu, indem du auf die Schaltfläche \"Konto hinzufügen\" drückst.</string>
     <string name="welcome_content">Verbinde dich mit deinem Server, um loszulegen.</string>
-    <string name="welcome_title">Willkommen bei Jellyfin!</string>
+    <string name="welcome_title">Willkommen bei Ephyro!</string>
     <string name="saved_servers">Gespeicherte Server</string>
     <string name="lbl_next_up_minimal">Ohne Vorschaubild</string>
     <string name="lbl_next_up_extended">Mit Vorschaubild</string>
@@ -354,10 +354,10 @@
     <string name="license_artifact">Artefakt</string>
     <string name="license_version">Version</string>
     <string name="license_description">Beschreibung</string>
-    <string name="licenses_link_description">Lizenzen der von der Jellyfin-App verwendeten Bibliotheken anzeigen</string>
+    <string name="licenses_link_description">Lizenzen der von der Ephyro-App verwendeten Bibliotheken anzeigen</string>
     <string name="licenses_link">Lizenzen</string>
     <string name="searchable_settings_description">Medien</string>
-    <string name="searchable_hint">Jellyfin durchsuchen</string>
+    <string name="searchable_hint">Ephyro durchsuchen</string>
     <string name="home_section_i">Startseitenabschnitt %1$d</string>
     <string name="home_section_none">Keiner</string>
     <string name="home_section_livetv">Live-TV</string>
@@ -475,7 +475,7 @@
         <item quantity="other">%1$s Minuten</item>
     </plurals>
     <string name="lbl_latest_in">Kürzlich in %1$s hinzugefügt</string>
-    <string name="pref_screensaver_inapp_enabled_description">Jellyfin-Bildschirmschoner zeigen, wenn die App geöffnet ist</string>
+    <string name="pref_screensaver_inapp_enabled_description">Ephyro-Bildschirmschoner zeigen, wenn die App geöffnet ist</string>
     <string name="pref_screensaver_inapp_timeout">Bildschirmschoner starten nach</string>
     <plurals name="episodes">
         <item quantity="one">%1$s Folge</item>
@@ -611,7 +611,7 @@
     <string name="color_presets">Voreinstellungen</string>
     <string name="color_custom">Farbe anpassen</string>
     <string name="color_alpha">Transparenz</string>
-    <string name="playback_video_player_external_empty">Du hast keine Videoplayer-Apps auf deinem Gerät installiert, die Videos von Jellyfin öffnen können.</string>
+    <string name="playback_video_player_external_empty">Du hast keine Videoplayer-Apps auf deinem Gerät installiert, die Videos von Ephyro öffnen können.</string>
     <string name="playback_video_player">Videoplayer</string>
     <string name="video_player_internal">Eingebauter Videoplayer</string>
     <string name="video_player_external">Externe App</string>
@@ -677,7 +677,7 @@
     <string name="dovi_profile_8">Dolby Vision Profil 8</string>
     <string name="home_next_up_max_days_disabled">Ausgeschaltet</string>
     <string name="tv_provider_enabled">Integrieren mir Android TV home</string>
-    <string name="tv_provider_enabled_description">Zeige Jellyfin Kanäle und Empfehlungen auf dem Android TV Startbildschirm</string>
+    <string name="tv_provider_enabled_description">Zeige Ephyro Kanäle und Empfehlungen auf dem Android TV Startbildschirm</string>
     <string name="dovi_profile_5_description">Einlagiges Dolby Vision</string>
     <string name="dovi_profile_7_description">Zweilagig mit Erwiterungsschicht</string>
     <string name="dovi_profile_8_description">Einlagig mit HDR10 Rückfall</string>

@@ -351,7 +351,7 @@
     <string name="action_use_password">Kasuta parooli</string>
     <string name="pref_crash_report_logs_disabled">Logisid krahhiaruannetesse ei kaasata</string>
     <string name="lbl_special">Eriepisoodid</string>
-    <string name="welcome_title">Jellyfin tervitab!</string>
+    <string name="welcome_title">Ephyro tervitab!</string>
     <string name="watch_count_overflow">99+</string>
     <string name="pref_clock_display">Kuva kell</string>
     <string name="enable_smart_view">Luba nutikas ekraan</string>
@@ -390,7 +390,7 @@
     <string name="lbl_on_channel">%1$s</string>
     <string name="enable_playback_module_description">See on eksperimentaalne funktsioon. Toetust ei pakuta.</string>
     <string name="license_description">Kirjeldus</string>
-    <string name="licenses_link_description">Vaadake rakenduse Jellyfin kasutatavate kogude litsentse</string>
+    <string name="licenses_link_description">Vaadake rakenduse Ephyro kasutatavate kogude litsentse</string>
     <string name="home_section_next_up">Järgmisena</string>
     <string name="home_section_none">Puudub</string>
     <string name="searchable_settings_description">Meedia</string>
@@ -439,7 +439,7 @@
     <string name="user_picker_disable_summary">Kuva alati sisselogimisaken</string>
     <string name="user_picker_last_user_summary">Kasuta viimast aktiivset kontot</string>
     <string name="lbl_switch_user">Vaheta kontot</string>
-    <string name="no_network_permissions">Jellyfin vajab töötamiseks võrgulubasid</string>
+    <string name="no_network_permissions">Ephyro vajab töötamiseks võrgulubasid</string>
     <string name="press_to_close">Vajutage sulgemiseks</string>
     <string name="saved_servers">Salvestatud serverid</string>
     <string name="welcome_content">Alustamiseks looge oma serveriga ühendus.</string>
@@ -451,7 +451,7 @@
     <string name="lbl_next_up_extended">Pisipildiga</string>
     <string name="lbl_name_date">%1$s (%2$s)</string>
     <string name="last_use">Viimati kasutatud</string>
-    <string name="searchable_hint">Otsige Jellyfinist</string>
+    <string name="searchable_hint">Otsige Ephyroist</string>
     <string name="color_darkgrey">Tumehall</string>
     <string name="input_password">Parool</string>
     <string name="pref_telemetry_description">Saada krahhiaruandeid, kaasa logisid</string>
@@ -484,7 +484,7 @@
     <string name="episode_name_special">eriosa</string>
     <string name="item_deletion_failed">%1$s ei saa kustutada</string>
     <string name="pref_enable_media_management_description">Kuva sirvimise ajal meedia haldamise valik</string>
-    <string name="pref_screensaver_inapp_enabled_description">Kuva Jellyfini ekraanisäästja, kui rakendus on avatud</string>
+    <string name="pref_screensaver_inapp_enabled_description">Kuva Ephyroi ekraanisäästja, kui rakendus on avatud</string>
     <plurals name="minutes">
         <item quantity="one">%1$s minut</item>
         <item quantity="other">%1$s minutit</item>
@@ -606,7 +606,7 @@
     <string name="color_custom">Kohanda värvi</string>
     <string name="color_alpha">Läbipaistvus</string>
     <string name="pref_playback_media_segments">Meediasegmendid</string>
-    <string name="playback_video_player_external_empty">Selles seadmes pole rakendust, millega saaks Jellyfini videoid esitada.</string>
+    <string name="playback_video_player_external_empty">Selles seadmes pole rakendust, millega saaks Ephyroi videoid esitada.</string>
     <string name="video_player_external">Väline rakendus</string>
     <string name="video_player_internal">Sisseehitatud videopleier</string>
     <string name="playback_video_player">Videopleier</string>

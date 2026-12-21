@@ -308,7 +308,7 @@
     <string name="user_picker_disable_title">Disabilita</string>
     <string name="auto_sign_in">Login automatico</string>
     <string name="lbl_switch_user">Cambia utente</string>
-    <string name="no_network_permissions">Jellyfin richiede i permessi di rete per funzionare</string>
+    <string name="no_network_permissions">Ephyro richiede i permessi di rete per funzionare</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
     <string name="lbl_name_date">%1$s (%2$s)</string>
     <string name="lbl_on_channel">Su %1$s</string>
@@ -330,7 +330,7 @@
     <string name="no_user_warning">Non abbiamo trovato alcun utente!
 \nAggiungi un nuovo utente premendo il pulsante \"Aggiungi utente\".</string>
     <string name="welcome_content">Connettiti al tuo server per incominciare.</string>
-    <string name="welcome_title">Benvenuto su Jellyfin!</string>
+    <string name="welcome_title">Benvenuto su Ephyro!</string>
     <string name="saved_servers">Server salvati</string>
     <string name="press_to_close">Premi per chiudere</string>
     <string name="pref_theme_muted_purple">Viola tenue</string>
@@ -350,7 +350,7 @@
     <string name="license_artifact">artefatto</string>
     <string name="license_version">Versione</string>
     <string name="license_description">Descrizione</string>
-    <string name="licenses_link_description">Visualizza le licenze delle librerie usate dall\'app Jellyfin</string>
+    <string name="licenses_link_description">Visualizza le licenze delle librerie usate dall\'app Ephyro</string>
     <string name="licenses_link">Licenze</string>
     <string name="select_version">Versione</string>
     <string name="last_use">Usato di recente</string>
@@ -369,7 +369,7 @@
     <string name="home_section_library">I miei media</string>
     <string name="home_section_latest_media">Ultimi media aggiunti</string>
     <string name="searchable_settings_description">Media</string>
-    <string name="searchable_hint">Cerca in Jellyfin</string>
+    <string name="searchable_hint">Cerca in Ephyro</string>
     <string name="pref_subtitles_size">Dimensioni testo</string>
     <string name="pref_subtitles_background_summary">Mostra lo sfondo nero dietro i sottotitoli</string>
     <string name="pref_subtitles_background_title">Abilita lo sfondo</string>
@@ -462,7 +462,7 @@
         <item quantity="other">%1$s ore</item>
     </plurals>
     <string name="pref_screensaver">Salvaschermo</string>
-    <string name="pref_screensaver_inapp_enabled_description">Motra il salvaschermo Jellyfin mentre l\'app è aperta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Motra il salvaschermo Ephyro mentre l\'app è aperta</string>
     <string name="pref_screensaver_inapp_timeout">Avvia il salvaschermo dopo</string>
     <plurals name="minutes">
         <item quantity="one">%1$s minuto</item>
@@ -624,7 +624,7 @@
     <string name="playback_video_player">Lettore video</string>
     <string name="video_player_internal">Lettore video integrato</string>
     <string name="video_player_external">App esterna</string>
-    <string name="playback_video_player_external_empty">Non hai installato sul tuo dispositivo nessun lettore video che possa aprire i video di Jellyfin.</string>
+    <string name="playback_video_player_external_empty">Non hai installato sul tuo dispositivo nessun lettore video che possa aprire i video di Ephyro.</string>
     <string name="filters">Filtri</string>
     <string name="backdrop_behavior_with_blur">Sfondo con opacità</string>
     <string name="backdrop_behavior_without_blur">Sfondo senza opacità</string>
@@ -686,7 +686,7 @@
     <string name="hdr10_plus_override">HDR10+</string>
     <string name="dovi_profile_5_description">Single-layer Dolby Vision</string>
     <string name="home_next_up_max_days_disabled">Disabilitato</string>
-    <string name="tv_provider_enabled_description">Mostra i canali e i suggerimenti di Jellyfin sull\'home screen di Android TV</string>
+    <string name="tv_provider_enabled_description">Mostra i canali e i suggerimenti di Ephyro sull\'home screen di Android TV</string>
     <plurals name="days">
         <item quantity="one">%1$s giorno</item>
         <item quantity="many">%1$s giorni</item>

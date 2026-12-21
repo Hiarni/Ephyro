@@ -283,7 +283,7 @@
     <string name="pref_theme_muted_purple">Soluk mor</string>
     <string name="lbl_user_server">%2$s\'da %1$s</string>
     <string name="searchable_settings_description">Medya</string>
-    <string name="searchable_hint">Jellyfin\'de ara</string>
+    <string name="searchable_hint">Ephyro\'de ara</string>
     <string name="home_section_i">Ana Ekran bölümü %1$d</string>
     <string name="home_section_none">Hiçbiri</string>
     <string name="home_section_livetv">Canlı TV</string>
@@ -302,7 +302,7 @@
     <string name="license_website">Web sitesi</string>
     <string name="license_version">Sürüm</string>
     <string name="license_description">Açıklama</string>
-    <string name="licenses_link_description">Jellyfin uygulamasının kullandığı kütüphanelerin lisans bilgilerini görüntüle</string>
+    <string name="licenses_link_description">Ephyro uygulamasının kullandığı kütüphanelerin lisans bilgilerini görüntüle</string>
     <string name="licenses_link">Lisanslar</string>
     <string name="select_version">Sürüm</string>
     <string name="advanced_settings">Gelişmiş</string>
@@ -324,10 +324,10 @@
     <string name="no_user_warning">Hiçbir hesap bulamadık!
 \n\"Hesap ekle\" düğmesine basarak yeni bir hesap ekleyin.</string>
     <string name="welcome_content">Başlamak için sunucunuza bağlanın.</string>
-    <string name="welcome_title">Jellyfin\'e hoşgeldiniz!</string>
+    <string name="welcome_title">Ephyro\'e hoşgeldiniz!</string>
     <string name="saved_servers">Kaydedilen sunucular</string>
     <string name="press_to_close">Kapatmak için bas</string>
-    <string name="no_network_permissions">Jellyfin çalışabilmek için ağ yetkilerine ihtiyaç duyar</string>
+    <string name="no_network_permissions">Ephyro çalışabilmek için ağ yetkilerine ihtiyaç duyar</string>
     <string name="lbl_switch_user">Hesap değiştir</string>
     <string name="user_picker_last_user_summary">Son etkin hesabı kullanın</string>
     <string name="user_picker_last_user_title">En son kullanılan</string>
@@ -468,7 +468,7 @@
     <string name="item_deletion_failed">%1$s silinemiyor</string>
     <string name="item_delete_confirm_title">Ögeyi sil</string>
     <string name="item_delete_confirm_message">Bu ögeyi sunucudan silmek istediğinizden emin misiniz\? Bu eylem geri alınamaz.</string>
-    <string name="pref_screensaver_inapp_enabled_description">Uygulama açıkken Jellyfin ekran koruyucusunu gösterir</string>
+    <string name="pref_screensaver_inapp_enabled_description">Uygulama açıkken Ephyro ekran koruyucusunu gösterir</string>
     <string name="pref_screensaver_inapp_timeout">Ekran koruyucuyu başlat</string>
     <plurals name="seconds">
         <item quantity="one">%1$s saniye</item>
@@ -597,7 +597,7 @@
     <string name="playback_video_player">Video oynatıcı</string>
     <string name="video_player_internal">Yerleşik video oynatıcı</string>
     <string name="video_player_external">Harici uygulama</string>
-    <string name="playback_video_player_external_empty">Cihazınızda Jellyfin videolarını açabilen herhangi bir video oynatıcı uygulaması yüklü değil.</string>
+    <string name="playback_video_player_external_empty">Cihazınızda Ephyro videolarını açabilen herhangi bir video oynatıcı uygulaması yüklü değil.</string>
     <string name="pref_playback_inactivity_prompt">Hareketsizlik bildirimi</string>
     <string name="pref_prerolls_enabled">Sinema modunu aç</string>
     <string name="pref_prerolls_enabled_description">Filmlerden önce tanıtım videoları oynat</string>
@@ -689,7 +689,7 @@
     <string name="dovi_profile_7">Dolby Vision Profile 7</string>
     <string name="lbl_3d">3D</string>
     <string name="home_next_up_max_days_disabled">Devre dışı</string>
-    <string name="tv_provider_enabled_description">Jellyfin kanallarını ve önerilerini Android TV ana ekranında göster</string>
+    <string name="tv_provider_enabled_description">Ephyro kanallarını ve önerilerini Android TV ana ekranında göster</string>
     <plurals name="days">
         <item quantity="one">%1$s gün</item>
         <item quantity="other">%1$s gün</item>

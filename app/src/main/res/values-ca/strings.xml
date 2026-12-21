@@ -284,7 +284,7 @@
     <string name="pref_subtitles_background_summary">Mostra un fons negre darrere els subtítols</string>
     <string name="pref_subtitles_background_title">Activa el fons</string>
     <string name="searchable_settings_description">Continguts</string>
-    <string name="searchable_hint">Cerca a Jellyfin</string>
+    <string name="searchable_hint">Cerca a Ephyro</string>
     <string name="home_section_i">Secció de l\'inici %1$d</string>
     <string name="home_section_none">Cap</string>
     <string name="home_section_livetv">TV en viu</string>
@@ -304,7 +304,7 @@
     <string name="license_artifact">Artefacte</string>
     <string name="license_version">Versió</string>
     <string name="license_description">Descripció</string>
-    <string name="licenses_link_description">Mostra les llicències utilitzades a l\'app de Jellyfin</string>
+    <string name="licenses_link_description">Mostra les llicències utilitzades a l\'app de Ephyro</string>
     <string name="licenses_link">Llicències</string>
     <string name="select_version">Versió</string>
     <string name="advanced_settings">Avançat</string>
@@ -334,10 +334,10 @@
     <string name="who_is_watching">Qui ho està mirant\?</string>
     <string name="no_user_warning">No s\'ha trobat cap compte! \nAfegiu un nou compte pitjant el botó \"Afegiu-hi un compte\".</string>
     <string name="welcome_content">Connecteu-vos al vostre servidor per a començar.</string>
-    <string name="welcome_title">Us donem la benvinguda a Jellyfin!</string>
+    <string name="welcome_title">Us donem la benvinguda a Ephyro!</string>
     <string name="saved_servers">Servidors desats</string>
     <string name="press_to_close">Pitgeu per a tancar</string>
-    <string name="no_network_permissions">Jellyfin requereix permisos per a funcionar</string>
+    <string name="no_network_permissions">Ephyro requereix permisos per a funcionar</string>
     <string name="pref_theme_muted_purple">Morat silenciat</string>
     <string name="lbl_switch_user">Canvia de compte</string>
     <string name="user_picker_last_user_summary">Fes servir l\'últim compte actiu</string>
@@ -456,7 +456,7 @@
     </plurals>
     <string name="not_set">No definit</string>
     <string name="item_deletion_failed">No es pot eliminar %1$s</string>
-    <string name="pref_screensaver_inapp_enabled_description">Mostra el protector de pantalla de Jellyfin mentre l\'aplicació és oberta</string>
+    <string name="pref_screensaver_inapp_enabled_description">Mostra el protector de pantalla de Ephyro mentre l\'aplicació és oberta</string>
     <string name="enable_reactive_homepage">Activa la pàgina reactiva d\'inici</string>
     <string name="lbl_album_artists">Artistes de l\'àlbum</string>
     <plurals name="seconds">
@@ -606,7 +606,7 @@
     <string name="pref_playback_prerolls">Prefets</string>
     <string name="pref_playback_inactivity_prompt">Indicació d\'inactivitat</string>
     <string name="pref_media_queueing_description">Afegeix els subseqüents episodis a la cua en reproduir sèries de televisió</string>
-    <string name="playback_video_player_external_empty">No teniu cap aplicació de reproducció de vídeo instal·lada al dispositiu que pugui obrir vídeos de Jellyfin.</string>
+    <string name="playback_video_player_external_empty">No teniu cap aplicació de reproducció de vídeo instal·lada al dispositiu que pugui obrir vídeos de Ephyro.</string>
     <string name="video_player_external">Aplicació externa</string>
     <string name="video_player_internal">Reproducció integrat de vídeo</string>
     <string name="playback_video_player">Reproductor de vídeo</string>

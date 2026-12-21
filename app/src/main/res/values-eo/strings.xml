@@ -92,7 +92,7 @@
     <string name="lbl_valid_server_address">Entajpi la servilan adreson (IP aŭ domajna/maŝina nomo)</string>
     <string name="lbl_enter_server_address">Entajpi servilan adreson</string>
     <string name="lbl_tv_channel_status">%1$d de %2$d kanaloj</string>
-    <string name="welcome_title">Bonvenon al Jellyfin!</string>
+    <string name="welcome_title">Bonvenon al Ephyro!</string>
     <string name="lbl_sign_in">Ensaluti</string>
     <string name="lbl_colored_backgrounds">Kolorkoditaj Fonoj</string>
     <string name="lbl_more_like_this">Pli Ĉi Tiel</string>
@@ -125,7 +125,7 @@
     <string name="lbl_episode_number">E%1$d</string>
     <string name="lbl_season_number">S%1$d</string>
     <string name="loading">Ŝarĝas…</string>
-    <string name="no_network_permissions">Jellyfin bezonas retajn permesojn por funkcii</string>
+    <string name="no_network_permissions">Ephyro bezonas retajn permesojn por funkcii</string>
     <string name="user_picker_disable_summary">Ĉiam montri la ensalutan ekranon</string>
     <string name="lbl_use_series_thumbnails_description">Uzi seriajn avizojn kiam montri epizodojn</string>
     <string name="discovered_servers_empty">Neniuj serviloj troviĝis en loka reto.</string>
@@ -336,7 +336,7 @@
     <string name="no_program_data">Neniu \"Program Data\" Disponeblaj</string>
     <string name="lbl_show_backdrop">Montri dorsbildojn</string>
     <string name="lbl_bitstream_ac3">Bitfluo de Dolby Digital aŭdio</string>
-    <string name="licenses_link_description">Rigardi la permesilojn de la kodotekoj uzataj de la Jellyfin-apo</string>
+    <string name="licenses_link_description">Rigardi la permesilojn de la kodotekoj uzataj de la Ephyro-apo</string>
     <string name="always_authenticate_description">Ebligi ĉi tiun funkcion malebligas aŭtomatan ensaluton</string>
     <string name="enable_playback_module_description">Ĉi tio estas eksperimenta funkcio. Neniu subteno estas provizita.</string>
     <string name="lbl_start_end_on_schedule">Komencanta laŭ Horaro kaj Finonta laŭ Horaro</string>
@@ -368,7 +368,7 @@
     <string name="home_section_library">Miaj Plurmedioj</string>
     <string name="home_section_latest_media">Plej Novaj Plurmedioj</string>
     <string name="home_prefs">Hejmo</string>
-    <string name="searchable_hint">Serĉo de Jellyfin</string>
+    <string name="searchable_hint">Serĉo de Ephyro</string>
     <string name="searchable_settings_description">Plurmedio</string>
     <string name="pref_subtitles_size">Teksta grandeco</string>
     <string name="pref_subtitles_background_summary">Montri nigran fonon malantaŭ la subtekstoj</string>

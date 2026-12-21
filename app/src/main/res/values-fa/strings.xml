@@ -241,7 +241,7 @@
     <string name="pref_subtitles_background_summary">نمایش یک پس زمینه سیاه پشت زیرنویس ها</string>
     <string name="pref_subtitles_background_title">فعالسازی پس زمینه</string>
     <string name="searchable_settings_description">رسانه</string>
-    <string name="searchable_hint">جستوجوی Jellyfin</string>
+    <string name="searchable_hint">جستوجوی Ephyro</string>
     <string name="home_section_i">بخش خانگی %1$d</string>
     <string name="home_section_none">هیچ یک</string>
     <string name="home_section_livetv">تلویزیون زنده</string>
@@ -261,7 +261,7 @@
     <string name="license_artifact">مصنوعی</string>
     <string name="license_version">نسخه</string>
     <string name="license_description">شرح</string>
-    <string name="licenses_link_description">مشاهده مجوزهای کتابخانه های مورد استفاده توسط برنامه Jellyfin</string>
+    <string name="licenses_link_description">مشاهده مجوزهای کتابخانه های مورد استفاده توسط برنامه Ephyro</string>
     <string name="licenses_link">مجوز ها</string>
     <string name="select_version">نسخه</string>
     <string name="advanced_settings">پیشرفته</string>
@@ -290,10 +290,10 @@
     <string name="add_user">اضافه کردن حساب</string>
     <string name="who_is_watching">چه کسی در حال تماشا می‌باشد؟</string>
     <string name="welcome_content">برای شروع باید به سرور متصل شوید.</string>
-    <string name="welcome_title">به Jellyfin خوش آمدید!</string>
+    <string name="welcome_title">به Ephyro خوش آمدید!</string>
     <string name="saved_servers">سرور های ذخیره شده</string>
     <string name="press_to_close">برای بستن فشار دهید</string>
-    <string name="no_network_permissions">Jellyfin برای عملکرد کامل نیازمند دسترسی شبکه است</string>
+    <string name="no_network_permissions">Ephyro برای عملکرد کامل نیازمند دسترسی شبکه است</string>
     <string name="pref_theme_muted_purple">بنفش بی صدا</string>
     <string name="lbl_switch_user">تعویض حساب</string>
     <string name="user_picker_last_user_summary">استفاده از آخرین حساب فعال</string>
@@ -502,7 +502,7 @@
     <string name="home_next_up_max_days">محدوده زمانی بخش «بعدی»</string>
     <string name="home_next_up_max_days_disabled">غیرفعال</string>
     <string name="tv_provider_enabled">یکپارچه‌سازی با صفحه اصلی Android TV</string>
-    <string name="tv_provider_enabled_description">نمایش کانال‌ها و پیشنهادهای Jellyfin در صفحه اصلی Android TV</string>
+    <string name="tv_provider_enabled_description">نمایش کانال‌ها و پیشنهادهای Ephyro در صفحه اصلی Android TV</string>
     <string name="pref_subtitles_position">فاصله از پایین صفحه</string>
     <string name="pref_subtitles_bold">متن ضخیم (Bold)</string>
     <string name="pref_telemetry_category">گزارش خطا</string>
@@ -515,7 +515,7 @@
     <string name="crash_report_toast">متأسفانه خطایی رخ داد؛ گزارش خطا به سرور Jellyfin شما ارسال شد.</string>
     <string name="pref_screensaver">محافظ صفحه</string>
     <string name="pref_screensaver_inapp_enabled">استفاده از محافظ صفحه درون‌برنامه‌ای</string>
-    <string name="pref_screensaver_inapp_enabled_description">نمایش محافظ صفحه Jellyfin هنگام باز بودن برنامه</string>
+    <string name="pref_screensaver_inapp_enabled_description">نمایش محافظ صفحه Ephyro هنگام باز بودن برنامه</string>
     <string name="pref_screensaver_inapp_timeout">شروع محافظ صفحه پس از</string>
     <string name="enable_reactive_homepage">فعال‌سازی صفحه اصلی پویا</string>
     <string name="not_set">تنظیم نشده</string>
@@ -616,7 +616,7 @@
     <string name="playback_video_player">پخش‌کننده ویدئو</string>
     <string name="video_player_internal">پخش‌کننده داخلی برنامه</string>
     <string name="video_player_external">برنامه خارجی</string>
-    <string name="playback_video_player_external_empty">هیچ برنامه پخش‌کننده ویدئویی روی دستگاه شما نصب نیست که بتواند ویدئوهای Jellyfin را باز کند.</string>
+    <string name="playback_video_player_external_empty">هیچ برنامه پخش‌کننده ویدئویی روی دستگاه شما نصب نیست که بتواند ویدئوهای Ephyro را باز کند.</string>
     <string name="filters">فیلترها</string>
     <string name="backdrop_behavior_with_blur">تصویر پس‌زمینه با محوشدگی</string>
     <string name="backdrop_behavior_without_blur">تصویر پس‌زمینه بدون محوشدگی</string>
