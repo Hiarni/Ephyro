@@ -41,7 +41,7 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 			val heading = "Ephyro version"
 			val caption = "${org.jellyfin.androidtv.Ephyro.NAME} ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
 			ListButton(
-				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				leadingContent = { Icon(painterResource(R.drawable.ic_ephyro), contentDescription = null) },
 				headingContent = { Text(heading) },
 				captionContent = { Text(caption) },
 				onClick = copyAction(ClipData.newPlainText(heading, caption)),
