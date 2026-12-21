@@ -1,6 +1,13 @@
 package org.jellyfin.androidtv.preference
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.jellyfin.sdk.api.client.ApiClient
 
 /**
@@ -13,27 +20,46 @@ class PreferencesRepository(
 ) {
 	private val libraryPreferences = mutableMapOf<String, LibraryPreferences>()
 
+	// One request at a time (the server can't deal with parallel ones) and a consistent map across threads
+	private val libraryMutex = Mutex()
+
+	// Prefetching runs on IO only: the blocking getter below waits on the mutex on the main thread, a
+	// prefetch resuming on the main thread while holding it would never get there
+	private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private var prefetchJob: Job? = null
+
 	// FIXME: Remove the blocking API when the remaining callers support suspension.
+	// Cheap when the library was prefetched: then no request is made on the calling (main) thread.
 	fun getLibraryPreferences(preferencesId: String): LibraryPreferences = runBlocking {
 		loadLibraryPreferences(preferencesId)
 	}
 
-	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences {
-		val store = libraryPreferences[preferencesId] ?: LibraryPreferences(preferencesId, api)
-
-		libraryPreferences[preferencesId] = store
-
+	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = libraryMutex.withLock {
+		val store = libraryPreferences.getOrPut(preferencesId) { LibraryPreferences(preferencesId, api) }
 		if (store.shouldUpdate) store.update()
+		store
+	}
 
-		return store
+	/**
+	 * Loads the display preferences of the given libraries in the background, one after another, so
+	 * opening a library doesn't wait for the server.
+	 */
+	fun prefetchLibraryPreferences(preferencesIds: Collection<String>) {
+		if (preferencesIds.isEmpty()) return
+		prefetchJob?.cancel()
+		prefetchJob = prefetchScope.launch {
+			for (id in preferencesIds.distinct()) loadLibraryPreferences(id)
+		}
 	}
 
 	suspend fun onSessionChanged() {
+		prefetchJob?.cancel()
+
 		// Note: Do not run parallel as the server can't deal with that
 		// Relevant server issue: https://github.com/jellyfin/jellyfin/issues/5261
 		liveTvPreferences.update()
 		userSettingPreferences.update()
 
-		libraryPreferences.clear()
+		libraryMutex.withLock { libraryPreferences.clear() }
 	}
 }
