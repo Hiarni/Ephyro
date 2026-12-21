@@ -67,8 +67,17 @@ fun <T : Any> ItemRowAdapter.setItems(
 		}
 	}
 
-	replaceAll(allItems)
+	// Match rows by item id, so an item whose progress or played state changed is updated in place
+	// instead of being removed and re-inserted (which made the row flicker and lose focus)
+	replaceAll(allItems, areItemsTheSame = ::isSameRowItem)
 	itemsLoaded = allItems.size
+}
+
+internal fun isSameRowItem(old: Any, new: Any): Boolean {
+	val oldId = (old as? BaseRowItem)?.itemId
+	val newId = (new as? BaseRowItem)?.itemId
+	return if (oldId != null && newId != null) old.javaClass == new.javaClass && oldId == newId
+	else old == new
 }
 
 fun ItemRowAdapter.retrieveResumeItems(api: ApiClient, query: GetResumeItemsRequest) {
