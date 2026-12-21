@@ -10,12 +10,12 @@ import coil3.network.httpHeaders
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.maxBitmapSize
-import coil3.request.transformations
+import coil3.request.allowHardware
+import coil3.request.CachePolicy
 import coil3.size.Dimension
 import coil3.size.Size
 import coil3.toBitmap
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.util.coil.SubsetTransformation
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.trickplayApi
 import org.jellyfin.sdk.api.client.util.AuthorizationHeaderBuilder
@@ -28,10 +28,17 @@ class CustomSeekProvider(
 	private val context: Context,
 	private val forwardTime: Long
 ) : PlaybackSeekDataProvider() {
-	private val imageRequests = mutableMapOf<Int, Disposable>()
 	private var currentSeekPositions = LongArray(0)
 
 	private var cachedPlaceholderThumbnail: Bitmap? = null
+
+	// One trickplay sheet holds many thumbnails (10x10 tiles of 320 px is about 23 MB decoded). It is
+	// decoded once and the thumbnails are cut out here, instead of decoding the whole sheet per thumbnail.
+	private class Crop(val index: Int, val x: Int, val y: Int, val width: Int, val height: Int, val callback: ResultCallback)
+	private var sheetUrl: String? = null
+	private var sheetBitmap: Bitmap? = null
+	private val sheetRequests = mutableMapOf<String, Disposable>()
+	private val pendingCrops = mutableMapOf<String, MutableList<Crop>>()
 
 	override fun getSeekPositions(): LongArray {
 		if (!videoPlayerAdapter.canSeek()) return LongArray(0)
@@ -69,9 +76,6 @@ class CustomSeekProvider(
 	override fun getThumbnail(index: Int, callback: ResultCallback) {
 		if (index >= currentSeekPositions.size) return
 
-		val currentRequest = imageRequests[index]
-		if (currentRequest?.isDisposed == false) currentRequest.dispose()
-
 		val item = videoPlayerAdapter.currentlyPlayingItem
 		val mediaSource = videoPlayerAdapter.currentMediaSource
 		val mediaSourceId = mediaSource?.id?.toUUIDOrNull()
@@ -100,11 +104,30 @@ class CustomSeekProvider(
 		)
 
 		val placeholderThumbnail = getPlaceholderThumbnail(trickPlayInfo.width, trickPlayInfo.height)
+		val crop = Crop(index, offsetX, offsetY, trickPlayInfo.width, trickPlayInfo.height, callback)
 
-		imageRequests[index] = imageLoader.enqueue(ImageRequest.Builder(context).apply {
+		val sheet = sheetBitmap
+		if (sheet != null && sheetUrl == url) {
+			deliver(sheet, crop, placeholderThumbnail)
+			return
+		}
+
+		callback.onThumbnailLoaded(placeholderThumbnail, index)
+
+		// The sheet is already loading for another thumbnail: wait for it instead of decoding it again
+		pendingCrops[url]?.let { waiting ->
+			waiting.add(crop)
+			return
+		}
+		pendingCrops[url] = mutableListOf(crop)
+
+		sheetRequests[url] = imageLoader.enqueue(ImageRequest.Builder(context).apply {
 			data(url)
 			size(Size.ORIGINAL)
 			maxBitmapSize(Size(Dimension.Undefined, Dimension.Undefined))
+			// Cut locally, so it must be a software bitmap; kept here, so not in the shared memory cache too
+			allowHardware(false)
+			memoryCachePolicy(CachePolicy.DISABLED)
 			httpHeaders(NetworkHeaders.Builder().apply {
 				set(
 					key = "Authorization",
@@ -118,24 +141,36 @@ class CustomSeekProvider(
 				)
 			}.build())
 
-			transformations(SubsetTransformation(offsetX, offsetY, trickPlayInfo.width, trickPlayInfo.height))
-
 			target(
-				onStart = { _ -> callback.onThumbnailLoaded(placeholderThumbnail, index) },
-				onError = { _ -> callback.onThumbnailLoaded(placeholderThumbnail, index) },
+				onError = { _ ->
+					sheetRequests.remove(url)
+					pendingCrops.remove(url)
+				},
 				onSuccess = { image ->
+					sheetRequests.remove(url)
 					val bitmap = image.toBitmap()
-					callback.onThumbnailLoaded(bitmap, index)
+					sheetUrl = url
+					sheetBitmap = bitmap
+					pendingCrops.remove(url)?.forEach { deliver(bitmap, it, placeholderThumbnail) }
 				}
 			)
 		}.build())
 	}
 
+	private fun deliver(sheet: Bitmap, crop: Crop, placeholder: Bitmap) {
+		val fits = crop.x + crop.width <= sheet.width && crop.y + crop.height <= sheet.height
+		val thumbnail = if (fits) Bitmap.createBitmap(sheet, crop.x, crop.y, crop.width, crop.height) else placeholder
+		crop.callback.onThumbnailLoaded(thumbnail, crop.index)
+	}
+
 	override fun reset() {
-		for (request in imageRequests.values) {
+		for (request in sheetRequests.values) {
 			if (!request.isDisposed) request.dispose()
 		}
-		imageRequests.clear()
+		sheetRequests.clear()
+		pendingCrops.clear()
+		sheetUrl = null
+		sheetBitmap = null
 
 		currentSeekPositions = LongArray(0)
 	}
