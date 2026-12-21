@@ -24,6 +24,8 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Flüssige Übersicht** | Filme und Serien lassen sich ohne Ruckeln durchblättern, auch auf schwachen Sticks |
 | **Sparsam mit Speicher** | Hintergrundbilder in Bildschirmgröße statt in voller 4K-Auflösung |
 | **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
+| **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, installiert nur Versionen mit gültiger Signatur |
+| **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 
 ## Grundlage
 

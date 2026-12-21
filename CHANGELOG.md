@@ -15,3 +15,7 @@
 - Erste eigene Version auf Basis von Jellyfin für Android TV 0.20.2
 - Film- und Serien-Übersicht blättert flüssig, Hintergrundbilder brauchen nur noch einen Bruchteil des Speichers
 - Läuft neben der offiziellen App, ohne dass sich beide am Server gegenseitig abmelden
+- Aktualisiert sich selbst: neue Versionen kommen direkt von GitHub und werden nur mit gültiger Signatur installiert
+- Bibliotheken öffnen sich, ohne auf den Server zu warten
+- „Großer“ und „Sehr großer“ Puffer halten bei hohen Bitraten wirklich so viele Sekunden vor wie angegeben
+- Eigenes Symbol und TV-Banner

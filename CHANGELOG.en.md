@@ -15,3 +15,7 @@
 - First own version, based on Jellyfin for Android TV 0.20.2
 - Movie and show library scrolls smoothly, backdrops need only a fraction of the memory
 - Runs next to the official app without the two signing each other out of the server
+- Updates itself: new versions come straight from GitHub and are only installed with a valid signature
+- Libraries open without waiting for the server
+- "Large" and "Extra large" buffer really hold as many seconds as stated, even at high bitrates
+- Own icon and TV banner

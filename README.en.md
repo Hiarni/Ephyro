@@ -24,6 +24,8 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | **Smooth library view** | Scroll through movies and shows without stutter, even on weak sticks |
 | **Easy on memory** | Backdrops at screen size instead of full 4K resolution |
 | **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
+| **Updates from within the app** | Checks GitHub every few hours, installs only versions with a valid signature |
+| **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
 
 ## Based on
 
