@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
 import coil3.size.Precision
 import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
@@ -18,6 +19,7 @@ import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.BackdropBehavior
 import org.jellyfin.androidtv.util.apiclient.getUrl
+import org.jellyfin.androidtv.util.boxBlurred
 import org.jellyfin.androidtv.util.apiclient.itemBackdropImages
 import org.jellyfin.androidtv.util.apiclient.parentBackdropImages
 import org.jellyfin.sdk.Jellyfin
@@ -40,8 +42,10 @@ class BackgroundService(
 		val SLIDESHOW_DURATION = 30.seconds
 		val TRANSITION_DURATION = 800.milliseconds
 
-		// Blurred backdrops are loaded at 1/3 of the screen width
-		private const val BLUR_DOWNSCALE = 3
+		// Blurred backdrops are loaded at 1/6 of the screen width and blurred once, a GPU blur on every frame made
+		// scrolling stutter on weak TV devices
+		private const val BLUR_DOWNSCALE = 6
+		private const val BLUR_RADIUS = 2
 	}
 
 	// Async
@@ -50,15 +54,14 @@ class BackgroundService(
 	private var updateBackgroundTimerJob: Job? = null
 	private var lastBackgroundTimerUpdate = 0L
 	private var loadedUrls = emptySet<String>()
+	private var loadedBlur = false
 
 	// Current background data
 	private var _backgrounds = emptyList<ImageBitmap>()
 	private var _currentIndex = 0
 	private var _currentBackground = MutableStateFlow<ImageBitmap?>(null)
-	private var _blurBackground = MutableStateFlow(false)
 	private var _enabled = MutableStateFlow(true)
 	val currentBackground get() = _currentBackground.asStateFlow()
-	val blurBackground get() = _blurBackground.asStateFlow()
 	val enabled get() = _enabled.asStateFlow()
 
 	/**
@@ -75,7 +78,6 @@ class BackgroundService(
 		// Enable blur for backdrops
 		// The blur costs a lot of graphics power on weak devices, light mode skips it
 		val blur = !sharp && backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR && !userPreferences[UserPreferences.lightModeEnabled]
-		_blurBackground.value = blur
 
 		// Get all backdrop urls, sized for the screen so the server scales them down. Blurred
 		// backdrops lose their detail anyway, so a fraction of the screen width is enough there.
@@ -84,7 +86,7 @@ class BackgroundService(
 			.map { it.getUrl(api, maxWidth = width) }
 			.toSet()
 
-		loadBackgrounds(backdropUrls, width)
+		loadBackgrounds(backdropUrls, width, blur)
 	}
 
 	/**
@@ -99,14 +101,11 @@ class BackgroundService(
 		if (!server.splashscreenEnabled)
 			return clearBackgrounds()
 
-		// Disable blur on splashscreen
-		_blurBackground.value = false
-
 		// Manually grab the backdrop URL
 		val api = jellyfin.createApi(baseUrl = server.address)
 		val splashscreenUrl = api.imageApi.getSplashscreenUrl()
 
-		loadBackgrounds(setOf(splashscreenUrl), backdropWidth(blur = false))
+		loadBackgrounds(setOf(splashscreenUrl), backdropWidth(blur = false), blur = false)
 	}
 
 	private fun backdropWidth(blur: Boolean): Int {
@@ -115,7 +114,7 @@ class BackgroundService(
 		return if (blur) screenWidth / BLUR_DOWNSCALE else screenWidth
 	}
 
-	private fun loadBackgrounds(backdropUrls: Set<String>, width: Int) {
+	private fun loadBackgrounds(backdropUrls: Set<String>, width: Int, blur: Boolean) {
 		if (backdropUrls.isEmpty()) return clearBackgrounds()
 
 		// Re-enable backgrounds if disabled
@@ -123,8 +122,9 @@ class BackgroundService(
 
 		// Moving between items that share their backdrops (episodes of one series, items of one
 		// folder) must not reload and decode the same images again
-		if (backdropUrls == loadedUrls && (_backgrounds.isNotEmpty() || loadBackgroundsJob?.isActive == true)) return
+		if (backdropUrls == loadedUrls && blur == loadedBlur && (_backgrounds.isNotEmpty() || loadBackgroundsJob?.isActive == true)) return
 		loadedUrls = backdropUrls
+		loadedBlur = blur
 
 		// Cancel current loading job
 		loadBackgroundsJob?.cancel()
@@ -138,8 +138,11 @@ class BackgroundService(
 						.data(url)
 						.size(width, height)
 						.precision(Precision.INEXACT)
+						.allowHardware(!blur)
 						.build()
-				).image?.toBitmap()?.asImageBitmap() ?: continue
+				).image?.toBitmap()
+					?.let { if (blur) it.boxBlurred(BLUR_RADIUS) else it }
+					?.asImageBitmap() ?: continue
 				loaded += bitmap
 
 				// Show the first backdrop right away, the others follow in the slideshow
