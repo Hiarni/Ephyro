@@ -13,22 +13,20 @@ internal class ShuffleOrderIndexProvider : OrderIndexProvider {
 		playedIndices: Collection<Int>,
 		currentIndex: Int,
 	): Collection<Int> {
-		val remainingItemsSize = size - playedIndices.size
-		return if (remainingItemsSize <= 0) {
-			emptyList()
-		} else {
-			val remainingIndices = (0..size).filterNot {
-				it in playedIndices || it in nextIndices
-			}
+		// Every index that is neither played nor playing; 0 until size, an index equal to size doesn't exist
+		val remainingIndices = (0 until size).filterNot { it in playedIndices || it == currentIndex }
+		// Planned indices that were played or removed in the meantime are no longer valid
+		nextIndices.retainAll { it in remainingIndices }
+		val candidates = remainingIndices.filterNot { it in nextIndices }.toMutableList()
 
-			List(min(amount, remainingItemsSize)) { i ->
-				if (i < nextIndices.lastIndex) {
-					nextIndices[i]
-				} else {
-					val index = remainingIndices.random()
-					nextIndices.add(index)
-					index
-				}
+		return List(min(amount, remainingIndices.size)) { i ->
+			if (i < nextIndices.size) {
+				nextIndices[i]
+			} else {
+				val index = candidates.random()
+				candidates.remove(index)
+				nextIndices.add(index)
+				index
 			}
 		}
 	}
