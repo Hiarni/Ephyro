@@ -7,6 +7,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.util.DisplayMetrics;
 import android.text.TextUtils;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -971,6 +972,24 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             binding.letterRail.addView(view, new LinearLayout.LayoutParams(letterWidth, letterHeight));
         }
         updateLetterRail();
+        binding.letterRail.post(this::fitLetterRail);
+    }
+
+    // With a larger interface size all letters don't fit below the chips, so they get smaller instead of being cut off
+    private void fitLetterRail() {
+        if (binding == null || binding.letterRail.getChildCount() == 0) return;
+        View parent = (View) binding.letterRail.getParent();
+        int available = parent.getHeight() - binding.letterRail.getTop() - Utils.convertDpToPixel(requireContext(), 36);
+        int fullHeight = Utils.convertDpToPixel(requireContext(), 14);
+        int height = Math.max(Utils.convertDpToPixel(requireContext(), 8), Math.min(fullHeight, available / binding.letterRail.getChildCount()));
+        if (height == fullHeight) return;
+        float textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10, getResources().getDisplayMetrics()) * height / fullHeight;
+        for (int i = 0; i < binding.letterRail.getChildCount(); i++) {
+            TextView letter = (TextView) binding.letterRail.getChildAt(i);
+            letter.getLayoutParams().height = height;
+            letter.setTextSize(TypedValue.COMPLEX_UNIT_PX, textSize);
+        }
+        binding.letterRail.requestLayout();
     }
 
     private void updateLetterRail() {

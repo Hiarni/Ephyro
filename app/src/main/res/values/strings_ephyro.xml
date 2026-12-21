@@ -54,4 +54,8 @@
     <string name="genre_filter_status">in the genre %1$s</string>
 	<string name="home_library_tiles">\"My media\" on the home screen</string>
 	<string name="home_library_tiles_description">Also shows the libraries as tiles, otherwise they are only in the bar at the top</string>
+	<string name="pref_ui_scale">Interface size</string>
+	<string name="pref_ui_scale_description">Text, icons and cards grow or shrink together and stay sharp</string>
+	<string name="pref_ui_scale_default">%1$d %% (default)</string>
+	<string name="pref_ui_scale_value">%1$d %%</string>
 </resources>

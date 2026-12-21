@@ -344,6 +344,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Show the "My media" row of library tiles on the home screen. Off by default, the libraries are in the toolbar.
 		 */
 		var homeLibraryTilesEnabled = booleanPreference("home_library_tiles_enabled", false)
+
+		/**
+		 * Size of the whole interface in percent, see [org.jellyfin.androidtv.util.UiScale].
+		 */
+		var uiScalePercent = intPreference("ui_scale_percent", 100)
 	}
 
 	init {

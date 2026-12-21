@@ -15,10 +15,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.EphyroColors
@@ -28,10 +30,12 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
-import java.text.NumberFormat
 
-// Height of the area above the rows, so the rows don't move when the selected item changes
-val HomeHeroHeight = 190.dp
+// Height of the area above the rows, so the rows don't move when the selected item changes. It is 190 dp on a
+// normal TV screen and follows the screen height, so a larger interface size still leaves room for a full row.
+@Suppress("MagicNumber")
+@Composable
+private fun homeHeroHeight() = (LocalConfiguration.current.screenHeightDp * 0.35f).dp.coerceIn(140.dp, 240.dp)
 
 /**
  * The large header of the home screen: title, year, runtime, rating, genres and two lines of plot of the selected item.
@@ -46,7 +50,7 @@ fun HomeHero(item: BaseRowItem?, modifier: Modifier = Modifier) {
 		contentAlignment = Alignment.BottomStart,
 		modifier = modifier
 			.fillMaxWidth()
-			.height(HomeHeroHeight)
+			.height(homeHeroHeight())
 			.padding(start = 56.dp, bottom = 12.dp),
 	) {
 		val baseItem = item?.baseItem

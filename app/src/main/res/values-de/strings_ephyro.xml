@@ -54,4 +54,8 @@
     <string name="genre_filter_status">im Genre %1$s</string>
 	<string name="home_library_tiles">„Meine Medien“ auf der Startseite</string>
 	<string name="home_library_tiles_description">Zeigt die Bibliotheken zusätzlich als Kacheln, sie stehen sonst nur oben in der Leiste</string>
+	<string name="pref_ui_scale">Größe der Oberfläche</string>
+	<string name="pref_ui_scale_description">Texte, Symbole und Karten wachsen oder schrumpfen gemeinsam und bleiben scharf</string>
+	<string name="pref_ui_scale_default">%1$d %% (Standard)</string>
+	<string name="pref_ui_scale_value">%1$d %%</string>
 </resources>

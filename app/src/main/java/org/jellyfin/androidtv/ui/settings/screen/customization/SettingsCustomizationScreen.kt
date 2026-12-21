@@ -86,6 +86,15 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
+				captionContent = { Text(uiScaleLabel(userPreferences[UserPreferences.uiScalePercent])) },
+				onClick = { router.push(Routes.CUSTOMIZATION_UI_SCALE) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_UI_SCALE)
+			)
+		}
+
+		item {
 			var lightModeEnabled by rememberPreference(userPreferences, UserPreferences.lightModeEnabled)
 
 			ListButton(
