@@ -10,6 +10,26 @@
 
 </div>
 
+## 0.5.0
+
+- Bibliotheken stehen direkt oben in der Leiste, „Meine Medien“ auf der Startseite gibt es nur noch auf Wunsch
+- Größe der Oberfläche von 80 bis 120 % einstellbar, die Bibliothek wächst und schrumpft mit
+- Detailseite im Kino-Stil: scharfes Hintergrundbild, Logo des Titels, alle Angaben in einer Spalte und technische Details als übersichtliche Karten je Spur
+- Mehr zum Einstellen: Cover rund oder eckig, Abstand zwischen den Covern, Hintergrund je Reihe der Startseite und eigener Schalter für Detailseiten
+- Die Bibliothek blättert deutlich flüssiger, gerade auf schwächeren Fire-TV-Geräten
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Runter in der letzten Reihe der Bibliothek springt nicht mehr in die Buchstabenleiste |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Die senkrechte Bibliothek rutscht in der letzten Spalte nicht mehr zur Seite, alle Cover passen genau in die Breite |
+
+</details>
+
 ## 0.4.0
 
 - Neues Design „Tiefsee“: nachtblauer Grund, runde Knöpfe in Lavendel und Violett, ein dezenter Rahmen um den gewählten Titel

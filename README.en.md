@@ -21,13 +21,17 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | :---: | :---: |
 | <img src=".github/screenshots/startseite.webp" width="420" alt="Home"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Library"> |
 
-| Details | Player |
+| Details | Technical details |
 | :---: | :---: |
-| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/player.webp" width="420" alt="Player"> |
+| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/technik.webp" width="420" alt="Technical details"> |
 
-| Favorites | Personalization |
+| Player | Favorites |
 | :---: | :---: |
-| <img src=".github/screenshots/favoriten.webp" width="420" alt="Favorites"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Personalization"> |
+| <img src=".github/screenshots/player.webp" width="420" alt="Player"> | <img src=".github/screenshots/favoriten.webp" width="420" alt="Favorites"> |
+
+| Personalization |
+| :---: |
+| <img src=".github/screenshots/einstellungen.webp" width="420" alt="Personalization"> |
 
 </div>
 
@@ -40,6 +44,9 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
 | **Updates from within the app** | Checks GitHub every few hours, installs only versions with a valid signature |
 | **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
+| **Libraries in the top bar** | Movies, shows, music and all your own libraries sit at the top next to Home and Favorites, whatever their names |
+| **Cinema-style detail page** | Sharp backdrop, title logo, all details in one column, technical details as cards per video, audio and subtitle track |
+| **Size as you like it** | The whole interface from 80 to 120 %, round or square covers, gap between covers, backdrop per home row |
 | **A look of its own, "Deep Sea"** | Night-blue background, round buttons in lavender and violet, large header on the home screen, subtle frame around the selected title |
 | **Favorites and filters** | Own tab for all favorites; in the library chips for sorting, unwatched, favorites, genre and A–Z plus a letter rail |
 | **Transcoding under control** | Automatic, Never or Always, with a note on why the server is converting |

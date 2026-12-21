@@ -10,6 +10,26 @@
 
 </div>
 
+## 0.5.0
+
+- Libraries sit right in the top bar, "My Media" on the home screen only if you want it
+- Interface size adjustable from 80 to 120 %, the library grows and shrinks with it
+- Cinema-style detail page: sharp backdrop, title logo, all details in one column and technical details as clear cards per track
+- More to adjust: round or square covers, gap between covers, backdrop per home row and a separate switch for detail pages
+- The library scrolls much more smoothly, especially on weaker Fire TV devices
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Down in the bottom row of the library no longer jumps into the letter bar |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The vertical library no longer slides sideways at the last column, all covers fit the width exactly |
+
+</details>
+
 ## 0.4.0
 
 - New "Deep Sea" design: night-blue background, round buttons in lavender and violet, a subtle frame around the selected title
