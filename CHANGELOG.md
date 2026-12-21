@@ -10,6 +10,46 @@
 
 </div>
 
+## 0.2.1
+
+- Viele Ursachen für Abstürze und Hänger behoben: kurze Netzaussetzer, schnelles Schließen von Seiten, schneller Sender- und Titelwechsel
+- Musik: Die Zufallswiedergabe spielt jeden Titel genau einmal, die Warteschlange bekommt keine doppelten Titel mehr
+- Mehr Schutz: keine Zugangsschlüssel mehr in Datensicherung und Systemprotokoll, Suchvorschläge nur noch für die Systemsuche
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-24.svg" alt="24 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Der Knopf „Startseite“ stapelt keine Startseiten mehr im Speicher |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Nach Sortieren oder Sprung zu einem Buchstaben zeigt das Raster nur noch passende Titel |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Bibliotheken öffnen ohne Risiko, dass die App einfriert |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Ein fehlgeschlagenes Vorladen überschreibt die Sortierung am Server nicht mehr mit Standardwerten |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | „Weiterschauen“ und „Zuletzt gespielt“ in den Bibliotheken bleiben nicht mehr leer |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Mit „Ungesehen“ verschwindet ein gerade gesehener Film aus dem Raster |
+| <picture><img src="https://img.shields.io/badge/Serien-14B8A6?style=flat-square" alt="Serien"></picture> | „Nächste Folgen“ beginnen beim richtigen Titel, auch bei durchgehender Nummerierung |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Nach „Abspann überspringen“ oder schnellem Spulen vor „Nächste“ zählt die nächste Folge wieder als gesehen |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Liefert der Server keine Stream-Daten, zeigt die Wiedergabe den Grund statt eines schwarzen Bildes |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Mit „Noch da?“ an und „Nächste Folge“ aus startet die nächste Folge wieder |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Spul-Vorschaubilder brauchen viel weniger Speicher, kein Absturz auf Geräten mit wenig RAM |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Zufallswiedergabe spielt jeden Titel genau einmal und bricht nicht mehr mittendrin ab |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Keine doppelten Titel oder Abstürze beim Titelwechsel; „Weiter“ ist im Zufallsmodus nicht mehr gesperrt, auch in der Systemsteuerung |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Weniger Last im Hintergrund: die Musik-Fortschrittsanzeige läuft nur während der Wiedergabe |
+| <picture><img src="https://img.shields.io/badge/Live--TV-10B981?style=flat-square" alt="Live-TV"></picture> | Schneller Senderwechsel startet nicht mehr den vorherigen Sender und blockiert keinen Tuner |
+| <picture><img src="https://img.shields.io/badge/Live--TV-10B981?style=flat-square" alt="Live-TV"></picture> | Der Programmführer zeigt schon beim ersten Öffnen Sendungen |
+| <picture><img src="https://img.shields.io/badge/Live--TV-10B981?style=flat-square" alt="Live-TV"></picture> | Kein Transkodier-Hinweis mehr bei jedem Senderwechsel |
+| <picture><img src="https://img.shields.io/badge/Live--TV-10B981?style=flat-square" alt="Live-TV"></picture> | Keine doppelten Sender mehr beim schnellen Blättern im Programmführer |
+| <picture><img src="https://img.shields.io/badge/Live--TV-10B981?style=flat-square" alt="Live-TV"></picture> | Der gefilterte Programmführer funktioniert auch mit vielen Sendern |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Untertitel-Adressen landen ohne Zugangsschlüssel im Systemprotokoll |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Die Android-Datensicherung nimmt keine Zugangsschlüssel mehr mit (nach einer Wiederherstellung trägt man den Server einmal neu ein) |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-EF4444?style=flat-square" alt="Sicherheit"></picture> | Suchvorschläge sind nur noch für die Systemsuche lesbar |
+| <picture><img src="https://img.shields.io/badge/Allgemein-64748B?style=flat-square" alt="Allgemein"></picture> | Kurze Netzaussetzer beenden die App nicht mehr (Favorit, Gesehen, Playlist, Genres, nächste Folge, Lyrics) |
+| <picture><img src="https://img.shields.io/badge/Allgemein-64748B?style=flat-square" alt="Allgemein"></picture> | Details-Seite und Programmführer im Player stürzen beim schnellen Schließen nicht mehr ab |
+
+</details>
+
 ## 0.2.0
 
 - Neue Startseite: großer Kopfbereich mit Titel, Jahr, Laufzeit, Bewertung, Genres und Inhalt des gewählten Films oder der Serie

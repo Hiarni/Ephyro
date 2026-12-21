@@ -10,6 +10,46 @@
 
 </div>
 
+## 0.2.1
+
+- Fixed many causes of crashes and hangs: short network drops, closing screens quickly, switching channels and titles quickly
+- Music: shuffle plays every track exactly once, the queue no longer gets duplicate tracks
+- Better protection: no access keys in backups and the system log anymore, search suggestions only for the system search
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-24.svg" alt="24 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | The “Home” button no longer stacks home screens in memory |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | After sorting or jumping to a letter, the grid only shows matching titles |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Libraries open without the risk of the app freezing |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | A failed prefetch no longer overwrites the sorting on the server with defaults |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | “Continue watching” and “Last played” in libraries are no longer empty |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | With “Unwatched”, a film you just watched disappears from the grid |
+| <picture><img src="https://img.shields.io/badge/Series-14B8A6?style=flat-square" alt="Series"></picture> | “Next episodes” start at the right episode, also with absolute numbering |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | After “Skip outro” or a quick seek before “Next”, the next episode counts as watched again |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | If the server can't provide the stream, playback shows why instead of a black screen |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | With “Still watching?” on and “Next up” off, the next episode starts again |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Seek previews use much less memory, no crash on low-RAM devices |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | Shuffle plays every track exactly once and no longer stops halfway |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | No duplicate tracks or crashes when the track changes; “Next” is no longer greyed out in shuffle, also in the system controls |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | Less background load: the music progress only runs while playing |
+| <picture><img src="https://img.shields.io/badge/Live_TV-10B981?style=flat-square" alt="Live TV"></picture> | Quick channel switching no longer starts the previous channel or blocks a tuner |
+| <picture><img src="https://img.shields.io/badge/Live_TV-10B981?style=flat-square" alt="Live TV"></picture> | The guide shows programs on the very first open |
+| <picture><img src="https://img.shields.io/badge/Live_TV-10B981?style=flat-square" alt="Live TV"></picture> | No transcoding notice on every channel switch |
+| <picture><img src="https://img.shields.io/badge/Live_TV-10B981?style=flat-square" alt="Live TV"></picture> | No duplicate channels when paging quickly in the guide |
+| <picture><img src="https://img.shields.io/badge/Live_TV-10B981?style=flat-square" alt="Live TV"></picture> | The filtered guide also works with many channels |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Subtitle addresses are logged without the access key |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Android backup no longer includes access keys (after a restore, add the server once more) |
+| <picture><img src="https://img.shields.io/badge/Security-EF4444?style=flat-square" alt="Security"></picture> | Search suggestions are only readable by the system search |
+| <picture><img src="https://img.shields.io/badge/General-64748B?style=flat-square" alt="General"></picture> | Short network drops no longer close the app (favorite, watched, playlist, genres, next episode, lyrics) |
+| <picture><img src="https://img.shields.io/badge/General-64748B?style=flat-square" alt="General"></picture> | Details page and in-player guide no longer crash when closed quickly |
+
+</details>
+
 ## 0.2.0
 
 - New home screen: large header with title, year, runtime, rating, genres and plot of the selected movie or show
