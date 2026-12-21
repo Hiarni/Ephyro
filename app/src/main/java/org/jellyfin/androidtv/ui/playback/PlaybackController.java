@@ -649,7 +649,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
 
     // Tells the user once per item why the server converts it, so a slow or blurry picture has an explanation
     private void showTranscodeReason(StreamInfo response) {
-        if (response.getPlayMethod() != PlayMethod.TRANSCODE || response.getMediaUrl() == null || !hasFragment()) return;
+        // Live TV is always converted by the server: a notice on every channel switch would only annoy
+        if (isLiveTv || response.getPlayMethod() != PlayMethod.TRANSCODE || response.getMediaUrl() == null || !hasFragment()) return;
         if (response.getItemId() != null && response.getItemId().equals(mLastTranscodeNoticeItem)) return;
         mLastTranscodeNoticeItem = response.getItemId();
 
