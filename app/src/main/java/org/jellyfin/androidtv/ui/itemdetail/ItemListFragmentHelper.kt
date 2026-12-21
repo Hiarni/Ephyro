@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
+import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.playlistsApi
@@ -72,7 +73,7 @@ fun ItemListFragment.getPlaylist(
 			when {
 				item.type == BaseItemKind.PLAYLIST -> api.playlistsApi.getPlaylistItems(
 					playlistId = item.id,
-					limit = 150,
+					limit = SdkPlaybackHelper.ITEM_QUERY_LIMIT,
 					fields = ItemRepository.itemFields,
 				).content
 
