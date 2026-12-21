@@ -86,6 +86,18 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			var lightModeEnabled by rememberPreference(userPreferences, UserPreferences.lightModeEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_light_mode)) },
+				trailingContent = { Checkbox(checked = lightModeEnabled) },
+				captionContent = { Text(stringResource(R.string.pref_light_mode_description)) },
+				onClick = { lightModeEnabled = !lightModeEnabled },
+				modifier = Modifier.focusKey("light_mode_enabled")
+			)
+		}
+
+		item {
 			var seriesThumbnailsEnabled by rememberPreference(userPreferences, UserPreferences.seriesThumbnailsEnabled)
 
 			ListButton(

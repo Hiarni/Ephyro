@@ -35,4 +35,6 @@
     <string name="transcode_reason_direct_play_error">Direktwiedergabe fehlgeschlagen</string>
     <string name="transcode_reason_other">anderer Grund</string>
     <string name="transcode_reason_setting">Einstellung „Immer“</string>
+    <string name="pref_light_mode">Leichtmodus</string>
+    <string name="pref_light_mode_description">Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und keine unscharfen Hintergründe</string>
 </resources>

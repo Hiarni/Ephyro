@@ -24,6 +24,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.BlurHashDecoder
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -43,6 +44,7 @@ class AsyncImageView @JvmOverloads constructor(
 ) : AppCompatImageView(context, attrs, defStyleAttr), KoinComponent {
 	private val lifeCycleOwner get() = findViewTreeLifecycleOwner()
 	private val imageLoader by inject<ImageLoader>()
+	private val userPreferences by inject<UserPreferences>()
 	private var loadJob: Job? = null
 
 	/**
@@ -84,7 +86,8 @@ class AsyncImageView @JvmOverloads constructor(
 			var placeholderOrBlurHash = placeholder
 
 			// Only show blurhash if an image is going to be loaded from the network
-			if (url != null && blurHash != null && !isLowRamDevice(context) && aspectRatio > 0) {
+			val lightMode = userPreferences[UserPreferences.lightModeEnabled]
+			if (url != null && blurHash != null && !lightMode && !isLowRamDevice(context) && aspectRatio > 0) {
 				val width = if (aspectRatio > 1) round(blurHashResolution * aspectRatio).toInt() else blurHashResolution
 				val height = if (aspectRatio >= 1) blurHashResolution else round(blurHashResolution / aspectRatio).toInt()
 				val blurHashBitmap = decodeBlurHash(blurHash, width, height)
@@ -100,7 +103,7 @@ class AsyncImageView @JvmOverloads constructor(
 				}.build()
 			} else {
 				ImageRequest.Builder(context).apply {
-					val crossFadeDurationMs = crossFadeDuration.inWholeMilliseconds.toInt()
+					val crossFadeDurationMs = if (lightMode) 0 else crossFadeDuration.inWholeMilliseconds.toInt()
 					if (crossFadeDurationMs > 0) crossfade(crossFadeDurationMs)
 					else crossfade(false)
 

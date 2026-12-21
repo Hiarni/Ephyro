@@ -72,7 +72,8 @@ class BackgroundService(
 			return clearBackgrounds()
 
 		// Enable blur for backdrops
-		val blur = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR
+		// The blur costs a lot of graphics power on weak devices, light mode skips it
+		val blur = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR && !userPreferences[UserPreferences.lightModeEnabled]
 		_blurBackground.value = blur
 
 		// Get all backdrop urls, sized for the screen so the server scales them down. Blurred

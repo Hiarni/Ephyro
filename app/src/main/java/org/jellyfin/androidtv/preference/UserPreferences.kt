@@ -46,6 +46,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var appTheme = enumPreference("app_theme", AppTheme.DARK)
 
 		/**
+		 * Light mode for weak devices: no crossfades, no blurred placeholders, no blurred backdrops
+		 */
+		var lightModeEnabled = booleanPreference("light_mode_enabled", false)
+
+		/**
 		 * Behavior of app background while browsing
 		 */
 		var backdropBehavior = enumPreference("backdrop_behavior", BackdropBehavior.BACKDROP_WITH_BLUR)

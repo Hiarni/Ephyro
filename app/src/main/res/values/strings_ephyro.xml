@@ -35,4 +35,6 @@
     <string name="transcode_reason_direct_play_error">direct play failed</string>
     <string name="transcode_reason_other">other reason</string>
     <string name="transcode_reason_setting">setting \"Always\"</string>
+    <string name="pref_light_mode">Light mode</string>
+    <string name="pref_light_mode_description">For weak sticks: no fading, no blurred placeholders and no blurred backgrounds</string>
 </resources>
