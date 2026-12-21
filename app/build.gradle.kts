@@ -30,19 +30,15 @@ android {
 		isCoreLibraryDesugaringEnabled = true
 	}
 
+	// Family key from %USERPROFILE%\.gradle\gradle.properties (gimboStoreFile, gimboStorePassword) or the CI secrets.
+	// Without it Gradle signs with the debug key; such an APK can't update an installed release.
 	signingConfigs {
-		val keystoreFile = getProperty("keystore.file")
-		val keystorePassword = getProperty("keystore.password")
-		val signingKeyAlias = getProperty("signing.key.alias")
-		val signingKeyPassword = getProperty("signing.key.password")
-
-		if (keystoreFile != null && keystorePassword != null && signingKeyAlias != null && signingKeyPassword != null) {
-			create("release") {
-				storeFile = file(keystoreFile)
-				storePassword = keystorePassword
-				keyAlias = signingKeyAlias
-				keyPassword = signingKeyPassword
-			}
+		val gimboKey = providers.gradleProperty("gimboStoreFile").orNull
+		if (gimboKey != null) create("gimbo") {
+			storeFile = file(gimboKey)
+			storePassword = providers.gradleProperty("gimboStorePassword").get()
+			keyAlias = "gimbo"
+			keyPassword = storePassword
 		}
 	}
 
@@ -68,7 +64,7 @@ android {
 
 			buildConfigField("boolean", "DEVELOPMENT", "false")
 
-			signingConfig = signingConfigs.findByName("release")
+			signingConfig = signingConfigs.findByName("gimbo") ?: signingConfigs.getByName("debug")
 		}
 
 		debug {
