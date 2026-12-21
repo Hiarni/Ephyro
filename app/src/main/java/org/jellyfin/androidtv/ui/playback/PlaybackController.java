@@ -639,7 +639,8 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mLastTranscodeNoticeItem = response.getItemId();
 
         java.util.List<String> reasons = response.getTranscodeReasons();
-        if (reasons.isEmpty() && userPreferences.getValue().get(UserPreferences.Companion.getTranscodeBehavior()) == TranscodeBehavior.ALWAYS) {
+        // With "Always" the server only reports that direct play was turned off: name the setting instead
+        if (userPreferences.getValue().get(UserPreferences.Companion.getTranscodeBehavior()) == TranscodeBehavior.ALWAYS) {
             Toast.makeText(mFragment.requireContext(), mFragment.getString(R.string.transcode_notice, mFragment.getString(R.string.transcode_reason_setting)), Toast.LENGTH_LONG).show();
         } else {
             Toast.makeText(mFragment.requireContext(), TranscodeReasonsKt.describeTranscodeReasons(mFragment.requireContext(), reasons), Toast.LENGTH_LONG).show();
