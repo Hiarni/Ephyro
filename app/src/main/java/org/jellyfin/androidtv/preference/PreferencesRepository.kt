@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 
 /**
@@ -34,10 +35,14 @@ class PreferencesRepository(
 		loadLibraryPreferences(preferencesId)
 	}
 
-	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = libraryMutex.withLock {
-		val store = libraryPreferences.getOrPut(preferencesId) { LibraryPreferences(preferencesId, api) }
-		if (store.shouldUpdate) store.update()
-		store
+	// The mutex is only ever held on IO: a holder resuming on the main thread would wait forever while
+	// the blocking getter above keeps the main thread waiting for the same mutex
+	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = withContext(Dispatchers.IO) {
+		libraryMutex.withLock {
+			val store = libraryPreferences.getOrPut(preferencesId) { LibraryPreferences(preferencesId, api) }
+			if (store.shouldUpdate) store.update()
+			store
+		}
 	}
 
 	/**
