@@ -117,4 +117,4 @@ class HomeFragment : Fragment() {
 }
 
 // Background colour of the app (colorGrey975) at 92 %, so text stays readable on bright backdrops
-private val HeroScrim = Color(0xEB101010)
+private val HeroScrim = Color(0xEB0A0E1C)

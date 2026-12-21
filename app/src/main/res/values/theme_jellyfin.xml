@@ -3,19 +3,19 @@
 
     <style name="Theme.Jellyfin" parent="@style/Theme.AppCompat.Leanback">
         <!-- Colors -->
-        <item name="android:colorPrimary">@color/grey</item>
-        <item name="android:colorPrimaryDark">@color/grey</item>
+        <item name="android:colorPrimary">@color/tiefsee_surface</item>
+        <item name="android:colorPrimaryDark">@color/tiefsee_background</item>
         <item name="android:colorAccent">@color/ephyro_violet</item>
         <!-- Background resource or color -->
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="defaultBackground">@color/not_quite_black</item>
+        <item name="defaultBackground">@color/tiefsee_background</item>
         <!-- Background color for CardViews -->
-        <item name="cardImageBackground">@color/grey</item>
+        <item name="cardImageBackground">@color/tiefsee_tile</item>
         <item name="cardViewBackground">@android:color/transparent</item>
         <!-- Search FAB color -->
         <item name="defaultSearchColor">@color/ephyro_violet</item>
         <!-- Default (non-active) button color -->
-        <item name="android:colorButtonNormal">@color/grey</item>
+        <item name="android:colorButtonNormal">@color/tiefsee_surface_high</item>
         <item name="buttonDefaultNormalBackground">@color/button_default_normal_background</item>
         <item name="buttonDefaultHighlightBackground">@color/button_default_highlight_background</item>
         <!-- Default (non-active) input -->
@@ -41,10 +41,10 @@
         <item name="android:popupWindowStyle">@style/PopupWindow</item>
 
         <!-- Rounding Values -->
-        <item name="cardRounding">4dp</item>
-        <item name="buttonRounding">3dp</item>
-        <item name="inputRounding">3dp</item>
-        <item name="popupMenuRounding">3dp</item>
+        <item name="cardRounding">6dp</item>
+        <item name="buttonRounding">20dp</item>
+        <item name="inputRounding">10dp</item>
+        <item name="popupMenuRounding">10dp</item>
 
         <!-- Dim level of non-focus grid items -->
         <item name="overlayDimDimmedLevel">30%</item>
@@ -59,29 +59,29 @@
         <item name="qrForeground">@color/black</item>
 
         <!-- Tile colors -->
-        <item name="tile_port_person_bg">@color/indigo_dye</item>
-        <item name="tile_port_video_bg">@color/indigo_dye</item>
-        <item name="tile_land_folder_bg">@color/indigo_dye</item>
-        <item name="tile_chapter_bg">@color/indigo_dye</item>
-        <item name="tile_land_tv_bg">@color/indigo_dye</item>
-        <item name="tile_port_tv_bg">@color/indigo_dye</item>
-        <item name="tile_actors_bg">@color/indigo_dye</item>
-        <item name="tile_land_photo_bg">@color/indigo_dye</item>
-        <item name="tile_port_folder_bg">@color/indigo_dye</item>
-        <item name="tile_land_series_timer_bg">@color/indigo_dye</item>
+        <item name="tile_port_person_bg">@color/tiefsee_tile</item>
+        <item name="tile_port_video_bg">@color/tiefsee_tile</item>
+        <item name="tile_land_folder_bg">@color/tiefsee_tile</item>
+        <item name="tile_chapter_bg">@color/tiefsee_tile</item>
+        <item name="tile_land_tv_bg">@color/tiefsee_tile</item>
+        <item name="tile_port_tv_bg">@color/tiefsee_tile</item>
+        <item name="tile_actors_bg">@color/tiefsee_tile</item>
+        <item name="tile_land_photo_bg">@color/tiefsee_tile</item>
+        <item name="tile_port_folder_bg">@color/tiefsee_tile</item>
+        <item name="tile_land_series_timer_bg">@color/tiefsee_tile</item>
 
-        <item name="tile_audio_bg">@color/midnight_blue</item>
-        <item name="tile_artists_bg">@color/spanish_blue</item>
-        <item name="tile_genres_bg">@color/midnight_blue</item>
-        <item name="tile_search_bg">@color/spanish_blue</item>
+        <item name="tile_audio_bg">@color/tiefsee_tile</item>
+        <item name="tile_artists_bg">@color/tiefsee_tile</item>
+        <item name="tile_genres_bg">@color/tiefsee_tile</item>
+        <item name="tile_search_bg">@color/tiefsee_tile</item>
 
-        <item name="tile_suggestions_bg">@color/spanish_blue</item>
-        <item name="tile_port_grid_bg">@color/midnight_blue</item>
-        <item name="tile_letters_bg">@color/spanish_blue</item>
+        <item name="tile_suggestions_bg">@color/tiefsee_tile</item>
+        <item name="tile_port_grid_bg">@color/tiefsee_tile</item>
+        <item name="tile_letters_bg">@color/tiefsee_tile</item>
 
-        <item name="tile_port_guide_bg">@color/spanish_blue</item>
-        <item name="tile_port_series_timer_bg">@color/midnight_blue</item>
-        <item name="tile_port_time_bg">@color/spanish_blue</item>
+        <item name="tile_port_guide_bg">@color/tiefsee_tile</item>
+        <item name="tile_port_series_timer_bg">@color/tiefsee_tile</item>
+        <item name="tile_port_time_bg">@color/tiefsee_tile</item>
 
         <item name="android:dialogTheme">@style/Theme.Jellyfin.Dialog</item>
     </style>

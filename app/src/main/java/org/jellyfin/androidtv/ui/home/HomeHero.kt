@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
@@ -77,7 +78,7 @@ private fun HomeHeroContent(item: BaseItemDto?) {
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				meta.forEach { Text(text = it, fontSize = 15.sp, color = Color(0xFFDDDDDD), maxLines = 1) }
+				meta.forEach { Text(text = it, fontSize = 15.sp, color = EphyroColors.Violet, maxLines = 1) }
 
 				item.communityRating?.let { rating ->
 					val formatted = remember(rating) { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; minimumFractionDigits = 1 }.format(rating) }
@@ -88,10 +89,10 @@ private fun HomeHeroContent(item: BaseItemDto?) {
 					Text(
 						text = genre,
 						fontSize = 12.sp,
-						color = Color(0xFFEEEEEE),
+						color = Color(0xFFE4DDFF),
 						maxLines = 1,
 						modifier = Modifier
-							.background(Color(0x33FFFFFF), JellyfinTheme.shapes.extraSmall)
+							.background(EphyroColors.Violet.copy(alpha = 0.18f), JellyfinTheme.shapes.extraSmall)
 							.padding(horizontal = 6.dp, vertical = 1.dp),
 					)
 				}
@@ -103,7 +104,7 @@ private fun HomeHeroContent(item: BaseItemDto?) {
 				text = overview,
 				fontSize = 14.sp,
 				lineHeight = 20.sp,
-				color = Color(0xFFCFCFCF),
+				color = EphyroColors.TextSecondary,
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
