@@ -185,9 +185,12 @@ class RewriteMediaManager(
 		playbackManager.state.setPlaybackOrder(newMode)
 	}
 
-	// Same estimate as the media session uses: no lookup that could block the main thread
-	override fun hasNextAudioItem(): Boolean =
-		playbackManager.queue.entryIndex.value < playbackManager.queue.estimatedSize - 1
+	// Estimate without a lookup that could block the main thread. In shuffle the queue position says
+	// nothing about what is left, so any other entry counts.
+	override fun hasNextAudioItem(): Boolean = when (playbackManager.state.playbackOrder.value) {
+		PlaybackOrder.DEFAULT -> playbackManager.queue.entryIndex.value < playbackManager.queue.estimatedSize - 1
+		else -> playbackManager.queue.estimatedSize > 1
+	}
 
 	override fun hasPrevAudioItem(): Boolean = playbackManager.queue.entryIndex.value > 0
 

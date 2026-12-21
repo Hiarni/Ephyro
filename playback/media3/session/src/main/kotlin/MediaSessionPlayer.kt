@@ -13,9 +13,12 @@ import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.guava.future
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
@@ -36,7 +39,8 @@ internal class MediaSessionPlayer(
 	private val manager: PlaybackManager,
 ) : SimpleBasePlayer(looper) {
 	// Neighbours of the current entry. Looking them up may load items from the server, so they are
-	// collected in the background: getState() is called on the main thread and must not block it.
+	// collected asynchronously: getState() is called on the main thread and must not block it. The
+	// lookup itself runs on the main thread too, as the queue is not thread-safe and the UI changes it there.
 	private class Neighbours(val current: QueueEntry?, val previous: QueueEntry?, val next: QueueEntry?)
 
 	@Volatile
@@ -44,8 +48,11 @@ internal class MediaSessionPlayer(
 
 	init {
 		// Invalidate mediasession state when certain player state changes
-		manager.queue.entry.onEach { updateNeighbours() }.launchIn(scope)
-		manager.queue.entries.onEach { updateNeighbours() }.launchIn(scope)
+		// One collector for both triggers: a newer change cancels a lookup that is still running
+		scope.launch(Dispatchers.Main) {
+			combine(manager.queue.entry, manager.queue.entries) { entry, _ -> entry }
+				.collectLatest { updateNeighbours() }
+		}
 		state.playState.invalidateStateOnEach(scope)
 		state.videoSize.invalidateStateOnEach(scope)
 		state.speed.invalidateStateOnEach(scope)
@@ -56,7 +63,7 @@ internal class MediaSessionPlayer(
 		val current = manager.queue.entry.value
 		neighbours = if (current == null) Neighbours(null, null, null)
 		else Neighbours(current, manager.queue.peekPrevious(), manager.queue.peekNext())
-		withContext(Dispatchers.Main) { invalidateState() }
+		invalidateState()
 	}
 
 	// Little helper function for the init block
