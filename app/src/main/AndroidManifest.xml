@@ -89,11 +89,16 @@
                 android:value="androidx.startup" />
         </provider>
 
+        <!-- Exported for the system search only: other apps must not read the library through it -->
         <provider
             android:name=".integration.MediaContentProvider"
             android:authorities="${applicationId}.content"
             android:exported="true"
-            android:initOrder="10" />
+            android:initOrder="10">
+            <path-permission
+                android:pathPrefix="/suggestions"
+                android:readPermission="android.permission.GLOBAL_SEARCH" />
+        </provider>
 
         <provider
             android:name=".integration.provider.ImageProvider"
