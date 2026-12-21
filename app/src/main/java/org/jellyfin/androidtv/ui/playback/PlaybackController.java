@@ -958,6 +958,9 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     private void clearPlaybackSessionOptions() {
         mDefaultAudioIndex = -1;
         mSeekPosition = -1;
+        // A pending or finished skip belongs to the previous item: left set, the next item would keep reporting it
+        currentSkipPos = 0;
+        if (mHandler != null) mHandler.removeCallbacks(skipRunnable);
         finishedInitialSeek = false;
         wasSeeking = false;
         burningSubs = false;
