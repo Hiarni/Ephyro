@@ -81,6 +81,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 		maxBufferDuration = bufferLength.maxBufferDuration,
 		bufferForPlaybackDuration = bufferLength.bufferForPlaybackDuration,
 		bufferForPlaybackAfterRebufferDuration = bufferLength.bufferForPlaybackAfterRebufferDuration,
+		targetBufferBytes = bufferLength.targetBufferBytes(androidContext()),
 	)
 	install(exoPlayerPlugin(get(), exoPlayerOptions))
 

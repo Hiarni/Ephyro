@@ -251,14 +251,14 @@ public class VideoManager {
 
         BufferLength bufferLength = userPreferences.get(UserPreferences.Companion.getBufferLength());
         DefaultLoadControl loadControl;
-        if (bufferLength == BufferLength.LARGE) {
-            loadControl = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(50_000, 120_000, 2_500, 5_000)
-                    .build();
-        } else if (bufferLength == BufferLength.EXTRA_LARGE) {
-            loadControl = new DefaultLoadControl.Builder()
-                    .setBufferDurationsMs(80_000, 240_000, 5_000, 10_000)
-                    .build();
+        if (bufferLength == BufferLength.LARGE || bufferLength == BufferLength.EXTRA_LARGE) {
+            DefaultLoadControl.Builder builder = new DefaultLoadControl.Builder();
+            if (bufferLength == BufferLength.LARGE) builder.setBufferDurationsMs(50_000, 120_000, 2_500, 5_000);
+            else builder.setBufferDurationsMs(80_000, 240_000, 5_000, 10_000);
+            // Without a byte budget the player stops at ~125 MiB, long before these durations at high bitrates
+            Integer targetBytes = bufferLength.targetBufferBytes(context);
+            if (targetBytes != null) builder.setTargetBufferBytes(targetBytes);
+            loadControl = builder.build();
         } else {
             loadControl = new DefaultLoadControl();
         }

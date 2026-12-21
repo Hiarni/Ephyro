@@ -117,6 +117,7 @@ class ExoPlayerBackend(
 				exoPlayerOptions.bufferForPlaybackDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
 				exoPlayerOptions.bufferForPlaybackAfterRebufferDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
 			)
+			.apply { exoPlayerOptions.targetBufferBytes?.let(::setTargetBufferBytes) }
 			.build()
 
 		ExoPlayer.Builder(context)

@@ -13,4 +13,6 @@ data class ExoPlayerOptions(
 	val maxBufferDuration: Duration? = null,
 	val bufferForPlaybackDuration: Duration? = null,
 	val bufferForPlaybackAfterRebufferDuration: Duration? = null,
+	/** Byte limit of the buffer, null keeps the player's own (about 125 MiB for video). */
+	val targetBufferBytes: Int? = null,
 )
