@@ -920,7 +920,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mPlaybackState = PlaybackState.PAUSED;
         if (hasInitializedVideoManager()) mVideoManager.pause();
         if (mFragment != null) {
-            mFragment.setFadingEnabled(false);
+            mFragment.onPlaybackPaused();
             mFragment.setPlayPauseActionState(0);
         }
 

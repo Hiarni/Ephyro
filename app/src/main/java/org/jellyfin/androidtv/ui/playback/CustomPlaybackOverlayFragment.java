@@ -80,6 +80,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind;
 import org.jellyfin.sdk.model.api.ChapterInfo;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -643,6 +644,12 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                             }
                         }
 
+                        // While paused the slim bar shows: OK opens the full controls (play is focused there)
+                        if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
+                                && binding.pausePanel.getVisibility() == View.VISIBLE) {
+                            return false;
+                        }
+
                         if ((keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER)
                                 && playbackControllerContainer.getValue().getPlaybackController().canSeek()) {
                             // if the player is playing and the overlay is hidden, this will pause
@@ -764,6 +771,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
         binding.topPanel.startAnimation(slideDown);
         mIsVisible = true;
+        updatePausePanel();
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
 
@@ -774,6 +782,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         mIsVisible = false;
         mDpadSeeking = false;
         binding.topPanel.startAnimation(fadeOut);
+        updatePausePanel();
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
 
@@ -1291,6 +1300,50 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
     public void setPlayPauseActionState(final int state) {
         leanbackOverlayFragment.updatePlayState();
+        updatePausePanel();
+    }
+
+    /**
+     * Called when playback pauses: a slim bar with title and position replaces the full controls.
+     * Controls that are open already fade out after a moment, then the slim bar shows.
+     */
+    public void onPlaybackPaused() {
+        // Keep the full controls hidden for the key press that paused
+        if (!mIsVisible) leanbackOverlayFragment.setShouldShowOverlay(false);
+        setFadingEnabled(true);
+        updatePausePanel();
+    }
+
+    private void updatePausePanel() {
+        if (binding == null || getContext() == null) return;
+        PlaybackController controller = playbackControllerContainer.getValue().getPlaybackController();
+        BaseItemDto current = controller != null ? controller.getCurrentlyPlayingItem() : null;
+        boolean show = current != null && controller.isPaused() && !controller.isLiveTv()
+                && !mIsVisible && !mGuideVisible && !mPopupPanelVisible;
+
+        if (show) {
+            long position = controller.getCurrentPosition();
+            long duration = controller.getDuration();
+            StringBuilder info = new StringBuilder();
+            if (current.getType() == BaseItemKind.EPISODE) {
+                binding.pauseTitle.setText(current.getSeriesName());
+                info.append(BaseItemExtensionsKt.getDisplayName(current, requireContext())).append(" · ");
+            } else {
+                binding.pauseTitle.setText(current.getName());
+            }
+            info.append(TimeUtils.formatMillis(position));
+            if (duration > 0) {
+                info.append(" / ").append(TimeUtils.formatMillis(duration));
+                LocalDateTime end = LocalDateTime.now().plus(Math.round((duration - position) / controller.getPlaybackSpeed()), ChronoUnit.MILLIS);
+                info.append(" · ").append(getString(R.string.lbl_playback_control_ends, DateTimeExtensionsKt.getTimeFormatter(requireContext()).format(end)));
+                binding.pauseProgress.setProgress((int) Math.min(1000, position * 1000 / duration));
+            } else {
+                binding.pauseProgress.setProgress(0);
+            }
+            binding.pauseInfo.setText(info);
+        }
+
+        binding.pausePanel.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     public void updateDisplay() {
