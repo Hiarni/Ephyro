@@ -26,6 +26,8 @@ import org.jellyfin.playback.jellyfin.queue.createBaseItemQueueEntry
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaType
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @Suppress("TooManyFunctions")
 class RewriteMediaManager(
@@ -100,12 +102,14 @@ class RewriteMediaManager(
 			// The position only moves while playing. Polling it otherwise woke the main thread ten times a
 			// second for the whole app run, during video too, and created the audio player at start.
 			playbackManager.state.playState.collectLatest { playState ->
-				if (playState != PlayState.PLAYING) return@collectLatest
+				// Stopped: nothing to show, and reading the position would create the player
+				if (playState == PlayState.STOPPED || playState == PlayState.ERROR) return@collectLatest
 				while (true) {
 					notifyListeners {
 						onProgress(playbackManager.state.positionInfo.active.inWholeMilliseconds, playbackManager.state.positionInfo.duration.inWholeMilliseconds)
 					}
-					delay(@Suppress("MagicNumber") 100)
+					// Paused: the position only changes by seeking, so a slow refresh is enough
+					delay(if (playState == PlayState.PLAYING) 100.milliseconds else 1.seconds)
 				}
 			}
 		}
