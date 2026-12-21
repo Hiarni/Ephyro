@@ -18,6 +18,8 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.ImageType
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import timber.log.Timber
 
 class StillWatchingViewModel(
 	private val context: Context,
@@ -35,7 +37,14 @@ class StillWatchingViewModel(
 			_item.value = null
 			_state.value = StillWatchingState.NO_DATA
 		} else {
-			_item.value = loadItemData(id)
+			val data = try {
+				loadItemData(id)
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to load the next item $id")
+				null
+			}
+			_item.value = data
+			if (data == null) _state.value = StillWatchingState.CLOSE
 		}
 	}
 

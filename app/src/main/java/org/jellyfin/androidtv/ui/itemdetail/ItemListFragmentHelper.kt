@@ -16,13 +16,20 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.android.ext.android.inject
 import java.util.UUID
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import timber.log.Timber
 
 fun ItemListFragment.loadItem(itemId: UUID) {
 	val api by inject<ApiClient>()
 
 	lifecycleScope.launch {
-		val item = withContext(Dispatchers.IO) {
-			api.userLibraryApi.getItem(itemId).content
+		val item = try {
+			withContext(Dispatchers.IO) {
+				api.userLibraryApi.getItem(itemId).content
+			}
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to load item $itemId")
+			return@launch
 		}
 		if (isActive) setBaseItem(item)
 	}
@@ -35,7 +42,7 @@ fun MusicFavoritesListFragment.getFavoritePlaylist(
 	val api by inject<ApiClient>()
 
 	lifecycleScope.launch {
-		val result = withContext(Dispatchers.IO) {
+		val result = try { withContext(Dispatchers.IO) {
 			api.itemsApi.getItems(
 				parentId = parentId,
 				includeItemTypes = setOf(BaseItemKind.AUDIO),
@@ -45,6 +52,9 @@ fun MusicFavoritesListFragment.getFavoritePlaylist(
 				limit = 100,
 				fields = ItemRepository.itemFields,
 			).content
+		} } catch (err: ApiClientException) {
+			Timber.w(err, "Unable to load favorite songs")
+			return@launch
 		}
 
 		callback(result.items)
@@ -58,7 +68,7 @@ fun ItemListFragment.getPlaylist(
 	val api by inject<ApiClient>()
 
 	lifecycleScope.launch {
-		val result = withContext(Dispatchers.IO) {
+		val result = try { withContext(Dispatchers.IO) {
 			when {
 				item.type == BaseItemKind.PLAYLIST -> api.playlistsApi.getPlaylistItems(
 					playlistId = item.id,
@@ -75,6 +85,9 @@ fun ItemListFragment.getPlaylist(
 					fields = ItemRepository.itemFields,
 				).content
 			}
+		} } catch (err: ApiClientException) {
+			Timber.w(err, "Unable to load items of ${item.id}")
+			return@launch
 		}
 
 		callback(result.items)
@@ -85,10 +98,15 @@ fun ItemListFragment.toggleFavorite(item: BaseItemDto, callback: (item: BaseItem
 	val itemMutationRepository by inject<ItemMutationRepository>()
 
 	lifecycleScope.launch {
-		val userData = itemMutationRepository.setFavorite(
-			item = item.id,
-			favorite = !(item.userData?.isFavorite ?: false)
-		)
+		val userData = try {
+			itemMutationRepository.setFavorite(
+				item = item.id,
+				favorite = !(item.userData?.isFavorite ?: false)
+			)
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to change favorite of ${item.id}")
+			return@launch
+		}
 		callback(item.copy(userData = userData))
 	}
 }

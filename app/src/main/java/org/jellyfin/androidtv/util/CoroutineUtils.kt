@@ -11,11 +11,20 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import timber.log.Timber
 
 fun <T : Any> runOnLifecycle(
 	lifecycle: Lifecycle,
 	block: suspend CoroutineScope.() -> T
-) = lifecycle.coroutineScope.launch { block() }
+) = lifecycle.coroutineScope.launch {
+	// Callers fire and forget, so a failed server call must not end the app
+	try {
+		block()
+	} catch (err: ApiClientException) {
+		Timber.w(err, "Server call failed")
+	}
+}
 
 fun readCustomMessagesOnLifecycle(
 	lifecycle: Lifecycle,

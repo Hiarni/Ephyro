@@ -228,7 +228,12 @@ class SocketHandler(
 		when (itemKind) {
 			BaseItemKind.USER_VIEW,
 			BaseItemKind.COLLECTION_FOLDER -> {
-				val item = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = itemId).content }
+				val item = try {
+					withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = itemId).content }
+				} catch (err: ApiClientException) {
+					Timber.w(err, "Unable to load $itemId for remote control")
+					return@withContext
+				}
 				navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(item))
 			}
 

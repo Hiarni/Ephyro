@@ -20,6 +20,7 @@ import org.koin.android.ext.android.inject
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
+import timber.log.Timber
 
 fun BaseItemDto.copyWithLastPlayedDate(
 	lastPlayedDate: LocalDateTime,
@@ -122,7 +123,9 @@ fun getScheduleRows(
 
 				callback(groupedTimers)
 			},
-			onFailure = {
+			onFailure = { err ->
+				if (err is CancellationException) throw err
+				Timber.w(err, "Unable to load scheduled recordings")
 				callback(null)
 			},
 		)

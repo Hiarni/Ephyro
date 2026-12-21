@@ -9,6 +9,8 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.koin.android.ext.android.inject
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import timber.log.Timber
 
 class ByGenreFragment : BrowseFolderFragment() {
 	private val apiClient by inject<ApiClient>()
@@ -18,11 +20,16 @@ class ByGenreFragment : BrowseFolderFragment() {
 		if (childCount <= 0) return
 
 		// Get all genres for this folder
-		val genresResponse = withContext(Dispatchers.IO) {
-			apiClient.genresApi.getGenres(
-				parentId = folder?.id,
-				sortBy = setOf(ItemSortBy.SORT_NAME),
-			).content
+		val genresResponse = try {
+			withContext(Dispatchers.IO) {
+				apiClient.genresApi.getGenres(
+					parentId = folder?.id,
+					sortBy = setOf(ItemSortBy.SORT_NAME),
+				).content
+			}
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to load genres")
+			return
 		}
 
 		for (genre in genresResponse.items) {

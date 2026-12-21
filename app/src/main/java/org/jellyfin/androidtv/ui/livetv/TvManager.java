@@ -230,6 +230,8 @@ public class TvManager {
 
     public static void getScheduleRowsAsync(Fragment fragment, String seriesTimerId, final Presenter presenter, final MutableObjectAdapter<Row> rowAdapter) {
         TvManagerHelperKt.getScheduleRows(fragment, seriesTimerId, timerMap -> {
+            // null when loading failed; no context when the screen was closed meanwhile
+            if (timerMap == null || fragment.getContext() == null) return null;
             for (Map.Entry<LocalDate, ? extends List<BaseItemDto>> entry : timerMap.entrySet()) {
                 addRow(fragment.getContext(), entry.getValue(), presenter, rowAdapter);
             }

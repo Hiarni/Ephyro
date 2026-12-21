@@ -17,6 +17,8 @@ import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.extensions.ticks
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import timber.log.Timber
 
 class MediaSegmentService(
 	private val api: ApiClient,
@@ -43,8 +45,13 @@ class MediaSegmentService(
 		val baseItem = entry.baseItem ?: return
 
 		// Get via API
-		val mediaSegments by api.mediaSegmentsApi.getItemSegments(baseItem.id)
-		entry.mediaSegments = mediaSegments.items
+		// A failed request only means no skip buttons, it must not end playback
+		entry.mediaSegments = try {
+			api.mediaSegmentsApi.getItemSegments(baseItem.id).content.items
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to load media segments for ${baseItem.id}")
+			return
+		}
 	}
 
 	private fun createTimedEvents(entry: QueueEntry) {

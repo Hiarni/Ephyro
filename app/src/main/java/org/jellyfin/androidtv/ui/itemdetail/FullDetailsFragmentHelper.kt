@@ -115,10 +115,15 @@ fun FullDetailsFragment.toggleFavorite() {
 	val dataRefreshService by inject<DataRefreshService>()
 
 	lifecycleScope.launch {
-		val userData = itemMutationRepository.setFavorite(
-			item = mBaseItem.id,
-			favorite = !(mBaseItem.userData?.isFavorite ?: false)
-		)
+		val userData = try {
+			itemMutationRepository.setFavorite(
+				item = mBaseItem.id,
+				favorite = !(mBaseItem.userData?.isFavorite ?: false)
+			)
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to change favorite of ${mBaseItem.id}")
+			return@launch
+		}
 		mBaseItem = mBaseItem.copyWithUserData(userData)
 		favButton.isActivated = userData.isFavorite
 		dataRefreshService.lastFavoriteUpdate = Instant.now()
@@ -130,10 +135,15 @@ fun FullDetailsFragment.togglePlayed() {
 	val dataRefreshService by inject<DataRefreshService>()
 
 	lifecycleScope.launch {
-		val userData = itemMutationRepository.setPlayed(
-			item = mBaseItem.id,
-			played = !(mBaseItem.userData?.played ?: false)
-		)
+		val userData = try {
+			itemMutationRepository.setPlayed(
+				item = mBaseItem.id,
+				played = !(mBaseItem.userData?.played ?: false)
+			)
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to change played state of ${mBaseItem.id}")
+			return@launch
+		}
 		mBaseItem = mBaseItem.copyWithUserData(userData)
 		mWatchedToggleButton.isActivated = userData.played
 
@@ -210,11 +220,16 @@ fun FullDetailsFragment.populatePreviousButton() {
 	val api by inject<ApiClient>()
 
 	lifecycleScope.launch {
-		val siblings = withContext(Dispatchers.IO) {
-			api.tvShowsApi.getEpisodes(
-				seriesId = requireNotNull(mBaseItem.seriesId),
-				adjacentTo = mBaseItem.id,
-			).content
+		val siblings = try {
+			withContext(Dispatchers.IO) {
+				api.tvShowsApi.getEpisodes(
+					seriesId = requireNotNull(mBaseItem.seriesId),
+					adjacentTo = mBaseItem.id,
+				).content
+			}
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to load the episodes next to ${mBaseItem.id}")
+			return@launch
 		}
 
 		val currentIndex = siblings.items.indexOfFirst { it.id == mBaseItem.id }
