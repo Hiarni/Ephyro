@@ -57,6 +57,8 @@ fun loadLiveTvChannels(fragment: Fragment, callback: (channels: Collection<BaseI
 	}
 }
 
+private const val PROGRAM_CHANNEL_BATCH = 75
+
 fun getPrograms(
 	fragment: Fragment,
 	channelIds: Array<UUID>,
@@ -69,13 +71,17 @@ fun getPrograms(
 	fragment.viewLifecycleOwner.lifecycleScope.launch {
 		runCatching {
 			withContext(Dispatchers.IO) {
-				api.liveTvApi.getLiveTvPrograms(
-					channelIds = channelIds.toList(),
-					enableImages = false,
-					sortBy = setOf(ItemSortBy.START_DATE),
-					maxStartDate = endTime,
-					minEndDate = startTime,
-				).content.items
+				// A filtered guide asks for every channel: in one request the address gets too long for
+				// many servers and proxies, so ask in batches
+				channelIds.toList().chunked(PROGRAM_CHANNEL_BATCH).flatMap { batch ->
+					api.liveTvApi.getLiveTvPrograms(
+						channelIds = batch,
+						enableImages = false,
+						sortBy = setOf(ItemSortBy.START_DATE),
+						maxStartDate = endTime,
+						minEndDate = startTime,
+					).content.items
+				}
 			}
 		}.fold(
 			onSuccess = { programs -> callback(programs) },
