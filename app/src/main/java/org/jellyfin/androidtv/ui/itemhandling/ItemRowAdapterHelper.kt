@@ -25,6 +25,7 @@ import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.client.extensions.userViewsApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -82,6 +83,16 @@ internal fun isSameRowItem(old: Any, new: Any): Boolean {
 
 fun ItemRowAdapter.retrieveResumeItems(api: ApiClient, query: GetResumeItemsRequest) {
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
+		val transform = { item: BaseItemDto, _: Int ->
+			BaseItemDtoBaseRowItem(
+				item,
+				preferParentThumb,
+				isStaticHeight
+			)
+		}
+		val cacheKey = HomeRowCache.key("resume", query)
+		showCachedItems(cacheKey, transform)
+
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
 				api.itemsApi.getResumeItems(query).content
@@ -89,14 +100,9 @@ fun ItemRowAdapter.retrieveResumeItems(api: ApiClient, query: GetResumeItemsRequ
 
 			setItems(
 				items = response.items,
-				transform = { item, _ ->
-					BaseItemDtoBaseRowItem(
-						item,
-						preferParentThumb,
-						isStaticHeight
-					)
-				}
+				transform = transform
 			)
+			cacheKey?.let { HomeRowCache.write(it, response.items) }
 
 			if (response.items.isEmpty()) removeRow()
 		}.fold(
@@ -108,6 +114,17 @@ fun ItemRowAdapter.retrieveResumeItems(api: ApiClient, query: GetResumeItemsRequ
 
 fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) {
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
+		val transform = { item: BaseItemDto, _: Int ->
+			BaseItemDtoBaseRowItem(
+				item,
+				preferParentThumb,
+				isStaticHeight
+			)
+		}
+		// The series details page lists the season from the next episode on, which is not cached
+		val cacheKey = if (query.seriesId == null) HomeRowCache.key("nextup", query) else null
+		showCachedItems(cacheKey, transform)
+
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
 				api.tvShowsApi.getNextUp(query).content
@@ -150,14 +167,9 @@ fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) 
 			} else {
 				setItems(
 					items = response.items,
-					transform = { item, _ ->
-						BaseItemDtoBaseRowItem(
-							item,
-							preferParentThumb,
-							isStaticHeight
-						)
-					}
+					transform = transform
 				)
+				cacheKey?.let { HomeRowCache.write(it, response.items) }
 
 				if (response.items.isEmpty()) removeRow()
 			}
@@ -170,6 +182,19 @@ fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) 
 
 fun ItemRowAdapter.retrieveLatestMedia(api: ApiClient, query: GetLatestMediaRequest) {
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
+		val transform = { item: BaseItemDto, _: Int ->
+			BaseItemDtoBaseRowItem(
+				item,
+				preferParentThumb,
+				isStaticHeight,
+				BaseRowItemSelectAction.ShowDetails,
+				preferParentThumb,
+				showParentTitle = true,
+			)
+		}
+		val cacheKey = HomeRowCache.key("latest", query)
+		showCachedItems(cacheKey, transform)
+
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
 				api.userLibraryApi.getLatestMedia(query).content
@@ -177,17 +202,9 @@ fun ItemRowAdapter.retrieveLatestMedia(api: ApiClient, query: GetLatestMediaRequ
 
 			setItems(
 				items = response,
-				transform = { item, _ ->
-					BaseItemDtoBaseRowItem(
-						item,
-						preferParentThumb,
-						isStaticHeight,
-						BaseRowItemSelectAction.ShowDetails,
-						preferParentThumb,
-						showParentTitle = true,
-					)
-				}
+				transform = transform
 			)
+			cacheKey?.let { HomeRowCache.write(it, response) }
 
 			if (response.isEmpty()) removeRow()
 		}.fold(
@@ -241,6 +258,10 @@ fun ItemRowAdapter.retrieveAdditionalParts(api: ApiClient, query: GetAdditionalP
 
 fun ItemRowAdapter.retrieveUserViews(api: ApiClient, userViewsRepository: UserViewsRepository) {
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
+		val transform = { item: BaseItemDto, _: Int -> BaseItemDtoBaseRowItem(item, staticHeight = true) }
+		val cacheKey = HomeRowCache.key("views", "")
+		showCachedItems(cacheKey, transform)
+
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
 				api.userViewsApi.getUserViews().content
@@ -251,8 +272,9 @@ fun ItemRowAdapter.retrieveUserViews(api: ApiClient, userViewsRepository: UserVi
 
 			setItems(
 				items = filteredItems,
-				transform = { item, _ -> BaseItemDtoBaseRowItem(item, staticHeight = true) }
+				transform = transform
 			)
+			cacheKey?.let { HomeRowCache.write(it, filteredItems) }
 
 			if (filteredItems.isEmpty()) removeRow()
 		}.fold(
