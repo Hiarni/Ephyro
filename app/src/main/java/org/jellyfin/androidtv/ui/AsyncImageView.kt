@@ -42,6 +42,7 @@ class AsyncImageView @JvmOverloads constructor(
 	attrs: AttributeSet? = null,
 	defStyleAttr: Int = 0,
 ) : AppCompatImageView(context, attrs, defStyleAttr), KoinComponent {
+
 	private val lifeCycleOwner get() = findViewTreeLifecycleOwner()
 	private val imageLoader by inject<ImageLoader>()
 	private val userPreferences by inject<UserPreferences>()
@@ -130,10 +131,10 @@ private object BlurHashCache {
 	var lowRamDevice: Boolean? = null
 }
 
-private fun isLowRamDevice(context: Context): Boolean = BlurHashCache.lowRamDevice
+internal fun isLowRamDevice(context: Context): Boolean = BlurHashCache.lowRamDevice
 	?: (context.getSystemService<ActivityManager>()?.isLowRamDevice == true).also { BlurHashCache.lowRamDevice = it }
 
-private fun decodeBlurHash(blurHash: String, width: Int, height: Int): Bitmap? {
+internal fun decodeBlurHash(blurHash: String, width: Int, height: Int): Bitmap? {
 	val key = "$blurHash:$width:$height"
 	BlurHashCache.bitmaps.get(key)?.let { return it }
 	val bitmap = BlurHashDecoder.decode(blurHash, width, height) ?: return null

@@ -18,10 +18,12 @@ fun ItemCard(
 	image: @Composable BoxScope.() -> Unit,
 	overlay: (@Composable BoxScope.() -> Unit)? = null,
 	shape: Shape = JellyfinTheme.shapes.medium,
+	// Content that rounds its own corners can skip the clip, which is costly on weak GPUs
+	clip: Boolean = true,
 ) {
 	Box(
 		modifier = modifier
-			.clip(shape)
+			.then(if (clip) Modifier.clip(shape) else Modifier)
 			.background(JellyfinTheme.colorScheme.surface, shape)
 	) {
 		image()

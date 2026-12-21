@@ -37,7 +37,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.composable.AsyncImage
+import org.jellyfin.androidtv.ui.composable.CardImage
 import org.jellyfin.androidtv.ui.composable.item.ItemCard
 import org.jellyfin.androidtv.ui.composable.item.ItemCardBaseItemOverlay
 import org.jellyfin.androidtv.ui.composable.item.ItemPreview
@@ -362,7 +362,7 @@ private fun CardViewHolderContent(
 			image = {
 				if (image != null) {
 					val api = koinInject<ApiClient>()
-					AsyncImage(
+					CardImage(
 						url = image.getUrl(
 							api,
 							maxWidth = with(localDensity) { size.width.roundToPx() },
@@ -371,6 +371,7 @@ private fun CardViewHolderContent(
 						blurHash = image.blurHash,
 						aspectRatio = aspectRatio,
 						scaleType = displayConfig.scaleType ?: ImageView.ScaleType.CENTER_CROP,
+						shape = JellyfinTheme.shapes.medium,
 						modifier = Modifier
 							.fillMaxSize()
 					)
@@ -425,6 +426,8 @@ private fun CardViewHolderContent(
 					)
 				}
 			},
+			// The card image rounds its own corners
+			clip = image == null,
 			modifier = Modifier
 				.size(size)
 				.then(if (focused) Modifier.border(1.5.dp, FocusFrameColor, JellyfinTheme.shapes.medium) else Modifier)

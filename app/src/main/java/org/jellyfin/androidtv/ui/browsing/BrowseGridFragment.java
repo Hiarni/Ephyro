@@ -283,6 +283,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         gridPresenter.setOnItemViewSelectedListener(mRowSelectedListener);
         gridPresenter.setOnItemViewClickedListener(mClickedListener);
         gridPresenter.setShadowEnabled(false);
+        // The card clips its own rounded corners, a second rounded clip around every card costs a lot of GPU time
+        gridPresenter.enableChildRoundedCorners(false);
         mGridPresenter = gridPresenter;
     }
 
@@ -296,6 +298,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         gridPresenter.setOnItemViewSelectedListener(mRowSelectedListener);
         gridPresenter.setOnItemViewClickedListener(mClickedListener);
         gridPresenter.setShadowEnabled(false);
+        // The card clips its own rounded corners, a second rounded clip around every card costs a lot of GPU time
+        gridPresenter.enableChildRoundedCorners(false);
         mGridPresenter = gridPresenter;
     }
 
