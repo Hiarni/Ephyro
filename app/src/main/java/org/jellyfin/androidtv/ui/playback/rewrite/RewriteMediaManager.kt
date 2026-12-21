@@ -6,6 +6,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -96,11 +97,16 @@ class RewriteMediaManager(
 		}.launchIn(this)
 
 		launch {
-			while (true) {
-				notifyListeners {
-					onProgress(playbackManager.state.positionInfo.active.inWholeMilliseconds, playbackManager.state.positionInfo.duration.inWholeMilliseconds)
+			// The position only moves while playing. Polling it otherwise woke the main thread ten times a
+			// second for the whole app run, during video too, and created the audio player at start.
+			playbackManager.state.playState.collectLatest { playState ->
+				if (playState != PlayState.PLAYING) return@collectLatest
+				while (true) {
+					notifyListeners {
+						onProgress(playbackManager.state.positionInfo.active.inWholeMilliseconds, playbackManager.state.positionInfo.duration.inWholeMilliseconds)
+					}
+					delay(@Suppress("MagicNumber") 100)
 				}
-				delay(@Suppress("MagicNumber") 100)
 			}
 		}
 
