@@ -26,6 +26,7 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     private VideoPlayerAdapter playerAdapter;
     private boolean shouldShowOverlay = true;
     private CustomPlaybackFragmentGlueHost glueHost;
+    private CustomSeekProvider seekProvider;
     private Lazy<PlaybackControllerContainer> playbackControllerContainer = inject(PlaybackControllerContainer.class);
     private final Lazy<UserSettingPreferences> userSettingPreferences = inject(UserSettingPreferences.class);
     private Lazy<ImageLoader> imageLoader = inject(ImageLoader.class);
@@ -69,6 +70,11 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
             super.showControlsOverlay(runAnimation);
             playerAdapter.getMasterOverlayFragment().show();
         }
+    }
+
+    @Nullable
+    public CustomSeekProvider getSeekProvider() {
+        return seekProvider;
     }
 
     public boolean isSeeking() {
@@ -124,7 +130,8 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
         playerGlue.setSeekEnabled(playerAdapter.canSeek());
 
         long skipForwardLength = userSettingPreferences.getValue().get(UserSettingPreferences.Companion.getSkipForwardLength()).longValue();
-        playerGlue.setSeekProvider(playerAdapter.canSeek() ? new CustomSeekProvider(playerAdapter, imageLoader.getValue(), api.getValue(), requireContext(), skipForwardLength) : null);
+        seekProvider = playerAdapter.canSeek() ? new CustomSeekProvider(playerAdapter, imageLoader.getValue(), api.getValue(), requireContext(), skipForwardLength) : null;
+        playerGlue.setSeekProvider(seekProvider);
         recordingStateChanged();
         playerAdapter.updateDuration();
     }

@@ -2,15 +2,17 @@ package org.jellyfin.androidtv.ui.playback;
 
 import static org.koin.java.KoinJavaComponent.inject;
 
-import org.jellyfin.androidtv.util.coil.ImageMemoryKt;
-
 import android.app.AlertDialog;
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.media.AudioManager;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
+import android.text.SpannableString;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -25,6 +27,7 @@ import android.widget.TextView;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -34,11 +37,13 @@ import androidx.leanback.widget.ArrayObjectAdapter;
 import androidx.leanback.widget.HeaderItem;
 import androidx.leanback.widget.ListRow;
 import androidx.leanback.widget.OnItemViewClickedListener;
+import androidx.leanback.widget.PlaybackSeekDataProvider;
 import androidx.leanback.widget.Presenter;
 import androidx.leanback.widget.Row;
 import androidx.leanback.widget.RowPresenter;
 import androidx.lifecycle.Lifecycle;
 
+import kotlin.Lazy;
 import org.jellyfin.androidtv.R;
 import org.jellyfin.androidtv.constant.CustomMessage;
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository;
@@ -61,6 +66,7 @@ import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragmentHelperKt;
 import org.jellyfin.androidtv.ui.livetv.TvManager;
 import org.jellyfin.androidtv.ui.navigation.Destinations;
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository;
+import org.jellyfin.androidtv.ui.playback.overlay.CustomSeekProvider;
 import org.jellyfin.androidtv.ui.playback.overlay.LeanbackOverlayFragment;
 import org.jellyfin.androidtv.ui.presentation.CardPresenter;
 import org.jellyfin.androidtv.ui.presentation.ChannelCardPresenter;
@@ -74,19 +80,18 @@ import org.jellyfin.androidtv.util.TextUtilsKt;
 import org.jellyfin.androidtv.util.TimeUtils;
 import org.jellyfin.androidtv.util.Utils;
 import org.jellyfin.androidtv.util.apiclient.EmptyResponse;
+import org.jellyfin.androidtv.util.coil.ImageMemoryKt;
 import org.jellyfin.androidtv.util.sdk.BaseItemExtensionsKt;
 import org.jellyfin.sdk.model.api.BaseItemDto;
 import org.jellyfin.sdk.model.api.BaseItemKind;
 import org.jellyfin.sdk.model.api.ChapterInfo;
+import timber.log.Timber;
 
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-
-import kotlin.Lazy;
-import timber.log.Timber;
 
 public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGuide, View.OnKeyListener {
     protected VlcPlayerInterfaceBinding binding;
@@ -127,6 +132,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     private boolean mIsVisible = false;
     // True while left/right seek (set by the first press with the overlay hidden)
     private boolean mDpadSeeking = false;
+    private long mSeekStartPosition = 0;
     // While a key is held, skip on every 3rd repeat (about 6 per second) and 3 steps at a time after about 3 seconds
     private static final int DPAD_SEEK_REPEAT_STRIDE = 3;
     private static final int DPAD_SEEK_FAST_AFTER_REPEATS = 60;
@@ -602,15 +608,19 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                     boolean horizontal = keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
                     if (!horizontal) {
                         mDpadSeeking = false;
+                        hideSeekPreview.run();
                     } else if ((!mIsVisible || mDpadSeeking) && !seekController.isLiveTv() && seekController.canSeek()) {
                         mDpadSeeking = true;
                         int repeat = event.getRepeatCount();
                         if (repeat == 0 || repeat % DPAD_SEEK_REPEAT_STRIDE == 0) {
                             int steps = repeat >= DPAD_SEEK_FAST_AFTER_REPEATS ? DPAD_SEEK_FAST_STEPS : 1;
+                            // Remember where this run of presses started, for the jump shown in the preview
+                            if (seekController.getPendingSkipPosition() == 0) mSeekStartPosition = seekController.getCurrentPosition();
                             for (int i = 0; i < steps; i++) {
                                 if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) seekController.fastForward();
                                 else seekController.rewind();
                             }
+                            showSeekPreview(seekController);
                         }
                         setFadingEnabled(true);
                         return true;
@@ -781,6 +791,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
         mIsVisible = false;
         mDpadSeeking = false;
+        hideSeekPreview.run();
         binding.topPanel.startAnimation(fadeOut);
         updatePausePanel();
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
@@ -1312,6 +1323,72 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         if (!mIsVisible) leanbackOverlayFragment.setShouldShowOverlay(false);
         setFadingEnabled(true);
         updatePausePanel();
+    }
+
+    private final Runnable hideSeekPreview = () -> {
+        if (binding != null) binding.seekPreview.setVisibility(View.GONE);
+    };
+
+    /** Shows where skipping with left/right is heading: a trickplay image (when there is one) and the time. */
+    private void showSeekPreview(PlaybackController controller) {
+        if (binding == null || getContext() == null) return;
+        long target = controller.getPendingSkipPosition();
+        long duration = controller.getDuration();
+        if (target <= 0 && controller.getCurrentPosition() <= 0) return;
+
+        // Whole seconds, so ten seconds back reads −0:10 and not −0:09
+        long offset = Math.round((target - mSeekStartPosition) / 1000.0) * 1000;
+        String time = TimeUtils.formatMillis(target);
+        String offsetText = getString(R.string.seek_preview_offset, (offset < 0 ? "−" : "+") + TimeUtils.formatMillis(Math.abs(offset)));
+        SpannableString text = new SpannableString(time + "  " + offsetText);
+        text.setSpan(new ForegroundColorSpan(ContextCompat.getColor(requireContext(), R.color.ephyro_violet)), time.length() + 2, text.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        binding.seekPreviewTime.setText(text);
+
+        CustomSeekProvider provider = leanbackOverlayFragment.getSeekProvider();
+        boolean hasImage = provider != null && provider.getThumbnailAt(target, new PlaybackSeekDataProvider.ResultCallback() {
+            @Override
+            public void onThumbnailLoaded(Bitmap bitmap, int index) {
+                if (binding != null) binding.seekPreviewImage.setImageBitmap(bitmap);
+            }
+        });
+        binding.seekPreviewImage.setVisibility(hasImage ? View.VISIBLE : View.GONE);
+        binding.seekPreview.setVisibility(View.VISIBLE);
+
+        float fraction = duration > 0 ? Math.max(0f, Math.min(1f, (float) target / duration)) : 0.5f;
+        // Wait a frame, so the preview and the (maybe just shown) controls have their size
+        binding.seekPreview.post(() -> positionSeekPreview(fraction));
+
+        mHandler.removeCallbacks(hideSeekPreview);
+        mHandler.postDelayed(hideSeekPreview, 2500);
+    }
+
+    /** Puts the preview above the seek bar, at the position it shows. */
+    private void positionSeekPreview(float fraction) {
+        if (binding == null) return;
+        View root = binding.getRoot();
+        View preview = binding.seekPreview;
+        View bar = leanbackOverlayFragment.getView() != null ? leanbackOverlayFragment.getView().findViewById(androidx.leanback.R.id.playback_progress) : null;
+
+        float barLeft, barWidth, barTop;
+        if (bar != null && bar.isShown() && bar.getWidth() > 0) {
+            int[] rootLocation = new int[2];
+            int[] barLocation = new int[2];
+            root.getLocationOnScreen(rootLocation);
+            bar.getLocationOnScreen(barLocation);
+            barLeft = barLocation[0] - rootLocation[0];
+            barWidth = bar.getWidth();
+            barTop = barLocation[1] - rootLocation[1];
+        } else {
+            barLeft = root.getWidth() * 0.06f;
+            barWidth = root.getWidth() * 0.88f;
+            barTop = root.getHeight() * 0.8f;
+        }
+
+        float x = barLeft + fraction * barWidth - preview.getWidth() / 2f;
+        x = Math.max(barLeft, Math.min(x, barLeft + barWidth - preview.getWidth()));
+        float spacing = 16 * getResources().getDisplayMetrics().density;
+        preview.setTranslationX(x);
+        preview.setTranslationY(barTop - preview.getHeight() - spacing);
     }
 
     private void updatePausePanel() {

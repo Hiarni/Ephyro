@@ -116,6 +116,37 @@
             app:layout_constraintTop_toTopOf="parent" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- Preview of the position while skipping with left/right -->
+    <LinearLayout
+        android:id="@+id/seek_preview"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|start"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/seek_preview_image"
+            android:layout_width="240dp"
+            android:layout_height="135dp"
+            android:background="@drawable/seek_preview_frame"
+            android:contentDescription="@null"
+            android:padding="2dp"
+            android:scaleType="centerCrop" />
+
+        <TextView
+            android:id="@+id/seek_preview_time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:shadowColor="#CC000000"
+            android:shadowRadius="4"
+            android:textColor="@color/white"
+            android:textSize="16sp"
+            tools:text="49:07 (+1:00)" />
+    </LinearLayout>
+
     <!-- Slim bar while paused, instead of all playback controls -->
     <LinearLayout
         android:id="@+id/pause_panel"

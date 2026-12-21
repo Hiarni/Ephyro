@@ -75,16 +75,24 @@ class CustomSeekProvider(
 
 	override fun getThumbnail(index: Int, callback: ResultCallback) {
 		if (index >= currentSeekPositions.size) return
+		loadThumbnail(index, currentSeekPositions[index], callback)
+	}
 
+	/**
+	 * The thumbnail at any position, for the preview while skipping with left/right.
+	 * Returns false when the item has no trickplay images.
+	 */
+	fun getThumbnailAt(positionMs: Long, callback: ResultCallback): Boolean = loadThumbnail(0, positionMs, callback)
+
+	private fun loadThumbnail(index: Int, currentTimeMs: Long, callback: ResultCallback): Boolean {
 		val item = videoPlayerAdapter.currentlyPlayingItem
 		val mediaSource = videoPlayerAdapter.currentMediaSource
 		val mediaSourceId = mediaSource?.id?.toUUIDOrNull()
-		if (item == null || mediaSource == null || mediaSourceId == null) return
+		if (item == null || mediaSource == null || mediaSourceId == null) return false
 
 		val trickPlayResolutions = item.trickplay?.get(mediaSource.id)
-		val trickPlayInfo = trickPlayResolutions?.values?.firstOrNull() ?: return
+		val trickPlayInfo = trickPlayResolutions?.values?.firstOrNull() ?: return false
 
-		val currentTimeMs = currentSeekPositions[index]
 		val currentTile = currentTimeMs.floorDiv(trickPlayInfo.interval).toInt()
 
 		val tileSize = trickPlayInfo.tileWidth * trickPlayInfo.tileHeight
@@ -109,7 +117,7 @@ class CustomSeekProvider(
 		val sheet = sheetBitmap
 		if (sheet != null && sheetUrl == url) {
 			deliver(sheet, crop, placeholderThumbnail)
-			return
+			return true
 		}
 
 		callback.onThumbnailLoaded(placeholderThumbnail, index)
@@ -117,7 +125,7 @@ class CustomSeekProvider(
 		// The sheet is already loading for another thumbnail: wait for it instead of decoding it again
 		pendingCrops[url]?.let { waiting ->
 			waiting.add(crop)
-			return
+			return true
 		}
 		pendingCrops[url] = mutableListOf(crop)
 
@@ -155,6 +163,7 @@ class CustomSeekProvider(
 				}
 			)
 		}.build())
+		return true
 	}
 
 	private fun deliver(sheet: Bitmap, crop: Crop, placeholder: Bitmap) {

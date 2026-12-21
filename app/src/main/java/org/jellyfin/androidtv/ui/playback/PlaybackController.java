@@ -1133,6 +1133,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
     }
 
     private long currentSkipPos = 0;
+
+    /** The position that skipping with left/right is heading to, or 0 when no skip is waiting. */
+    public long getPendingSkipPosition() {
+        return currentSkipPos;
+    }
     private final Runnable skipRunnable = () -> {
         if (!(isPlaying() || isPaused())) return; // in case we completed since this was requested
 
