@@ -733,12 +733,14 @@ fun ItemRowAdapter.refreshItem(
 	api: ApiClient,
 	lifecycleOwner: LifecycleOwner,
 	currentBaseRowItem: BaseRowItem,
-	callback: () -> Unit = {}
+	// Gets the row item that replaced the old one, or null when nothing was replaced
+	callback: (refreshed: BaseRowItem?) -> Unit = {}
 ) {
 	if (currentBaseRowItem !is BaseItemDtoBaseRowItem || currentBaseRowItem is AudioQueueBaseRowItem) return
 	val currentBaseItem = currentBaseRowItem.baseItem ?: return
 
 	lifecycleOwner.lifecycleScope.launch {
+		var refreshed: BaseRowItem? = null
 		runCatching {
 			withContext(Dispatchers.IO) {
 				api.userLibraryApi.getItem(itemId = currentBaseItem.id).content
@@ -749,16 +751,15 @@ fun ItemRowAdapter.refreshItem(
 				// Item could be removed while API was loading, check if the index is valid first
 				if (index == -1) return@fold
 
-				set(
-					index = index,
-					element = BaseItemDtoBaseRowItem(
-						item = refreshedBaseItem,
-						preferParentThumb = currentBaseRowItem.preferParentThumb,
-						staticHeight = currentBaseRowItem.staticHeight,
-						selectAction = currentBaseRowItem.selectAction,
-						preferSeriesPoster = currentBaseRowItem.preferSeriesPoster
-					)
+				val element = BaseItemDtoBaseRowItem(
+					item = refreshedBaseItem,
+					preferParentThumb = currentBaseRowItem.preferParentThumb,
+					staticHeight = currentBaseRowItem.staticHeight,
+					selectAction = currentBaseRowItem.selectAction,
+					preferSeriesPoster = currentBaseRowItem.preferSeriesPoster
 				)
+				set(index = index, element = element)
+				refreshed = element
 			},
 			onFailure = { err ->
 				if (err is InvalidStatusException && err.status == 404) remove(currentBaseRowItem)
@@ -766,6 +767,6 @@ fun ItemRowAdapter.refreshItem(
 			}
 		)
 
-		callback()
+		callback(refreshed)
 	}
 }

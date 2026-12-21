@@ -927,15 +927,17 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private void refreshCurrentItem() {
         if (mCurrentItem == null) return;
         Timber.i("Refresh item \"%s\"", mCurrentItem.getFullName(requireContext()));
-        ItemRowAdapterHelperKt.refreshItem(mAdapter, api.getValue(), this, mCurrentItem, () -> {
+        ItemRowAdapterHelperKt.refreshItem(mAdapter, api.getValue(), this, mCurrentItem, refreshed -> {
             //Now - if filtered make sure we still pass
-            if (mAdapter.getFilters() == null) return null;
-            if ((mAdapter.getFilters().isFavoriteOnly() && !mCurrentItem.isFavorite()) || (mAdapter.getFilters().isUnwatchedOnly() && mCurrentItem.isPlayed())) {
+            // Check the refreshed item: the old one still has the state from before (e.g. not yet played)
+            if (refreshed == null || mAdapter.getFilters() == null) return null;
+            if ((mAdapter.getFilters().isFavoriteOnly() && !refreshed.isFavorite()) || (mAdapter.getFilters().isUnwatchedOnly() && refreshed.isPlayed())) {
                 // if we are about to remove the current item, throw focus to toolbar so framework doesn't crash
                 binding.toolBar.requestFocus();
-                mAdapter.remove(mCurrentItem);
+                int index = mAdapter.indexOf(refreshed);
+                mAdapter.remove(refreshed);
                 mAdapter.setTotalItems(mAdapter.getTotalItems() - 1);
-                updateCounter(mAdapter.indexOf(mCurrentItem));
+                updateCounter(index);
             }
             return null;
         });
