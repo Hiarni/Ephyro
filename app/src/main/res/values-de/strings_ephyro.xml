@@ -48,4 +48,5 @@
     <string name="sleep_timer_expired">Schlaf-Timer: Wiedergabe angehalten</string>
     <string name="seek_preview_offset">(%1$s)</string>
     <string name="series_continue_episode">S%1$d:E%2$d weiterschauen</string>
+    <string name="favorites_empty">Noch keine Favoriten. Markiere Filme, Serien oder Personen auf ihrer Seite mit dem Herz, dann erscheinen sie hier.</string>
 </resources>

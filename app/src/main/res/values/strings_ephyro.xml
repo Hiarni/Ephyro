@@ -48,4 +48,5 @@
     <string name="sleep_timer_expired">Sleep timer: playback paused</string>
     <string name="seek_preview_offset">(%1$s)</string>
     <string name="series_continue_episode">Continue S%1$d:E%2$d</string>
+    <string name="favorites_empty">No favourites yet. Mark films, series or people with the heart on their page and they show up here.</string>
 </resources>
