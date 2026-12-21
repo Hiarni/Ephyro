@@ -233,6 +233,14 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         if (mGridViewHolder instanceof HorizontalGridPresenter.ViewHolder) {
             mGridView = ((HorizontalGridPresenter.ViewHolder) mGridViewHolder).getGridView();
             mGridView.setGravity(Gravity.CENTER_VERTICAL);
+            // Down in the bottom row stays there instead of jumping into the letter rail at the right; up still reaches the chips
+            mGridView.setOnKeyInterceptListener(event -> {
+                if (event.getKeyCode() != KeyEvent.KEYCODE_DPAD_DOWN || !(mGridPresenter instanceof HorizontalGridPresenter)) return false;
+                int rows = ((HorizontalGridPresenter) mGridPresenter).getNumberOfRows();
+                int position = mGridView.getSelectedPosition();
+                boolean lastRow = position >= 0 && (position % rows == rows - 1 || position == mGridView.getAdapter().getItemCount() - 1);
+                return lastRow;
+            });
             ViewGroup.MarginLayoutParams titleMargin = (ViewGroup.MarginLayoutParams) binding.title.getLayoutParams();
             ViewGroup.MarginLayoutParams clockMargin = (ViewGroup.MarginLayoutParams) binding.clock.getLayoutParams();
             mGridView.setPadding(titleMargin.getMarginStart(), mGridPaddingTop, clockMargin.getMarginEnd(), mGridPaddingTop); // prevent initial card cutoffs
