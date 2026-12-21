@@ -606,6 +606,7 @@ public class VideoManager {
         mPlaybackControllerNotifiable = null;
         stopPlayback();
         releasePlayer();
+        if (nightModeEnabled) VideoManagerHelperKt.releaseAudioNightmode();
     }
 
     private void releasePlayer() {
