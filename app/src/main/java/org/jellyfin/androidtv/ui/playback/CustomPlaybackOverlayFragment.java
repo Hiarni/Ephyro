@@ -233,6 +233,8 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
     public void onDestroyView() {
         super.onDestroyView();
 
+        // The guide task builds rows with this screen's context: stop it before the views are gone
+        if (mDisplayProgramsTask != null) mDisplayProgramsTask.cancel(true);
         binding = null;
         // To fix race condition in hide timer
         mIsVisible = false;
@@ -870,11 +872,17 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
             Timber.d("*** About to iterate programs");
             LinearLayout prevRow = null;
             for (int i = start; i <= end; i++) {
-                if (isCancelled()) return null;
+                if (isCancelled() || !isAdded()) return null;
                 final BaseItemDto channel = TvManager.getChannel(i);
                 if (channel == null) continue;
                 List<BaseItemDto> programs = TvManager.getProgramsForChannel(channel.getId());
-                final LinearLayout row = getProgramRow(programs, channel.getId());
+                final LinearLayout row;
+                try {
+                    row = getProgramRow(programs, channel.getId());
+                } catch (IllegalStateException e) {
+                    // The player was closed while this row was being built
+                    return null;
+                }
                 if (first) {
                     first = false;
                     firstRow = row;
@@ -894,7 +902,10 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                 }
                 prevRow = row;
 
-                requireActivity().runOnUiThread(() -> {
+                android.app.Activity activity = getActivity();
+                if (activity == null) return null;
+                activity.runOnUiThread(() -> {
+                    if (isCancelled() || !isAdded()) return;
                     GuideChannelHeader header = getChannelHeader(requireContext(), channel);
                     tvGuideBinding.channels.addView(header);
                     header.loadImage();
@@ -909,6 +920,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         @Override
         protected void onPostExecute(Void aVoid) {
             Timber.d("*** Display programs post execute");
+            if (!isAdded()) return;
             if (mCurrentDisplayChannelEndNdx < mAllChannels.size() - 1) {
                 // Show a paging row for channels below
                 int pageDnEnd = mCurrentDisplayChannelEndNdx + PAGE_SIZE;

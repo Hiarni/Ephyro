@@ -5,6 +5,7 @@ import static org.koin.java.KoinJavaComponent.inject;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.graphics.Point;
+import android.content.Context;
 import android.os.AsyncTask;
 import android.os.Bundle;
 import android.os.Handler;
@@ -411,6 +412,16 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     }
 
     private class BuildDorTask extends AsyncTask<BaseItemDto, Integer, MyDetailsOverviewRow> {
+        // Taken on the main thread when the task is created: the screen may be closed while it runs,
+        // and the fragment's own context and strings are gone then
+        private final Context context = requireContext().getApplicationContext();
+        private final String runTime = getRunTime();
+        private final String endTime = getEndTime();
+        private final String lblSeasons = getString(R.string.lbl_seasons);
+        private final String lblDirectedBy = getString(R.string.lbl_directed_by);
+        private final String lblUnknown = getString(R.string.lbl_bracket_unknown);
+        private final String lblRuns = getString(R.string.lbl_runs);
+        private final String lblEnds = getString(R.string.lbl_ends);
 
         @Override
         protected MyDetailsOverviewRow doInBackground(BaseItemDto... params) {
@@ -418,7 +429,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
             // Figure image size
             Double aspect = imageHelper.getValue().getImageAspectRatio(item, false);
-            posterHeight = aspect > 1 ? Utils.convertDpToPixel(requireContext(), 160) : Utils.convertDpToPixel(requireContext(), item.getType() == BaseItemKind.PERSON || item.getType() == BaseItemKind.MUSIC_ARTIST ? 300 : 200);
+            posterHeight = aspect > 1 ? Utils.convertDpToPixel(context, 160) : Utils.convertDpToPixel(context, item.getType() == BaseItemKind.PERSON || item.getType() == BaseItemKind.MUSIC_ARTIST ? 300 : 200);
 
             mDetailsOverviewRow = new MyDetailsOverviewRow(item);
 
@@ -439,20 +450,20 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                     InfoItem firstRow;
                     if (item.getType() == BaseItemKind.SERIES) {
                         firstRow = new InfoItem(
-                                getString(R.string.lbl_seasons),
+                                lblSeasons,
                                 String.format("%d", Utils.getSafeValue(item.getChildCount(), 0)));
                     } else {
                         firstRow = new InfoItem(
-                                getString(R.string.lbl_directed_by),
-                                director != null ? director.getName() : getString(R.string.lbl_bracket_unknown));
+                                lblDirectedBy,
+                                director != null ? director.getName() : lblUnknown);
                     }
                     mDetailsOverviewRow.setInfoItem1(firstRow);
 
                     if ((item.getRunTimeTicks() != null && item.getRunTimeTicks() > 0) || item.getRunTimeTicks() != null) {
-                        mDetailsOverviewRow.setInfoItem2(new InfoItem(getString(R.string.lbl_runs), getRunTime()));
+                        mDetailsOverviewRow.setInfoItem2(new InfoItem(lblRuns, runTime));
                         ClockBehavior clockBehavior = userPreferences.getValue().get(UserPreferences.Companion.getClockBehavior());
                         if (clockBehavior == ClockBehavior.ALWAYS || clockBehavior == ClockBehavior.IN_MENUS) {
-                            mDetailsOverviewRow.setInfoItem3(new InfoItem(getString(R.string.lbl_ends), getEndTime()));
+                            mDetailsOverviewRow.setInfoItem3(new InfoItem(lblEnds, endTime));
                         } else {
                             mDetailsOverviewRow.setInfoItem3(new InfoItem());
                         }
