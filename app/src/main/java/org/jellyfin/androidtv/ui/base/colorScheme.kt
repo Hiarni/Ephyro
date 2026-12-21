@@ -5,6 +5,12 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.design.Tokens
 
+/** Ephyro's accent: the violet and pink of the jellyfish in the app icon. */
+object EphyroColors {
+	val Violet = Color(0xFFA78BFA)
+	val Pink = Color(0xFFF472B6)
+}
+
 fun colorScheme(): ColorScheme = ColorScheme(
 	background = Tokens.Color.colorGrey975,
 	onBackground = Tokens.Color.colorBluegrey25,
@@ -14,22 +20,22 @@ fun colorScheme(): ColorScheme = ColorScheme(
 	onButtonFocused = Color(0xFF444444),
 	buttonDisabled = Color(0x33747474),
 	onButtonDisabled = Color(0xFF686868),
-	buttonActive = Color(0x4DCCCCCC),
-	onButtonActive = Color(0xFFDDDDDD),
+	buttonActive = EphyroColors.Violet.copy(alpha = 0.35f),
+	onButtonActive = Color(0xFFFFFFFF),
 	input = Color(0xB3747474),
 	onInput = Color(0xE6CCCCCC),
 	inputFocused = Color(0xE6CCCCCC),
 	onInputFocused = Color(0xFFDDDDDD),
 	selectionControl = Color(0xB3747474),
 	onSelectionControl = Tokens.Color.colorBluegrey25,
-	selectionControlActive = Tokens.Color.colorCyan500,
+	selectionControlActive = EphyroColors.Violet,
 	rangeControlBackground = Tokens.Color.colorBluegrey700,
-	rangeControlFill = Tokens.Color.colorCyan500,
+	rangeControlFill = EphyroColors.Violet,
 	rangeControlKnob = Tokens.Color.colorBluegrey100,
 	seekbarBuffer = Tokens.Color.colorBluegrey300,
 	recording = Tokens.Color.colorRed300,
 	onRecording = Tokens.Color.colorRed25,
-	badge = Tokens.Color.colorCyan500,
+	badge = EphyroColors.Violet,
 	onBadge = Tokens.Color.colorBluegrey100,
 	listHeader = Tokens.Color.colorGrey50,
 	listOverline = Tokens.Color.colorGrey500,
