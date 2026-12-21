@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
@@ -29,6 +31,7 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
+import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.applyTheme
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -86,6 +89,20 @@ class MainActivity : FragmentActivity() {
 		applyTheme()
 
 		interactionTrackerViewModel.activityPaused = false
+
+		checkForUpdate()
+	}
+
+	// Looks for a new Ephyro release at most every few hours and tells about it once per version
+	private fun checkForUpdate() {
+		if (!Updater.supported) return
+		Updater.restore(this)
+		Updater.cleanup(this)
+		lifecycleScope.launch {
+			if (Updater.dueForCheck(this@MainActivity)) Updater.check(this@MainActivity)
+			val version = Updater.takeAnnouncement(this@MainActivity) ?: return@launch
+			Toast.makeText(this@MainActivity, getString(R.string.update_toast, version), Toast.LENGTH_LONG).show()
+		}
 	}
 
 	private fun validateAuthentication(): Boolean {

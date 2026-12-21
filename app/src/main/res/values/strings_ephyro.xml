@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_title">Updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">Ephyro is up to date</string>
+    <string name="update_available">Install Ephyro %1$s</string>
+    <string name="update_available_caption">%1$s download</string>
+    <string name="update_downloading">Downloading Ephyro %1$s… %2$d%%</string>
+    <string name="update_installing">Installing…</string>
+    <string name="update_debug">Updates are only offered in release builds</string>
+    <string name="update_error_offline">Can\'t reach GitHub</string>
+    <string name="update_error_limit">GitHub limit reached, try again later</string>
+    <string name="update_error_signature">The update has no valid signature and won\'t be installed</string>
+    <string name="update_error_download">Download failed</string>
+    <string name="update_error_file">The file isn\'t a valid update</string>
+    <string name="update_error_install">Installation failed</string>
+    <string name="update_error_aborted">Installation cancelled</string>
+    <string name="update_toast">Ephyro %1$s is available: Settings › About</string>
+    <string name="about_based_on">Based on Jellyfin for Android TV</string>
+    <string name="about_based_on_caption">By the Jellyfin contributors, licensed under GPL-2.0</string>
+</resources>

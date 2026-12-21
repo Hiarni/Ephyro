@@ -35,8 +35,10 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 			)
 		}
 
+		if (!launchedFromLogin) item { UpdateListButton() }
+
 		item {
-			val heading = "Jellyfin app version"
+			val heading = "Ephyro version"
 			val caption = "${org.jellyfin.androidtv.Ephyro.NAME} ${BuildConfig.VERSION_NAME} ${BuildConfig.BUILD_TYPE}"
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
@@ -56,6 +58,17 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				captionContent = { Text(caption) },
 				onClick = copyAction(ClipData.newPlainText(heading, caption)),
 				modifier = Modifier.focusKey("device_model")
+			)
+		}
+
+		item {
+			val heading = stringResource(R.string.about_based_on)
+			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				headingContent = { Text(heading) },
+				captionContent = { Text(stringResource(R.string.about_based_on_caption)) },
+				onClick = copyAction(ClipData.newPlainText(heading, org.jellyfin.androidtv.Ephyro.UPSTREAM_URL)),
+				modifier = Modifier.focusKey("based_on")
 			)
 		}
 
