@@ -487,6 +487,17 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         @Override
         public boolean onKey(View v, int keyCode, KeyEvent event) {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
+                if (leanbackOverlayFragment.isSeeking()) {
+                    // Back cancels the seek on the seek bar, leanback handles that and resumes playback
+                    if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_BUTTON_B || keyCode == KeyEvent.KEYCODE_ESCAPE)
+                        return false;
+                    // Play/pause confirms the new position and resumes, like OK
+                    if (keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) {
+                        leanbackOverlayFragment.finishSeek();
+                        return true;
+                    }
+                }
+
                 if (!mGuideVisible)
                     leanbackOverlayFragment.setShouldShowOverlay(true);
                 else {

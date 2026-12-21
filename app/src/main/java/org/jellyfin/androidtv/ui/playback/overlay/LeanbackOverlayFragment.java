@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback.overlay;
 import static org.koin.java.KoinJavaComponent.inject;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -24,6 +25,7 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
     private CustomPlaybackTransportControlGlue playerGlue;
     private VideoPlayerAdapter playerAdapter;
     private boolean shouldShowOverlay = true;
+    private CustomPlaybackFragmentGlueHost glueHost;
     private Lazy<PlaybackControllerContainer> playbackControllerContainer = inject(PlaybackControllerContainer.class);
     private final Lazy<UserSettingPreferences> userSettingPreferences = inject(UserSettingPreferences.class);
     private Lazy<ImageLoader> imageLoader = inject(ImageLoader.class);
@@ -44,7 +46,9 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
 
         playerAdapter = new VideoPlayerAdapter(playbackController, this);
         playerGlue = new CustomPlaybackTransportControlGlue(getContext(), playerAdapter, playbackController);
-        playerGlue.setHost(new CustomPlaybackFragmentGlueHost(this));
+        glueHost = new CustomPlaybackFragmentGlueHost(this);
+        glueHost.setOnSeekIdle(this::finishSeek);
+        playerGlue.setHost(glueHost);
     }
 
     @Override
@@ -67,8 +71,25 @@ public class LeanbackOverlayFragment extends PlaybackSupportFragment {
         }
     }
 
+    public boolean isSeeking() {
+        return glueHost != null && glueHost.isSeeking();
+    }
+
+    /**
+     * Confirms a seek on the seek bar. Leanback pauses playback while seeking and only resumes on OK,
+     * so without this the video stays paused when the overlay fades out during a seek.
+     */
+    public void finishSeek() {
+        if (!isSeeking() || getView() == null) return;
+        View focused = getView().findFocus();
+        if (focused == null) return;
+        focused.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
+        focused.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
+    }
+
     @Override
     public void hideControlsOverlay(boolean runAnimation) {
+        finishSeek();
         super.hideControlsOverlay(runAnimation);
         playerAdapter.getMasterOverlayFragment().hide();
     }
