@@ -113,12 +113,12 @@ public class TvManager {
         int ndx = 0;
         if (allChannels != null) {
             channelIds = new UUID[allChannels.size()];
+            // Without a last channel (first start) the ids are still needed, else the guide asks for none
             UUID last = getLastLiveTvChannel();
-            if (last == null) return ndx;
             int i = 0;
             for (BaseItemDto channel : allChannels) {
                 channelIds[i++] = channel.getId();
-                if (channel.getId().equals(last)) ndx = i;
+                if (last != null && channel.getId().equals(last)) ndx = i;
             }
         }
 
