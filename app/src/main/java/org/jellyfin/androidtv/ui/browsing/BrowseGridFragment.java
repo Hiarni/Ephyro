@@ -233,6 +233,10 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
         mGridView.setHorizontalSpacing(mGridItemSpacingHorizontal);
         mGridView.setVerticalSpacing(mGridItemSpacingVertical);
+        int cellsPerLine = mGridPresenter instanceof VerticalGridPresenter
+                ? ((VerticalGridPresenter) mGridPresenter).getNumberOfColumns()
+                : ((HorizontalGridPresenter) mGridPresenter).getNumberOfRows();
+        BrowseGridFragmentHelperKt.tuneRecycling(mGridView, cellsPerLine);
         mGridView.setFocusable(true);
         mGridView.setOnUnhandledKeyListener(event -> BrowseGridFragmentHelperKt.moveGridFocus(mGridView, event));
         binding.rowsFragment.removeAllViews();
@@ -941,8 +945,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 binding.infoRow.removeAllViews();
                 mHandler.postDelayed(mDelayedSetItem, VIEW_SELECT_UPDATE_DELAY);
 
-                if (!determiningPosterSize)
-                    mAdapter.loadMoreItemsIfNeeded(mAdapter.indexOf(mCurrentItem));
+                if (!determiningPosterSize) {
+                    // The grid already knows the position; indexOf would scan the whole list on every key press
+                    int position = mGridView != null ? mGridView.getSelectedPosition() : -1;
+                    mAdapter.loadMoreItemsIfNeeded(position >= 0 ? position : mAdapter.indexOf(mCurrentItem));
+                }
             }
         }
     }

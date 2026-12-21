@@ -33,6 +33,18 @@ fun BaseGridView.moveGridFocus(event: KeyEvent): Boolean {
 	return next == focused || next.requestFocus(direction)
 }
 
+/**
+ * Keep enough finished cards around for fast D-pad scrolling. RecyclerView keeps only 5 views per
+ * type by default, so a grid with up to 15 cards per line had to build new Compose cards on every
+ * step. Reusing them avoids that work and the stutter it causes.
+ */
+fun BaseGridView.tuneRecycling(cellsPerLine: Int) {
+	val cells = cellsPerLine.coerceAtLeast(1)
+	recycledViewPool.setMaxRecycledViews(0, (cells * 4).coerceAtLeast(24))
+	setItemViewCacheSize((cells * 2).coerceAtLeast(4))
+	setHasFixedSize(true)
+}
+
 fun BrowseGridFragment.createSettingsVisibility() = MutableStateFlow(false)
 
 fun BrowseGridFragment.addSettings(
