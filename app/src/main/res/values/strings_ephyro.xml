@@ -20,4 +20,19 @@
     <string name="about_version">Ephyro version</string>
     <string name="about_based_on">Based on Jellyfin for Android TV</string>
     <string name="about_based_on_caption">By the Jellyfin contributors, licensed under GPL-2.0</string>
+    <string name="pref_tunneling">Tunneled playback</string>
+    <string name="pref_tunneling_description">Hands picture and sound straight to the TV chip. Can fix stuttering and audio drift on Shield and Fire TV 4K; turn it off again if the picture stays black.</string>
+    <string name="pref_transcode_behavior">Transcoding</string>
+    <string name="transcode_behavior_auto">Automatic</string>
+    <string name="transcode_behavior_never">Never (original file only)</string>
+    <string name="transcode_behavior_always">Always (let the server convert)</string>
+    <string name="transcode_notice">Transcoding: %1$s</string>
+    <string name="transcode_reason_bitrate">bitrate above the limit</string>
+    <string name="transcode_reason_video">video format</string>
+    <string name="transcode_reason_audio">audio format</string>
+    <string name="transcode_reason_subtitle">subtitles</string>
+    <string name="transcode_reason_container">container</string>
+    <string name="transcode_reason_direct_play_error">direct play failed</string>
+    <string name="transcode_reason_other">other reason</string>
+    <string name="transcode_reason_setting">setting \"Always\"</string>
 </resources>

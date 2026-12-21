@@ -51,10 +51,11 @@ private fun createStreamInfo(
 		playMethod = PlayMethod.DIRECT_STREAM
 		container = source.transcodingContainer
 		mediaUrl = api.createUrl(requireNotNull(source.transcodingUrl), ignorePathParameters = true)
-	} else if (source.supportsTranscoding) {
+	} else if (options.enableTranscoding && source.supportsTranscoding) {
 		playMethod = PlayMethod.TRANSCODE
 		container = source.transcodingContainer
 		mediaUrl = api.createUrl(requireNotNull(source.transcodingUrl), ignorePathParameters = true)
+		transcodeReasons = transcodeReasonsFromUrl(source.transcodingUrl)
 	}
 }
 
@@ -105,6 +106,7 @@ class PlaybackManager(
 					deviceProfile = options.profile,
 					enableDirectStream = options.enableDirectStream,
 					enableDirectPlay = options.enableDirectPlay,
+					enableTranscoding = options.enableTranscoding,
 					maxAudioChannels = options.maxAudioChannels,
 					audioStreamIndex = options.audioStreamIndex.takeIf { it != null && it >= 0 },
 					subtitleStreamIndex = options.subtitleStreamIndex,

@@ -15,4 +15,6 @@ data class ExoPlayerOptions(
 	val bufferForPlaybackAfterRebufferDuration: Duration? = null,
 	/** Byte limit of the buffer, null keeps the player's own (about 125 MiB for video). */
 	val targetBufferBytes: Int? = null,
+	/** Tunneled playback: picture and sound go to the TV chip together (fewer drops and drift on some devices). */
+	val tunneling: Boolean = false,
 )

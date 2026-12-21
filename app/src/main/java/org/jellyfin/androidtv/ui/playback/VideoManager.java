@@ -229,6 +229,7 @@ public class VideoManager {
                         .build()
                 )
                 .setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
+                .setTunnelingEnabled(userPreferences.get(UserPreferences.Companion.getTunnelingEnabled()))
                 .build()
         );
         exoPlayerBuilder.setTrackSelector(trackSelector);

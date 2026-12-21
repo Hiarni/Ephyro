@@ -14,6 +14,7 @@ import org.jellyfin.androidtv.preference.constant.HdrOverrideMode
 import org.jellyfin.androidtv.preference.constant.NextUpBehavior
 import org.jellyfin.androidtv.preference.constant.RefreshRateSwitchingBehavior
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
+import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
 import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.preference.constant.ZoomMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
@@ -121,6 +122,16 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Playback buffer size preset.
 		 */
 		var bufferLength = enumPreference("buffer_length", BufferLength.AUTO)
+
+		/**
+		 * Tunneled video playback (picture and sound handed to the TV chip together)
+		 */
+		var tunnelingEnabled = booleanPreference("tunneling_enabled", false)
+
+		/**
+		 * Whether the server may, must or must not transcode
+		 */
+		var transcodeBehavior = enumPreference("transcode_behavior", TranscodeBehavior.AUTO)
 
 		/* Playback - Audio related */
 		/**

@@ -147,6 +147,29 @@ fun SettingsPlaybackAdvancedScreen() {
 		}
 
 		item {
+			val transcodeBehavior by rememberPreference(userPreferences, UserPreferences.transcodeBehavior)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_transcode_behavior)) },
+				captionContent = { Text(stringResource(transcodeBehavior.nameRes)) },
+				onClick = { router.push(Routes.PLAYBACK_TRANSCODE_BEHAVIOR) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_TRANSCODE_BEHAVIOR)
+			)
+		}
+
+		item {
+			var tunnelingEnabled by rememberPreference(userPreferences, UserPreferences.tunnelingEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_tunneling)) },
+				captionContent = { Text(stringResource(R.string.pref_tunneling_description)) },
+				trailingContent = { Checkbox(checked = tunnelingEnabled) },
+				onClick = { tunnelingEnabled = !tunnelingEnabled },
+				modifier = Modifier.focusKey("tunneling_enabled")
+			)
+		}
+
+		item {
 			var videoStartDelay by rememberPreference(userPreferences, UserPreferences.videoStartDelay)
 			val interactionSource = remember { MutableInteractionSource() }
 

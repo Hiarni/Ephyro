@@ -9,6 +9,8 @@ import android.os.Handler;
 import android.view.Display;
 import android.view.WindowManager;
 
+import android.widget.Toast;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
@@ -22,6 +24,7 @@ import org.jellyfin.androidtv.preference.UserSettingPreferences;
 import org.jellyfin.androidtv.preference.constant.NextUpBehavior;
 import org.jellyfin.androidtv.preference.constant.RefreshRateSwitchingBehavior;
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior;
+import org.jellyfin.androidtv.preference.constant.TranscodeBehavior;
 import org.jellyfin.androidtv.preference.constant.ZoomMode;
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel;
 import org.jellyfin.androidtv.ui.livetv.TvManager;
@@ -522,6 +525,16 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         internalOptions.setAlwaysBurnInSubtitleWhenTranscoding(userPreferences.getValue().get(UserPreferences.Companion.getSubtitlesBurnDuringTranscode()));
         if (playbackRetries > 0 || (isLiveTv && !directStreamLiveTv)) internalOptions.setEnableDirectPlay(false);
         if (playbackRetries > 1) internalOptions.setEnableDirectStream(false);
+        // Live TV is always streamed by the server, the setting only applies to files
+        if (!isLiveTv) {
+            TranscodeBehavior transcodeBehavior = userPreferences.getValue().get(UserPreferences.Companion.getTranscodeBehavior());
+            if (transcodeBehavior == TranscodeBehavior.ALWAYS) {
+                internalOptions.setEnableDirectPlay(false);
+                internalOptions.setEnableDirectStream(false);
+            } else if (transcodeBehavior == TranscodeBehavior.NEVER) {
+                internalOptions.setEnableTranscoding(false);
+            }
+        }
         if (mCurrentOptions != null) {
             internalOptions.setSubtitleStreamIndex(mCurrentOptions.getSubtitleStreamIndex());
             internalOptions.setAudioStreamIndex(mCurrentOptions.getAudioStreamIndex());
@@ -619,6 +632,22 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (mFragment != null) mFragment.closePlayer();
     }
 
+    // Tells the user once per item why the server converts it, so a slow or blurry picture has an explanation
+    private void showTranscodeReason(StreamInfo response) {
+        if (response.getPlayMethod() != PlayMethod.TRANSCODE || response.getMediaUrl() == null || !hasFragment()) return;
+        if (response.getItemId() != null && response.getItemId().equals(mLastTranscodeNoticeItem)) return;
+        mLastTranscodeNoticeItem = response.getItemId();
+
+        java.util.List<String> reasons = response.getTranscodeReasons();
+        if (reasons.isEmpty() && userPreferences.getValue().get(UserPreferences.Companion.getTranscodeBehavior()) == TranscodeBehavior.ALWAYS) {
+            Toast.makeText(mFragment.requireContext(), mFragment.getString(R.string.transcode_notice, mFragment.getString(R.string.transcode_reason_setting)), Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(mFragment.requireContext(), TranscodeReasonsKt.describeTranscodeReasons(mFragment.requireContext(), reasons), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private java.util.UUID mLastTranscodeNoticeItem;
+
     private void startItem(BaseItemDto item, long position, StreamInfo response) {
         if (!hasInitializedVideoManager() || !hasFragment()) {
             Timber.w("Error - attempting to play without:%s%s", hasInitializedVideoManager() ? "" : " [videoManager]", hasFragment() ? "" : " [overlay fragment]");
@@ -630,6 +659,7 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         mStartPosition = position;
         mCurrentStreamInfo = response;
         mCurrentOptions.setMediaSourceId(response.getMediaSource().getId());
+        showTranscodeReason(response);
 
         if (response.getMediaUrl() == null) {
             // If baking subtitles doesn't work (e.g. no permissions to transcode), disable them
@@ -637,6 +667,11 @@ public class PlaybackController implements PlaybackControllerNotifiable {
                 burningSubs = false;
                 stop();
                 play(position, -1);
+            } else if (!mCurrentOptions.getEnableTranscoding()) {
+                // "Never transcode" and the device can't play the original: say so instead of a generic error
+                PlaybackException incompatible = new PlaybackException();
+                incompatible.setErrorCode(org.jellyfin.sdk.model.api.PlaybackErrorCode.NO_COMPATIBLE_STREAM);
+                handlePlaybackInfoError(incompatible);
             } else {
                 handlePlaybackInfoError(null);
             }

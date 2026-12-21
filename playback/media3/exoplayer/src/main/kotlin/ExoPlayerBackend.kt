@@ -131,6 +131,7 @@ class ExoPlayerBackend(
 						}.build()
 					)
 					setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
+					setTunnelingEnabled(exoPlayerOptions.tunneling)
 				})
 			})
 			.setMediaSourceFactory(mediaSourceFactory)

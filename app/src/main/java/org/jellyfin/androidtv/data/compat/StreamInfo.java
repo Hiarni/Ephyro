@@ -13,6 +13,17 @@ import java.util.List;
 import java.util.UUID;
 
 public class StreamInfo {
+    // The server's reasons for transcoding, empty when the file plays directly
+    private java.util.List<String> transcodeReasons = java.util.Collections.emptyList();
+
+    public final java.util.List<String> getTranscodeReasons() {
+        return transcodeReasons;
+    }
+
+    public final void setTranscodeReasons(java.util.List<String> value) {
+        transcodeReasons = value;
+    }
+
     private UUID ItemId;
 
     public final UUID getItemId() {
