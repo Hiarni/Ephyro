@@ -2,6 +2,8 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
 
+<img src=".github/icon.png" width="96" alt="">
+
 # Ephyro
 
 **Deine Jellyfin-Mediathek auf dem Fernseher: flüssig, schnell und immer aktuell.**
@@ -15,6 +17,14 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 
 [**APK herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
+| Startseite | Bibliothek |
+| :---: | :---: |
+| <img src=".github/screenshots/startseite.webp" width="420" alt="Startseite"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Bibliothek"> |
+
+| Details | Über und Updates |
+| :---: | :---: |
+| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Über und Updates"> |
+
 </div>
 
 ## Was Ephyro anders macht
@@ -26,6 +36,20 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
 | **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, installiert nur Versionen mit gültiger Signatur |
 | **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
+
+## Installieren
+
+1. Auf dem Fernseher eine App zum Laden von Dateien installieren, etwa **Downloader** (Fire TV und Google TV).
+2. Dort `https://github.com/Hiarni/Ephyro/releases/latest/download/Ephyro.apk` öffnen und installieren.
+3. Ephyro starten, Server-Adresse eingeben und anmelden.
+
+Ephyro läuft neben der offiziellen Jellyfin-App, beide können gleichzeitig installiert sein.
+
+## Updates
+
+Ephyro sucht alle paar Stunden selbst nach einer neuen Version und meldet sie beim Start. Unter
+**Einstellungen › Über › Nach Updates suchen** lässt sie sich direkt laden und installieren. Installiert wird nur ein
+Paket, dessen Signatur zum fest eingebauten Schlüssel passt.
 
 ## Grundlage
 

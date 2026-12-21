@@ -2,6 +2,8 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="README.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
 
+<img src=".github/icon.png" width="96" alt="">
+
 # Ephyro
 
 **Your Jellyfin library on the TV: smooth, fast and always up to date.**
@@ -15,6 +17,14 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 
 [**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
+| Home | Library |
+| :---: | :---: |
+| <img src=".github/screenshots/startseite.webp" width="420" alt="Home"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Library"> |
+
+| Details | About and updates |
+| :---: | :---: |
+| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="About and updates"> |
+
 </div>
 
 ## What Ephyro does differently
@@ -26,6 +36,20 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
 | **Updates from within the app** | Checks GitHub every few hours, installs only versions with a valid signature |
 | **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
+
+## Install
+
+1. On the TV, install an app that loads files, e.g. **Downloader** (Fire TV and Google TV).
+2. Open `https://github.com/Hiarni/Ephyro/releases/latest/download/Ephyro.apk` there and install it.
+3. Start Ephyro, enter your server address and sign in.
+
+Ephyro runs next to the official Jellyfin app, both can be installed at the same time.
+
+## Updates
+
+Ephyro checks for a new version on its own every few hours and announces it on start. Under
+**Settings › About › Check for updates** it can be downloaded and installed right away. Only a package whose signature
+matches the built-in key gets installed.
 
 ## Based on
 
