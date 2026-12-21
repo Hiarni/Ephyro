@@ -18,6 +18,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
@@ -61,6 +65,8 @@ import org.jellyfin.sdk.model.api.UserDataChangedMessage
 import org.koin.android.ext.android.inject
 import timber.log.Timber
 import kotlin.time.Duration.Companion.seconds
+
+private val SERVER_CHANGE_DEBOUNCE = 2.seconds
 
 class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyListener {
 	private val api by inject<ApiClient>()
@@ -180,11 +186,21 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 		lifecycleScope.launch {
 			lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+				// The server sends these in bursts (a library scan, every progress report after playback):
+				// reload all rows once when the burst is over instead of once per message
+				val serverChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
 				api.webSocket.subscribe<UserDataChangedMessage>()
-					.onEach { refreshRows(force = true, delayed = false) }
+					.onEach { serverChanges.tryEmit(Unit) }
 					.launchIn(this)
 
 				api.webSocket.subscribe<LibraryChangedMessage>()
+					.onEach { serverChanges.tryEmit(Unit) }
+					.launchIn(this)
+
+				@OptIn(FlowPreview::class)
+				serverChanges
+					.debounce(SERVER_CHANGE_DEBOUNCE)
 					.onEach { refreshRows(force = true, delayed = false) }
 					.launchIn(this)
 			}
@@ -229,8 +245,11 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 		nowPlaying.update(requireContext(), adapter as MutableObjectAdapter<Row>)
 	}
 
+	fun reloadRows() = refreshRows(force = true, delayed = false)
+
 	private fun refreshRows(force: Boolean = false, delayed: Boolean = true) {
-		lifecycleScope.launch(Dispatchers.IO) {
+		// Runs on the main thread: the row adapters are not thread-safe, and Retrieve() loads in the background itself
+		lifecycleScope.launch {
 			if (delayed) delay(1.5.seconds)
 
 			repeat(adapter.size()) { i ->
