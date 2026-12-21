@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.playback;
 
 import static org.koin.java.KoinJavaComponent.inject;
 
+import org.jellyfin.androidtv.util.coil.ImageMemoryKt;
+
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Color;
@@ -144,6 +146,8 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
         // stop any audio that may be playing
         mediaManager.getValue().stopAudio(true);
+        // give the player buffer the memory of the decoded images
+        ImageMemoryKt.releaseImageMemory();
 
         mAudioManager = (AudioManager) requireContext().getSystemService(Context.AUDIO_SERVICE);
         if (mAudioManager == null) {

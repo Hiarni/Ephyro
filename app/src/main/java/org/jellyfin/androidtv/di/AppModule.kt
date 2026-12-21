@@ -11,6 +11,8 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.Logger
+import org.jellyfin.androidtv.util.coil.imageDiskCache
+import org.jellyfin.androidtv.util.coil.imageMemoryCache
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
 import org.jellyfin.androidtv.auth.repository.ServerRepository
@@ -127,6 +129,8 @@ val appModule = module {
 	single {
 		ImageLoader.Builder(androidContext()).apply {
 			serviceLoaderEnabled(false)
+			memoryCache { imageMemoryCache(androidContext()) }
+			diskCache { imageDiskCache(androidContext()) }
 			logger(CoilTimberLogger(if (BuildConfig.DEBUG) Logger.Level.Warn else Logger.Level.Error))
 
 			components {
