@@ -638,7 +638,10 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                         return;
 
                     if (mAdapter != null && mAdapter.size() > 0) {
-                        if (!mAdapter.ReRetrieveIfNeeded()) {
+                        if (mAdapter.ReRetrieveIfNeeded()) {
+                            // Reloaded items may differ from the prefetched ones
+                            mPrefetchedUpTo = -1;
+                        } else {
                             refreshCurrentItem();
                         }
                     }

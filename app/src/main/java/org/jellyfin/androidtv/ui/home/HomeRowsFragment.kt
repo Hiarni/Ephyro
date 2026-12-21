@@ -269,6 +269,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 		lifecycleScope.launch {
 			if (delayed) delay(1.5.seconds)
 
+			// Reloaded rows may hold other items than the ones prefetched before
+			if (force) prefetchedRows.clear()
 			repeat(adapter.size()) { i ->
 				val rowAdapter = (adapter[i] as? ListRow)?.adapter as? ItemRowAdapter
 				if (force) rowAdapter?.Retrieve()
