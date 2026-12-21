@@ -12,6 +12,7 @@ import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.Logger
 import org.jellyfin.androidtv.BuildConfig
+import org.jellyfin.androidtv.Ephyro
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.auth.repository.UserRepositoryImpl
@@ -78,7 +79,9 @@ val defaultDeviceInfo = named("defaultDeviceInfo")
 
 val appModule = module {
 	// SDK
-	single(defaultDeviceInfo) { androidDevice(get()) }
+	// Own device id: before Android 8 every app sees the same ANDROID_ID, and the server signs out
+	// the older session of a device id, so Ephyro and the official app would keep logging each other out
+	single(defaultDeviceInfo) { androidDevice(get()).let { it.copy(id = "ephyro-${it.id}") } }
 	single { OkHttpFactory() }
 	single { HttpClientOptions() }
 	single {
@@ -87,7 +90,7 @@ val appModule = module {
 
 			// Add client info
 			val clientName = buildString {
-				append("Jellyfin for Android TV")
+				append(Ephyro.CLIENT_NAME)
 				if (BuildConfig.DEBUG) append(" (debug)")
 			}
 			clientInfo = ClientInfo(clientName, BuildConfig.VERSION_NAME)

@@ -17,6 +17,7 @@ import timber.log.Timber
 @Suppress("TooManyFunctions")
 abstract class DisplayPreferencesStore(
 	protected var displayPreferencesId: String,
+	// Kept on purpose: library views share their sort and filter settings with the official app
 	protected var app: String = "jellyfin-androidtv",
 	private val api: ApiClient,
 ) : AsyncPreferenceStore<Unit, Unit>() {
