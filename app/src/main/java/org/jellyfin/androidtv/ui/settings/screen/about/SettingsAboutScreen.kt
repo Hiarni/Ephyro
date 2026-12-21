@@ -64,7 +64,7 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 		item {
 			val heading = stringResource(R.string.about_based_on)
 			ListButton(
-				leadingContent = { Icon(painterResource(R.drawable.ic_jellyfin), contentDescription = null) },
+				leadingContent = { Icon(painterResource(R.drawable.ic_ephyro), contentDescription = null) },
 				headingContent = { Text(heading) },
 				captionContent = { Text(stringResource(R.string.about_based_on_caption)) },
 				onClick = copyAction(ClipData.newPlainText(heading, org.jellyfin.androidtv.Ephyro.UPSTREAM_URL)),
