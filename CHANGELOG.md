@@ -10,6 +10,24 @@
 
 </div>
 
+## 0.6.0
+
+- Hintergrund für jede Reihe der Startseite und jede Bibliothek einzeln an- oder ausschaltbar, etwa nur bei „Kürzlich in Filme hinzugefügt“
+- Neue Einstellungsseite „Detailseite“: Darsteller ein/aus und in vier Größen, Kapitel ein/aus, technische Details, Hintergrund
+- Trailer aus dem Internet mit der App deiner Wahl abspielen, etwa SmartTube oder YouTube, oder jedes Mal fragen
+- Mehr Luft in der Bibliothek: gleicher Rand links und rechts, bündig mit dem Titel, senkrecht wie waagrecht
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Kollektionen rutschen in der letzten Spalte nicht mehr zur Seite, alle Cover passen in die Breite |
+
+</details>
+
 ## 0.5.0
 
 - Bibliotheken stehen direkt oben in der Leiste, „Meine Medien“ auf der Startseite gibt es nur noch auf Wunsch

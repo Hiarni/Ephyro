@@ -10,6 +10,24 @@
 
 </div>
 
+## 0.6.0
+
+- Backdrop can be turned on or off for each home row and each library, for example only for "Latest in Movies"
+- New "Details page" settings: cast on/off and in four sizes, chapters on/off, technical details, backdrop
+- Play trailers from the internet with the app of your choice, such as SmartTube or YouTube, or ask every time
+- More room in the library: the same margin left and right, lined up with the title, vertical and horizontal alike
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Collections no longer slide sideways at the last column, all covers fit the width |
+
+</details>
+
 ## 0.5.0
 
 - Libraries sit right in the top bar, "My Media" on the home screen only if you want it

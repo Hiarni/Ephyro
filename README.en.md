@@ -45,8 +45,9 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | **Updates from within the app** | Checks GitHub every few hours, installs only versions with a valid signature |
 | **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
 | **Libraries in the top bar** | Movies, shows, music and all your own libraries sit at the top next to Home and Favorites, whatever their names |
-| **Cinema-style detail page** | Sharp backdrop, title logo, all details in one column, technical details as cards per video, audio and subtitle track |
-| **Size as you like it** | The whole interface from 80 to 120 %, round or square covers, gap between covers, backdrop per home row |
+| **Cinema-style detail page** | Sharp backdrop, title logo, all details in one column, technical details as cards per track; cast in four sizes, cast and chapters can be hidden |
+| **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |
+| **Size as you like it** | The whole interface from 80 to 120 %, round or square covers, gap between covers, backdrop for each home row and each library on its own |
 | **A look of its own, "Deep Sea"** | Night-blue background, round buttons in lavender and violet, large header on the home screen, subtle frame around the selected title |
 | **Favorites and filters** | Own tab for all favorites; in the library chips for sorting, unwatched, favorites, genre and A–Z plus a letter rail |
 | **Transcoding under control** | Automatic, Never or Always, with a note on why the server is converting |

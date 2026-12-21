@@ -45,8 +45,9 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, installiert nur Versionen mit gültiger Signatur |
 | **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 | **Bibliotheken in der Leiste** | Filme, Serien, Musik und alle eigenen Bibliotheken stehen oben neben Startseite und Favoriten, auch bei anderen Namen |
-| **Detailseite im Kino-Stil** | Scharfes Hintergrundbild, Logo des Titels, alle Angaben in einer Spalte, technische Details als Karten je Video-, Ton- und Untertitelspur |
-| **Größe nach Wunsch** | Die ganze Oberfläche von 80 bis 120 %, Cover rund oder eckig, Abstand zwischen den Covern, Hintergrund je Reihe der Startseite |
+| **Detailseite im Kino-Stil** | Scharfes Hintergrundbild, Logo des Titels, alle Angaben in einer Spalte, technische Details als Karten je Spur; Darsteller in vier Größen, Darsteller und Kapitel ausblendbar |
+| **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
+| **Größe nach Wunsch** | Die ganze Oberfläche von 80 bis 120 %, Cover rund oder eckig, Abstand zwischen den Covern, Hintergrund für jede Reihe der Startseite und jede Bibliothek einzeln |
 | **Eigener Look „Tiefsee“** | Nachtblauer Grund, runde Knöpfe in Lavendel und Violett, großer Kopfbereich auf der Startseite, dezenter Rahmen um den gewählten Titel |
 | **Favoriten und Filter** | Eigener Reiter für alle Favoriten; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z sowie eine Buchstabenleiste |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer, mit Hinweis, warum der Server gerade umwandelt |
