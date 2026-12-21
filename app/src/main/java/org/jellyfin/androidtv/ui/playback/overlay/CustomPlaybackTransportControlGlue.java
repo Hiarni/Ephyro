@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.playback.overlay;
 import static java.lang.Math.round;
 
 import android.content.Context;
+import android.os.Build;
 import android.os.Handler;
 import android.view.KeyEvent;
 import android.view.View;
@@ -137,6 +138,13 @@ public class CustomPlaybackTransportControlGlue extends PlaybackTransportControl
             @Override
             protected RowPresenter.ViewHolder createRowViewHolder(ViewGroup parent) {
                 RowPresenter.ViewHolder vh = super.createRowViewHolder(parent);
+
+                // Android draws a grey box over focused views without a focus look of their own; the seek bar
+                // already shows focus with its knob, so drop that box
+                View seekBar = vh.view.findViewById(androidx.leanback.R.id.playback_progress);
+                if (seekBar != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    seekBar.setDefaultFocusHighlightEnabled(false);
+                }
 
                 ClockBehavior showClock = KoinJavaComponent.<UserPreferences>get(UserPreferences.class).get(UserPreferences.Companion.getClockBehavior());
 
