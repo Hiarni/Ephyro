@@ -64,7 +64,8 @@ class BackgroundService(
 	/**
 	 * Use all available backdrops from [baseItem] as background.
 	 */
-	fun setBackground(baseItem: BaseItemDto?) {
+	@JvmOverloads
+	fun setBackground(baseItem: BaseItemDto?, sharp: Boolean = false) {
 		val backdropBehavior = userPreferences[UserPreferences.backdropBehavior]
 
 		// Check if item is set and backgrounds are enabled
@@ -73,7 +74,7 @@ class BackgroundService(
 
 		// Enable blur for backdrops
 		// The blur costs a lot of graphics power on weak devices, light mode skips it
-		val blur = backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR && !userPreferences[UserPreferences.lightModeEnabled]
+		val blur = !sharp && backdropBehavior == BackdropBehavior.BACKDROP_WITH_BLUR && !userPreferences[UserPreferences.lightModeEnabled]
 		_blurBackground.value = blur
 
 		// Get all backdrop urls, sized for the screen so the server scales them down. Blurred

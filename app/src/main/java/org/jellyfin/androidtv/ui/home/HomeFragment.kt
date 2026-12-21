@@ -32,6 +32,12 @@ import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.koin.android.ext.android.inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 
 class HomeFragment : Fragment() {
 	private val sessionRepository by inject<SessionRepository>()
@@ -47,12 +53,25 @@ class HomeFragment : Fragment() {
 		LaunchedEffect(rowsFocusRequester) { rowsFocusRequester.requestFocus() }
 
 		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
+		val selectedItem by remember(rowsSupportFragment) {
+			rowsSupportFragment?.selectedItem ?: MutableStateFlow(null)
+		}.collectAsState()
+
+		// Darken the backdrop towards the left and the bottom: it shows sharp at the top right behind the header
+		Box(
+			modifier = Modifier
+				.fillMaxSize()
+				.background(Brush.horizontalGradient(0f to HeroScrim, 0.6f to Color.Transparent))
+				.background(Brush.verticalGradient(0.3f to Color.Transparent, 0.6f to HeroScrim))
+		)
 
 		Column {
 			MainToolbar(
 				activeButton = MainToolbarActiveButton.Home,
 				onActiveButtonClicked = { rowsSupportFragment?.reloadRows() },
 			)
+
+			HomeHero(item = selectedItem)
 
 			// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
 			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
@@ -96,3 +115,6 @@ class HomeFragment : Fragment() {
 			.launchIn(viewLifecycleOwner.lifecycleScope)
 	}
 }
+
+// Background colour of the app (colorGrey975) at 92 %, so text stays readable on bright backdrops
+private val HeroScrim = Color(0xEB101010)

@@ -37,4 +37,6 @@
     <string name="transcode_reason_setting">setting \"Always\"</string>
     <string name="pref_light_mode">Light mode</string>
     <string name="pref_light_mode_description">For weak sticks: no fading, no blurred placeholders and no blurred backgrounds</string>
+    <string name="hero_runtime_hours">%1$d h %2$d min</string>
+    <string name="hero_runtime_minutes">%1$d min</string>
 </resources>

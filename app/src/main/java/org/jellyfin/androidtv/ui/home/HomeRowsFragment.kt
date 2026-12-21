@@ -22,6 +22,8 @@ import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
@@ -88,13 +90,28 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 	private val helper by lazy { HomeFragmentHelper(requireContext(), userRepository, userPreferences) }
 
 	// Data
-	private var currentItem: BaseRowItem? = null
+	// The selected item, shown large in the header above the rows (HomeHero)
+	private val _selectedItem = MutableStateFlow<BaseRowItem?>(null)
+	val selectedItem = _selectedItem.asStateFlow()
+	private var currentItem: BaseRowItem?
+		get() = _selectedItem.value
+		set(value) {
+			_selectedItem.value = value
+		}
 	private var currentRow: ListRow? = null
 	private var justLoaded = true
 
 	// Special rows
 	private val notificationsRow by lazy { NotificationsHomeFragmentRow(lifecycleScope, notificationsRepository) }
 	private val nowPlaying by lazy { HomeFragmentNowPlayingRow(lifecycleScope, playbackManager, mediaManager) }
+
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+
+		// The header above takes part of the screen: keep the selected row at the top of the remaining area,
+		// so its title stays visible instead of being centred and cut off
+		setAlignment((ROW_ALIGN_TOP_DP * resources.displayMetrics.density).toInt())
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -315,7 +332,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				val itemRowAdapter = row.adapter as? ItemRowAdapter
 				itemRowAdapter?.loadMoreItemsIfNeeded(itemRowAdapter.indexOf(item))
 
-				backgroundService.setBackground(item.baseItem)
+				// Sharp: on the home screen the backdrop belongs to the header and fades out towards the rows
+				backgroundService.setBackground(item.baseItem, sharp = true)
 				prefetchRowBelow(row)
 			}
 		}
@@ -341,3 +359,4 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 // A row on a 1080p screen shows about seven cards
 private const val PREFETCH_ITEMS = 8
+private const val ROW_ALIGN_TOP_DP = 36

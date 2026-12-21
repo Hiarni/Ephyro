@@ -37,4 +37,6 @@
     <string name="transcode_reason_setting">Einstellung „Immer“</string>
     <string name="pref_light_mode">Leichtmodus</string>
     <string name="pref_light_mode_description">Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und keine unscharfen Hintergründe</string>
+    <string name="hero_runtime_hours">%1$d Std. %2$d Min.</string>
+    <string name="hero_runtime_minutes">%1$d Min.</string>
 </resources>
