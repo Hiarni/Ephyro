@@ -550,10 +550,38 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                 }
                 prevRow = row;
 
-                requireActivity().runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
+                pendingChannels.add(channel);
+                pendingRows.add(row);
+                // Add the rows in batches: every addView lays out the whole guide again. The first batch is
+                // small so the guide shows quickly, the rest come in larger ones.
+                if (pendingRows.size() >= (displayedChannels < FIRST_BATCH ? FIRST_BATCH : BATCH)) flushRows();
+
+                displayedChannels++;
+            }
+            flushRows();
+            return null;
+        }
+
+        private static final int FIRST_BATCH = 6;
+        private static final int BATCH = 15;
+        private final java.util.List<BaseItemDto> pendingChannels = new java.util.ArrayList<>();
+        private final java.util.List<LinearLayout> pendingRows = new java.util.ArrayList<>();
+
+        private void flushRows() {
+            if (pendingRows.isEmpty()) return;
+            final java.util.List<BaseItemDto> channels = new java.util.ArrayList<>(pendingChannels);
+            final java.util.List<LinearLayout> rows = new java.util.ArrayList<>(pendingRows);
+            pendingChannels.clear();
+            pendingRows.clear();
+
+            requireActivity().runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
+
+                    for (int i = 0; i < rows.size(); i++) {
+                        BaseItemDto channel = channels.get(i);
+                        LinearLayout row = rows.get(i);
 
                         GuideChannelHeader header = getChannelHeader(requireContext(), channel);
                         mChannels.addView(header);
@@ -565,13 +593,9 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                             focusAtEnd = false;
                             mFirstFocusChannelId = null;
                         }
-
                     }
-                });
-
-                displayedChannels++;
-            }
-            return null;
+                }
+            });
         }
 
         @Override
@@ -623,7 +647,7 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                         getContext(),
                         channelId,
                         mCurrentGuideStart.plusMinutes(30l * slot),
-                        mCurrentGuideEnd.plusMinutes(30l * (slot + 1))
+                        mCurrentGuideStart.plusMinutes(30l * (slot + 1))
                 );
 
                 ProgramGridCell cell = new ProgramGridCell(requireContext(), this, empty, false);
