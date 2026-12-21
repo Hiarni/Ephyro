@@ -236,6 +236,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             mGridView.setGravity(Gravity.CENTER_HORIZONTAL);
             mGridView.setPadding(mGridPaddingLeft, mGridPaddingTop, mGridPaddingLeft, mGridPaddingTop); // prevent initial card cutoffs
         }
+        // A focused card is drawn larger than its slot: never cut it off at the edge of the grid
+        mGridView.setClipToPadding(false);
+        mGridView.setClipChildren(false);
+        binding.rowsFragment.setClipChildren(false);
+        binding.rowsFragment.setClipToPadding(false);
         mGridView.setHorizontalSpacing(mGridItemSpacingHorizontal);
         mGridView.setVerticalSpacing(mGridItemSpacingVertical);
         int cellsPerLine = mGridPresenter instanceof VerticalGridPresenter
@@ -571,6 +576,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             }
             paddingTopInt = (int) Math.round((cardHeightInt * cardScaling) / 2.0);
             spacingVerticalInt = Math.max((int) (Math.round(paddingTopInt * CARD_SPACING_PCT)), 0); // round spacing
+            // The focused card grows around its whole height (poster plus title), so give the first row a little more room on top
+            paddingTopInt += Utils.convertDpToPixel(requireContext(), 12);
             int cardsRow = (int) Math.round(((double) mGridHeight / (cardHeightInt + spacingVerticalInt)) + 0.5);
             mCardsScreenEst = numCols * cardsRow;
             mCardsScreenStride = numCols;

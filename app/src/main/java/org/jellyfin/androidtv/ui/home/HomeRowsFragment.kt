@@ -111,6 +111,10 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 		// The header above takes part of the screen: keep the selected row at the top of the remaining area,
 		// so its title stays visible instead of being centred and cut off
 		setAlignment((ROW_ALIGN_TOP_DP * resources.displayMetrics.density).toInt())
+		verticalGridView?.apply {
+			clipToPadding = false
+			clipChildren = false
+		}
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {

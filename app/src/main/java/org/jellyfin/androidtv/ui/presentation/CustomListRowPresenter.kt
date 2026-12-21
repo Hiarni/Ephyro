@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.presentation
 
 import android.view.View
+import android.view.ViewGroup
 import androidx.core.view.isVisible
 import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ListRowPresenter
@@ -16,6 +17,16 @@ open class CustomListRowPresenter @JvmOverloads constructor(
 	override fun isUsingDefaultShadow() = false
 
 	override fun onSelectLevelChanged(holder: RowPresenter.ViewHolder) = Unit
+
+	override fun createRowViewHolder(parent: ViewGroup): RowPresenter.ViewHolder {
+		val holder = super.createRowViewHolder(parent)
+		// A focused card is drawn larger than its slot: never cut it off at the edge of the row
+		(holder as? ListRowPresenter.ViewHolder)?.gridView?.apply {
+			clipToPadding = false
+			clipChildren = false
+		}
+		return holder
+	}
 
 	override fun onBindRowViewHolder(holder: RowPresenter.ViewHolder, item: Any) {
 		super.onBindRowViewHolder(holder, item)
