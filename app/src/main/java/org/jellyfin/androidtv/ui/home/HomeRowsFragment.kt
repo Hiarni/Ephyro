@@ -274,7 +274,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 			repeat(adapter.size()) { i ->
 				val rowAdapter = (adapter[i] as? ListRow)?.adapter as? ItemRowAdapter
 				if (force) rowAdapter?.Retrieve()
-				else rowAdapter?.ReRetrieveIfNeeded()
+				else if (rowAdapter?.ReRetrieveIfNeeded() == true) prefetchedRows.remove(adapter[i])
 			}
 		}
 	}
