@@ -47,4 +47,5 @@
     <string name="sleep_timer_pause_at_end">Pause am Ende</string>
     <string name="sleep_timer_expired">Schlaf-Timer: Wiedergabe angehalten</string>
     <string name="seek_preview_offset">(%1$s)</string>
+    <string name="series_continue_episode">S%1$d:E%2$d weiterschauen</string>
 </resources>

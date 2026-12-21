@@ -1099,6 +1099,11 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         boolean resumeButtonVisible = (isSeries && isStarted && !isFinished) || (JavaCompat.getCanResume(mBaseItem));
         mResumeButton.setVisibility(resumeButtonVisible ? View.VISIBLE : View.GONE);
 
+        // Name the episode on the wide button, e.g. "S1:E2 weiterschauen"
+        if (isSeries && nextUpEpisode != null && nextUpEpisode.getParentIndexNumber() != null && nextUpEpisode.getIndexNumber() != null) {
+            mResumeButton.setLabel(getString(R.string.series_continue_episode, nextUpEpisode.getParentIndexNumber(), nextUpEpisode.getIndexNumber()));
+        }
+
         if (resumeButtonVisible) {
             mResumeButton.requestFocus();
         } else {
