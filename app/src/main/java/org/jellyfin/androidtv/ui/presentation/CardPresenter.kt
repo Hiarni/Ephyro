@@ -61,6 +61,11 @@ import coil3.request.CachePolicy
 import coil3.ImageLoader
 import androidx.compose.ui.unit.Density
 import android.content.Context
+import org.jellyfin.androidtv.util.AndroidVersion
+import org.jellyfin.androidtv.ui.base.EphyroColors
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.border
 
 class CardPresenter(
 	val showInfo: Boolean,
@@ -80,6 +85,8 @@ class CardPresenter(
 			setViewTreeSavedStateRegistryOwner(parent.findViewTreeSavedStateRegistryOwner())
 			isFocusable = true
 			isFocusableInTouchMode = true
+			// The card draws its own focus frame, Android's grey highlight box would sit behind it
+			if (AndroidVersion.isAtLeastO) defaultFocusHighlightEnabled = false
 
 			setOnLongClickListener {
 				context.getActivity()?.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU)) ?: false
@@ -314,6 +321,8 @@ private fun BaseRowItem.getDisplayConfig(imageType: ImageType, uniformAspect: Bo
 	)
 }
 
+private val FocusFrameBrush = Brush.linearGradient(listOf(EphyroColors.Violet, EphyroColors.Pink))
+
 // Shared by the card and prefetchImages(), so both request the image in exactly the same size
 private fun BaseRowItemDisplayConfig.cardAspectRatio(): Float = aspectRatio.takeIf { it >= 0.1f }
 	?: image?.aspectRatio?.takeIf { it >= 0.1f } ?: 1f
@@ -388,7 +397,8 @@ private fun CardViewHolderContent(
 					ItemCardBaseItemOverlay(
 						item = baseItem,
 						footer = {
-							if (showInfo && title != null) {
+							// Calm grid: only the focused card shows its title
+							if (showInfo && focused && title != null) {
 								val focusModifier = if (focused) Modifier.basicMarquee(
 									iterations = Int.MAX_VALUE,
 									initialDelayMillis = 0,
@@ -417,6 +427,7 @@ private fun CardViewHolderContent(
 			},
 			modifier = Modifier
 				.size(size)
+				.then(if (focused) Modifier.border(3.dp, FocusFrameBrush, JellyfinTheme.shapes.medium) else Modifier)
 		)
 	}
 
@@ -435,7 +446,8 @@ private fun CardViewHolderContent(
 						maxLines = 1,
 						overflow = TextOverflow.Ellipsis,
 						textAlign = TextAlign.Center,
-						modifier = Modifier.then(focusModifier),
+						// Hidden but still measured, so rows keep their height when the focus moves
+						modifier = Modifier.then(focusModifier).alpha(if (focused) 1f else 0f),
 					)
 				}
 			},
@@ -446,7 +458,7 @@ private fun CardViewHolderContent(
 						maxLines = 1,
 						overflow = TextOverflow.Ellipsis,
 						textAlign = TextAlign.Center,
-						modifier = Modifier.then(focusModifier),
+						modifier = Modifier.then(focusModifier).alpha(if (focused) 1f else 0f),
 					)
 				}
 			},
