@@ -316,7 +316,28 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				itemRowAdapter?.loadMoreItemsIfNeeded(itemRowAdapter.indexOf(item))
 
 				backgroundService.setBackground(item.baseItem)
+				prefetchRowBelow(row)
 			}
 		}
 	}
+
+	// Rows whose images were already prefetched, so moving within a row does not repeat it
+	private val prefetchedRows = java.util.WeakHashMap<Row, Unit>()
+
+	private fun prefetchRowBelow(row: Row) {
+		@Suppress("UNCHECKED_CAST")
+		val rowIndex = (adapter as MutableObjectAdapter<Row>).indexOf(row)
+		if (rowIndex < 0 || rowIndex + 1 >= adapter.size()) return
+		val nextRow = adapter.get(rowIndex + 1) as? ListRow ?: return
+		val nextAdapter = nextRow.adapter ?: return
+		// An empty row is still loading: try again on the next selection
+		if (nextAdapter.size() == 0 || prefetchedRows.put(nextRow, Unit) != null) return
+
+		val presenter = nextAdapter.presenterSelector?.getPresenter(nextAdapter.get(0)) as? CardPresenter ?: return
+		val items = (0 until minOf(nextAdapter.size(), PREFETCH_ITEMS)).map { nextAdapter.get(it) }
+		presenter.prefetchImages(requireContext(), items)
+	}
 }
+
+// A row on a 1080p screen shows about seven cards
+private const val PREFETCH_ITEMS = 8

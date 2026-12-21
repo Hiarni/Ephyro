@@ -236,6 +236,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         int cellsPerLine = mGridPresenter instanceof VerticalGridPresenter
                 ? ((VerticalGridPresenter) mGridPresenter).getNumberOfColumns()
                 : ((HorizontalGridPresenter) mGridPresenter).getNumberOfRows();
+        mCellsPerLine = cellsPerLine;
         BrowseGridFragmentHelperKt.tuneRecycling(mGridView, cellsPerLine);
         mGridView.setFocusable(true);
         mGridView.setOnUnhandledKeyListener(event -> BrowseGridFragmentHelperKt.moveGridFocus(mGridView, event));
@@ -347,11 +348,39 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     }
                     // Update the counter
                     updateCounter(position + 1);
+                    prefetchAhead(position);
                     if (position >= 0) {
                         mSelectedListener.onItemSelected(itemViewHolder, item, rowViewHolder, row);
                     }
                 }
             };
+
+    // Lines of cards ahead of the selection whose images are loaded into the disk cache in advance
+    private static final int PREFETCH_LINES = 3;
+    private int mCellsPerLine = 1;
+    // Highest adapter position already prefetched, reset whenever the items are loaded again
+    private int mPrefetchedUpTo = -1;
+
+    private void prefetchAhead(int position) {
+        if (mAdapter == null || mCardPresenter == null || position < 0) return;
+
+        int end = Math.min(mAdapter.size(), position + 1 + PREFETCH_LINES * mCellsPerLine);
+        java.util.List<Object> items = new java.util.ArrayList<>();
+        for (int i = Math.max(position + 1, mPrefetchedUpTo + 1); i < end; i++) {
+            Object item = mAdapter.get(i);
+            // Not loaded yet: stop here and try again on the next move
+            if (!(item instanceof BaseRowItem)) break;
+            items.add(item);
+            mPrefetchedUpTo = i;
+        }
+
+        if (!items.isEmpty()) mCardPresenter.prefetchImages(requireContext(), items);
+    }
+
+    private void retrieveItems() {
+        mPrefetchedUpTo = -1;
+        mAdapter.Retrieve();
+    }
 
     public void updateCounter(int position) {
         if (mAdapter != null) {
@@ -707,7 +736,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
 
         mAdapter.setSortBy(getSortOption(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
-        mAdapter.Retrieve();
+        retrieveItems();
     }
 
     private ImageButton mSortButton;
@@ -748,7 +777,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     @Override
                     public boolean onMenuItemClick(MenuItem item) {
                         mAdapter.setSortBy(Objects.requireNonNull(sortOptions.get(item.getItemId())));
-                        mAdapter.Retrieve();
+                        retrieveItems();
                         item.setChecked(true);
                         updateDisplayPrefs();
                         return true;
@@ -776,7 +805,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                     filters.setUnwatchedOnly(!filters.isUnwatchedOnly());
                     mUnwatchedButton.setActivated(filters.isUnwatchedOnly());
                     mAdapter.setFilters(filters);
-                    mAdapter.Retrieve();
+                    retrieveItems();
                     updateDisplayPrefs();
                 }
             });
@@ -798,7 +827,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 filters.setFavoriteOnly(!filters.isFavoriteOnly());
                 mFavoriteButton.setActivated(filters.isFavoriteOnly());
                 mAdapter.setFilters(filters);
-                mAdapter.Retrieve();
+                retrieveItems();
                 updateDisplayPrefs();
             }
         });

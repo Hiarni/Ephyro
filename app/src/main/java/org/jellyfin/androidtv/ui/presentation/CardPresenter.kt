@@ -53,13 +53,21 @@ import org.jellyfin.design.Tokens
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
+import org.koin.core.component.get
+import org.koin.core.component.KoinComponent
+import coil3.decode.BlackholeDecoder
+import coil3.request.ImageRequest
+import coil3.request.CachePolicy
+import coil3.ImageLoader
+import androidx.compose.ui.unit.Density
+import android.content.Context
 
 class CardPresenter(
 	val showInfo: Boolean,
 	val imageType: ImageType,
 	val staticHeight: Int,
 	val uniformAspect: Boolean,
-) : Presenter() {
+) : Presenter(), KoinComponent {
 	constructor(showInfo: Boolean, imageType: ImageType, staticHeight: Int) : this(showInfo, imageType, staticHeight, false)
 	constructor(showInfo: Boolean, staticHeight: Int) : this(showInfo, ImageType.POSTER, staticHeight)
 	constructor(showInfo: Boolean) : this(showInfo, 150)
@@ -92,6 +100,36 @@ class CardPresenter(
 		if (viewHolder !is CardViewHolder) return
 
 		viewHolder.unbind()
+	}
+
+	/**
+	 * Loads the card images of [items] into the disk cache (not decoded, not in memory), so the cards
+	 * show them at once when they are scrolled into view instead of waiting for the server.
+	 */
+	fun prefetchImages(context: Context, items: Iterable<Any?>) {
+		val api = get<ApiClient>()
+		val imageLoader = get<ImageLoader>()
+		val density = Density(context)
+
+		for (item in items) {
+			if (item !is BaseRowItem) continue
+			val displayConfig = item.getDisplayConfig(imageType, uniformAspect)
+			val image = displayConfig.image ?: continue
+			val size = item.cardSize(displayConfig.cardAspectRatio(), staticHeight)
+			val url = image.getUrl(
+				api,
+				maxWidth = with(density) { size.width.roundToPx() },
+				maxHeight = with(density) { size.height.roundToPx() },
+			)
+
+			imageLoader.enqueue(
+				ImageRequest.Builder(context)
+					.data(url)
+					.memoryCachePolicy(CachePolicy.DISABLED)
+					.decoderFactory(BlackholeDecoder.Factory())
+					.build()
+			)
+		}
 	}
 
 	private inner class CardViewHolder(composeView: ComposeView) : ViewHolder(composeView) {
@@ -276,6 +314,16 @@ private fun BaseRowItem.getDisplayConfig(imageType: ImageType, uniformAspect: Bo
 	)
 }
 
+// Shared by the card and prefetchImages(), so both request the image in exactly the same size
+private fun BaseRowItemDisplayConfig.cardAspectRatio(): Float = aspectRatio.takeIf { it >= 0.1f }
+	?: image?.aspectRatio?.takeIf { it >= 0.1f } ?: 1f
+
+private fun BaseRowItem.cardSize(aspectRatio: Float, staticHeight: Int): DpSize = when (this.staticHeight) {
+	true -> DpSize(staticHeight.dp * aspectRatio, staticHeight.dp)
+	false if (aspectRatio > 1f) -> DpSize(130.dp * aspectRatio, 130.dp)
+	else -> DpSize(150.dp * aspectRatio, 150.dp)
+}
+
 @Composable
 @Stable
 private fun CardViewHolderContent(
@@ -295,14 +343,8 @@ private fun CardViewHolderContent(
 	if (item == null || displayConfig == null) return
 
 	val image = displayConfig.image
-	val aspectRatio = displayConfig.aspectRatio.takeIf { it >= 0.1f }
-		?: image?.aspectRatio?.takeIf { it >= 0.1f } ?: 1f
-
-	val size = when (item.staticHeight) {
-		true -> DpSize(staticHeight.dp * aspectRatio, staticHeight.dp)
-		false if (aspectRatio > 1f) -> DpSize(130.dp * aspectRatio, 130.dp)
-		else -> DpSize(150.dp * aspectRatio, 150.dp)
-	}
+	val aspectRatio = displayConfig.cardAspectRatio()
+	val size = item.cardSize(aspectRatio, staticHeight)
 
 	val usePreview = displayConfig.overrideShowInfo ?: showInfo
 
