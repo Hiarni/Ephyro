@@ -139,6 +139,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private int mCardsScreenStride = 0;
     private double mCardFocusScale = 1.15; // 115%, just a default we use the resource card_scale_focus otherwise
     private final int MIN_NUM_CARDS = 5; // minimum number of visible cards we allow, this results in more empty space
+    // Room left and right of the cards, about where the title above starts
+    private static final int GRID_SIDE_MARGIN_DP = 48;
     private static final int LETTER_RAIL_SPACE_DP = 40; // letter bar (24dp) with its margin at the right edge, as in updateLetterRail
     private final int VIEW_SELECT_UPDATE_DELAY = 250; // delay in ms until we update the top-row info for a selected item
 
@@ -555,7 +557,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             cardHeightInt = (int) Math.floor(cardHeight);
             paddingTopInt = Math.max((mGridHeight - (cardHeightInt * numRows + gap * (numRows - 1))) / 2, 0);
             int cardWidthInt = (int) getCardWidthBy(cardHeightInt, mImageType, mFolder);
-            paddingLeftInt = (int) Math.round((cardWidthInt * cardScaling) / 2.0);
+            // Same side margin as the vertical grid, so both look alike and line up with the title above
+            paddingLeftInt = Math.max(GRID_SIDE_MARGIN_DP, (int) Math.round((cardWidthInt * cardScaling) / 2.0));
             paddingRightInt = paddingLeftInt;
             int cardsCol = (int) Math.round(((double) mGridWidth / (cardWidthInt + gap)) + 0.5);
             mCardsScreenEst = numRows * cardsCol;
@@ -564,7 +567,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             numCols = Math.max(numCols, 1);
             // The letter bar sits at the right edge, the cards must end before it, whether it shows or not
             int railWidth = mGridPresenter instanceof VerticalGridPresenter ? LETTER_RAIL_SPACE_DP : 0;
-            int width = mGridWidth - railWidth;
+            int width = mGridWidth - railWidth - 2 * GRID_SIDE_MARGIN_DP;
             double cardWidth = (width - (numCols - 1) * gap) / (numCols + cardScaling);
             cardHeightInt = (int) Math.floor(getCardHeightBy(cardWidth, mImageType, mFolder));
             // Side padding in pixels: rounding every card up to whole pixels must not make the row wider than the screen,
@@ -574,6 +577,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             int gapPx = Utils.convertDpToPixel(requireContext(), gap);
             int railPx = Utils.convertDpToPixel(requireContext(), railWidth);
             int freePx = Math.max(mGridWidthPx - railPx - (cardPx * numCols + gapPx * (numCols - 1)), 0);
+            // freePx includes both side margins, it is split evenly below
             // The grid itself ends before the letter bar (see updateLetterRail), so the padding is the same on both sides
             paddingLeftPx = freePx / 2;
             paddingRightPx = freePx - paddingLeftPx;

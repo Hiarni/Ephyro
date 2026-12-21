@@ -199,7 +199,9 @@ private fun BaseRowItem.getDisplayConfig(imageType: ImageType, uniformAspect: Bo
 			aspectRatio = when (imageType) {
 				ImageType.BANNER -> ImageHelper.ASPECT_RATIO_BANNER.toFloat()
 				ImageType.THUMB -> ImageHelper.ASPECT_RATIO_16_9.toFloat()
-				else -> defaultAspectRatio
+				// In the library grid every column must have the same width: a collection cover that is a bit wider than
+				// 2:3 would widen its whole column and push the row past the screen edge
+				else -> if (uniformAspect) ImageHelper.ASPECT_RATIO_2_3.toFloat() else defaultAspectRatio
 			},
 			image = getImage(imageType),
 			iconRes = R.drawable.ic_clapperboard,
