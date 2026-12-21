@@ -80,10 +80,13 @@ internal class MediaSessionPlayer(
 			add(COMMAND_STOP)
 			add(COMMAND_SEEK_TO_DEFAULT_POSITION)
 			add(COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
-			val allowPrevious = manager.queue.entryIndex.value > 0
+			// Once the neighbours of the current entry are known they are exact, also in shuffle (where the
+			// position in the list says nothing about what comes next); until then estimate from the position
+			val knownNeighbours = neighbours.takeIf { it.current != null && it.current == manager.queue.entry.value }
+			val allowPrevious = knownNeighbours?.let { it.previous != null } ?: (manager.queue.entryIndex.value > 0)
 			addIf(COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM, allowPrevious)
 			addIf(COMMAND_SEEK_TO_PREVIOUS, allowPrevious)
-			val allowNext = manager.queue.entryIndex.value < (manager.queue.estimatedSize - 1)
+			val allowNext = knownNeighbours?.let { it.next != null } ?: (manager.queue.entryIndex.value < (manager.queue.estimatedSize - 1))
 			addIf(COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, allowNext)
 			addIf(COMMAND_SEEK_TO_NEXT, allowNext)
 			// add(COMMAND_SEEK_TO_MEDIA_ITEM)
