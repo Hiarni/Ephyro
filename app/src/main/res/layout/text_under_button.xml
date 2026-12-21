@@ -7,25 +7,55 @@
     android:duplicateParentState="true"
     android:layoutDirection="ltr">
 
-    <androidx.appcompat.widget.AppCompatImageView
-        android:id="@+id/imageButton"
+    <!-- The round button; the primary one also carries its label inside -->
+    <LinearLayout
+        android:id="@+id/pill"
         style="@style/Button.Default"
-        android:layout_width="70dp"
+        android:layout_width="wrap_content"
         android:layout_height="40dp"
         android:layout_alignParentTop="true"
         android:layout_centerHorizontal="true"
         android:clickable="false"
         android:duplicateParentState="true"
-        app:tint="@drawable/button_icon_tint"
-        tools:ignore="UnusedAttribute"
-        tools:src="@drawable/ic_play"
-        android:layoutDirection="locale" />
+        android:gravity="center_vertical"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:orientation="horizontal"
+        android:paddingStart="0dp"
+        android:paddingTop="0dp"
+        android:paddingEnd="0dp"
+        android:paddingBottom="0dp">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/imageButton"
+            android:layout_width="70dp"
+            android:layout_height="40dp"
+            android:clickable="false"
+            android:duplicateParentState="true"
+            app:tint="@drawable/button_icon_tint"
+            tools:ignore="UnusedAttribute"
+            tools:src="@drawable/ic_play"
+            android:layoutDirection="locale" />
+
+        <TextView
+            android:id="@+id/inlineLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="-14dp"
+            android:duplicateParentState="true"
+            android:maxLines="1"
+            android:paddingEnd="22dp"
+            android:textColor="@drawable/button_icon_tint"
+            android:textSize="16sp"
+            android:visibility="gone"
+            tools:text="Weiterschauen ab 42:10" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/label"
-        android:layout_width="85dp"
+        android:layout_width="96dp"
         android:layout_height="wrap_content"
-        android:layout_below="@+id/imageButton"
+        android:layout_below="@+id/pill"
         android:layout_centerHorizontal="true"
         android:layout_marginTop="2dp"
         android:alpha=".7"

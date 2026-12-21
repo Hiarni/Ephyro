@@ -796,6 +796,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 FullDetailsFragmentHelperKt.resumePlayback(FullDetailsFragment.this, v);
             }
         });
+        mResumeButton.setPrimary(true);
 
         if (BaseItemExtensionsKt.canPlay(baseItem)) {
             mDetailsOverviewRow.addAction(mResumeButton);
@@ -1149,9 +1150,11 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         // reverse the list so the less important actions are hidden first
         Collections.reverse(actionsList);
 
+        // The wide resume button takes the room of one more button
+        int maxVisible = mResumeButton != null && ViewKt.isVisible(mResumeButton) ? 4 : 5;
         collapsedOptions = 0;
         for (TextUnderButton action : actionsList) {
-            if (visibleOptions - (ViewKt.isVisible(action) ? 1 : 0) + (!ViewKt.isVisible(moreButton) && collapsedOptions > 0 ? 1 : 0) < 5) {
+            if (visibleOptions - (ViewKt.isVisible(action) ? 1 : 0) + (!ViewKt.isVisible(moreButton) && collapsedOptions > 0 ? 1 : 0) < maxVisible) {
                 if (!ViewKt.isVisible(action)) {
                     action.setVisibility(View.VISIBLE);
                     visibleOptions++;

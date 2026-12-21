@@ -26,9 +26,18 @@ class TextUnderButton @JvmOverloads constructor(
 		if (AndroidVersion.isAtLeastO) defaultFocusHighlightEnabled = false
 	}
 
+	/** The primary button shows its label inside the button instead of below it. */
+	var isPrimary: Boolean = false
+		set(value) {
+			field = value
+			setLabel(binding.imageButton.contentDescription?.toString())
+		}
+
 	fun setLabel(text: String?) {
-		binding.label.isVisible = text != null
+		binding.label.isVisible = text != null && !isPrimary
 		binding.label.text = text
+		binding.inlineLabel.isVisible = text != null && isPrimary
+		binding.inlineLabel.text = text
 		binding.imageButton.contentDescription = text
 	}
 
