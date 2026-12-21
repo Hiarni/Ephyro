@@ -91,4 +91,8 @@
 	<string name="tech_interlaced">Interlaced</string>
 	<string name="tech_more">+ %1$d more</string>
 	<string name="tech_unknown_language">Unknown</string>
+	<plurals name="season_count">
+		<item quantity="one">%1$d season</item>
+		<item quantity="other">%1$d seasons</item>
+	</plurals>
 </resources>

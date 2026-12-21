@@ -91,4 +91,8 @@
 	<string name="tech_interlaced">Zeilensprung</string>
 	<string name="tech_more">+ %1$d weitere</string>
 	<string name="tech_unknown_language">Unbekannt</string>
+	<plurals name="season_count">
+		<item quantity="one">%1$d Staffel</item>
+		<item quantity="other">%1$d Staffeln</item>
+	</plurals>
 </resources>

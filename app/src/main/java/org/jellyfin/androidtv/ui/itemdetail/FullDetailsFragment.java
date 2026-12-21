@@ -422,7 +422,6 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         private final Context context = requireContext().getApplicationContext();
         private final String runTime = getRunTime();
         private final String endTime = getEndTime();
-        private final String lblSeasons = getString(R.string.lbl_seasons);
         private final String lblDirectedBy = getString(R.string.lbl_directed_by);
         private final String lblUnknown = getString(R.string.lbl_bracket_unknown);
         private final String lblRuns = getString(R.string.lbl_runs);
@@ -455,9 +454,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
                     InfoItem firstRow;
                     if (item.getType() == BaseItemKind.SERIES) {
-                        firstRow = new InfoItem(
-                                lblSeasons,
-                                String.format("%d", Utils.getSafeValue(item.getChildCount(), 0)));
+                        int seasons = Utils.getSafeValue(item.getChildCount(), 0);
+                        firstRow = new InfoItem("", getResources().getQuantityString(R.plurals.season_count, seasons, seasons));
                     } else {
                         firstRow = new InfoItem(
                                 lblDirectedBy,
