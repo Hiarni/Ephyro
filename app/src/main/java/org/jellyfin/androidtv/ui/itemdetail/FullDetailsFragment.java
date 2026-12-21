@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.itemdetail;
 
+import android.animation.ObjectAnimator;
 import static org.koin.java.KoinJavaComponent.inject;
 
 import android.app.AlertDialog;
@@ -132,6 +133,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
     private MyDetailsOverviewRowPresenter mDorPresenter;
     private MyDetailsOverviewRow mDetailsOverviewRow;
+    private DetailsScrimView mScrim;
     private CustomListRowPresenter mListRowPresenter;
 
     private Handler mLoopHandler = new Handler();
@@ -158,6 +160,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         FragmentFullDetailsBinding binding = FragmentFullDetailsBinding.inflate(getLayoutInflater(), container, false);
+        mScrim = binding.detailsScrim;
 
         BUTTON_SIZE = Utils.convertDpToPixel(requireContext(), 40);
 
@@ -234,7 +237,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         }
 
         if (mBaseItem != null) {
-            backgroundService.getValue().setBackground(mBaseItem);
+            backgroundService.getValue().setBackground(mBaseItem, true, true);
         }
 
         //Update information that may have changed - delay slightly to allow changes to take on the server
@@ -434,6 +437,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
             mDetailsOverviewRow = new MyDetailsOverviewRow(item);
 
             String primaryImageUrl = imageHelper.getValue().getLogoImageUrl(mBaseItem, 600);
+            mDetailsOverviewRow.setImageIsLogo(primaryImageUrl != null);
             if (primaryImageUrl == null) {
                 primaryImageUrl = imageHelper.getValue().getPrimaryImageUrl(mBaseItem, false, null, posterHeight);
             }
@@ -503,7 +507,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
         if (!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) return;
 
         mBaseItem = item;
-        backgroundService.getValue().setBackground(item);
+        backgroundService.getValue().setBackground(item, true, true);
         if (mBaseItem != null) {
             if (mChannelId != null) {
                 mBaseItem = JavaCompat.copyWithParentId(mBaseItem, mChannelId);
@@ -1225,6 +1229,12 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 mCurrentItem = null;
             } else {
                 mCurrentItem = (BaseRowItem) item;
+            }
+
+            // The backdrop belongs to the header, darken it while the rows below have the focus
+            if (mScrim != null) {
+                float dim = row == null || row == mDetailsOverviewRow ? 0f : 1f;
+                ObjectAnimator.ofFloat(mScrim, "dim", dim).setDuration(250).start();
             }
         }
     }

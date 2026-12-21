@@ -18,22 +18,29 @@ class MyDetailsOverviewRowPresenter(
 	) : RowPresenter.ViewHolder(detailRowView) {
 		private val binding get() = detailRowView.binding
 
+		private var row: MyDetailsOverviewRow? = null
+
 		fun setItem(row: MyDetailsOverviewRow) {
+			this.row = row
 			setTitle(row.item.name)
 
 			InfoLayoutHelper.addInfoRow(view.context, row.item, row.item.mediaSources?.getOrNull(row.selectedMediaSourceIndex), binding.fdMainInfoRow, false)
-			binding.fdGenreRow.text = row.item.genres?.joinToString(" / ")
+			binding.fdGenreRow.text = row.item.genres?.joinToString(" · ")
+			binding.fdGenreRow.isVisible = !row.item.genres.isNullOrEmpty()
+			updateFacts()
 
-			binding.infoTitle1.text = row.infoItem1?.label
-			binding.infoValue1.text = row.infoItem1?.value
-
-			binding.infoTitle2.text = row.infoItem2?.label
-			binding.infoValue2.text = row.infoItem2?.value
-
-			binding.infoTitle3.text = row.infoItem3?.label
-			binding.infoValue3.text = row.infoItem3?.value
-
-			binding.mainImage.load(row.imageDrawable, null, null, 1.0, 0)
+			// A logo replaces the title text, any other image is a poster on the right
+			if (row.imageIsLogo && row.imageDrawable != null) {
+				binding.logoImage.isVisible = true
+				binding.logoImage.load(row.imageDrawable, null, null, 1.0, 0)
+				binding.fdTitle.isVisible = false
+				binding.mainImage.isVisible = false
+			} else {
+				binding.logoImage.isVisible = false
+				binding.fdTitle.isVisible = true
+				binding.mainImage.isVisible = row.imageDrawable != null
+				binding.mainImage.load(row.imageDrawable, null, null, 1.0, 0)
+			}
 
 			setSummary(row.summary)
 
@@ -51,6 +58,16 @@ class MyDetailsOverviewRowPresenter(
 			}
 		}
 
+		// "Director Paul Weitz · Ends 16:55" in one line
+		private fun updateFacts() {
+			// The running time is already in the info row above
+			val facts = listOfNotNull(row?.infoItem1, row?.infoItem3)
+				.filter { it.value.isNotBlank() }
+				.joinToString(" · ") { if (it.label.isBlank()) it.value else "${it.label} ${it.value}" }
+			binding.fdFactsRow.text = facts
+			binding.fdFactsRow.isVisible = facts.isNotEmpty()
+		}
+
 		fun setTitle(title: String?) {
 			binding.fdTitle.text = title
 		}
@@ -60,7 +77,9 @@ class MyDetailsOverviewRowPresenter(
 		}
 
 		fun setInfoValue3(text: String?) {
-			binding.infoValue3.text = text
+			val current = row ?: return
+			current.infoItem3 = current.infoItem3?.copy(value = text.orEmpty())
+			updateFacts()
 		}
 	}
 

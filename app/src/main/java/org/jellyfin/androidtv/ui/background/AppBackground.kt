@@ -63,6 +63,7 @@ fun AppBackground() {
 	val backgroundService = koinInject<BackgroundService>()
 	val currentBackground by backgroundService.currentBackground.collectAsState()
 	val enabled by backgroundService.enabled.collectAsState()
+	val vivid by backgroundService.vivid.collectAsState()
 
 	if (enabled) {
 		AnimatedContent(
@@ -79,7 +80,10 @@ fun AppBackground() {
 					contentDescription = null,
 					alignment = Alignment.Center,
 					contentScale = ContentScale.Crop,
-					colorFilter = ColorFilter.tint(colorResource(R.color.background_filter), BlendMode.SrcAtop),
+					colorFilter = ColorFilter.tint(
+						colorResource(if (vivid) R.color.background_filter_vivid else R.color.background_filter),
+						BlendMode.SrcAtop,
+					),
 					// Blurred backdrops arrive already blurred from the BackgroundService
 					modifier = Modifier
 						.fillMaxSize()

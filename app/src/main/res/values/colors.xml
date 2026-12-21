@@ -75,4 +75,6 @@
     <color name="lb_basic_card_info_bg_color">@color/tiefsee_surface</color>
 
     <color name="background_filter">#A00A0E1C</color>
+    <!-- Details page: its own scrim darkens the side with the text, the picture itself stays brighter -->
+    <color name="background_filter_vivid">#400A0E1C</color>
 </resources>

@@ -69,4 +69,6 @@
 	<string name="pref_cover_spacing_very_wide">Very wide</string>
 	<string name="home_backdrop_sections">Backdrop per row</string>
 	<string name="home_backdrop_sections_description">Shows the backdrop of the selected title behind the header. Applies on top of \"Show backdrops\" under Personalization</string>
+	<string name="pref_details_backdrop">Backdrop on details pages</string>
+	<string name="pref_details_backdrop_description">Sharp picture of the title behind the details, independent of the setting above</string>
 </resources>

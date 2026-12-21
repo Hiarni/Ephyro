@@ -356,6 +356,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var coverRoundedCorners = booleanPreference("cover_rounded_corners", true)
 
 		/**
+		 * Sharp backdrop on details pages, independent of the backdrop setting for the other pages
+		 */
+		var detailsBackdropEnabled = booleanPreference("details_backdrop_enabled", true)
+
+		/**
 		 * Gap between covers in rows and library grids, in dp
 		 */
 		var coverSpacing = intPreference("cover_spacing_dp", 8)

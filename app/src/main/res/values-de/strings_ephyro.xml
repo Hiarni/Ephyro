@@ -69,4 +69,6 @@
 	<string name="pref_cover_spacing_very_wide">Sehr breit</string>
 	<string name="home_backdrop_sections">Hintergrund je Reihe</string>
 	<string name="home_backdrop_sections_description">Zeigt das Hintergrundbild des gewählten Titels hinter dem Kopfbereich. Gilt zusätzlich zu „Hintergründe anzeigen“ unter Personalisierung</string>
+	<string name="pref_details_backdrop">Hintergrund auf Detailseiten</string>
+	<string name="pref_details_backdrop_description">Scharfes Bild des Titels hinter den Details, unabhängig von der Einstellung darüber</string>
 </resources>

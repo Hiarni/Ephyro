@@ -63,16 +63,23 @@ class BackgroundService(
 	private var _enabled = MutableStateFlow(true)
 	val currentBackground get() = _currentBackground.asStateFlow()
 	val enabled get() = _enabled.asStateFlow()
+	private val _vivid = MutableStateFlow(false)
+	val vivid get() = _vivid.asStateFlow()
 
 	/**
 	 * Use all available backdrops from [baseItem] as background.
 	 */
 	@JvmOverloads
-	fun setBackground(baseItem: BaseItemDto?, sharp: Boolean = false) {
+	fun setBackground(baseItem: BaseItemDto?, sharp: Boolean = false, vivid: Boolean = false) {
+		// Vivid: the details page darkens the backdrop itself where its text sits, so the picture stays bright
+		_vivid.value = vivid
+
 		val backdropBehavior = userPreferences[UserPreferences.backdropBehavior]
 
-		// Check if item is set and backgrounds are enabled
-		if (baseItem == null || backdropBehavior == BackdropBehavior.DISABLED)
+		// Check if item is set and backgrounds are enabled. The details page has its own switch, so it can keep its
+		// picture while the other pages have none, or the other way round.
+		val enabled = if (vivid) userPreferences[UserPreferences.detailsBackdropEnabled] else backdropBehavior != BackdropBehavior.DISABLED
+		if (baseItem == null || !enabled)
 			return clearBackgrounds()
 
 		// Enable blur for backdrops

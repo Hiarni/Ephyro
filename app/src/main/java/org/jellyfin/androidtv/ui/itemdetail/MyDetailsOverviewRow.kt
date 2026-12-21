@@ -9,6 +9,8 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 class MyDetailsOverviewRow @JvmOverloads constructor(
 	val item: BaseItemDto,
 	var imageDrawable: String? = null,
+	// The image is the logo of the title (shown instead of the title text), otherwise a poster
+	var imageIsLogo: Boolean = false,
 	var summary: String? = null,
 	var infoItem1: InfoItem? = null,
 	var infoItem2: InfoItem? = null,

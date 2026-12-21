@@ -4,38 +4,24 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
+    <!-- Kino layout: text on the left over the dark side, the sharp backdrop shows on the right -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent">
-
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guide_top"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            app:layout_constraintGuide_begin="180dp"
-            app:layout_constraintStart_toStartOf="parent" />
-
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guide_left_end"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            app:layout_constraintGuide_begin="150dp" />
 
         <androidx.constraintlayout.widget.Guideline
             android:id="@+id/guide_main_start"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            app:layout_constraintGuide_begin="170dp" />
+            app:layout_constraintGuide_begin="56dp" />
 
         <androidx.constraintlayout.widget.Guideline
             android:id="@+id/guide_main_end"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            app:layout_constraintGuide_end="240dp" />
+            app:layout_constraintGuide_percent="0.54" />
 
         <androidx.constraintlayout.widget.Guideline
             android:id="@+id/guide_right_start"
@@ -51,158 +37,114 @@
             android:orientation="vertical"
             app:layout_constraintGuide_end="50dp" />
 
-        <!-- Top -->
+        <!-- Logo of the title, shown instead of the title text when the server has one -->
+        <org.jellyfin.androidtv.ui.AsyncImageView
+            android:id="@+id/logoImage"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="60dp"
+            android:adjustViewBounds="true"
+            android:maxHeight="96dp"
+            android:scaleType="fitStart"
+            android:visibility="gone"
+            app:layout_constraintEnd_toEndOf="@id/guide_main_end"
+            app:layout_constraintStart_toStartOf="@id/guide_main_start"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintWidth_max="380dp"
+            app:layout_constraintHorizontal_bias="0" />
+
         <TextView
             android:id="@+id/fdTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-light"
+            android:fontFamily="sans-serif-medium"
             android:maxLines="2"
-            android:textSize="30sp"
-            app:layout_constraintBottom_toTopOf="@id/fdMainInfoRow"
-            app:layout_constraintEnd_toEndOf="@id/guide_right_end"
+            android:textColor="@color/tiefsee_text"
+            android:textSize="32sp"
+            app:layout_constraintEnd_toEndOf="@id/guide_main_end"
             app:layout_constraintStart_toStartOf="@id/guide_main_start"
+            app:layout_constraintTop_toBottomOf="@id/logoImage"
+            app:layout_goneMarginTop="60dp"
             tools:text="fdTitle" />
 
         <LinearLayout
             android:id="@+id/fdMainInfoRow"
             android:layout_width="0dp"
             android:layout_height="20sp"
+            android:layout_marginTop="10dp"
             android:dividerPadding="4sp"
             android:orientation="horizontal"
-            app:layout_constraintBottom_toTopOf="@id/fdGenreRow"
-            app:layout_constraintEnd_toEndOf="@id/guide_right_end"
-            app:layout_constraintStart_toStartOf="@id/guide_main_start" />
+            app:layout_constraintEnd_toEndOf="@id/guide_main_end"
+            app:layout_constraintStart_toStartOf="@id/guide_main_start"
+            app:layout_constraintTop_toBottomOf="@id/fdTitle" />
 
         <TextView
             android:id="@+id/fdGenreRow"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            app:layout_constraintBottom_toTopOf="@id/guide_top"
-            app:layout_constraintEnd_toEndOf="@id/guide_right_end"
+            android:layout_marginTop="8dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/tiefsee_text_secondary"
+            android:textSize="14sp"
+            app:layout_constraintEnd_toEndOf="@id/guide_main_end"
             app:layout_constraintStart_toStartOf="@id/guide_main_start"
+            app:layout_constraintTop_toBottomOf="@id/fdMainInfoRow"
             tools:text="fdGenreRow" />
 
-        <!-- Left -->
-
+        <!-- Director or seasons, running time and end time in one line -->
         <TextView
-            android:id="@+id/infoTitle1"
+            android:id="@+id/fdFactsRow"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:textAlignment="viewEnd"
-            android:textAllCaps="true"
+            android:layout_marginTop="2dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/tiefsee_text_secondary"
             android:textSize="14sp"
-            app:layout_constraintEnd_toEndOf="@id/guide_left_end"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="@id/guide_top"
-            tools:text="infoTitle1" />
-
-        <TextView
-            android:id="@+id/infoValue1"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:alpha=".6"
-            android:textAlignment="viewEnd"
-            android:textSize="14sp"
-            app:layout_constraintEnd_toStartOf="@id/guide_left_end"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/infoTitle1"
-            tools:text="infoValue1" />
-
-        <TextView
-            android:id="@+id/infoTitle2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:textAlignment="viewEnd"
-            android:textAllCaps="true"
-            android:textSize="14sp"
-            app:layout_constraintEnd_toStartOf="@id/guide_left_end"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/infoValue1"
-            tools:text="infoTitle2" />
-
-        <TextView
-            android:id="@+id/infoValue2"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:alpha=".6"
-            android:textAlignment="viewEnd"
-            android:textSize="14sp"
-            app:layout_constraintEnd_toStartOf="@id/guide_left_end"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/infoTitle2"
-            tools:text="infoValue2" />
-
-        <TextView
-            android:id="@+id/infoTitle3"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            android:textAlignment="viewEnd"
-            android:textAllCaps="true"
-            android:textSize="14sp"
-            app:layout_constraintEnd_toStartOf="@id/guide_left_end"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/infoValue2"
-            tools:text="infoTitle3" />
-
-        <TextView
-            android:id="@+id/infoValue3"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:alpha=".6"
-            android:textAlignment="viewEnd"
-            android:textSize="14sp"
-            app:layout_constraintEnd_toStartOf="@id/guide_left_end"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/infoTitle3"
-            tools:text="infoValue3" />
-
-        <!-- Main -->
+            app:layout_constraintEnd_toEndOf="@id/guide_main_end"
+            app:layout_constraintStart_toStartOf="@id/guide_main_start"
+            app:layout_constraintTop_toBottomOf="@id/fdGenreRow"
+            tools:text="fdFactsRow" />
 
         <org.jellyfin.androidtv.ui.ExpandableTextView
             android:id="@+id/fdSummaryText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
             android:ellipsize="end"
-            android:fontFamily="sans-serif-light"
-            android:maxLines="6"
-            android:textSize="16sp"
+            android:lineSpacingExtra="2sp"
+            android:maxLines="4"
+            android:textColor="@color/tiefsee_text"
+            android:textSize="15sp"
             app:layout_constraintEnd_toEndOf="@id/guide_main_end"
             app:layout_constraintStart_toStartOf="@id/guide_main_start"
-            app:layout_constraintTop_toBottomOf="@id/fdGenreRow"
+            app:layout_constraintTop_toBottomOf="@id/fdFactsRow"
             tools:text="fdSummaryText" />
-
-        <androidx.constraintlayout.widget.Barrier
-            android:id="@+id/details_content_bottom"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            app:barrierDirection="bottom"
-            app:constraint_referenced_ids="fdSummaryText,infoValue3" />
 
         <LinearLayout
             android:id="@+id/fdButtonRow"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="18dp"
             android:divider="@drawable/blank10x10"
             android:orientation="horizontal"
             android:showDividers="none"
-            app:layout_constraintEnd_toEndOf="@id/guide_main_end"
+            app:layout_constraintEnd_toStartOf="@id/guide_right_start"
             app:layout_constraintStart_toStartOf="@id/guide_main_start"
-            app:layout_constraintTop_toBottomOf="@id/details_content_bottom" />
+            app:layout_constraintTop_toBottomOf="@id/fdSummaryText" />
 
-        <!-- Right -->
-
+        <!-- Poster on the right, for titles without a logo (people, playlists, albums) -->
         <FrameLayout
             android:layout_width="0dp"
             android:layout_height="0dp"
+            android:layout_marginTop="60dp"
             app:layout_constraintBottom_toBottomOf="@id/fdButtonRow"
             app:layout_constraintEnd_toEndOf="@id/guide_right_end"
             app:layout_constraintStart_toStartOf="@id/guide_right_start"
-            app:layout_constraintTop_toTopOf="@id/guide_top"
+            app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintVertical_bias="0">
 
             <org.jellyfin.androidtv.ui.AsyncImageView

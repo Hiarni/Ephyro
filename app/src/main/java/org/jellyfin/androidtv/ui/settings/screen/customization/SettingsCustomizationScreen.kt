@@ -88,6 +88,18 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			var detailsBackdropEnabled by rememberPreference(userPreferences, UserPreferences.detailsBackdropEnabled)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_details_backdrop)) },
+				trailingContent = { Checkbox(checked = detailsBackdropEnabled) },
+				captionContent = { Text(stringResource(R.string.pref_details_backdrop_description)) },
+				onClick = { detailsBackdropEnabled = !detailsBackdropEnabled },
+				modifier = Modifier.focusKey("details_backdrop_enabled")
+			)
+		}
+
+		item {
 			ListButton(
 				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
 				captionContent = { Text(uiScaleLabel(userPreferences[UserPreferences.uiScalePercent])) },
