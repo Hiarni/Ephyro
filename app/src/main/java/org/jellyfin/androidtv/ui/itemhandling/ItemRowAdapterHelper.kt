@@ -535,7 +535,10 @@ fun ItemRowAdapter.retrieveAlbumArtists(
 			if (response.items.isEmpty()) removeRow()
 		}.fold(
 			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
+			onFailure = { error ->
+				// The failure of an out of date request must not end the newer one that is still loading
+				if (generation == queryGeneration) notifyRetrieveFinished(error as? Exception)
+			}
 		)
 	}
 }
@@ -577,7 +580,10 @@ fun ItemRowAdapter.retrieveArtists(
 			if (response.items.isEmpty()) removeRow()
 		}.fold(
 			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
+			onFailure = { error ->
+				// The failure of an out of date request must not end the newer one that is still loading
+				if (generation == queryGeneration) notifyRetrieveFinished(error as? Exception)
+			}
 		)
 	}
 }
@@ -626,7 +632,10 @@ fun ItemRowAdapter.retrieveItems(
 			if (itemsLoaded == 0) removeRow()
 		}.fold(
 			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
+			onFailure = { error ->
+				// The failure of an out of date request must not end the newer one that is still loading
+				if (generation == queryGeneration) notifyRetrieveFinished(error as? Exception)
+			}
 		)
 	}
 }
