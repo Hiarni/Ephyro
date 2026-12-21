@@ -53,6 +53,11 @@ android {
 			isShrinkResources = true
 			proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
 
+			// Only ARM processors: TV devices and Fire TV sticks use ARM, the x86 libraries add about 12 MB
+			ndk {
+				abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+			}
+
 			// Set package names used in various XML files
 			val appId = defaultConfig.applicationId!!
 			resValue("string", "app_id", appId)
