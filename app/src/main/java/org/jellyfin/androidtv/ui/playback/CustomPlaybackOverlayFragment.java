@@ -124,6 +124,12 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
 
     private boolean mFadeEnabled = false;
     private boolean mIsVisible = false;
+    // True while left/right seek (set by the first press with the overlay hidden)
+    private boolean mDpadSeeking = false;
+    // While a key is held, skip on every 3rd repeat (about 6 per second) and 3 steps at a time after about 3 seconds
+    private static final int DPAD_SEEK_REPEAT_STRIDE = 3;
+    private static final int DPAD_SEEK_FAST_AFTER_REPEATS = 60;
+    private static final int DPAD_SEEK_FAST_STEPS = 3;
     private boolean mPopupPanelVisible = false;
     private boolean navigating = false;
 
@@ -577,6 +583,27 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
                         }
                     }
 
+                    // Left/right seek directly, like other TV players: the first press skips and shows
+                    // the overlay with the new position, further presses keep skipping until another
+                    // key is pressed or the overlay fades. Holding the key skips steadily, faster after a while.
+                    PlaybackController seekController = playbackControllerContainer.getValue().getPlaybackController();
+                    boolean horizontal = keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT;
+                    if (!horizontal) {
+                        mDpadSeeking = false;
+                    } else if ((!mIsVisible || mDpadSeeking) && !seekController.isLiveTv() && seekController.canSeek()) {
+                        mDpadSeeking = true;
+                        int repeat = event.getRepeatCount();
+                        if (repeat == 0 || repeat % DPAD_SEEK_REPEAT_STRIDE == 0) {
+                            int steps = repeat >= DPAD_SEEK_FAST_AFTER_REPEATS ? DPAD_SEEK_FAST_STEPS : 1;
+                            for (int i = 0; i < steps; i++) {
+                                if (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) seekController.fastForward();
+                                else seekController.rewind();
+                            }
+                        }
+                        setFadingEnabled(true);
+                        return true;
+                    }
+
                     // Control fast forward and rewind if overlay hidden and not showing live TV
                     if (!playbackControllerContainer.getValue().getPlaybackController().isLiveTv()) {
                         if (keyCode == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || keyCode == KeyEvent.KEYCODE_BUTTON_R1 || keyCode == KeyEvent.KEYCODE_BUTTON_R2) {
@@ -734,6 +761,7 @@ public class CustomPlaybackOverlayFragment extends Fragment implements LiveTvGui
         if (!mIsVisible) return;
 
         mIsVisible = false;
+        mDpadSeeking = false;
         binding.topPanel.startAnimation(fadeOut);
         binding.skipOverlay.setSkipUiEnabled(!mIsVisible && !mGuideVisible && !mPopupPanelVisible);
     }
