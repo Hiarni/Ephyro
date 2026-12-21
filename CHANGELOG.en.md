@@ -10,6 +10,28 @@
 
 </div>
 
+## 0.3.0
+
+- Skip with left/right on the remote, directly and without going through the bar, with a preview image of the target position
+- Sleep timer: pauses after 15 to 90 minutes or at the end of the episode
+- When paused, only a slim bar with title, position and end time instead of all buttons
+- The home screen shows up at once from the cache and refreshes afterwards
+- Smaller app: 18 instead of 30 MB, now for ARM devices only (every Fire TV, Google TV and Android TV box of recent years)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-4.svg" alt="4 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Left/right on the remote skips back and forward directly while the bar is hidden (also repeatedly and when held), instead of only showing the bar |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | "Play all", shuffle and playlists take up to 500 instead of 150 titles |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Seeking on the bar no longer leaves the video paused: the position is taken after 4 seconds without a key press or with Play |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Night mode for audio (Playback › Advanced) now has an audible effect: quiet parts louder, loud parts quieter, speech slightly lifted; before, the lift was 100 times too weak |
+
+</details>
+
 ## 0.2.1
 
 - Fixed many causes of crashes and hangs: short network drops, closing screens quickly, switching channels and titles quickly

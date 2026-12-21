@@ -40,6 +40,9 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer, mit Hinweis, warum der Server gerade umwandelt |
 | **Tunnel-Wiedergabe** | Als Option gegen Ruckeln und Versatz von Ton und Bild |
 | **Leichtmodus** | Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und Hintergründe |
+| **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle; gedrückt halten wird schneller |
+| **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
+| **Startseite sofort da** | Weiterschauen und neue Titel erscheinen aus dem Zwischenspeicher, noch bevor der Server antwortet |
 
 ## Installieren
 
@@ -47,7 +50,7 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 2. Dort `https://github.com/Hiarni/Ephyro/releases/latest/download/Ephyro.apk` öffnen und installieren.
 3. Ephyro starten, Server-Adresse eingeben und anmelden.
 
-Ephyro läuft neben der offiziellen Jellyfin-App, beide können gleichzeitig installiert sein.
+Ephyro läuft neben der offiziellen Jellyfin-App, beide können gleichzeitig installiert sein. Ab 0.3.0 läuft Ephyro nur auf Geräten mit ARM-Prozessor, also auf allen Fire-TV-Sticks, Google-TV-Geräten und Android-TV-Boxen der letzten Jahre.
 
 ## Updates
 

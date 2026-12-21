@@ -10,6 +10,28 @@
 
 </div>
 
+## 0.3.0
+
+- Spulen mit Links/Rechts auf der Fernbedienung, direkt und ohne Umweg über die Leiste, mit Vorschaubild der Zielstelle
+- Schlaf-Timer: hält nach 15 bis 90 Minuten oder am Ende der Folge an
+- Bei Pause nur eine schlanke Leiste mit Titel, Stelle und Endzeit statt aller Knöpfe
+- Die Startseite erscheint sofort aus dem Zwischenspeicher und frischt sich danach auf
+- Kleinere App: 18 statt 30 MB, dafür nur noch für ARM-Geräte (alle Fire TV, Google TV und Android-TV-Boxen der letzten Jahre)
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-4.svg" alt="4 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Links/Rechts auf der Fernbedienung spult bei ausgeblendeter Leiste direkt zurück und vor (auch mehrfach und beim Gedrückthalten), statt nur die Leiste einzublenden |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | „Alle abspielen“, Zufall und Wiedergabelisten nehmen bis zu 500 statt 150 Titel |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Spulen über die Leiste lässt das Video nicht mehr pausiert stehen: die Stelle wird nach 4 Sekunden ohne Tastendruck oder mit Play übernommen |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Der Nachtmodus für den Ton (Wiedergabe › Erweitert) wirkt jetzt hörbar: leise Stellen lauter, laute leiser, Sprache leicht angehoben; vorher war die Anhebung 100-mal zu schwach |
+
+</details>
+
 ## 0.2.1
 
 - Viele Ursachen für Abstürze und Hänger behoben: kurze Netzaussetzer, schnelles Schließen von Seiten, schneller Sender- und Titelwechsel
