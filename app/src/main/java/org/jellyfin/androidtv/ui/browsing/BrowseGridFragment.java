@@ -53,6 +53,7 @@ import org.jellyfin.androidtv.data.service.BackgroundService;
 import org.jellyfin.androidtv.databinding.HorizontalGridBrowseBinding;
 import org.jellyfin.androidtv.databinding.PopupEmptyBinding;
 import org.jellyfin.androidtv.preference.LibraryPreferences;
+import org.jellyfin.androidtv.preference.UserPreferences;
 import org.jellyfin.androidtv.preference.PreferencesRepository;
 import org.jellyfin.androidtv.ui.AlphaPickerView;
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem;
@@ -65,6 +66,7 @@ import org.jellyfin.androidtv.util.CoroutineUtils;
 import org.jellyfin.androidtv.util.ImageHelper;
 import org.jellyfin.androidtv.util.InfoLayoutHelper;
 import org.jellyfin.androidtv.util.KeyProcessor;
+import org.jellyfin.androidtv.util.UiScale;
 import org.jellyfin.androidtv.util.Utils;
 import org.jellyfin.androidtv.util.apiclient.EmptyResponse;
 import org.jellyfin.sdk.api.client.ApiClient;
@@ -118,9 +120,11 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private int mSelectedPosition = -1;
     private int mGridHeight = -1;
     private int mGridWidth = -1;
+    private int mGridWidthPx = -1;
     private int mGridItemSpacingHorizontal = 0;
     private int mGridItemSpacingVertical = 0;
     private int mGridPaddingLeft = 0;
+    private int mGridPaddingRight = 0;
     private int mGridPaddingTop = 0;
 
     private final Lazy<BackgroundService> backgroundService = inject(BackgroundService.class);
@@ -129,13 +133,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private final Lazy<ItemLauncher> itemLauncher = inject(ItemLauncher.class);
     private final Lazy<KeyProcessor> keyProcessor = inject(KeyProcessor.class);
     private final Lazy<ApiClient> api = inject(ApiClient.class);
+    private final Lazy<UserPreferences> userPreferences = inject(UserPreferences.class);
 
     private int mCardsScreenEst = 0;
     private int mCardsScreenStride = 0;
     private double mCardFocusScale = 1.15; // 115%, just a default we use the resource card_scale_focus otherwise
     private final int MIN_NUM_CARDS = 5; // minimum number of visible cards we allow, this results in more empty space
-    private final double CARD_SPACING_PCT = 1.0; // 100% expressed as relative to the padding_left/top, which depends on the mCardFocusScale and AspectRatio
-    private final double CARD_SPACING_HORIZONTAL_BANNER_PCT = 0.5; // 50% allow horizontal card overlapping for banners, otherwise spacing is too large
+    private static final int LETTER_RAIL_SPACE_DP = 40; // letter bar (24dp) with its margin at the right edge, as in updateLetterRail
     private final int VIEW_SELECT_UPDATE_DELAY = 250; // delay in ms until we update the top-row info for a selected item
 
     private boolean mDirty = true; // CardHeight, RowDef or GridSize changed
@@ -149,6 +153,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         // top + bottom in dp, elements scale with density so adjust accordingly
         mGridHeight = Math.round(display.heightPixels / getResources().getDisplayMetrics().density - 130.6f);
         mGridWidth = Math.round(display.widthPixels / getResources().getDisplayMetrics().density);
+        mGridWidthPx = display.widthPixels;
 
         mActivity = getActivity();
 
@@ -247,7 +252,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         } else if (mGridViewHolder instanceof VerticalGridPresenter.ViewHolder) {
             mGridView = ((VerticalGridPresenter.ViewHolder) mGridViewHolder).getGridView();
             mGridView.setGravity(Gravity.CENTER_HORIZONTAL);
-            mGridView.setPadding(mGridPaddingLeft, mGridPaddingTop, mGridPaddingLeft, mGridPaddingTop); // prevent initial card cutoffs
+            mGridView.setPadding(mGridPaddingLeft, mGridPaddingTop, mGridPaddingRight, mGridPaddingTop); // prevent initial card cutoffs
         }
         // A focused card is drawn larger than its slot: never cut it off at the edge of the grid
         mGridView.setClipToPadding(false);
@@ -490,7 +495,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 default:
                     throw new IllegalStateException("Unexpected value: " + mPosterSizeSetting);
             }
-            ((VerticalGridPresenter) mGridPresenter).setNumberOfColumns(numCols);
+            // The counts are chosen for 100 %, a larger interface shows fewer and larger cards
+            ((VerticalGridPresenter) mGridPresenter).setNumberOfColumns(UiScale.scaleCount(requireContext(), numCols));
         } else if (mGridPresenter instanceof HorizontalGridPresenter) {
             int numRows;
             switch (posterSize) {
@@ -512,7 +518,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 default:
                     throw new IllegalStateException("Unexpected value: " + mPosterSizeSetting);
             }
-            ((HorizontalGridPresenter) mGridPresenter).setNumberOfRows(numRows);
+            ((HorizontalGridPresenter) mGridPresenter).setNumberOfRows(UiScale.scaleCount(requireContext(), numRows));
         }
     }
 
@@ -521,15 +527,17 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             Timber.e("Invalid presenter, cant calculate CardGridValues!");
             return;
         }
+        // All sizes here are in dp, the grid view gets pixels at the end
         double cardScaling = Math.max(mCardFocusScale - 1.0, 0.0);
-        int cardHeightInt = 100;
-        int spacingHorizontalInt = 0;
-        int spacingVerticalInt = 0;
-        int paddingLeftInt = 0;
-        int paddingTopInt = 0;
+        int gap = Math.max(userPreferences.getValue().get(UserPreferences.Companion.getCoverSpacing()), 0);
+        int cardHeightInt;
+        int paddingLeftInt;
+        int paddingRightInt;
+        int paddingTopInt;
+        int paddingLeftPx = -1; // set when the side padding is already worked out in pixels
+        int paddingRightPx = -1;
         int numRows = 0;
         int numCols = 0;
-        int numCardsScreen = 0; // number of cards visible, including cutoff's
 
         if (mGridPresenter instanceof HorizontalGridPresenter) {
             numRows = ((HorizontalGridPresenter) mGridPresenter).getNumberOfRows();
@@ -542,78 +550,51 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
 
         if (numRows > 0) {
-            double paddingPct = cardScaling / numRows;
-            double spacingPct = ((paddingPct / 2.0) * CARD_SPACING_PCT) * (numRows - 1);
-
-            double wastedSpacePct = paddingPct + spacingPct;
-            double usableCardSpace = mGridHeight / (1.0 + wastedSpacePct); // decrease size
-            double cardHeight = usableCardSpace / numRows;
-
-            // fix any rounding errors and make pixel perfect
-            cardHeightInt = (int) Math.round(cardHeight);
-            double cardPaddingTopBottomAdj = cardHeightInt * cardScaling;
-            spacingVerticalInt = Math.max((int) (Math.round((cardPaddingTopBottomAdj / 2.0) * CARD_SPACING_PCT)), 0); // round spacing
-            int paddingTopBottomInt = mGridHeight - ((cardHeightInt * numRows) + (spacingVerticalInt * (numRows - 1)));
-            paddingTopInt = Math.max(paddingTopBottomInt / 2, 0);
-
-            int sumSize = (cardHeightInt * numRows) + (spacingVerticalInt * (numRows - 1)) + (paddingTopInt * 2);
-            if (Math.abs(sumSize - mGridHeight) > 2) {
-                Timber.w("setAutoCardGridValues calculation delta > 2, something is off GridHeight <%s> sumSize <%s>!", mGridHeight, sumSize);
-            }
+            // Half of the growth of a focused card stays free above the first and below the last row
+            double cardHeight = (mGridHeight - (numRows - 1) * gap) / (numRows + cardScaling);
+            cardHeightInt = (int) Math.floor(cardHeight);
+            paddingTopInt = Math.max((mGridHeight - (cardHeightInt * numRows + gap * (numRows - 1))) / 2, 0);
             int cardWidthInt = (int) getCardWidthBy(cardHeightInt, mImageType, mFolder);
             paddingLeftInt = (int) Math.round((cardWidthInt * cardScaling) / 2.0);
-            spacingHorizontalInt = Math.max((int) (Math.round(paddingLeftInt * CARD_SPACING_PCT)), 0); // round spacing
-            if (mImageType == ImageType.BANNER) {
-                spacingHorizontalInt = Math.max((int) (Math.round(paddingLeftInt * CARD_SPACING_HORIZONTAL_BANNER_PCT)), 0); // round spacing
-            }
-            int cardsCol = (int) Math.round(((double) mGridWidth / (cardWidthInt + spacingHorizontalInt)) + 0.5);
+            paddingRightInt = paddingLeftInt;
+            int cardsCol = (int) Math.round(((double) mGridWidth / (cardWidthInt + gap)) + 0.5);
             mCardsScreenEst = numRows * cardsCol;
             mCardsScreenStride = numRows;
-        } else if (numCols > 0) {
-            double paddingPct = cardScaling / numCols;
-            double spacingPct = ((paddingPct / 2.0) * CARD_SPACING_PCT) * (numCols - 1);
-            if (mImageType == ImageType.BANNER) {
-                spacingPct = ((paddingPct / 2.0) * CARD_SPACING_HORIZONTAL_BANNER_PCT) * (numCols - 1);
-            }
-
-            double wastedSpacePct = paddingPct + spacingPct;
-            double usableCardSpace = mGridWidth / (1.0 + wastedSpacePct); // decrease size
-            double cardWidth = usableCardSpace / numCols;
-
-            // fix any rounding errors and make pixel perfect
-            cardHeightInt = (int) Math.round(getCardHeightBy(cardWidth, mImageType, mFolder));
-            int cardWidthInt = (int) getCardWidthBy(cardHeightInt, mImageType, mFolder);
-            double cardPaddingLeftRightAdj = cardWidthInt * cardScaling;
-            spacingHorizontalInt = Math.max((int) (Math.round((cardPaddingLeftRightAdj / 2.0) * CARD_SPACING_PCT)), 0); // round spacing
-            if (mImageType == ImageType.BANNER) {
-                spacingHorizontalInt = Math.max((int) (Math.round((cardPaddingLeftRightAdj / 2.0) * CARD_SPACING_HORIZONTAL_BANNER_PCT)), 0); // round spacing
-            }
-            int paddingLeftRightInt = mGridWidth - ((cardWidthInt * numCols) + (spacingHorizontalInt * (numCols - 1)));
-            paddingLeftInt = Math.max(paddingLeftRightInt / 2, 0);
-
-            int sumSize = (cardWidthInt * numCols) + (spacingHorizontalInt * (numCols - 1)) + (paddingLeftInt * 2);
-            if (Math.abs(sumSize - mGridWidth) > 2) {
-                Timber.w("setAutoCardGridValues calculation delta > 2, something is off GridWidth <%s> sumSize <%s>!", mGridWidth, sumSize);
-            }
-            paddingTopInt = (int) Math.round((cardHeightInt * cardScaling) / 2.0);
-            spacingVerticalInt = Math.max((int) (Math.round(paddingTopInt * CARD_SPACING_PCT)), 0); // round spacing
+        } else {
+            numCols = Math.max(numCols, 1);
+            // The letter bar sits at the right edge, the cards must end before it, whether it shows or not
+            int railWidth = mGridPresenter instanceof VerticalGridPresenter ? LETTER_RAIL_SPACE_DP : 0;
+            int width = mGridWidth - railWidth;
+            double cardWidth = (width - (numCols - 1) * gap) / (numCols + cardScaling);
+            cardHeightInt = (int) Math.floor(getCardHeightBy(cardWidth, mImageType, mFolder));
+            // Side padding in pixels: rounding every card up to whole pixels must not make the row wider than the screen,
+            // the grid would then scroll sideways when the last column gets the focus
+            double density = getResources().getDisplayMetrics().density;
+            int cardPx = (int) Math.ceil(getCardWidthBy(cardHeightInt, mImageType, mFolder) * density) + 1;
+            int gapPx = Utils.convertDpToPixel(requireContext(), gap);
+            int railPx = Utils.convertDpToPixel(requireContext(), railWidth);
+            int freePx = Math.max(mGridWidthPx - railPx - (cardPx * numCols + gapPx * (numCols - 1)), 0);
+            // The grid itself ends before the letter bar (see updateLetterRail), so the padding is the same on both sides
+            paddingLeftPx = freePx / 2;
+            paddingRightPx = freePx - paddingLeftPx;
+            paddingLeftInt = 0;
+            paddingRightInt = 0;
             // The focused card grows around its whole height (poster plus title), so give the first row a little more room on top
-            paddingTopInt += Utils.convertDpToPixel(requireContext(), 12);
-            int cardsRow = (int) Math.round(((double) mGridHeight / (cardHeightInt + spacingVerticalInt)) + 0.5);
+            paddingTopInt = (int) Math.round((cardHeightInt * cardScaling) / 2.0) + 12;
+            int cardsRow = (int) Math.round(((double) mGridHeight / (cardHeightInt + gap)) + 0.5);
             mCardsScreenEst = numCols * cardsRow;
             mCardsScreenStride = numCols;
         }
-
-        Timber.d("numCardsScreen <%s>", numCardsScreen);
 
         if (mCardHeight != cardHeightInt) {
             mDirty = true;
         }
         mCardHeight = cardHeightInt;
-        mGridItemSpacingHorizontal = spacingHorizontalInt;
-        mGridItemSpacingVertical = spacingVerticalInt;
-        mGridPaddingLeft = paddingLeftInt;
-        mGridPaddingTop = paddingTopInt;
+        mGridItemSpacingHorizontal = Utils.convertDpToPixel(requireContext(), gap);
+        mGridItemSpacingVertical = Utils.convertDpToPixel(requireContext(), gap);
+        mGridPaddingLeft = paddingLeftPx >= 0 ? paddingLeftPx : Utils.convertDpToPixel(requireContext(), paddingLeftInt);
+        mGridPaddingRight = paddingRightPx >= 0 ? paddingRightPx : Utils.convertDpToPixel(requireContext(), paddingRightInt);
+        mGridPaddingTop = Utils.convertDpToPixel(requireContext(), paddingTopInt);
     }
 
     private void setupQueries() {
@@ -1010,7 +991,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         binding.letterRail.setVisibility(show ? View.VISIBLE : View.GONE);
         // Keep the posters clear of the letters
         ViewGroup.MarginLayoutParams gridParams = (ViewGroup.MarginLayoutParams) binding.rowsFragment.getLayoutParams();
-        int end = show ? Utils.convertDpToPixel(requireContext(), 40) : 0;
+        int end = show ? Utils.convertDpToPixel(requireContext(), LETTER_RAIL_SPACE_DP) : 0;
         if (gridParams.getMarginEnd() != end) {
             gridParams.setMarginEnd(end);
             binding.rowsFragment.setLayoutParams(gridParams);

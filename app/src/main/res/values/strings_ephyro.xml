@@ -58,4 +58,15 @@
 	<string name="pref_ui_scale_description">Text, icons and cards grow or shrink together and stay sharp</string>
 	<string name="pref_ui_scale_default">%1$d %% (default)</string>
 	<string name="pref_ui_scale_value">%1$d %%</string>
+	<string name="pref_cover_rounded">Rounded covers</string>
+	<string name="pref_cover_rounded_description">Covers with rounded corners, off shows plain rectangular covers</string>
+	<string name="pref_cover_spacing">Gap between covers</string>
+	<string name="pref_cover_spacing_description">Applies to the rows of the home screen and to the libraries</string>
+	<string name="pref_cover_spacing_none">No gap</string>
+	<string name="pref_cover_spacing_narrow">Narrow</string>
+	<string name="pref_cover_spacing_normal">Normal (default)</string>
+	<string name="pref_cover_spacing_wide">Wide</string>
+	<string name="pref_cover_spacing_very_wide">Very wide</string>
+	<string name="home_backdrop_sections">Backdrop per row</string>
+	<string name="home_backdrop_sections_description">Shows the backdrop of the selected title behind the header. Applies on top of \"Show backdrops\" under Personalization</string>
 </resources>

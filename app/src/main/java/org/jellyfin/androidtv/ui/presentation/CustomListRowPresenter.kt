@@ -6,12 +6,20 @@ import androidx.core.view.isVisible
 import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ListRowPresenter
 import androidx.leanback.widget.RowPresenter
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.util.Utils
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 open class CustomListRowPresenter @JvmOverloads constructor(
 	private val topPadding: Int? = null
-) : ListRowPresenter() {
+) : ListRowPresenter(), KoinComponent {
+	private val userPreferences by inject<UserPreferences>()
+
 	init {
 		headerPresenter = CustomRowHeaderPresenter()
+		// The card clips its own corners, a second rounded clip around every card costs a lot of GPU time
+		enableChildRoundedCorners(false)
 	}
 
 	override fun isUsingDefaultShadow() = false
@@ -24,6 +32,8 @@ open class CustomListRowPresenter @JvmOverloads constructor(
 		(holder as? ListRowPresenter.ViewHolder)?.gridView?.apply {
 			clipToPadding = false
 			clipChildren = false
+			// Gap between covers, as chosen under Personalization
+			setHorizontalSpacing(Utils.convertDpToPixel(parent.context, userPreferences[UserPreferences.coverSpacing].coerceAtLeast(0)))
 		}
 		return holder
 	}

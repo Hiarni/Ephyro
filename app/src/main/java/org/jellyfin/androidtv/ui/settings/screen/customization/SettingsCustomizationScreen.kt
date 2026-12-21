@@ -11,6 +11,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Icon
@@ -91,6 +93,32 @@ fun SettingsCustomizationScreen() {
 				captionContent = { Text(uiScaleLabel(userPreferences[UserPreferences.uiScalePercent])) },
 				onClick = { router.push(Routes.CUSTOMIZATION_UI_SCALE) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_UI_SCALE)
+			)
+		}
+
+		item {
+			val navigationRepository = koinInject<NavigationRepository>()
+			var coverRoundedCorners by rememberPreference(userPreferences, UserPreferences.coverRoundedCorners)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_cover_rounded)) },
+				trailingContent = { Checkbox(checked = coverRoundedCorners) },
+				captionContent = { Text(stringResource(R.string.pref_cover_rounded_description)) },
+				onClick = {
+					coverRoundedCorners = !coverRoundedCorners
+					// Cards are drawn when rows are built, start over from a fresh home screen
+					navigationRepository.reset(Destinations.home, clearHistory = true)
+				},
+				modifier = Modifier.focusKey("cover_rounded_corners")
+			)
+		}
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_cover_spacing)) },
+				captionContent = { Text(coverSpacingLabel(userPreferences[UserPreferences.coverSpacing])) },
+				onClick = { router.push(Routes.CUSTOMIZATION_COVER_SPACING) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_COVER_SPACING)
 			)
 		}
 

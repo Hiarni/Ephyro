@@ -140,7 +140,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 			val homesections = userSettingPreferences.activeHomesections
 
 			// Make sure the rows are empty
-			val rows = mutableListOf<HomeFragmentRow>()
+			val rows = mutableListOf<Pair<HomeSectionType, HomeFragmentRow>>()
 
 			// Check for coroutine cancellation
 			if (!isActive) return@launch
@@ -157,18 +157,18 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 			// Actually add the sections
 			for (section in homesections) when (section) {
-				HomeSectionType.LATEST_MEDIA -> rows.add(helper.loadRecentlyAdded(views ?: userViewsRepository.views.first()))
+				HomeSectionType.LATEST_MEDIA -> rows.add(section to helper.loadRecentlyAdded(views ?: userViewsRepository.views.first()))
 				// The libraries are in the toolbar at the top, so the tile row only shows when the user turned it on
-				HomeSectionType.LIBRARY_TILES_SMALL -> if (userPreferences[UserPreferences.homeLibraryTilesEnabled]) rows.add(HomeFragmentViewsRow(small = false))
-				HomeSectionType.LIBRARY_BUTTONS -> if (userPreferences[UserPreferences.homeLibraryTilesEnabled]) rows.add(HomeFragmentViewsRow(small = true))
-				HomeSectionType.RESUME -> rows.add(helper.loadResumeVideo())
-				HomeSectionType.RESUME_AUDIO -> rows.add(helper.loadResumeAudio())
+				HomeSectionType.LIBRARY_TILES_SMALL -> if (userPreferences[UserPreferences.homeLibraryTilesEnabled]) rows.add(section to HomeFragmentViewsRow(small = false))
+				HomeSectionType.LIBRARY_BUTTONS -> if (userPreferences[UserPreferences.homeLibraryTilesEnabled]) rows.add(section to HomeFragmentViewsRow(small = true))
+				HomeSectionType.RESUME -> rows.add(section to helper.loadResumeVideo())
+				HomeSectionType.RESUME_AUDIO -> rows.add(section to helper.loadResumeAudio())
 				HomeSectionType.RESUME_BOOK -> Unit // Books are not (yet) supported
-				HomeSectionType.ACTIVE_RECORDINGS -> rows.add(helper.loadLatestLiveTvRecordings())
-				HomeSectionType.NEXT_UP -> rows.add(helper.loadNextUp())
+				HomeSectionType.ACTIVE_RECORDINGS -> rows.add(section to helper.loadLatestLiveTvRecordings())
+				HomeSectionType.NEXT_UP -> rows.add(section to helper.loadNextUp())
 				HomeSectionType.LIVE_TV -> if (currentUser.policy?.enableLiveTvAccess == true) {
-					rows.add(HomeFragmentLiveTVRow(requireActivity(), userRepository))
-					rows.add(helper.loadOnNow())
+					rows.add(section to HomeFragmentLiveTVRow(requireActivity(), userRepository))
+					rows.add(section to helper.loadOnNow())
 				}
 
 				HomeSectionType.NONE -> Unit
@@ -181,7 +181,14 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				// Add rows in order
 				notificationsRow.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
 				nowPlaying.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
-				for (row in rows) row.addToRowsAdapter(requireContext(), cardPresenter, adapter as MutableObjectAdapter<Row>)
+				@Suppress("UNCHECKED_CAST")
+				val sectionRowsAdapter = adapter as MutableObjectAdapter<Row>
+				for ((section, row) in rows) {
+					val before = sectionRowsAdapter.size()
+					row.addToRowsAdapter(requireContext(), cardPresenter, sectionRowsAdapter)
+					// Remember which section each row belongs to, the backdrop can be turned off per section
+					for (i in before until sectionRowsAdapter.size()) sectionRowsAdapter.get(i)?.let { rowSections[it] = section }
+				}
 
 				// Wire up Live TV sibling rows so the On Now row removes the buttons row when empty
 				@Suppress("UNCHECKED_CAST")
@@ -351,7 +358,8 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 				itemRowAdapter?.loadMoreItemsIfNeeded(itemRowAdapter.indexOf(item))
 
 				// Sharp: on the home screen the backdrop belongs to the header and fades out towards the rows
-				backgroundService.setBackground(item.baseItem, sharp = true)
+				if (HomeBackdrop.isEnabled(userPreferences, rowSections[row])) backgroundService.setBackground(item.baseItem, sharp = true)
+				else backgroundService.clearBackgrounds()
 				prefetchRowBelow(row)
 			}
 		}
@@ -359,6 +367,9 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 	// Rows whose images were already prefetched, so moving within a row does not repeat it
 	private val prefetchedRows = java.util.WeakHashMap<Row, Unit>()
+
+	// The home section of each row, for the backdrop setting per section
+	private val rowSections = java.util.WeakHashMap<Row, HomeSectionType>()
 
 	private fun prefetchRowBelow(row: Row) {
 		@Suppress("UNCHECKED_CAST")

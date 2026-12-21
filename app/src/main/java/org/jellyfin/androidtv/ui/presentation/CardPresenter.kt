@@ -53,6 +53,8 @@ import org.jellyfin.design.Tokens
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
+import org.jellyfin.androidtv.preference.UserPreferences
+import androidx.compose.foundation.shape.RoundedCornerShape
 import org.koin.core.component.get
 import org.koin.core.component.KoinComponent
 import coil3.decode.BlackholeDecoder
@@ -357,6 +359,11 @@ private fun CardViewHolderContent(
 
 	val usePreview = displayConfig.overrideShowInfo ?: showInfo
 
+	// Rounded or plain covers, as chosen under Personalization
+	val userPreferences = koinInject<UserPreferences>()
+	val roundedCovers = remember { userPreferences[UserPreferences.coverRoundedCorners] }
+	val coverShape = if (roundedCovers) JellyfinTheme.shapes.medium else PlainCoverShape
+
 	val card = @Composable {
 		ItemCard(
 			image = {
@@ -371,7 +378,7 @@ private fun CardViewHolderContent(
 						blurHash = image.blurHash,
 						aspectRatio = aspectRatio,
 						scaleType = displayConfig.scaleType ?: ImageView.ScaleType.CENTER_CROP,
-						shape = JellyfinTheme.shapes.medium,
+						shape = coverShape,
 						modifier = Modifier
 							.fillMaxSize()
 					)
@@ -426,11 +433,12 @@ private fun CardViewHolderContent(
 					)
 				}
 			},
+			shape = coverShape,
 			// The card image rounds its own corners
 			clip = image == null,
 			modifier = Modifier
 				.size(size)
-				.then(if (focused) Modifier.border(1.5.dp, FocusFrameColor, JellyfinTheme.shapes.medium) else Modifier)
+				.then(if (focused) Modifier.border(1.5.dp, FocusFrameColor, coverShape) else Modifier)
 		)
 	}
 
@@ -470,3 +478,5 @@ private fun CardViewHolderContent(
 		card()
 	}
 }
+
+private val PlainCoverShape = RoundedCornerShape(0.dp)

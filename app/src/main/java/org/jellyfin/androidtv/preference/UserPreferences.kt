@@ -349,6 +349,21 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Size of the whole interface in percent, see [org.jellyfin.androidtv.util.UiScale].
 		 */
 		var uiScalePercent = intPreference("ui_scale_percent", 100)
+
+		/**
+		 * Rounded corners on covers, off draws plain rectangular covers
+		 */
+		var coverRoundedCorners = booleanPreference("cover_rounded_corners", true)
+
+		/**
+		 * Gap between covers in rows and library grids, in dp
+		 */
+		var coverSpacing = intPreference("cover_spacing_dp", 8)
+
+		/**
+		 * Home sections whose rows show no backdrop, serialized section names separated by commas
+		 */
+		var homeBackdropOff = stringPreference("home_backdrop_off", "")
 	}
 
 	init {

@@ -58,4 +58,15 @@
 	<string name="pref_ui_scale_description">Texte, Symbole und Karten wachsen oder schrumpfen gemeinsam und bleiben scharf</string>
 	<string name="pref_ui_scale_default">%1$d %% (Standard)</string>
 	<string name="pref_ui_scale_value">%1$d %%</string>
+	<string name="pref_cover_rounded">Abgerundete Cover</string>
+	<string name="pref_cover_rounded_description">Cover mit runden Ecken, aus zeigt ganz normale eckige Cover</string>
+	<string name="pref_cover_spacing">Abstand zwischen den Covern</string>
+	<string name="pref_cover_spacing_description">Gilt für die Reihen der Startseite und die Bibliotheken</string>
+	<string name="pref_cover_spacing_none">Kein Abstand</string>
+	<string name="pref_cover_spacing_narrow">Schmal</string>
+	<string name="pref_cover_spacing_normal">Normal (Standard)</string>
+	<string name="pref_cover_spacing_wide">Breit</string>
+	<string name="pref_cover_spacing_very_wide">Sehr breit</string>
+	<string name="home_backdrop_sections">Hintergrund je Reihe</string>
+	<string name="home_backdrop_sections_description">Zeigt das Hintergrundbild des gewählten Titels hinter dem Kopfbereich. Gilt zusätzlich zu „Hintergründe anzeigen“ unter Personalisierung</string>
 </resources>

@@ -15,10 +15,23 @@ object UiScale {
 	@Suppress("MagicNumber")
 	val options = (80..120 step 5).toList()
 
+	/**
+	 * The chosen size in percent.
+	 */
+	@JvmStatic
+	fun current(context: Context): Int = PreferenceManager.getDefaultSharedPreferences(context)
+		.getInt(UserPreferences.uiScalePercent.key, DEFAULT)
+		.coerceIn(options.first(), options.last())
+
+	/**
+	 * Scales a number of grid columns or rows that was chosen for 100 %, so cards keep their size relative to the
+	 * rest of the interface: a larger interface shows fewer and larger cards.
+	 */
+	@JvmStatic
+	fun scaleCount(context: Context, count: Int): Int = maxOf(1, (count * DEFAULT.toDouble() / current(context)).roundToInt())
+
 	fun wrap(base: Context): Context {
-		val percent = PreferenceManager.getDefaultSharedPreferences(base)
-			.getInt(UserPreferences.uiScalePercent.key, DEFAULT)
-			.coerceIn(options.first(), options.last())
+		val percent = current(base)
 		if (percent == DEFAULT) return base
 
 		val factor = percent / 100f
