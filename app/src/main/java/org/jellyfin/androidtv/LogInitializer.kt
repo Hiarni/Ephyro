@@ -1,7 +1,9 @@
 package org.jellyfin.androidtv
 
+import android.app.Application
 import android.content.Context
 import androidx.startup.Initializer
+import org.jellyfin.androidtv.util.perf.installFrameStats
 import timber.log.Timber
 
 class LogInitializer : Initializer<Unit> {
@@ -22,6 +24,9 @@ class LogInitializer : Initializer<Unit> {
 		// Initialize the logging library
 		Timber.plant(Timber.DebugTree())
 		Timber.i("Debug tree planted")
+
+		// Measure frame rates in debug builds, so performance changes can be compared with numbers
+		if (BuildConfig.DEBUG) (context.applicationContext as? Application)?.let(::installFrameStats)
 	}
 
 	override fun dependencies() = emptyList<Class<out Initializer<*>>>()
