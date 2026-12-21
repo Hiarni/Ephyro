@@ -469,7 +469,8 @@ fun ItemRowAdapter.retrieveLiveTvChannels(
 				api.liveTvApi.getLiveTvChannels(
 					query.copy(
 						startIndex = startIndex,
-						limit = batchSize,
+						// Rows without paging (chunk size 0) keep the limit of their query instead of asking for 0 items
+						limit = if (batchSize > 0) batchSize else query.limit,
 					)
 				).content
 			}
@@ -507,7 +508,8 @@ fun ItemRowAdapter.retrieveAlbumArtists(
 				api.artistsApi.getAlbumArtists(
 					query.copy(
 						startIndex = startIndex,
-						limit = batchSize,
+						// Rows without paging (chunk size 0) keep the limit of their query instead of asking for 0 items
+						limit = if (batchSize > 0) batchSize else query.limit,
 					)
 				).content
 			}
@@ -548,7 +550,8 @@ fun ItemRowAdapter.retrieveArtists(
 				api.artistsApi.getArtists(
 					query.copy(
 						startIndex = startIndex,
-						limit = batchSize,
+						// Rows without paging (chunk size 0) keep the limit of their query instead of asking for 0 items
+						limit = if (batchSize > 0) batchSize else query.limit,
 					)
 				).content
 			}
@@ -589,7 +592,8 @@ fun ItemRowAdapter.retrieveItems(
 				api.itemsApi.getItems(
 					query.copy(
 						startIndex = startIndex,
-						limit = batchSize,
+						// Rows without paging (chunk size 0) keep the limit of their query instead of asking for 0 items
+						limit = if (batchSize > 0) batchSize else query.limit,
 					)
 				).content
 			}
