@@ -246,6 +246,14 @@ class LibraryBrowseViewModel(
 	fun retry() = pager.retry()
 
 	/**
+	 * A step towards the end (Down or Right) at the last loaded line, where the focus can not move on: loads the next
+	 * page now, also when it failed before (no card change, so [onFocused] would never try it again). Returns true while
+	 * more is coming, so the screen can keep the step and carry it out once the page is there; false when every item is
+	 * loaded.
+	 */
+	fun loadMoreAtEnd(): Boolean = pager.loadMore()
+
+	/**
 	 * An item changed (RefreshCurrentItem): loads it again. It leaves the grid when it no longer passes the filters or
 	 * the server no longer has it (404); the card that then stands at its place takes the focus.
 	 */

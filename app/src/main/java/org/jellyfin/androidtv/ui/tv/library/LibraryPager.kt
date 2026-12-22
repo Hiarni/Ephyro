@@ -57,7 +57,7 @@ data class LibraryPage(
  * Loads the items of a library grid page by page (100 at a time, like the leanback grid) and turns them into card
  * models off the main thread. Only one page loads at a time; the answer of an outdated query is dropped. Items the
  * server sends twice (the order changed between two pages) are left out, so keys stay unique. A page that failed is
- * tried again on the next step near the end, as the leanback adapter did.
+ * tried again on the next step near the end, as the leanback adapter did, or with [loadMore] on a step at the end.
  */
 class LibraryPager(
 	private val entryFactory: LibraryEntryFactory,
@@ -109,9 +109,22 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading || current.fullyLoaded) return
 		if (focusedIndex < current.entries.size - (pageSize / LOAD_AHEAD_DIVISOR).toInt()) return
-		val source = source ?: return
+		loadMore()
+	}
+
+	/**
+	 * Loads the next page now, also after it failed (a step towards the end at the last loaded line, where the focus
+	 * can not move on and [loadMoreIfNeeded] is never called). Returns true while a page is on its way, false when
+	 * every item is there or nothing is loaded yet.
+	 */
+	fun loadMore(): Boolean {
+		val current = _state.value
+		if (current.loading) return true
+		if (current.fullyLoaded) return false
+		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
 		fetch(source, startIndex = current.entries.size)
+		return true
 	}
 
 	/** Loads the page that failed again. */

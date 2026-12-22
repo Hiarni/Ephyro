@@ -126,6 +126,31 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("loading more at the end tries a failed page again without a focus change, once at a time") {
+		runTest {
+			val pager = pager()
+			pager.loadMore() shouldBe false
+			val source = PagerSource(pagerItems(30), failing = mutableSetOf(10))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadMoreIfNeeded(9)
+			advanceUntilIdle()
+			pager.state.value.error.shouldNotBeNull()
+
+			pager.loadMore() shouldBe true
+			pager.loadMore() shouldBe true
+			advanceUntilIdle()
+			pager.state.value.entries.size shouldBe 20
+			source.starts shouldBe listOf(0, 10, 10)
+
+			pager.loadMore() shouldBe true
+			advanceUntilIdle()
+			pager.state.value.fullyLoaded shouldBe true
+			pager.loadMore() shouldBe false
+			source.starts shouldBe listOf(0, 10, 10, 20)
+		}
+	}
+
 	test("retry loads the failed first page again") {
 		runTest {
 			val pager = pager()

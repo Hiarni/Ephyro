@@ -409,6 +409,35 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("a failed next page loads again on a step at the end, where the focus can not move on") {
+		libraryTest {
+			val harness = open(Harness(items = List(15) { movie() }))
+			val viewModel = harness.viewModel
+			harness.sources.failing += 10
+
+			// The focus reached the last loaded card while the next page failed
+			viewModel.onFocused(9)
+			advanceUntilIdle()
+			viewModel.page.value.error.shouldNotBeNull()
+			viewModel.page.value.loading shouldBe false
+
+			// Down again at the end: the card stays the same, the step loads the page anew
+			viewModel.loadMoreAtEnd() shouldBe true
+			viewModel.page.value.loading shouldBe true
+			viewModel.page.value.error.shouldBeNull()
+			viewModel.loadMoreAtEnd() shouldBe true
+			advanceUntilIdle()
+			harness.entries.size shouldBe 15
+			harness.sources.starts shouldBe listOf(0, 10, 10)
+			viewModel.focusedIndex.value shouldBe 9
+
+			// Everything is there: nothing more is coming
+			viewModel.loadMoreAtEnd() shouldBe false
+			harness.sources.starts.size shouldBe 3
+			harness.close()
+		}
+	}
+
 	test("a card leaving before the focused one moves the focused index with its card") {
 		libraryTest {
 			val items = List(10) { movie(favorite = true) }
