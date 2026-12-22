@@ -69,6 +69,7 @@ import org.jellyfin.androidtv.util.InfoLayoutHelper;
 import org.jellyfin.androidtv.util.KeyProcessor;
 import org.jellyfin.androidtv.util.UiScale;
 import org.jellyfin.androidtv.util.Utils;
+import org.jellyfin.androidtv.util.perf.FrameRecorder;
 import org.jellyfin.androidtv.util.apiclient.EmptyResponse;
 import org.jellyfin.sdk.api.client.ApiClient;
 import org.jellyfin.sdk.model.api.BaseItemDto;
@@ -382,6 +383,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
                 @Override
                 public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
                                            RowPresenter.ViewHolder rowViewHolder, Row row) {
+                    FrameRecorder.INSTANCE.markStep();
                     int position = mGridView.getSelectedPosition();
                     Timber.d("row selected position %s", position);
                     if (position != mSelectedPosition) {

@@ -35,9 +35,12 @@ import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.applyTheme
+import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import java.io.FileDescriptor
+import java.io.PrintWriter
 
 class MainActivity : FragmentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
@@ -156,4 +159,10 @@ class MainActivity : FragmentActivity() {
 
 	override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean =
 		onKeyEvent(keyCode, event) || super.onKeyUp(keyCode, event)
+
+	// Measuring scrolling on a real TV: adb shell dumpsys activity <this activity> ephyro-frames start|stop
+	override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
+		if (args?.firstOrNull() == "ephyro-frames") FrameRecorder.command(this, args.getOrNull(1), writer)
+		else super.dump(prefix, fd, writer, args)
+	}
 }
