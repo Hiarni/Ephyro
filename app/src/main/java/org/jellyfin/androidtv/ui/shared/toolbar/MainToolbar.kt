@@ -5,10 +5,13 @@ import org.jellyfin.androidtv.update.UpdateState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -51,6 +55,8 @@ import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
+import org.jellyfin.androidtv.ui.composable.modifier.FadeBringIntoViewSpec
+import org.jellyfin.androidtv.ui.composable.modifier.horizontalScrollFade
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -63,6 +69,9 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinActivityViewModel
 import java.util.concurrent.atomic.AtomicReference
+
+/** How far the buttons in the middle fade out where they go on beyond the bar. */
+private val ToolbarFade = 56.dp
 
 enum class MainToolbarActiveButton {
 	User,
@@ -92,6 +101,7 @@ fun MainToolbar(
 	)
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MainToolbar(
 	userImage: String? = null,
@@ -152,67 +162,73 @@ private fun MainToolbar(
 			}
 		},
 		center = {
-			ToolbarButtons(
-				modifier = Modifier
-					.focusRequester(focusRequester)
-					// Many libraries or long names don't fit, the bar then scrolls along with the focus
-					.horizontalScroll(rememberScrollState())
-			) {
-				ProvideTextStyle(JellyfinTheme.typography.default.copy(fontWeight = FontWeight.Bold)) {
-					Button(
-						onClick = {
-							if (activeButton != MainToolbarActiveButton.Home) {
-								// Back to the one home screen with an empty history, instead of stacking another one on top
-								navigationRepository.reset(Destinations.home, clearHistory = true)
-							} else {
-								// Pressing "Home" on the home screen reloads it
-								onActiveButtonClicked?.invoke()
-							}
-						},
-						colors = if (activeButton == MainToolbarActiveButton.Home) activeButtonColors else ButtonDefaults.colors(),
-						content = { Text(stringResource(R.string.lbl_home)) }
-					)
-
-					// The user's libraries sit right in the toolbar, so the home screen doesn't need a row of library tiles
-					if (libraries.isNotEmpty()) ToolbarDivider()
-					for (library in libraries) {
+			val scrollState = rememberScrollState()
+			val fade = with(LocalDensity.current) { ToolbarFade.toPx() }
+			val bringIntoView = remember(fade) { FadeBringIntoViewSpec(fade) }
+			CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
+				ToolbarButtons(
+					modifier = Modifier
+						.focusRequester(focusRequester)
+						// Many libraries or long names don't fit: the bar then scrolls along with the focus and fades out where it goes on
+						.horizontalScrollFade(scrollState, ToolbarFade)
+						.horizontalScroll(scrollState)
+				) {
+					ProvideTextStyle(JellyfinTheme.typography.default.copy(fontWeight = FontWeight.Bold)) {
 						Button(
 							onClick = {
-								// Its preferences may still load: another press takes the place of the one before, so nothing opens twice
-								openingLibrary.getAndSet(
-									scope.launch { navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(library)) }
-								)?.cancel()
+								if (activeButton != MainToolbarActiveButton.Home) {
+									// Back to the one home screen with an empty history, instead of stacking another one on top
+									navigationRepository.reset(Destinations.home, clearHistory = true)
+								} else {
+									// Pressing "Home" on the home screen reloads it
+									onActiveButtonClicked?.invoke()
+								}
 							},
-							content = {
-								Text(
-									text = library.name.orEmpty(),
-									maxLines = 1,
-									overflow = TextOverflow.Ellipsis,
-									modifier = Modifier.widthIn(max = 220.dp),
-								)
-							}
+							colors = if (activeButton == MainToolbarActiveButton.Home) activeButtonColors else ButtonDefaults.colors(),
+							content = { Text(stringResource(R.string.lbl_home)) }
+						)
+
+						// The user's libraries sit right in the toolbar, so the home screen doesn't need a row of library tiles
+						if (libraries.isNotEmpty()) ToolbarDivider()
+						for (library in libraries) {
+							Button(
+								onClick = {
+									// Its preferences may still load: another press takes the place of the one before, so nothing opens twice
+									openingLibrary.getAndSet(
+										scope.launch { navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(library)) }
+									)?.cancel()
+								},
+								content = {
+									Text(
+										text = library.name.orEmpty(),
+										maxLines = 1,
+										overflow = TextOverflow.Ellipsis,
+										modifier = Modifier.widthIn(max = 220.dp),
+									)
+								}
+							)
+						}
+						if (libraries.isNotEmpty()) ToolbarDivider()
+
+						Button(
+							onClick = {
+								if (activeButton != MainToolbarActiveButton.Favorites) {
+									navigationRepository.navigate(Destinations.favorites)
+								}
+							},
+							colors = if (activeButton == MainToolbarActiveButton.Favorites) activeButtonColors else ButtonDefaults.colors(),
+							content = { Text(stringResource(R.string.lbl_favorites)) }
+						)
+						Button(
+							onClick = {
+								if (activeButton != MainToolbarActiveButton.Search) {
+									navigationRepository.navigate(Destinations.search())
+								}
+							},
+							colors = if (activeButton == MainToolbarActiveButton.Search) activeButtonColors else ButtonDefaults.colors(),
+							content = { Text(stringResource(R.string.lbl_search)) }
 						)
 					}
-					if (libraries.isNotEmpty()) ToolbarDivider()
-
-					Button(
-						onClick = {
-							if (activeButton != MainToolbarActiveButton.Favorites) {
-								navigationRepository.navigate(Destinations.favorites)
-							}
-						},
-						colors = if (activeButton == MainToolbarActiveButton.Favorites) activeButtonColors else ButtonDefaults.colors(),
-						content = { Text(stringResource(R.string.lbl_favorites)) }
-					)
-					Button(
-						onClick = {
-							if (activeButton != MainToolbarActiveButton.Search) {
-								navigationRepository.navigate(Destinations.search())
-							}
-						},
-						colors = if (activeButton == MainToolbarActiveButton.Search) activeButtonColors else ButtonDefaults.colors(),
-						content = { Text(stringResource(R.string.lbl_search)) }
-					)
 				}
 			}
 		},
