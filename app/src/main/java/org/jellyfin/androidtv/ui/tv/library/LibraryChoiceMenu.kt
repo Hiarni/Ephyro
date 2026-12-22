@@ -166,13 +166,21 @@ class LibraryChoiceKeys(private val horizontal: Boolean = false, private val rtl
 /** Where the chip menus and the letter bar go: below the chip row, inside the window. */
 object LibraryChoicePlacement {
 	/**
-	 * Top left corner of a menu of [menu] size below the chip row at [anchor], [gap] away from it, with its right edge
-	 * at the right end of the row (as the old popup menu with Gravity.END), moved into a window of [window] size with
-	 * [margin] to every edge.
+	 * Top left corner of a menu of [menu] size below the chip row at [anchor], [gap] away from it, with its end edge at
+	 * the end of the row (as the old popup menu with Gravity.END): the right end, in [direction] Rtl the left end. Moved
+	 * into a window of [window] size with [margin] to every edge.
 	 */
-	fun menu(anchor: TvMenuAnchor, menu: IntSize, window: IntSize, gap: Int, margin: Int): IntOffset {
+	fun menu(
+		anchor: TvMenuAnchor,
+		menu: IntSize,
+		window: IntSize,
+		gap: Int,
+		margin: Int,
+		direction: LayoutDirection = LayoutDirection.Ltr,
+	): IntOffset {
 		val bounds = anchor.zoomed()
-		val x = (bounds.right - menu.width).coerceIn(margin, max(margin, window.width - margin - menu.width))
+		val end = if (direction == LayoutDirection.Rtl) bounds.left else bounds.right - menu.width
+		val x = end.coerceIn(margin, max(margin, window.width - margin - menu.width))
 		return IntOffset(x, below(bounds, menu.height, window, gap, margin))
 	}
 
@@ -206,22 +214,28 @@ object LibraryChoicePlacement {
 	}
 }
 
-/** Places a popover by [place] from its own size and the window size; the bounds of the layout it is composed in are not used. */
-internal class ChoicePositionProvider(private val place: (IntSize, IntSize) -> IntOffset) : PopupPositionProvider {
+/**
+ * Places a popover by [place] from its own size, the window size and the layout direction; the bounds of the layout it
+ * is composed in are not used.
+ */
+internal class ChoicePositionProvider(
+	private val place: (IntSize, IntSize, LayoutDirection) -> IntOffset,
+) : PopupPositionProvider {
 	override fun calculatePosition(
 		anchorBounds: IntRect,
 		windowSize: IntSize,
 		layoutDirection: LayoutDirection,
 		popupContentSize: IntSize,
-	) = place(popupContentSize, windowSize)
+	) = place(popupContentSize, windowSize, layoutDirection)
 }
 
 /**
  * A single choice menu of the library chips (sort order, genre) as a popover in the style of the card menu: below the
- * chip row measured by [anchor], right aligned with it, the [entries] with a check at the active one. The checked entry
- * has the focus when it opens; up and down move and stop at the ends, OK calls [onPick] with the index and then
- * [onClose], back, MENU or a click beside it only [onClose]. A long list scrolls. Show it while the menu is open and
- * hide it in [onClose]; it measures the chip row once, a row that is gone closes it at once.
+ * chip row measured by [anchor], aligned with its end (the right end, right to left the left end), the [entries] with a
+ * check at the active one. The checked entry has the focus when it opens; up and down move and stop at the ends, OK
+ * calls [onPick] with the index and then [onClose], back, MENU or a click beside it only [onClose]. A long list
+ * scrolls. Show it while the menu is open and hide it in [onClose]; it measures the chip row once, a row that is gone
+ * closes it at once.
  */
 @Composable
 fun LibraryChoiceMenu(
@@ -244,7 +258,7 @@ fun LibraryChoiceMenu(
 	val windowHeight = LocalWindowInfo.current.containerSize.height
 	val maxHeight = with(density) { LibraryChoicePlacement.maxMenuHeight(bounds, windowHeight, gap, margin).toDp() }
 	val positionProvider = remember(bounds, gap, margin) {
-		ChoicePositionProvider { menu, window -> LibraryChoicePlacement.menu(bounds, menu, window, gap, margin) }
+		ChoicePositionProvider { menu, window, direction -> LibraryChoicePlacement.menu(bounds, menu, window, gap, margin, direction) }
 	}
 
 	Popover(

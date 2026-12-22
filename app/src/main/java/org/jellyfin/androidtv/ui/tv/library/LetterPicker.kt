@@ -82,7 +82,7 @@ fun LetterPicker(
 	val windowWidth = LocalWindowInfo.current.containerSize.width
 	val maxWidth = with(density) { (windowWidth - 2 * margin).coerceAtLeast(0).toDp() }
 	val positionProvider = remember(bounds, gap, margin) {
-		ChoicePositionProvider { bar, window -> LibraryChoicePlacement.bar(bounds, bar, window, gap, margin) }
+		ChoicePositionProvider { bar, window, _ -> LibraryChoicePlacement.bar(bounds, bar, window, gap, margin) }
 	}
 	val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 	val alphabet = stringResource(R.string.byletter_letters)

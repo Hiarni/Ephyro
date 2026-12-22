@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv
 import android.view.KeyEvent
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.R
@@ -127,6 +128,16 @@ class LibraryChoiceMenuTests : FunSpec({
 		val wide = chipRow.copy(right = 1910f)
 		LibraryChoicePlacement.menu(wide, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 1572
 		LibraryChoicePlacement.menu(chipRow, IntSize(300, 1000), window, gap = 16, margin = 48).y shouldBe 48
+	}
+
+	test("right to left the menu opens below the chip row with its left edge at the end of the row") {
+		val rtl = LayoutDirection.Rtl
+		val rightRow = chipRow.copy(left = 1220f, right = 1820f)
+		LibraryChoicePlacement.menu(rightRow, IntSize(300, 400), window, gap = 16, margin = 48, rtl) shouldBe IntOffset(1220, 136)
+		val edge = chipRow.copy(left = 1700f, right = 1900f)
+		LibraryChoicePlacement.menu(edge, IntSize(300, 400), window, gap = 16, margin = 48, rtl).x shouldBe 1572
+		val start = chipRow.copy(left = 10f, right = 600f)
+		LibraryChoicePlacement.menu(start, IntSize(300, 400), window, gap = 16, margin = 48, rtl).x shouldBe 48
 	}
 
 	test("the menu is at most as tall as the room below the chip row, a long list scrolls") {
