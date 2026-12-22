@@ -14,6 +14,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
+import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -274,10 +275,14 @@ class LibraryBrowseViewModel(
 		jumpJob?.cancel()
 		_jumpPreview.value = null
 		val id = ++jumpCount
+		JumpTrace.begin(letter, id)
 		jumpJob = viewModelScope.launch {
 			var jumped = false
 			try {
-				val target = countBefore(source, libraryLetterRange(letter, query.sort.order, alphabet)) ?: return@launch
+				val range = libraryLetterRange(letter, query.sort.order, alphabet)
+				val target = countBefore(source, range) ?: return@launch
+				val from = if (range == null) JumpTrace.Source.START else JumpTrace.Source.COUNT
+				JumpTrace.mark(JumpTrace.Event.TARGET, target, from.ordinal)
 				val index = coroutineScope {
 					// Every page built on the way, also of a load started by an earlier jump this one waits for
 					val watch = launch {
@@ -292,11 +297,15 @@ class LibraryBrowseViewModel(
 				} ?: return@launch
 				if (page.value.generation != generation || _query.value != query) return@launch
 				_jump.value = LibraryJump(letter, index, generation, id)
+				JumpTrace.mark(JumpTrace.Event.TARGET_SET, index)
 				jumped = true
 			} finally {
 				// A jump that does not come about (failed, dropped) leaves no covers to load; one that does keeps them until
 				// the grid went there (onJumpHandled)
-				if (!jumped) dropJumpPreview(id)
+				if (!jumped) {
+					dropJumpPreview(id)
+					JumpTrace.mark(JumpTrace.Event.DROPPED, id)
+				}
 			}
 		}
 	}
@@ -309,6 +318,7 @@ class LibraryBrowseViewModel(
 	// The number of titles in [range] (the place of a letter), 0 without one (the start), null when it can not be counted
 	private suspend fun countBefore(source: LibrarySource, range: LibraryNameRange?): Int? {
 		if (range == null) return 0
+		JumpTrace.mark(JumpTrace.Event.COUNT_START)
 		return try {
 			source.count(range)
 		} catch (error: CancellationException) {
@@ -316,7 +326,7 @@ class LibraryBrowseViewModel(
 		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 			Timber.w(error, "Unable to find the place of a letter")
 			null
-		}
+		}.also { JumpTrace.mark(JumpTrace.Event.COUNT_END, it ?: -1) }
 	}
 
 	/** The screen went to [jump] (or gave it up): it is not carried out again, and its covers are no longer loaded ahead. */

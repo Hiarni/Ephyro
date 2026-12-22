@@ -18,6 +18,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
+import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
@@ -314,7 +315,7 @@ class LibraryPager(
 					}
 					for (start in order) {
 						loads[start] = async {
-							val response = gate.withPermit { source.page(start, limit) }
+							val response = gate.withPermit { page(source, start, limit, traced = target >= 0) }
 							val built = build(response.items)
 							_pending.update { pending ->
 								if (pending.generation != generation || _state.value.generation != generation) pending
@@ -354,6 +355,22 @@ class LibraryPager(
 				dropPending(generation)
 			}
 		}
+	}
+
+	// One request; those of a jump of the letter bar ([traced]) show their times in JumpTrace
+	private suspend fun page(source: LibrarySource, start: Int, limit: Int, traced: Boolean): LibrarySourcePage {
+		if (!traced) return source.page(start, limit)
+		JumpTrace.mark(JumpTrace.Event.REQUEST_START, start, limit)
+		val response = try {
+			source.page(start, limit)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			JumpTrace.mark(JumpTrace.Event.REQUEST_END, start, -1)
+			throw error
+		}
+		JumpTrace.mark(JumpTrace.Event.REQUEST_END, start, response.items.size)
+		return response
 	}
 
 	// The pages of the load of [generation] went into the grid or failed: nothing of it is on its way any more
