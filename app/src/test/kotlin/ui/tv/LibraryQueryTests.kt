@@ -1,0 +1,126 @@
+package org.jellyfin.androidtv.ui.tv
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.ui.browsing.SortOption
+import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
+import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
+import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
+import org.jellyfin.androidtv.ui.tv.library.chips
+import org.jellyfin.androidtv.ui.tv.library.libraryAlbumArtistsRequest
+import org.jellyfin.androidtv.ui.tv.library.libraryArtistsRequest
+import org.jellyfin.androidtv.ui.tv.library.libraryItemsRequest
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemFilter
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
+import java.util.UUID
+
+class LibraryQueryTests : FunSpec({
+	val movies = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, collectionType = CollectionType.MOVIES)
+	val music = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, collectionType = CollectionType.MUSIC)
+	val choices = SortOption.forCollectionType(CollectionType.MOVIES)
+	val byName = choices.first { it.value == ItemSortBy.SORT_NAME }
+	val byDateAdded = choices.first { it.value == ItemSortBy.DATE_CREATED }
+
+	test("the include type of the music overview picks the kind of grid") {
+		LibraryQueryKind.fromIncludeType(null) shouldBe LibraryQueryKind.ITEMS
+		LibraryQueryKind.fromIncludeType("Artist") shouldBe LibraryQueryKind.ARTISTS
+		LibraryQueryKind.fromIncludeType("AlbumArtist") shouldBe LibraryQueryKind.ALBUM_ARTISTS
+		LibraryQueryKind.fromIncludeType("Something") shouldBe LibraryQueryKind.ITEMS
+	}
+
+	test("only a music library lists artists, as in the old grid") {
+		LibraryQueryKind.forFolder(music, "Artist") shouldBe LibraryQueryKind.ARTISTS
+		LibraryQueryKind.forFolder(music, "AlbumArtist") shouldBe LibraryQueryKind.ALBUM_ARTISTS
+		LibraryQueryKind.forFolder(movies, "Artist") shouldBe LibraryQueryKind.ITEMS
+		val folder = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.FOLDER, collectionType = CollectionType.MUSIC)
+		LibraryQueryKind.forFolder(folder, "Artist") shouldBe LibraryQueryKind.ITEMS
+	}
+
+	test("each kind hands the launcher its query type") {
+		LibraryQueryKind.ITEMS.queryType shouldBe QueryType.Items
+		LibraryQueryKind.ARTISTS.queryType shouldBe QueryType.Artists
+		LibraryQueryKind.ALBUM_ARTISTS.queryType shouldBe QueryType.AlbumArtists
+	}
+
+	test("an item request sorts by the chosen field, then the name, and carries every filter") {
+		val query = LibraryQueryState(sort = byDateAdded, favorites = true, unwatched = true, genre = "Action", letter = "B")
+		val request = libraryItemsRequest(movies, query)
+
+		request.parentId shouldBe movies.id
+		request.includeItemTypes shouldBe setOf(BaseItemKind.MOVIE)
+		request.recursive shouldBe true
+		request.sortBy shouldBe setOf(ItemSortBy.DATE_CREATED, ItemSortBy.SORT_NAME)
+		request.sortOrder shouldBe setOf(SortOrder.DESCENDING)
+		request.filters shouldBe setOf(ItemFilter.IS_FAVORITE, ItemFilter.IS_UNPLAYED)
+		request.genres shouldBe setOf("Action")
+		request.nameStartsWith shouldBe "B"
+		request.startIndex.shouldBeNull()
+		request.limit.shouldBeNull()
+	}
+
+	test("an item request without filters sends none") {
+		val request = libraryItemsRequest(movies, LibraryQueryState(sort = byName))
+
+		request.sortBy shouldBe setOf(ItemSortBy.SORT_NAME)
+		request.sortOrder shouldBe setOf(SortOrder.ASCENDING)
+		request.filters.shouldBeNull()
+		request.genres.shouldBeNull()
+		request.nameStartsWith.shouldBeNull()
+	}
+
+	test("an artist request keeps favorites, genre and letter but never filters by unwatched") {
+		val query = LibraryQueryState(sort = byDateAdded, favorites = true, unwatched = true, genre = "Rock", letter = "C")
+		val request = libraryArtistsRequest(music, query)
+
+		request.parentId shouldBe music.id
+		request.sortBy shouldBe setOf(ItemSortBy.DATE_CREATED, ItemSortBy.SORT_NAME)
+		request.sortOrder shouldBe setOf(SortOrder.DESCENDING)
+		request.filters shouldBe setOf(ItemFilter.IS_FAVORITE)
+		request.genres shouldBe setOf("Rock")
+		request.nameStartsWith shouldBe "C"
+	}
+
+	test("an album artist request is built the same way") {
+		val query = LibraryQueryState(sort = byName, unwatched = true, genre = "Jazz")
+		val request = libraryAlbumArtistsRequest(music, query)
+
+		request.parentId shouldBe music.id
+		request.sortBy shouldBe setOf(ItemSortBy.SORT_NAME)
+		request.sortOrder shouldBe setOf(SortOrder.ASCENDING)
+		request.filters.shouldBeNull()
+		request.genres shouldBe setOf("Jazz")
+		request.nameStartsWith.shouldBeNull()
+	}
+
+	test("artist grids hide the unwatched chip, letters only go with sorting by name") {
+		val query = LibraryQueryState(sort = byName, unwatched = true, letter = "D")
+
+		query.chips(LibraryQueryKind.ITEMS).unwatched shouldBe true
+		query.chips(LibraryQueryKind.ARTISTS).unwatched.shouldBeNull()
+		query.chips(LibraryQueryKind.ALBUM_ARTISTS).unwatched.shouldBeNull()
+		query.chips(LibraryQueryKind.ITEMS).letters shouldBe true
+		query.chips(LibraryQueryKind.ITEMS).activeLetter shouldBe "D"
+		query.copy(sort = byDateAdded).chips(LibraryQueryKind.ITEMS).letters shouldBe false
+	}
+
+	test("the stored sort field picks its option, an unknown one falls back to the name") {
+		LibrarySettings(sortBy = ItemSortBy.DATE_CREATED).sortOption(choices) shouldBe byDateAdded
+		LibrarySettings(sortBy = null).sortOption(choices) shouldBe byName
+		LibrarySettings(sortBy = ItemSortBy.ALBUM).sortOption(choices) shouldBe byName
+	}
+
+	test("the defaults are those of the library preferences") {
+		val defaults = LibrarySettings()
+		defaults.sortBy shouldBe ItemSortBy.SORT_NAME
+		defaults.sortOrder shouldBe SortOrder.ASCENDING
+		defaults.favorites shouldBe false
+		defaults.unwatched shouldBe false
+		defaults.posterScale shouldBe 100
+	}
+})
