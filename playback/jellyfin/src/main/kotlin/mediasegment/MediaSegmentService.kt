@@ -184,7 +184,8 @@ internal class MediaSegmentAskTracker {
 	}
 
 	/**
-	 * The playing item changed or playback ended: returns the [MediaSegmentAskEvent.Hide] for an offer that is still showing, or null when none is.
+	 * The playing item changed or playback ended: returns the [MediaSegmentAskEvent.Hide] for an offer that is still showing,
+	 * or null when none is.
 	 */
 	fun withdraw(): MediaSegmentAskEvent.Hide? = shown.getAndSet(null)?.let { MediaSegmentAskEvent.Hide(it) }
 }
