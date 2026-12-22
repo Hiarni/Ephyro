@@ -137,25 +137,30 @@ class LibraryChoiceMenuTests : FunSpec({
 	val chipRow = TvMenuAnchor(left = 100f, top = 80f, right = 700f, bottom = 120f, zoom = 1f)
 	val window = IntSize(1920, 1080)
 
-	test("the menu opens below the chip row with its right edge at the end of the row") {
-		LibraryChoicePlacement.menu(chipRow, IntSize(300, 400), window, gap = 16, margin = 48) shouldBe IntOffset(400, 136)
+	// The sort chip at the start of the row, the genre chip further on
+	val sortChip = TvMenuAnchor(left = 100f, top = 80f, right = 210f, bottom = 120f, zoom = 1f)
+	val genreChip = TvMenuAnchor(left = 420f, top = 80f, right = 540f, bottom = 120f, zoom = 1f)
+
+	test("the menu opens below the chip that opened it, with its left edge at the chip's left edge") {
+		LibraryChoicePlacement.menu(sortChip, IntSize(300, 400), window, gap = 16, margin = 48) shouldBe IntOffset(100, 136)
+		LibraryChoicePlacement.menu(genreChip, IntSize(300, 400), window, gap = 16, margin = 48) shouldBe IntOffset(420, 136)
 	}
 
-	test("the menu stays inside the window") {
-		val narrow = chipRow.copy(left = 0f, right = 200f)
-		LibraryChoicePlacement.menu(narrow, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 48
-		val wide = chipRow.copy(right = 1910f)
-		LibraryChoicePlacement.menu(wide, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 1572
-		LibraryChoicePlacement.menu(chipRow, IntSize(300, 1000), window, gap = 16, margin = 48).y shouldBe 48
+	test("the menu stays inside the window: at the edge it moves inwards") {
+		val atStart = sortChip.copy(left = 10f, right = 120f)
+		LibraryChoicePlacement.menu(atStart, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 48
+		val atEnd = genreChip.copy(left = 1700f, right = 1820f)
+		LibraryChoicePlacement.menu(atEnd, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 1572
+		LibraryChoicePlacement.menu(sortChip, IntSize(300, 1000), window, gap = 16, margin = 48).y shouldBe 48
 	}
 
-	test("right to left the menu opens below the chip row with its left edge at the end of the row") {
+	test("right to left the menu opens below its chip with its right edge at the chip's right edge") {
 		val rtl = LayoutDirection.Rtl
-		val rightRow = chipRow.copy(left = 1220f, right = 1820f)
-		LibraryChoicePlacement.menu(rightRow, IntSize(300, 400), window, gap = 16, margin = 48, rtl) shouldBe IntOffset(1220, 136)
-		val edge = chipRow.copy(left = 1700f, right = 1900f)
+		val chip = sortChip.copy(left = 1710f, right = 1820f)
+		LibraryChoicePlacement.menu(chip, IntSize(300, 400), window, gap = 16, margin = 48, rtl) shouldBe IntOffset(1520, 136)
+		val edge = sortChip.copy(left = 1800f, right = 1910f)
 		LibraryChoicePlacement.menu(edge, IntSize(300, 400), window, gap = 16, margin = 48, rtl).x shouldBe 1572
-		val start = chipRow.copy(left = 10f, right = 600f)
+		val start = sortChip.copy(left = 10f, right = 120f)
 		LibraryChoicePlacement.menu(start, IntSize(300, 400), window, gap = 16, margin = 48, rtl).x shouldBe 48
 	}
 

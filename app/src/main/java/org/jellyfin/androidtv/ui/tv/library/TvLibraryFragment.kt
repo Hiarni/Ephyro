@@ -291,7 +291,8 @@ class TvLibraryFragment : Fragment() {
 				val choices = viewModel.sortChoices
 				LibraryChoiceMenu(
 					entries = sortMenuEntries(choices, chips.sort.value) { getString(it.nameRes) },
-					anchor = anchors.chipRow,
+					// Below the chip that opened it, as the genre choice
+					anchor = anchors.sortChip,
 					onPick = { index -> changeQuery { viewModel.setSort(choices[index]) } },
 					onClose = { closeOverlay(LibraryChipId.SORT) },
 				)
@@ -299,7 +300,7 @@ class TvLibraryFragment : Fragment() {
 
 			is LibraryOverlay.Genre -> LibraryChoiceMenu(
 				entries = open.offer.entries,
-				anchor = anchors.chipRow,
+				anchor = anchors.genreChip,
 				onPick = { index -> changeQuery { viewModel.setGenre(open.offer.genreFor(index)) } },
 				onClose = { closeOverlay(LibraryChipId.GENRE) },
 			)

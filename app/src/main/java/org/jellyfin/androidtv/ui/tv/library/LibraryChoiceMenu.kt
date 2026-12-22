@@ -196,12 +196,12 @@ class LibraryChoiceKeys(private val horizontal: Boolean = false, private val rtl
 	}
 }
 
-/** Where the chip menus and the letter bar go: below the chip row, inside the window. */
+/** Where the chip menus and the letter bar go: below the chips, inside the window. */
 object LibraryChoicePlacement {
 	/**
-	 * Top left corner of a menu of [menu] size below the chip row at [anchor], [gap] away from it, with its end edge at
-	 * the end of the row (as the old popup menu with Gravity.END): the right end, in [direction] Rtl the left end. Moved
-	 * into a window of [window] size with [margin] to every edge.
+	 * Top left corner of a menu of [menu] size below the chip at [anchor] that opened it, [gap] away from it, with its
+	 * start edge at the chip's start: the left edge, in [direction] Rtl the right edge. Where the window has no room for
+	 * it there, it moves inwards into a window of [window] size with [margin] to every edge.
 	 */
 	fun menu(
 		anchor: TvMenuAnchor,
@@ -212,8 +212,8 @@ object LibraryChoicePlacement {
 		direction: LayoutDirection = LayoutDirection.Ltr,
 	): IntOffset {
 		val bounds = anchor.zoomed()
-		val end = if (direction == LayoutDirection.Rtl) bounds.left else bounds.right - menu.width
-		val x = end.coerceIn(margin, max(margin, window.width - margin - menu.width))
+		val start = if (direction == LayoutDirection.Rtl) bounds.right - menu.width else bounds.left
+		val x = start.coerceIn(margin, max(margin, window.width - margin - menu.width))
 		return IntOffset(x, below(bounds, menu.height, window, gap, margin))
 	}
 
@@ -264,11 +264,11 @@ internal class ChoicePositionProvider(
 
 /**
  * A single choice menu of the library chips (sort order, genre) as a popover in the style of the card menu: below the
- * chip row measured by [anchor], aligned with its end (the right end, right to left the left end), the [entries] with a
- * check at the active one. The checked entry has the focus when it opens; up and down move and stop at the ends, OK
+ * chip measured by [anchor] that opened it, aligned with its start (the left edge, right to left the right edge), the
+ * [entries] with a check at the active one. The checked entry has the focus when it opens; up and down move and stop at the ends, OK
  * calls [onPick] with the index and then [onClose], back, MENU or a click beside it only [onClose]. A long list
  * scrolls and builds only the rows in view (a music library may have hundreds of genres). Show it while the menu is
- * open and hide it in [onClose]; it measures the chip row once, a row that is gone closes it at once.
+ * open and hide it in [onClose]; it measures the chip once, a chip that is gone closes it at once.
  */
 @Composable
 fun LibraryChoiceMenu(
