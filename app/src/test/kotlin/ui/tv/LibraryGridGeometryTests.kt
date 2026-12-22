@@ -14,7 +14,10 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
 import org.jellyfin.androidtv.ui.base.focus.focusFrameReachDp
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometry
+import org.jellyfin.androidtv.ui.tv.library.GRID_TOP_GAP_DP
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometryCalculator
+import org.jellyfin.androidtv.ui.tv.library.centreInPlace
+import org.jellyfin.androidtv.ui.tv.library.glowRoomViewport
 import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.ui.tv.library.letterRailCell
 import org.jellyfin.androidtv.ui.tv.library.startPosition
@@ -87,6 +90,26 @@ class LibraryGridGeometryTests : FunSpec({
 				// The padding itself stays as it was, the cards don't move
 				geometry.paddingTopDp shouldBe overhang.roundToInt() + 12
 			}
+		}
+
+		test("the grid reaches up into the free space below the chip row, but not down into the footer") {
+			val room = verticalGlowRoomDp(1.15)
+			// At density 2: 393 dp of place are 786 px, 7 dp of room 14 px
+			val viewport = glowRoomViewport(heightPx = 786, roomPx = room * 2)
+			viewport.first shouldBe -14
+			// The lower edge stays where it was: the status line and the counter below it stay clear of the covers
+			viewport.last shouldBe 785
+			// Some of the gap below the chips stays free
+			(room < GRID_TOP_GAP_DP) shouldBe true
+			glowRoomViewport(heightPx = 786, roomPx = 0) shouldBe (0 until 786)
+		}
+
+		test("the focused line stays in the middle of the grid's place, not of the viewport reaching above it") {
+			// Viewport of 800 px of which the first 14 px lie above the place: the place's middle is at 407 px
+			val distance = centreInPlace(offset = 300f, size = 200f, containerSize = 800f, startRoomPx = 14f)
+			(300f + 200f / 2f - distance) shouldBe 407f
+			// Without room it is the plain centring
+			centreInPlace(offset = 300f, size = 200f, containerSize = 800f, startRoomPx = 0f) shouldBe 0f
 		}
 
 		test("the letter bar keeps the room, horizontal grids need none") {

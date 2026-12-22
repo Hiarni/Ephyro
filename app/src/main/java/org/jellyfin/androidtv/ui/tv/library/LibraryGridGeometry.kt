@@ -46,6 +46,25 @@ fun verticalGlowRoomDp(focusScale: Double): Int {
 	return max(ceil(reach + 0.5).toInt() - VERTICAL_TOP_EXTRA_DP, 0)
 }
 
+/** Free space between the library's chip row and its grid. */
+const val GRID_TOP_GAP_DP = 16
+
+/**
+ * The viewport of a vertical grid given [heightPx] of place, relative to that place, with [roomPx] of glow room
+ * ([LibraryGridGeometry.glowRoomDp]): it reaches up into the free space below the chip row ([GRID_TOP_GAP_DP]), but
+ * not down, where the footer's status line and counter are drawn over whatever lies there. Below the last line the
+ * grid's larger padding alone gives the glow its room.
+ */
+fun glowRoomViewport(heightPx: Int, roomPx: Int): IntRange = -max(roomPx, 0) until heightPx
+
+/**
+ * Scroll distance that puts a focused line of [size] at [offset] in the middle of the grid's place, for a viewport of
+ * [containerSize] that reaches [startRoomPx] above that place ([glowRoomViewport]): the middle stays where it was
+ * without the room, as [org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec] has it.
+ */
+fun centreInPlace(offset: Float, size: Float, containerSize: Float, startRoomPx: Float): Float =
+	offset + size / 2f - (containerSize + startRoomPx) / 2f
+
 /**
  * Size of the cards of a library grid and the space around them, as the leanback library grid computed it: the poster
  * size step gives the number of columns (vertical) or rows (horizontal) for a 100 % interface, the fine adjustment
@@ -77,8 +96,9 @@ data class LibraryGridGeometry(
 	/** Added to the gap between the columns of a vertical grid without letter bar, in px. */
 	val columnSpacingExtraPx: Int = 0,
 	/**
-	 * Room in dp by which a vertical grid reaches above and below its place, with as much more padding, so its cards stay
-	 * where they are while the focus frame's glow at the first and last line is not cut off ([verticalGlowRoomDp]).
+	 * Room in dp by which a vertical grid reaches above its place ([glowRoomViewport]), with as much more padding at the
+	 * top and the bottom, so the focus frame's glow at the first and last line is not cut off ([verticalGlowRoomDp]).
+	 * The cards stay where they are; only at the end of the list the last line ends that much higher.
 	 */
 	val glowRoomDp: Int = 0,
 )

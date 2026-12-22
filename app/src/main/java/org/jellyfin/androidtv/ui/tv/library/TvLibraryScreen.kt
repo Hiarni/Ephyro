@@ -352,7 +352,7 @@ fun TvLibraryScreen(
 				modifier = Modifier
 					.weight(1f)
 					.fillMaxWidth()
-					.padding(top = 16.dp)
+					.padding(top = GRID_TOP_GAP_DP.dp)
 					.onFocusChanged { contentFocused.value = it.hasFocus },
 			) {
 				Box(
@@ -674,6 +674,8 @@ private fun LibraryGrid(
 	// try a failed page again on every repeat ([asksForMoreAtEnd]).
 	val pending = remember { PendingStep() }
 	val scrollSpec = remember { LibraryScrollSpec() }
+	// The grid's viewport reaches up by the glow room ([glowRoom]); the focused line stays in the middle of its place
+	scrollSpec.startRoom = if (geometry.vertical) with(density) { geometry.glowRoomDp.dp.roundToPx().toFloat() } else 0f
 	val moreComing = !page.fullyLoaded
 	val gridModifier = modifier
 		.glowRoom(geometry)
@@ -811,7 +813,8 @@ private fun LibraryGrid(
 
 private fun gridPadding(geometry: LibraryGridGeometry, density: Density) = with(density) {
 	if (geometry.vertical) {
-		// The grid reaches out by the glow room ([glowRoom]); as much more padding keeps every card where it was
+		// The grid reaches up by the glow room ([glowRoom]); as much more padding keeps every card where it was. Below the
+		// last line the same padding gives the glow its room at the end of the list, the grid's edge stays where it was
 		val vertical = (geometry.paddingTopDp.dp.roundToPx() + geometry.glowRoomDp.dp.roundToPx()).toDp()
 		PaddingValues(start = geometry.paddingStartPx.toDp(), end = geometry.paddingEndPx.toDp(), top = vertical, bottom = vertical)
 	}
@@ -820,39 +823,41 @@ private fun gridPadding(geometry: LibraryGridGeometry, density: Density) = with(
 }
 
 /**
- * Lets a vertical grid reach [LibraryGridGeometry.glowRoomDp] above and below the place it is given, without moving it:
- * a lazy grid clips at its own edges in the scroll direction, and its padding alone left too little room there for the
- * glow of a focused card in the first or last line. [gridPadding] adds the same room to the padding. Lines scrolled
- * partly out of view show that much more before the grid's edge cuts them.
+ * Lets a vertical grid reach [LibraryGridGeometry.glowRoomDp] above the place it is given, into the free space below
+ * the chip row, without moving it ([glowRoomViewport]): a lazy grid clips at its own edges in the scroll direction, and
+ * its padding alone left too little room there for the glow of a focused card in the first line. [gridPadding] adds
+ * the same room to the padding. Its lower edge stays put, as the footer's status line and counter lie below it.
  */
 private fun Modifier.glowRoom(geometry: LibraryGridGeometry): Modifier {
 	if (!geometry.vertical || geometry.glowRoomDp <= 0) return this
 	return layout { measurable, constraints ->
-		val room = geometry.glowRoomDp.dp.roundToPx()
 		if (!constraints.hasBoundedHeight) {
 			val placeable = measurable.measure(constraints)
 			return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 		}
+		val room = -glowRoomViewport(constraints.maxHeight, geometry.glowRoomDp.dp.roundToPx()).first
 		val placeable = measurable.measure(
-			constraints.copy(minHeight = constraints.minHeight + 2 * room, maxHeight = constraints.maxHeight + 2 * room),
+			constraints.copy(minHeight = constraints.minHeight + room, maxHeight = constraints.maxHeight + room),
 		)
-		layout(placeable.width, (placeable.height - 2 * room).coerceAtLeast(0)) { placeable.place(0, -room) }
+		layout(placeable.width, (placeable.height - room).coerceAtLeast(0)) { placeable.place(0, -room) }
 	}
 }
 
 /**
- * The scrolling of the library grid: the focused line moves to the middle ([CenterBringIntoViewSpec]), except while
- * [hold] is set, when nothing scrolls. Set for the grid's own first focus at its start until a key is pressed.
+ * The scrolling of the library grid: the focused line moves to the middle ([CenterBringIntoViewSpec]) of the grid's
+ * place, without the [startRoom] its viewport reaches above it ([glowRoom], [centreInPlace]), except while [hold] is
+ * set, when nothing scrolls. Set for the grid's own first focus at its start until a key is pressed.
  */
 @OptIn(ExperimentalFoundationApi::class)
 private class LibraryScrollSpec : BringIntoViewSpec {
 	var hold = false
+	var startRoom = 0f
 
 	@Suppress("DEPRECATION")
 	override val scrollAnimationSpec: AnimationSpec<Float> = CenterBringIntoViewSpec.scrollAnimationSpec
 
 	override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-		if (hold) 0f else CenterBringIntoViewSpec.calculateScrollDistance(offset, size, containerSize)
+		if (hold) 0f else centreInPlace(offset, size, containerSize, startRoom)
 }
 
 /**
