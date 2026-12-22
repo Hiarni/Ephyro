@@ -1,11 +1,22 @@
 package org.jellyfin.playback.media3.exoplayer
 
 import android.content.Context
+import org.jellyfin.playback.core.plugin.PlaybackPlugin
 import org.jellyfin.playback.core.plugin.playbackPlugin
 
+/** ExoPlayer backend with fixed [exoPlayerOptions]. */
 fun exoPlayerPlugin(
 	androidContext: Context,
 	exoPlayerOptions: ExoPlayerOptions = ExoPlayerOptions(),
-) = playbackPlugin {
-	provide(ExoPlayerBackend(androidContext, exoPlayerOptions))
+): PlaybackPlugin = exoPlayerPlugin(androidContext) { exoPlayerOptions }
+
+/**
+ * ExoPlayer backend that reads [options] again whenever a playback session starts (the first item after a stop or
+ * after the player was built), so changed settings apply without restarting the app.
+ */
+fun exoPlayerPlugin(
+	context: Context,
+	options: () -> ExoPlayerOptions,
+): PlaybackPlugin = playbackPlugin {
+	provide(ExoPlayerBackend(context, options))
 }

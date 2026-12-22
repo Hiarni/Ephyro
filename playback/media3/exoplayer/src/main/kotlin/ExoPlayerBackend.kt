@@ -53,29 +53,54 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(UnstableApi::class)
 class ExoPlayerBackend(
 	private val context: Context,
-	private val exoPlayerOptions: ExoPlayerOptions,
+	private val optionsProvider: () -> ExoPlayerOptions,
 ) : BasePlayerBackend() {
+	constructor(context: Context, exoPlayerOptions: ExoPlayerOptions) : this(context, { exoPlayerOptions })
+
 	companion object {
 		const val TS_SEARCH_BYTES_LM = TsExtractor.TS_PACKET_SIZE * 1800
 		const val TS_SEARCH_BYTES_HM = TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES
 		const val MEDIA_ITEM_COUNT_MAX = 10
 	}
 
+	/** One built ExoPlayer with everything that is bound to it. */
+	private class PlayerInstance(
+		val player: ExoPlayer,
+		val trackSelector: DefaultTrackSelector,
+		val playerListener: Player.Listener,
+		val assHandler: AssHandler?,
+		var eventLogger: EventLogger?,
+	)
+
 	private var currentStream: PlayableMediaStream? = null
+	private var surfaceView: PlayerSurfaceView? = null
+	private var subtitleContainer: PlayerSubtitleView? = null
 	private var subtitleView: SubtitleView? = null
 	private val audioPipeline = ExoPlayerAudioPipeline()
-	private val audioAttributeState = AudioAttributeState()
-	private val timedEventState = TimedEventState()
+	private var audioAttributeState = AudioAttributeState()
+	private var timedEventState = TimedEventState()
+	private var timedEvents: List<TimedEvent> = emptyList()
 	private var lastKnownDuration: Duration? = null
 
-	private val assHandler by lazy {
-		AssHandler(AssRenderType.OVERLAY_OPEN_GL)
-	}
+	/** Options of the running session, read again when the next session starts. */
+	private var options: ExoPlayerOptions? = null
 
-	private val exoPlayer by lazy {
+	/** False after construction and after [stop]: the next prepared or played item starts a new session. */
+	private var sessionActive = false
+
+	/** The player is built on first use and again when a session starts with options it can't take over. */
+	private var instance: PlayerInstance? = null
+
+	private val exoPlayer: ExoPlayer get() = (instance ?: buildInstance(currentOptions())).player
+
+	private fun currentOptions(): ExoPlayerOptions = options ?: optionsProvider().also { options = it }
+
+	private fun buildInstance(options: ExoPlayerOptions): PlayerInstance {
+		val assHandler = if (options.enableLibass) AssHandler(AssRenderType.OVERLAY_OPEN_GL) else null
+
 		val dataSourceFactory = DefaultDataSource.Factory(
 			context,
-			exoPlayerOptions.baseDataSourceFactory,
+			options.baseDataSourceFactory,
 		)
 		val extractorsFactory = DefaultExtractorsFactory().apply {
 			val isLowRamDevice = context.getSystemService<ActivityManager>()?.isLowRamDevice == true
@@ -89,7 +114,7 @@ class ExoPlayerBackend(
 			setConstantBitrateSeekingAlwaysEnabled(true)
 		}
 
-		val mediaSourceFactory = if (exoPlayerOptions.enableLibass) {
+		val mediaSourceFactory = if (assHandler != null) {
 			val assSubtitleParserFactory = AssSubtitleParserFactory(assHandler)
 			val assExtractorsFactory = extractorsFactory.withAssMkvSupport(assSubtitleParserFactory, assHandler)
 			DefaultMediaSourceFactory(dataSourceFactory, assExtractorsFactory).apply {
@@ -100,68 +125,141 @@ class ExoPlayerBackend(
 		val renderersFactory = DefaultRenderersFactory(context).apply {
 			setEnableDecoderFallback(true)
 			setExtensionRendererMode(
-				when (exoPlayerOptions.preferFfmpeg) {
+				when (options.preferFfmpeg) {
 					true -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
 					false -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON
 				}
 			)
 		}.let { renderersFactory ->
-			if (exoPlayerOptions.enableLibass) AssRenderersFactory(assHandler, renderersFactory)
+			if (assHandler != null) AssRenderersFactory(assHandler, renderersFactory)
 			else renderersFactory
 		}
 
 		val loadControl = DefaultLoadControl.Builder()
 			.setBufferDurationsMs(
-				exoPlayerOptions.minBufferDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
-				exoPlayerOptions.maxBufferDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
-				exoPlayerOptions.bufferForPlaybackDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
-				exoPlayerOptions.bufferForPlaybackAfterRebufferDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+				options.minBufferDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_MIN_BUFFER_MS,
+				options.maxBufferDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_MAX_BUFFER_MS,
+				options.bufferForPlaybackDuration?.inWholeMilliseconds?.toInt() ?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_MS,
+				options.bufferForPlaybackAfterRebufferDuration?.inWholeMilliseconds?.toInt()
+					?: DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
 			)
-			.apply { exoPlayerOptions.targetBufferBytes?.let(::setTargetBufferBytes) }
+			.apply { options.targetBufferBytes?.let(::setTargetBufferBytes) }
 			.build()
 
-		ExoPlayer.Builder(context)
+		val trackSelector = DefaultTrackSelector(context).apply {
+			setParameters(buildUponParameters().apply {
+				setAudioOffloadPreferences(
+					TrackSelectionParameters.AudioOffloadPreferences.DEFAULT.buildUpon().apply {
+						setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
+					}.build()
+				)
+				setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
+				setTunnelingEnabled(options.tunneling)
+			})
+		}
+
+		val player = ExoPlayer.Builder(context)
 			.setLoadControl(loadControl)
 			.setRenderersFactory(renderersFactory)
-			.setTrackSelector(DefaultTrackSelector(context).apply {
-				setParameters(buildUponParameters().apply {
-					setAudioOffloadPreferences(
-						TrackSelectionParameters.AudioOffloadPreferences.DEFAULT.buildUpon().apply {
-							setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
-						}.build()
-					)
-					setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
-					setTunnelingEnabled(exoPlayerOptions.tunneling)
-				})
-			})
+			.setTrackSelector(trackSelector)
 			.setMediaSourceFactory(mediaSourceFactory)
 			.setPauseAtEndOfMediaItems(true)
 			.build()
-			.also { player ->
-				player.addListener(PlayerListener())
 
-				if (exoPlayerOptions.enableDebugLogging) {
-					player.addAnalyticsListener(EventLogger())
-				}
+		val playerListener = PlayerListener(player)
+		player.addListener(playerListener)
 
-				if (exoPlayerOptions.enableLibass) {
-					assHandler.init(player)
-				}
-			}
+		val eventLogger = if (options.enableDebugLogging) EventLogger().also(player::addAnalyticsListener) else null
+
+		assHandler?.init(player)
+
+		val instance = PlayerInstance(player, trackSelector, playerListener, assHandler, eventLogger)
+		this.instance = instance
+
+		// Hand everything that outlives a player over to the new one
+		audioAttributeState = AudioAttributeState()
+		surfaceView?.let { player.setVideoSurfaceView(it.surface) }
+		subtitleContainer?.let { attachSubtitleView(it, instance) }
+		player.audioSessionId.takeIf { it != C.AUDIO_SESSION_ID_UNSET }?.let(audioPipeline::setAudioSessionId)
+		timedEventState = TimedEventState()
+		if (timedEvents.isNotEmpty()) timedEventState.setTimedEvents(player, timedEvents)
+
+		return instance
 	}
 
-	inner class PlayerListener : Player.Listener {
+	private fun releaseInstance(instance: PlayerInstance) {
+		// The subtitle view draws with the libass handler of this player
+		detachSubtitleView()
+		instance.player.removeListener(instance.playerListener)
+		audioPipeline.release()
+		instance.player.release()
+		instance.assHandler?.let { assHandler ->
+			runCatching { assHandler.release() }.onFailure { Timber.w(it, "Failed to release libass handler") }
+		}
+		if (this.instance === instance) this.instance = null
+		lastKnownDuration = null
+	}
+
+	/**
+	 * Start a session when none runs: read the options again and bring the running player in line with them. A player
+	 * that isn't built yet is built with the new options on first use.
+	 */
+	private fun ensureSession() {
+		if (sessionActive) return
+		sessionActive = true
+
+		val newOptions = runCatching(optionsProvider)
+			.onFailure { Timber.w(it, "Unable to read player options, keeping the previous ones") }
+			.getOrNull() ?: return
+		val oldOptions = options
+		options = newOptions
+
+		val current = instance ?: return
+		if (oldOptions == null) return
+
+		when (rebuildDecision(oldOptions, newOptions)) {
+			RebuildDecision.REBUILD -> {
+				Timber.i("Player options changed, building a new player")
+				val speed = current.player.playbackParameters.speed
+				releaseInstance(current)
+				val rebuilt = buildInstance(newOptions)
+				if (speed != 1f) rebuilt.player.setPlaybackSpeed(speed)
+			}
+
+			RebuildDecision.PARAMETERS -> {
+				Timber.i("Tunneling changed to ${newOptions.tunneling}")
+				current.trackSelector.setParameters(
+					current.trackSelector.buildUponParameters().setTunnelingEnabled(newOptions.tunneling)
+				)
+				updateEventLogger(current, newOptions.enableDebugLogging)
+			}
+
+			RebuildDecision.NONE -> updateEventLogger(current, newOptions.enableDebugLogging)
+		}
+	}
+
+	private fun updateEventLogger(instance: PlayerInstance, enabled: Boolean) {
+		val eventLogger = instance.eventLogger
+		if (enabled && eventLogger == null) {
+			instance.eventLogger = EventLogger().also(instance.player::addAnalyticsListener)
+		} else if (!enabled && eventLogger != null) {
+			instance.player.removeAnalyticsListener(eventLogger)
+			instance.eventLogger = null
+		}
+	}
+
+	inner class PlayerListener(private val player: ExoPlayer) : Player.Listener {
 		override fun onIsPlayingChanged(isPlaying: Boolean) {
 			val state = when {
 				isPlaying -> PlayState.PLAYING
-				exoPlayer.playbackState == Player.STATE_IDLE || exoPlayer.playbackState == Player.STATE_ENDED -> PlayState.STOPPED
+				player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED -> PlayState.STOPPED
 				else -> PlayState.PAUSED
 			}
-			reportPlayState(state)
+			reportPlayState(player, state)
 		}
 
 		override fun onPlayerError(error: PlaybackException) {
-			reportPlayState(PlayState.ERROR)
+			reportPlayState(player, PlayState.ERROR)
 		}
 
 		override fun onVideoSizeChanged(size: VideoSize) {
@@ -175,12 +273,12 @@ class ExoPlayerBackend(
 		}
 
 		override fun onPlaybackStateChanged(playbackState: Int) {
-			onIsPlayingChanged(exoPlayer.isPlaying)
+			onIsPlayingChanged(player.isPlaying)
 		}
 
 		override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
 			if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
-				listener?.onMediaStreamEnd(requireNotNull(currentStream), exoPlayer.currentPosition.milliseconds)
+				listener?.onMediaStreamEnd(requireNotNull(currentStream), player.currentPosition.milliseconds)
 			}
 		}
 
@@ -191,13 +289,13 @@ class ExoPlayerBackend(
 		override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
 			val queueEntry = mediaItem?.localConfiguration?.tag as? QueueEntry
 			audioPipeline.normalizationGain = queueEntry?.normalizationGain
-			audioPipeline.setItem(exoPlayerOptions.audioNightMode, queueEntry?.mediaType == MediaType.Video)
+			audioPipeline.setItem(currentOptions().audioNightMode, queueEntry?.mediaType == MediaType.Video)
 		}
 
 		override fun onTimelineChanged(timeline: Timeline, reason: Int) {
-			val duration = exoPlayer.duration.takeUnless { it == C.TIME_UNSET }?.milliseconds
+			val duration = player.duration.takeUnless { it == C.TIME_UNSET }?.milliseconds
 			if (duration == lastKnownDuration) return
-			timedEventState.onDurationChange(exoPlayer, duration)
+			timedEventState.onDurationChange(player, duration)
 			lastKnownDuration = duration
 		}
 
@@ -211,27 +309,40 @@ class ExoPlayerBackend(
 	): PlaySupportReport = exoPlayer.getPlaySupportReport(stream.toFormats())
 
 	override fun setSurfaceView(surfaceView: PlayerSurfaceView?) {
-		exoPlayer.setVideoSurfaceView(surfaceView?.surface)
+		val player = exoPlayer
+		this.surfaceView = surfaceView
+		player.setVideoSurfaceView(surfaceView?.surface)
 	}
 
 	override fun setSubtitleView(surfaceView: PlayerSubtitleView?) {
 		if (surfaceView != null) {
-			if (subtitleView == null) {
-				subtitleView = SubtitleView(surfaceView.context).apply {
-					if (exoPlayerOptions.enableLibass) {
-						addView(AssSubtitleView(surfaceView.context, assHandler))
-					}
-				}
-			}
-
-			surfaceView.addView(subtitleView)
+			val instance = instance ?: buildInstance(currentOptions())
+			subtitleContainer = surfaceView
+			attachSubtitleView(surfaceView, instance)
 		} else {
-			(subtitleView?.parent as? ViewGroup)?.removeView(subtitleView)
-			subtitleView = null
+			subtitleContainer = null
+			detachSubtitleView()
 		}
 	}
 
+	private fun attachSubtitleView(container: PlayerSubtitleView, instance: PlayerInstance) {
+		if (subtitleView == null) {
+			subtitleView = SubtitleView(container.context).apply {
+				instance.assHandler?.let { assHandler -> addView(AssSubtitleView(container.context, assHandler)) }
+			}
+		}
+
+		container.addView(subtitleView)
+	}
+
+	private fun detachSubtitleView() {
+		(subtitleView?.parent as? ViewGroup)?.removeView(subtitleView)
+		subtitleView = null
+	}
+
 	override fun prepareItem(item: QueueEntry) {
+		ensureSession()
+
 		val stream = requireNotNull(item.mediaStream)
 		val mediaItem = MediaItem.Builder().apply {
 			setTag(item)
@@ -250,6 +361,8 @@ class ExoPlayerBackend(
 	}
 
 	override fun playItem(item: QueueEntry) {
+		ensureSession()
+
 		val stream = requireNotNull(item.mediaStream)
 		val previousStream = currentStream
 		if (previousStream == stream) return
@@ -293,7 +406,7 @@ class ExoPlayerBackend(
 		)
 
 		// Night mode only for video, music stays as it is
-		audioPipeline.setItem(exoPlayerOptions.audioNightMode, item.mediaType == MediaType.Video)
+		audioPipeline.setItem(currentOptions().audioNightMode, item.mediaType == MediaType.Video)
 
 		// Enjoy!
 		// The url carries the access token: log it without
@@ -312,11 +425,15 @@ class ExoPlayerBackend(
 	}
 
 	override fun stop() {
-		exoPlayer.stop()
-		// Start the next session with an empty playlist, so playItem never finds or seeks into an item of this one
-		exoPlayer.clearMediaItems()
+		instance?.player?.let { player ->
+			player.stop()
+			// Start the next session with an empty playlist, so playItem never finds or seeks into an item of this one
+			player.clearMediaItems()
+		}
 		currentStream = null
 		audioPipeline.stop()
+		// The next item reads the options again
+		sessionActive = false
 	}
 
 	override fun seekTo(position: Duration) {
@@ -346,13 +463,16 @@ class ExoPlayerBackend(
 	)
 
 	override fun setTimedEvents(timedEvents: List<TimedEvent>) {
-		timedEventState.setTimedEvents(exoPlayer, timedEvents)
+		// Get the player first: building it hands the stored events to a new timed event state
+		val player = exoPlayer
+		this.timedEvents = timedEvents
+		timedEventState.setTimedEvents(player, timedEvents)
 	}
 
-	private fun reportPlayState(state: PlayState) {
-		val entry = exoPlayer.currentMediaItem?.localConfiguration?.tag as? QueueEntry
+	private fun reportPlayState(player: ExoPlayer, state: PlayState) {
+		val entry = player.currentMediaItem?.localConfiguration?.tag as? QueueEntry
 		val stream = entry?.mediaStream
-		val position = stream?.let { exoPlayer.currentPosition.milliseconds }
+		val position = stream?.let { player.currentPosition.milliseconds }
 		listener?.onPlayStateChange(state, stream, position)
 	}
 }
