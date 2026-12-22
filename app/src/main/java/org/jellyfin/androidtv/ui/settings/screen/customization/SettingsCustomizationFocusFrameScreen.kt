@@ -117,9 +117,10 @@ fun SettingsCustomizationFocusFrameScreen() {
 		}
 
 		item {
-			FocusFrameHueControl(
+			CustomHueControl(
 				hue = choice.hue,
 				enabled = frameOn,
+				focusKey = "focus_frame_hue",
 				onHueChange = settings::setHue,
 			)
 		}
@@ -155,9 +156,12 @@ private fun FocusFramePreview(look: State<FocusFrameLook>, shape: CornerBasedSha
 	}
 }
 
-/** The hue of the custom colour: left and right on the remote turn it, the dot shows the colour it gives. */
+/**
+ * The hue of a custom colour (focus frame, badges): left and right on the remote turn it, the dot shows the colour it
+ * gives.
+ */
 @Composable
-private fun FocusFrameHueControl(hue: Int, enabled: Boolean, onHueChange: (Int) -> Unit) {
+internal fun CustomHueControl(hue: Int, enabled: Boolean, focusKey: String, onHueChange: (Int) -> Unit) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val hues = remember {
 		Brush.horizontalGradient(
@@ -170,7 +174,7 @@ private fun FocusFrameHueControl(hue: Int, enabled: Boolean, onHueChange: (Int) 
 		captionContent = { Text(stringResource(R.string.pref_focus_frame_hue_description)) },
 		interactionSource = interactionSource,
 		enabled = enabled,
-		modifier = Modifier.focusKey("focus_frame_hue"),
+		modifier = Modifier.focusKey(focusKey),
 	) {
 		Row(verticalAlignment = Alignment.CenterVertically) {
 			RangeControl(

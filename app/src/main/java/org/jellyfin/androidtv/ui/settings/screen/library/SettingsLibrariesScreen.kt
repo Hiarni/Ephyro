@@ -4,6 +4,8 @@ import org.koin.compose.koinInject
 import org.jellyfin.androidtv.ui.settings.screen.customization.coverSpacingLabel
 import org.jellyfin.androidtv.ui.settings.screen.customization.focusFrameLabel
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
+import org.jellyfin.androidtv.ui.settings.screen.customization.cardBadgesLabel
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -78,6 +80,17 @@ fun SettingsLibrariesScreen() {
 				captionContent = { Text(focusFrameLabel(focusFrame)) },
 				onClick = { router.push(Routes.CUSTOMIZATION_FOCUS_FRAME) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_FOCUS_FRAME)
+			)
+		}
+
+		item {
+			val badges by koinInject<CardBadgeSettings>().choice
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_card_badges)) },
+				captionContent = { Text(cardBadgesLabel(badges)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_BADGES) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BADGES)
 			)
 		}
 

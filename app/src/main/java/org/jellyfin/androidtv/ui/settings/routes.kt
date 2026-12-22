@@ -24,6 +24,11 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationTrailerPlayerScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationCoverSpacingScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationFocusFrameScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.CardBadgeOption
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgeColorScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgeOptionScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgesScreen
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationWatchedIndicatorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitleTextStrokeColorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitlesBackgroundColorScreen
@@ -87,6 +92,9 @@ object Routes {
 	const val CUSTOMIZATION_UI_SCALE = "/customization/ui-scale"
 	const val CUSTOMIZATION_COVER_SPACING = "/customization/cover-spacing"
 	const val CUSTOMIZATION_FOCUS_FRAME = "/customization/focus-frame"
+	const val CUSTOMIZATION_BADGES = "/customization/badges"
+	const val CUSTOMIZATION_BADGES_OPTION = "/customization/badges/option/{option}"
+	const val CUSTOMIZATION_BADGES_COLOR = "/customization/badges/color/{kind}"
 	const val CUSTOMIZATION_BACKDROP_AREAS = "/customization/backdrop-areas"
 	const val CUSTOMIZATION_DETAILS = "/customization/details"
 	const val CUSTOMIZATION_BACKDROPS = "/customization/backdrops"
@@ -190,6 +198,15 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.CUSTOMIZATION_FOCUS_FRAME to {
 		SettingsCustomizationFocusFrameScreen()
+	},
+	Routes.CUSTOMIZATION_BADGES to {
+		SettingsCustomizationBadgesScreen()
+	},
+	Routes.CUSTOMIZATION_BADGES_OPTION to { context ->
+		SettingsCustomizationBadgeOptionScreen(CardBadgeOption.entries.first { it.route == context.parameters["option"] })
+	},
+	Routes.CUSTOMIZATION_BADGES_COLOR to { context ->
+		SettingsCustomizationBadgeColorScreen(CardBadgeKind.valueOf(context.parameters["kind"]!!))
 	},
 	Routes.CUSTOMIZATION_BACKDROP_AREAS to {
 		SettingsCustomizationBackdropAreasScreen()
