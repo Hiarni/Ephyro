@@ -77,7 +77,7 @@ fun BaseItemDto.getProgramSubText(context: Context) = buildString {
 
 	// If the start time is on a different day, add the date
 	if (startDate?.dayOfYear != LocalDateTime.now().dayOfYear)
-		append(TimeUtils.getFriendlyDate(context, startDate), " ")
+		append(TimeUtils.getFriendlyDate(context, startDate!!), " ")
 
 	// Add the start and end time
 	append(
@@ -124,7 +124,7 @@ fun BaseItemDto.getSubName(context: Context): String? = when (type) {
 			context.getString(
 				R.string.lbl_name_date,
 				name,
-				TimeUtils.getFriendlyDate(context, premiereDate)
+				TimeUtils.getFriendlyDate(context, premiereDate!!)
 			)
 
 		else -> name
