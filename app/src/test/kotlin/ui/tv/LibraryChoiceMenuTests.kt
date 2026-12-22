@@ -1,0 +1,179 @@
+package org.jellyfin.androidtv.ui.tv
+
+import android.view.KeyEvent
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.browsing.SortOption
+import org.jellyfin.androidtv.ui.tv.library.LibraryChoice
+import org.jellyfin.androidtv.ui.tv.library.LibraryChoiceKeys
+import org.jellyfin.androidtv.ui.tv.library.LibraryChoicePlacement
+import org.jellyfin.androidtv.ui.tv.library.LibraryGenreOffer
+import org.jellyfin.androidtv.ui.tv.library.genreAt
+import org.jellyfin.androidtv.ui.tv.library.genreMenuEntries
+import org.jellyfin.androidtv.ui.tv.library.genreNames
+import org.jellyfin.androidtv.ui.tv.library.initialChoiceIndex
+import org.jellyfin.androidtv.ui.tv.library.libraryGenreOffer
+import org.jellyfin.androidtv.ui.tv.library.sortMenuEntries
+import org.jellyfin.androidtv.ui.tv.menu.ItemMenuKey
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemSortBy
+import java.util.UUID
+
+class LibraryChoiceMenuTests : FunSpec({
+	val movieSort = SortOption.forCollectionType(CollectionType.MOVIES)
+	val sortName: (SortOption) -> String = { it.value.serialName }
+	val down = KeyEvent.ACTION_DOWN
+	val up = KeyEvent.ACTION_UP
+
+	test("the sort menu lists the options in menu order with the active one checked") {
+		val entries = sortMenuEntries(movieSort, ItemSortBy.PREMIERE_DATE, sortName)
+		entries.map { it.label } shouldBe movieSort.map { it.value.serialName }
+		entries.filter { it.checked }.map { it.label } shouldBe listOf(ItemSortBy.PREMIERE_DATE.serialName)
+	}
+
+	test("a sort field the menu does not offer checks Name") {
+		sortMenuEntries(movieSort, ItemSortBy.ALBUM, sortName).single { it.checked }.label shouldBe ItemSortBy.SORT_NAME.serialName
+		sortMenuEntries(movieSort, null, sortName).single { it.checked }.label shouldBe ItemSortBy.SORT_NAME.serialName
+	}
+
+	test("the genre menu has All genres first, checked without a genre") {
+		val entries = genreMenuEntries(listOf("Action", "Drama"), null, "All genres")
+		entries shouldBe listOf(
+			LibraryChoice("All genres", true),
+			LibraryChoice("Action", false),
+			LibraryChoice("Drama", false),
+		)
+	}
+
+	test("the genre menu checks the active genre and nothing when it left the library") {
+		genreMenuEntries(listOf("Action", "Drama"), "Drama", "All genres").map { it.checked } shouldBe listOf(false, false, true)
+		genreMenuEntries(listOf("Action", "Drama"), "Western", "All genres").map { it.checked } shouldBe listOf(false, false, false)
+	}
+
+	test("a pick in the genre menu names the genre, All genres none") {
+		val genres = listOf("Action", "Drama")
+		genreAt(genres, 0) shouldBe null
+		genreAt(genres, 1) shouldBe "Action"
+		genreAt(genres, 2) shouldBe "Drama"
+		genreAt(genres, 3) shouldBe null
+	}
+
+	test("the menu opens with the focus on the checked entry, else on the first") {
+		initialChoiceIndex(sortMenuEntries(movieSort, ItemSortBy.DATE_PLAYED, sortName)) shouldBe
+			movieSort.indexOfFirst { it.value == ItemSortBy.DATE_PLAYED }
+		initialChoiceIndex(genreMenuEntries(listOf("Action", "Drama"), "Drama", "All")) shouldBe 2
+		initialChoiceIndex(genreMenuEntries(listOf("Action"), "Western", "All")) shouldBe 0
+		initialChoiceIndex(emptyList()) shouldBe 0
+	}
+
+	test("up and down move inside the menu and stop at its ends") {
+		val keys = LibraryChoiceKeys()
+		keys.filter(KeyEvent.KEYCODE_DPAD_DOWN, down, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Pass
+		keys.filter(KeyEvent.KEYCODE_DPAD_UP, down, 0, focused = 1, count = 3) shouldBe ItemMenuKey.Pass
+		keys.filter(KeyEvent.KEYCODE_DPAD_UP, down, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_DOWN, down, 4, focused = 2, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_DOWN, up, 0, focused = 2, count = 3) shouldBe ItemMenuKey.Pass
+	}
+
+	test("left and right do nothing in the menu") {
+		val keys = LibraryChoiceKeys()
+		keys.filter(KeyEvent.KEYCODE_DPAD_LEFT, down, 0, focused = 1, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_RIGHT, down, 0, focused = 1, count = 3) shouldBe ItemMenuKey.Drop
+	}
+
+	test("OK picks only with a press that starts in the menu") {
+		val keys = LibraryChoiceKeys()
+		keys.filter(KeyEvent.KEYCODE_DPAD_CENTER, down, 5, focused = 0, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_CENTER, up, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_CENTER, down, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Pass
+		keys.filter(KeyEvent.KEYCODE_DPAD_CENTER, up, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Pass
+	}
+
+	test("back and a new MENU close the menu") {
+		val keys = LibraryChoiceKeys()
+		keys.filter(KeyEvent.KEYCODE_BACK, down, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_BACK, up, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Close
+		keys.filter(KeyEvent.KEYCODE_BACK, up, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_MENU, down, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_MENU, up, 0, focused = 0, count = 3) shouldBe ItemMenuKey.Close
+	}
+
+	test("the keys tell whether one reached the menu") {
+		val keys = LibraryChoiceKeys()
+		keys.touched shouldBe false
+		keys.filter(KeyEvent.KEYCODE_DPAD_DOWN, down, 0, focused = 0, count = 3)
+		keys.touched shouldBe true
+	}
+
+	val chipRow = TvMenuAnchor(left = 100f, top = 80f, right = 700f, bottom = 120f, zoom = 1f)
+	val window = IntSize(1920, 1080)
+
+	test("the menu opens below the chip row with its right edge at the end of the row") {
+		LibraryChoicePlacement.menu(chipRow, IntSize(300, 400), window, gap = 16, margin = 48) shouldBe IntOffset(400, 136)
+	}
+
+	test("the menu stays inside the window") {
+		val narrow = chipRow.copy(left = 0f, right = 200f)
+		LibraryChoicePlacement.menu(narrow, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 48
+		val wide = chipRow.copy(right = 1910f)
+		LibraryChoicePlacement.menu(wide, IntSize(300, 400), window, gap = 16, margin = 48).x shouldBe 1572
+		LibraryChoicePlacement.menu(chipRow, IntSize(300, 1000), window, gap = 16, margin = 48).y shouldBe 48
+	}
+
+	test("the menu is at most as tall as the room below the chip row, a long list scrolls") {
+		LibraryChoicePlacement.maxMenuHeight(chipRow, 1080, gap = 16, margin = 48) shouldBe 896
+		val low = chipRow.copy(top = 800f, bottom = 840f)
+		LibraryChoicePlacement.maxMenuHeight(low, 1080, gap = 16, margin = 48) shouldBe 492
+	}
+
+	test("the letter bar opens below the chip row, centred in the window") {
+		LibraryChoicePlacement.bar(chipRow, IntSize(1600, 110), window, gap = 16, margin = 48) shouldBe IntOffset(160, 136)
+		LibraryChoicePlacement.bar(chipRow, IntSize(1900, 110), window, gap = 16, margin = 48).x shouldBe 48
+	}
+
+	test("the genre names leave out genres without a name") {
+		genreNames { listOf(genre("Action"), genre(null), genre("Drama")) } shouldBe listOf("Action", "Drama")
+	}
+
+	test("a server error gives no genres instead of a crash") {
+		genreNames { throw ApiClientException("offline") } shouldBe emptyList()
+	}
+
+	test("without genres the chip shows the note instead of an empty menu") {
+		val none = libraryGenreOffer(emptyList(), null, "All genres")
+		none shouldBe LibraryGenreOffer.None
+		(none as LibraryGenreOffer.None).message shouldBe R.string.genre_filter_none
+	}
+
+	test("with genres the chip offers the menu, a pick names the genre") {
+		val offer = libraryGenreOffer(listOf("Action", "Drama"), "Action", "All genres") as LibraryGenreOffer.Menu
+		offer.entries.map { it.label } shouldBe listOf("All genres", "Action", "Drama")
+		offer.entries.map { it.checked } shouldBe listOf(false, true, false)
+		offer.genreFor(0) shouldBe null
+		offer.genreFor(2) shouldBe "Drama"
+	}
+
+	test("left and right move along the letter bar and stop at its ends, up and down do nothing") {
+		val keys = LibraryChoiceKeys(horizontal = true)
+		keys.filter(KeyEvent.KEYCODE_DPAD_RIGHT, down, 0, focused = 0, count = 27) shouldBe ItemMenuKey.Pass
+		keys.filter(KeyEvent.KEYCODE_DPAD_LEFT, down, 0, focused = 0, count = 27) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_RIGHT, down, 0, focused = 26, count = 27) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_UP, down, 0, focused = 3, count = 27) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_DOWN, down, 0, focused = 3, count = 27) shouldBe ItemMenuKey.Drop
+	}
+
+	test("right to left the letter bar starts at the right") {
+		val keys = LibraryChoiceKeys(horizontal = true, rtl = true)
+		keys.filter(KeyEvent.KEYCODE_DPAD_RIGHT, down, 0, focused = 0, count = 27) shouldBe ItemMenuKey.Drop
+		keys.filter(KeyEvent.KEYCODE_DPAD_LEFT, down, 0, focused = 0, count = 27) shouldBe ItemMenuKey.Pass
+	}
+})
+
+private fun genre(name: String?) = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.GENRE, name = name)
