@@ -9,6 +9,7 @@ import org.jellyfin.androidtv.ui.tv.library.chipsLeadToRail
 import org.jellyfin.androidtv.ui.tv.library.counterText
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
 import org.jellyfin.androidtv.ui.tv.library.hasNextInLine
+import org.jellyfin.androidtv.ui.tv.library.logicalKey
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
 import org.jellyfin.androidtv.ui.tv.library.railEntry
 
@@ -86,6 +87,69 @@ class GridEdgeTests : FunSpec({
 
 		test("up to the chips is never stopped") {
 			for (index in 0 until 10) edge(UP, index) shouldBe false
+		}
+	}
+
+	context("right to left (Arabic, Hebrew, Persian): the grid is mirrored, left and right swap") {
+		test("vertical grid: right stays in the first column (at the right), left leads on towards the second") {
+			fun edge(key: Int, index: Int) = gridEdge(key, index, size = 10, lines = 4, vertical = true, rtl = true)
+			edge(RIGHT, 0) shouldBe true
+			edge(RIGHT, 4) shouldBe true
+			edge(RIGHT, 8) shouldBe true
+			edge(RIGHT, 5) shouldBe false
+			// Left from the first column goes to the second one, and from the last column on to the letter bar
+			for (index in 0 until 10) edge(LEFT, index) shouldBe false
+			// Down and up don't change
+			edge(DOWN, 6) shouldBe true
+			edge(DOWN, 5) shouldBe false
+			for (index in 0 until 10) edge(UP, index) shouldBe false
+		}
+
+		test("horizontal grid: right stays in the first column, left stays where the own row has no card further on") {
+			fun edge(key: Int, index: Int) = gridEdge(key, index, size = 10, lines = 3, vertical = false, rtl = true)
+			edge(RIGHT, 0) shouldBe true
+			edge(RIGHT, 2) shouldBe true
+			edge(RIGHT, 3) shouldBe false
+			// Left leads on through the library
+			edge(LEFT, 0) shouldBe false
+			edge(LEFT, 5) shouldBe false
+			edge(LEFT, 6) shouldBe false
+			// ...and stops at the end, where the own row has nothing further
+			edge(LEFT, 9) shouldBe true
+			edge(LEFT, 7) shouldBe true
+			edge(LEFT, 8) shouldBe true
+			edge(DOWN, 2) shouldBe true
+			edge(DOWN, 0) shouldBe false
+		}
+
+		test("left to right stays as it was") {
+			gridEdge(LEFT, 0, size = 10, lines = 3, vertical = false, rtl = false) shouldBe true
+			gridEdge(RIGHT, 0, size = 10, lines = 3, vertical = false, rtl = false) shouldBe false
+			gridEdge(LEFT, 4, size = 10, lines = 4, vertical = true, rtl = false) shouldBe true
+			gridEdge(RIGHT, 4, size = 10, lines = 4, vertical = true, rtl = false) shouldBe false
+		}
+
+		test("the step at the end waits for left in a horizontal grid, for down in a vertical one") {
+			pendingStep(LEFT, 9, size = 10, lines = 3, vertical = false, moreComing = true, rtl = true) shouldBe true
+			pendingStep(LEFT, 7, size = 10, lines = 3, vertical = false, moreComing = true, rtl = true) shouldBe true
+			pendingStep(RIGHT, 9, size = 10, lines = 3, vertical = false, moreComing = true, rtl = true) shouldBe false
+			pendingStep(DOWN, 9, size = 10, lines = 4, vertical = true, moreComing = true, rtl = true) shouldBe true
+			pendingStep(LEFT, 9, size = 10, lines = 4, vertical = true, moreComing = true, rtl = true) shouldBe false
+			pendingStep(RIGHT, 9, size = 10, lines = 4, vertical = true, moreComing = true, rtl = true) shouldBe false
+		}
+
+		test("the kept step moves the way the key was pressed") {
+			val step = PendingStep()
+			step.keep(generation = 1, index = 98, size = 100, keyCode = LEFT)
+			step.take(generation = 1, size = 150) shouldBe FocusDirection.Left
+		}
+
+		test("only left and right swap") {
+			logicalKey(LEFT, rtl = true) shouldBe RIGHT
+			logicalKey(RIGHT, rtl = true) shouldBe LEFT
+			logicalKey(UP, rtl = true) shouldBe UP
+			logicalKey(DOWN, rtl = true) shouldBe DOWN
+			logicalKey(LEFT, rtl = false) shouldBe LEFT
 		}
 	}
 

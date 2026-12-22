@@ -67,6 +67,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.PlatformTextStyle
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -471,7 +473,8 @@ private fun LibraryChipRow(
 			.then(if (chip == returnIndex) Modifier.focusRequester(returnFocus) else Modifier)
 			.focusProperties {
 				up = headerFocus
-				if (chip == count - 1 && railFocus != null) right = railFocus
+				// The letter bar is at the end side: at the left when the layout runs right to left
+				if (chip == count - 1 && railFocus != null) end = railFocus
 			}
 	}
 
@@ -598,6 +601,8 @@ private fun LibraryGrid(
 	modifier: Modifier,
 ) {
 	val density = LocalDensity.current
+	// Right to left the grid is mirrored: left and right swap at its edges
+	val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 	val gap = geometry.gapDp.dp
 	val entries = page.entries
 	val keys = remember(entries) { entries.anchorKeys { it.model.key } }
@@ -616,8 +621,8 @@ private fun LibraryGrid(
 			val native = event.nativeKeyEvent
 			if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
 			val index = focusedIndex.intValue
-			val edge = gridEdge(native.keyCode, index, entries.size, geometry.lines, geometry.vertical)
-			if (edge && pendingStep(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, moreComing)) {
+			val edge = gridEdge(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, rtl)
+			if (edge && pendingStep(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, moreComing, rtl)) {
 				pending.keep(page.generation, index, entries.size, native.keyCode)
 			} else if (native.keyCode in arrowKeys) {
 				pending.clear()
@@ -628,6 +633,7 @@ private fun LibraryGrid(
 			layoutInfo = { gridState.layoutInfo },
 			focusedIndex = { focusedIndex.intValue },
 			vertical = geometry.vertical,
+			rtl = rtl,
 			readyToMove = prefetch::readyToMove,
 		)
 
@@ -904,15 +910,18 @@ private class ExactCells(private val count: Int, private val size: Dp) : GridCel
  *
  * Towards the end leanback only looked in the own column (row): with a partly filled last line the focus stayed where it
  * was instead of moving diagonally to the last card, and went on in its column once the next page was there.
+ *
+ * [rtl]: the layout runs right to left (Arabic, Hebrew, Persian). Compose mirrors the grid, the first column is at the
+ * right, so left and right swap: the start is right, the end left (see [logicalKey]).
  */
-internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean): Boolean {
+internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean, rtl: Boolean = false): Boolean {
 	if (index < 0 || size == 0) return false
 	val lines = lines.coerceAtLeast(1)
-	return if (vertical) when (keyCode) {
+	return if (vertical) when (logicalKey(keyCode, rtl)) {
 		KeyEvent.KEYCODE_DPAD_LEFT -> index % lines == 0
 		KeyEvent.KEYCODE_DPAD_DOWN -> !hasNextInLine(index, size, lines)
 		else -> false
-	} else when (keyCode) {
+	} else when (logicalKey(keyCode, rtl)) {
 		KeyEvent.KEYCODE_DPAD_LEFT -> index < lines
 		KeyEvent.KEYCODE_DPAD_DOWN -> index % lines == lines - 1 || index == size - 1
 		KeyEvent.KEYCODE_DPAD_RIGHT -> !hasNextInLine(index, size, lines)
@@ -922,13 +931,33 @@ internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical:
 
 /**
  * True when a press of [keyCode] that [gridEdge] stopped at [index] is kept and taken once more items are there: it
- * goes towards the end (down in a vertical grid, right in a horizontal one) where the own column (row) has no loaded card
- * any more while the next page is on its way ([moreComing]), like leanback's pending movement.
+ * goes towards the end (down in a vertical grid, right in a horizontal one, left when it runs right to left, [rtl]) where
+ * the own column (row) has no loaded card any more while the next page is still missing ([moreComing]), like leanback's
+ * pending movement.
  */
-internal fun pendingStep(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean, moreComing: Boolean): Boolean {
+internal fun pendingStep(
+	keyCode: Int,
+	index: Int,
+	size: Int,
+	lines: Int,
+	vertical: Boolean,
+	moreComing: Boolean,
+	rtl: Boolean = false,
+): Boolean {
 	if (!moreComing || index < 0 || size == 0) return false
 	val towardsEnd = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
-	return keyCode == towardsEnd && !hasNextInLine(index, size, lines)
+	return logicalKey(keyCode, rtl) == towardsEnd && !hasNextInLine(index, size, lines)
+}
+
+/**
+ * The key as it would be pressed in a grid running left to right: in a right to left layout left goes towards the end
+ * and right towards the start, so the two swap; every other key stays.
+ */
+internal fun logicalKey(keyCode: Int, rtl: Boolean): Int = when {
+	!rtl -> keyCode
+	keyCode == KeyEvent.KEYCODE_DPAD_LEFT -> KeyEvent.KEYCODE_DPAD_RIGHT
+	keyCode == KeyEvent.KEYCODE_DPAD_RIGHT -> KeyEvent.KEYCODE_DPAD_LEFT
+	else -> keyCode
 }
 
 /**
@@ -978,7 +1007,12 @@ internal class PendingStep {
 			return null
 		}
 		if (size <= this.size) return null
-		val direction = if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) FocusDirection.Down else FocusDirection.Right
+		// The key as pressed: right to left the step towards the end is a left
+		val direction = when (keyCode) {
+			KeyEvent.KEYCODE_DPAD_DOWN -> FocusDirection.Down
+			KeyEvent.KEYCODE_DPAD_LEFT -> FocusDirection.Left
+			else -> FocusDirection.Right
+		}
 		keyCode = 0
 		this.size = -1
 		return direction
