@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.preference.store
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.preference.Preference
 import org.jellyfin.preference.PreferenceEnum
@@ -58,6 +60,10 @@ abstract class DisplayPreferencesStore(
 	@Volatile
 	private var loadedSession: Any? = null
 
+	// One save of this document at a time, also for callers that don't go through a queue of their own, so an older
+	// snapshot can't arrive after a newer one
+	private val commitMutex = Mutex()
+
 	// Read on the main thread while a commit may copy it on IO
 	@Volatile
 	private var cachedPreferences: MutableMap<String, String?> = Collections.synchronizedMap(mutableMapOf())
@@ -72,11 +78,11 @@ abstract class DisplayPreferencesStore(
 	override val shouldUpdate: Boolean
 		get() = !isLoaded
 
-	override suspend fun commit(): Boolean {
-		val dto = displayPreferencesDto ?: return false
+	override suspend fun commit(): Boolean = commitMutex.withLock {
+		val dto = displayPreferencesDto ?: return@withLock false
 		if (remote.session != loadedSession) {
 			Timber.w("Not saving displaypreferences of another session. (displayPreferencesId=$displayPreferencesId, app=$app)")
-			return false
+			return@withLock false
 		}
 
 		val values = cachedPreferences
@@ -86,10 +92,10 @@ abstract class DisplayPreferencesStore(
 			remote.update(displayPreferencesId, app, dto.copy(customPrefs = customPrefs))
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to save displaypreferences. (displayPreferencesId=$displayPreferencesId, app=$app)")
-			return false
+			return@withLock false
 		}
 
-		return true
+		true
 	}
 
 	/**

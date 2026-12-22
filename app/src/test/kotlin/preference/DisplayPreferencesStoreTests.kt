@@ -5,6 +5,10 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.preference.store.DisplayPreferencesRemote
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -160,5 +164,36 @@ class DisplayPreferencesStoreTests : FunSpec({
 		store.update() shouldBe true
 		store.commit() shouldBe false
 		remote.updates.shouldBeEmpty()
+	}
+
+	test("direct saves of the same store run one after another, the newest values arrive last") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote()
+			val store = libraryPreferences(remote)
+			store.update() shouldBe true
+
+			var running = 0
+			var maxRunning = 0
+			val gate = CompletableDeferred<Unit>()
+			remote.onUpdate = {
+				running++
+				maxRunning = maxOf(maxRunning, running)
+				gate.await()
+				running--
+			}
+
+			store[LibraryPreferences.posterScale] = 110
+			launch { store.commit() }
+			runCurrent()
+			store[LibraryPreferences.posterScale] = 120
+			launch { store.commit() }
+			runCurrent()
+			running shouldBe 1
+
+			gate.complete(Unit)
+			testScheduler.advanceUntilIdle()
+			maxRunning shouldBe 1
+			remote.updates.map { it.second.customPrefs["PosterScale"] } shouldBe listOf("110", "120")
+		}
 	}
 })
