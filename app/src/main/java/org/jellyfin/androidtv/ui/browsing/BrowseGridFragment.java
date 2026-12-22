@@ -1086,11 +1086,14 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             if ((mAdapter.getFilters().isFavoriteOnly() && !refreshed.isFavorite()) || (mAdapter.getFilters().isUnwatchedOnly() && refreshed.isPlayed())) {
                 // if we are about to remove the focused item, throw focus to toolbar so framework doesn't crash
                 // (BaseRowItem equality is by item id, so this also holds for the replaced card)
-                if (mCurrentItem == null || refreshed.equals(mCurrentItem)) binding.toolBar.requestFocus();
+                boolean focusedRemoved = mCurrentItem == null || refreshed.equals(mCurrentItem);
+                if (focusedRemoved) binding.toolBar.requestFocus();
                 int index = mAdapter.indexOf(refreshed);
                 mAdapter.remove(refreshed);
                 mAdapter.setTotalItems(mAdapter.getTotalItems() - 1);
-                updateCounter(index + 1);
+                // The total shrank either way; with the focus elsewhere the position is the focused card's
+                // (the grid need not report a new selection when another card goes)
+                updateCounter((focusedRemoved ? index : mAdapter.indexOf(mCurrentItem)) + 1);
             }
             return null;
         });
