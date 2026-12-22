@@ -256,6 +256,27 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 	beforeTest { Dispatchers.setMain(UnconfinedTestDispatcher()) }
 	afterTest { Dispatchers.resetMain() }
 
+	test("the screensaver also starts after an activity that held the tracker was finished") {
+		val main = UnconfinedTestDispatcher()
+		Dispatchers.setMain(main)
+		val preferences = mockk<UserPreferences>().also {
+			every { it[UserPreferences.screensaverInAppEnabled] } returns true
+			every { it[UserPreferences.screensaverInAppTimeout] } returns 30_000L
+		}
+		val tracker = InteractionTrackerViewModel(preferences, PlaybackControllerContainer())
+
+		// The activity is finished (back on the home screen), the process and its singletons stay
+		ViewModelStore().apply { put("tracker", tracker) }.clear()
+
+		tracker.notifyInteraction(canCancel = false, userInitiated = true)
+		main.scheduler.advanceTimeBy(29_000)
+		tracker.visible.value shouldBe false
+		main.scheduler.advanceTimeBy(2_000)
+		tracker.visible.value shouldBe true
+		tracker.notifyInteraction(canCancel = true, userInitiated = true)
+		tracker.visible.value shouldBe false
+	}
+
 	test("an episode that ends on its own counts exactly once") {
 		val setup = Setup()
 		val episode = setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO)

@@ -4,7 +4,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,6 +37,10 @@ class InteractionTrackerViewModel(
 	private val playbackControllerContainer: PlaybackControllerContainer,
 	private val playbackManager: PlaybackManager? = null,
 ) : ViewModel() {
+	// This view model is a singleton that activities also put in their store, so finishing one clears its viewModelScope while the
+	// tracker lives on: everything here runs in a scope that lives as long as the tracker
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
 	// Screensaver
 
 	private var timer: Job? = null
@@ -112,8 +115,7 @@ class InteractionTrackerViewModel(
 
 	/**
 	 * The new player reports nothing itself: count its videos when they start playing and when they end on their own, like the
-	 * legacy player does when prepared and on completion. This view model is a singleton that activities also put in their store,
-	 * so finishing one clears [viewModelScope] while the tracker lives on: collect in a scope that lives as long as the tracker.
+	 * legacy player does when prepared and on completion.
 	 * The music path is not counted (see [org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath]): a video a mixed music list
 	 * brought along was never counted before either.
 	 */
@@ -143,7 +145,7 @@ class InteractionTrackerViewModel(
 					else -> Unit
 				}
 			}
-			.launchIn(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
+			.launchIn(scope)
 	}
 
 	fun notifyStart(item: BaseItemDto) {
@@ -167,7 +169,7 @@ class InteractionTrackerViewModel(
 
 		// Create new timer to show screensaver when enabled
 		if (inAppEnabled && !activityPaused && locks == 0) {
-			timer = viewModelScope.launch {
+			timer = scope.launch {
 				delay(timeout)
 				_screensaverVisible.value = true
 			}
