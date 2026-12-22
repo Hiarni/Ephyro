@@ -16,6 +16,8 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.preference.LibraryPreferences
+import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.genresApi
@@ -99,5 +101,19 @@ fun BrowseGridFragment.loadLibraryGenres(
 			emptyList()
 		}
 		callback(genres)
+	}
+}
+
+/**
+ * Loads the display preferences of this library without blocking the main thread and hands them to [callback] while
+ * the view still exists. When they couldn't be loaded these are the defaults, which are never saved.
+ */
+fun BrowseGridFragment.loadLibraryPreferences(
+	preferencesRepository: PreferencesRepository,
+	preferencesId: String,
+	callback: (LibraryPreferences) -> Unit,
+) {
+	viewLifecycleOwner.lifecycleScope.launch {
+		callback(preferencesRepository.loadLibraryPreferences(preferencesId))
 	}
 }

@@ -164,24 +164,35 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mFolder = Json.Default.decodeFromString(BaseItemDto.Companion.serializer(), getArguments().getString(Extras.Folder));
         mParentId = mFolder.getId();
         mainTitle = mFolder.getName();
-        libraryPreferences = preferencesRepository.getValue().getLibraryPreferences(Objects.requireNonNull(mFolder.getDisplayPreferencesId()));
+        mCardFocusScale = getResources().getFraction(R.fraction.card_scale_focus, 1, 1);
+
+        sortOptions = SortOption.forCollectionType(mFolder.getCollectionType());
+
+        setupQueries();
+        setupEventListeners();
+    }
+
+    // The grid is built once the library settings are there: loaded without blocking the main thread
+    private void applyLibraryPreferences(LibraryPreferences preferences) {
+        libraryPreferences = preferences;
         mPosterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
         mPosterScale = posterScale();
         mImageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
         mGridDirection = libraryPreferences.get(LibraryPreferences.Companion.getGridDirection());
-        mCardFocusScale = getResources().getFraction(R.fraction.card_scale_focus, 1, 1);
 
         if (mGridDirection.equals(GridDirection.VERTICAL))
             setGridPresenter(new VerticalGridPresenter(FocusHighlight.ZOOM_FACTOR_LARGE, false));
         else
             setGridPresenter(new HorizontalGridPresenter());
 
-        sortOptions = SortOption.forCollectionType(mFolder.getCollectionType());
-
         setDefaultGridRowCols(mPosterSizeSetting, mImageType);
         setAutoCardGridValues();
-        setupQueries();
-        setupEventListeners();
+    }
+
+    private void showGrid() {
+        createGrid();
+        loadGrid();
+        addTools();
     }
 
     @Override
@@ -195,9 +206,16 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
 
-        createGrid();
-        loadGrid();
-        addTools();
+        if (libraryPreferences != null) {
+            showGrid();
+        } else {
+            String preferencesId = Objects.requireNonNull(mFolder.getDisplayPreferencesId());
+            BrowseGridFragmentHelperKt.loadLibraryPreferences(this, preferencesRepository.getValue(), preferencesId, preferences -> {
+                applyLibraryPreferences(preferences);
+                showGrid();
+                return null;
+            });
+        }
     }
 
     @Override
@@ -619,6 +637,12 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     public void onResume() {
         super.onResume();
 
+        // Still loading the library settings: the grid is built when they arrive
+        if (libraryPreferences == null || mGridPresenter == null) {
+            justLoaded = false;
+            return;
+        }
+
         PosterSize posterSizeSetting = libraryPreferences.get(LibraryPreferences.Companion.getPosterSize());
         int posterScale = posterScale();
         ImageType imageType = libraryPreferences.get(LibraryPreferences.Companion.getImageType());
@@ -764,14 +788,13 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private Button mGenreButton;
     private Button mLetterButton;
 
+    // Saved in the background, also when the library is left right away; settings that couldn't be loaded aren't saved
     private void updateDisplayPrefs() {
-        CoroutineUtils.runOnLifecycle(getLifecycle(), (coroutineScope, continuation) -> {
-            libraryPreferences.set(LibraryPreferences.Companion.getFilterFavoritesOnly(), mAdapter.getFilters().isFavoriteOnly());
-            libraryPreferences.set(LibraryPreferences.Companion.getFilterUnwatchedOnly(), mAdapter.getFilters().isUnwatchedOnly());
-            libraryPreferences.set(LibraryPreferences.Companion.getSortBy(), mAdapter.getSortBy());
-            libraryPreferences.set(LibraryPreferences.Companion.getSortOrder(), getSortOption(mAdapter.getSortBy()).order);
-            return libraryPreferences.commit(continuation);
-        });
+        libraryPreferences.set(LibraryPreferences.Companion.getFilterFavoritesOnly(), mAdapter.getFilters().isFavoriteOnly());
+        libraryPreferences.set(LibraryPreferences.Companion.getFilterUnwatchedOnly(), mAdapter.getFilters().isUnwatchedOnly());
+        libraryPreferences.set(LibraryPreferences.Companion.getSortBy(), mAdapter.getSortBy());
+        libraryPreferences.set(LibraryPreferences.Companion.getSortOrder(), getSortOption(mAdapter.getSortBy()).order);
+        preferencesRepository.getValue().commitLibraryPreferences(libraryPreferences);
     }
 
     private void addTools() {

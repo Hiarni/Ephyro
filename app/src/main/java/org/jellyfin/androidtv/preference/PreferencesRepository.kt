@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -60,11 +59,6 @@ class PreferencesRepository internal constructor(
 	 * read library preferences again when another screen changed them.
 	 */
 	val libraryPreferencesRevision: StateFlow<Int> = _libraryPreferencesRevision.asStateFlow()
-
-	// FIXME: Remove the blocking API when the remaining callers support suspension.
-	fun getLibraryPreferences(preferencesId: String): LibraryPreferences = runBlocking {
-		loadLibraryPreferences(preferencesId)
-	}
 
 	/**
 	 * The display preferences of a library, or null when they couldn't be loaded. A failed load is not kept, the
