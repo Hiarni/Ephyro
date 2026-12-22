@@ -73,6 +73,11 @@
         android:theme="@style/Theme.Jellyfin"
         android:usesCleartextTraffic="true">
 
+        <!-- Rebuild: lets adb record the app's own trace sections (atrace/perfetto) in release builds as well -->
+        <profileable
+            android:shell="true"
+            tools:targetApi="29" />
+
         <!-- Screensaver -->
         <service
             android:name=".integration.dream.LibraryDreamService"
