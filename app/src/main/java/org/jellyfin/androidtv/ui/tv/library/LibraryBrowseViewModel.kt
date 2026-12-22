@@ -118,6 +118,12 @@ const val RESUME_REFRESH_DELAY_MS = 500L
 const val LETTER_INDEX_DELAY_MS = 500L
 
 /**
+ * Pauses before the first page of a query is asked for again after it failed (server busy, starting or not reachable);
+ * the last one repeats for as long as the library is shown.
+ */
+val FIRST_PAGE_RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
+
+/**
  * Where the focus goes after the entries changed: the focused card by its [key] where it is now, else (it left) the card
  * that took its place at [index], or -1 when the grid is empty.
  */
@@ -247,6 +253,7 @@ class LibraryBrowseViewModel(
 	private var letterIndex: Deferred<LibraryLetterIndex?>? = null
 	private var letterIndexJob: Job? = null
 	private var backgroundJob: Job? = null
+	private var firstPageRetryJob: Job? = null
 
 	/** The query generation whose letter index a jump made anew already (checkPlace), -1 for none. */
 	private var letterIndexRenewed = -1
@@ -296,6 +303,7 @@ class LibraryBrowseViewModel(
 				pager.load(source)
 				loadLetterIndex(source, query, page.value.generation, LETTER_INDEX_DELAY_MS)
 				loadInBackground(page.value.generation)
+				retryFirstPage(page.value.generation)
 			}
 		}
 	}
@@ -533,6 +541,28 @@ class LibraryBrowseViewModel(
 			}
 			if (page.value.generation != generation) return@launch
 			pager.loadInBackground(backgroundLimit) { visible.first { it } }
+		}
+	}
+
+	/*
+	 * Asks for the first page of the query of [generation] again when it failed, after the pauses of
+	 * FIRST_PAGE_RETRY_DELAYS_MS: without cards there is no step that would try it again (loadMoreIfNeeded), so the grid
+	 * stayed empty until the user left the library. Only while the screen is shown; a new query drops it, the first cards
+	 * (or an empty answer) end it.
+	 */
+	private fun retryFirstPage(generation: Int) {
+		firstPageRetryJob?.cancel()
+		firstPageRetryJob = viewModelScope.launch {
+			var failures = 0
+			while (true) {
+				val now = page.first { it.generation != generation || !it.loading }
+				if (now.generation != generation || now.error == null || now.entries.isNotEmpty()) return@launch
+				delay(FIRST_PAGE_RETRY_DELAYS_MS[failures.coerceAtMost(FIRST_PAGE_RETRY_DELAYS_MS.lastIndex)])
+				failures++
+				visible.first { it }
+				// Coming back may have asked for it meanwhile (onResumed): then this only waits for the answer
+				if (page.value.generation == generation) retry()
+			}
 		}
 	}
 

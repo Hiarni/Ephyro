@@ -386,7 +386,8 @@ fun TvLibraryScreen(
 						modifier = Modifier.fillMaxSize(),
 					)
 					// Until the first page of a query is there, quiet placeholders show where its cards will be
-					if (page.entries.isEmpty() && (page.loading || page.generation == 0)) {
+					// Also between two tries of a first page that failed: the library asks for it again by itself
+					if (page.entries.isEmpty() && (page.loading || page.generation == 0 || page.error != null)) {
 						LibraryPlaceholders(shown, Modifier.fillMaxSize())
 					}
 				}

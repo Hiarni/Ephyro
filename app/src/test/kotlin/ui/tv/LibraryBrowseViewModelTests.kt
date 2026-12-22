@@ -29,6 +29,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
+import org.jellyfin.androidtv.ui.tv.library.FIRST_PAGE_RETRY_DELAYS_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
@@ -1242,6 +1243,53 @@ class LibraryBrowseViewModelTests : FunSpec({
 			harness.signals.taken shouldBe 0
 			harness.loader.loads.shouldBeEmpty()
 			harness.entries.size shouldBe 10
+			harness.close()
+		}
+	}
+
+	test("a first page that failed is asked for again by itself while the library is shown") {
+		libraryTest {
+			val harness = Harness()
+			harness.sources.failing += 0
+			harness.viewModel.onResumed(firstTime = true)
+			val viewModel = open(harness).viewModel
+			viewModel.page.value.error.shouldNotBeNull()
+			harness.sources.starts shouldBe listOf(0)
+
+			// Fails once more: the next pause is longer
+			harness.sources.failing += 0
+			advanceTimeBy(FIRST_PAGE_RETRY_DELAYS_MS[0] + 1)
+			harness.sources.starts shouldBe listOf(0, 0)
+			viewModel.page.value.error.shouldNotBeNull()
+			advanceTimeBy(FIRST_PAGE_RETRY_DELAYS_MS[1] - 100)
+			harness.sources.starts shouldBe listOf(0, 0)
+
+			advanceTimeBy(200)
+			viewModel.page.value.error.shouldBeNull()
+			harness.entries.size shouldBe 10
+			// The cards are there: nothing asks again
+			advanceUntilIdle()
+			harness.sources.starts shouldBe listOf(0, 0, 0)
+			harness.close()
+		}
+	}
+
+	test("a first page that failed waits while the library is hidden, a new query drops the retry") {
+		libraryTest {
+			val harness = Harness()
+			harness.sources.failing += 0
+			harness.viewModel.onResumed(firstTime = true)
+			val viewModel = open(harness).viewModel
+			viewModel.onPaused()
+			advanceUntilIdle()
+			harness.sources.starts shouldBe listOf(0)
+
+			viewModel.toggleFavorites()
+			viewModel.onResumed(firstTime = true)
+			advanceUntilIdle()
+			// Only the new query, whose first page came
+			harness.sources.starts shouldBe listOf(0, 0)
+			viewModel.page.value.error.shouldBeNull()
 			harness.close()
 		}
 	}
