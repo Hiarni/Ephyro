@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.playback
 
-import android.widget.ImageView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -19,14 +18,15 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
-import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.composable.LyricsDtoBox
+import org.jellyfin.androidtv.ui.composable.RemoteImage
 import org.jellyfin.androidtv.ui.composable.modifier.fadingEdges
 import org.jellyfin.androidtv.ui.composable.rememberPlayerPositionInfo
 import org.jellyfin.androidtv.ui.composable.rememberQueueEntry
@@ -89,11 +89,11 @@ fun initializePreviewView(
 						.clip(RoundedCornerShape(4.dp))
 						.background(Color.Black)
 				) {
-					AsyncImage(
+					RemoteImage(
 						url = cover.getUrl(api),
 						blurHash = cover.blurHash,
-						aspectRatio = cover.aspectRatio?.toFloat() ?: 1f,
-						scaleType = ImageView.ScaleType.CENTER_INSIDE,
+						aspectRatio = cover.aspectRatio ?: 1f,
+						contentScale = ContentScale.Inside,
 						modifier = Modifier
 							.alpha(coverViewAlpha)
 					)
