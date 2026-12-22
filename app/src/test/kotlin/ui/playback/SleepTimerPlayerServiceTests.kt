@@ -202,7 +202,7 @@ class SleepTimerPlayerServiceTests : FunSpec({
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class InteractionTrackerNewPlayerTests : FunSpec({
-	class Setup {
+	class Setup(newVideoPlayerEnabled: Boolean = true) {
 		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 16)
 		private val player = mockk<PlayerState>().also { every { it.backendEvents } returns events }
 		private val manager = mockk<PlaybackManager>().also { every { it.state } returns player }
@@ -210,6 +210,7 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 			every { it[UserPreferences.screensaverInAppEnabled] } returns false
 			// Two uninterrupted episodes or one hour
 			every { it[UserPreferences.stillWatchingBehavior] } returns StillWatchingBehavior.SHORT
+			every { it[UserPreferences.playbackRewriteVideoEnabled] } returns newVideoPlayerEnabled
 		}
 		val tracker = InteractionTrackerViewModel(preferences, PlaybackControllerContainer(), manager)
 
@@ -262,6 +263,25 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 
 		repeat(3) { setup.watch(setup.entry(BaseItemKind.AUDIO, MediaType.AUDIO)) }
 		setup.tracker.getShowStillWatching() shouldBe false
+	}
+
+	test("with the new video player switched off videos from a mixed music list do not count") {
+		// PlaybackLauncher sends the whole list to the music path once one item is audio; the tracker never saw that path before
+		val setup = Setup(newVideoPlayerEnabled = false)
+
+		setup.watch(setup.entry(BaseItemKind.AUDIO, MediaType.AUDIO))
+		repeat(3) { setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO)) }
+		setup.watch(setup.entry(BaseItemKind.MUSIC_VIDEO, MediaType.VIDEO))
+		setup.tracker.getShowStillWatching() shouldBe false
+	}
+
+	test("with the new video player switched on videos from a mixed music list count") {
+		val setup = Setup(newVideoPlayerEnabled = true)
+
+		setup.watch(setup.entry(BaseItemKind.AUDIO, MediaType.AUDIO))
+		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
+		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
+		setup.tracker.getShowStillWatching() shouldBe true
 	}
 
 	test("keeps counting after an activity's view model store cleared the shared tracker") {

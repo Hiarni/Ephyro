@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
+import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.model.PlayState
@@ -107,9 +108,12 @@ class InteractionTrackerViewModel(
 	 * The new player reports nothing itself: count its videos when they start playing and when they end on their own, like the
 	 * legacy player does when prepared and on completion. This view model is a singleton that activities also put in their store,
 	 * so finishing one clears [viewModelScope] while the tracker lives on: collect in a scope that lives as long as the tracker.
+	 * The music path is not counted (see [org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath]): with the new video player
+	 * switched off, a video a mixed music list brought along was never counted before either.
 	 */
 	private fun trackNewPlayer(manager: PlaybackManager) {
 		var startedEntry: QueueEntry? = null
+		val isMusicPath = userPreferences.musicPathRule()
 
 		manager.state.backendEvents
 			.onEach { event ->
@@ -118,13 +122,14 @@ class InteractionTrackerViewModel(
 						val entry = event.stream?.queueEntry
 						if (event.state == PlayState.PLAYING && entry != null && entry !== startedEntry) {
 							startedEntry = entry
-							entry.baseItem?.let(::notifyStart)
+							entry.baseItem?.takeUnless(isMusicPath)?.let(::notifyStart)
 						}
 					}
 
 					is PlayerBackendEvent.MediaStreamEnded -> {
 						if (startedEntry === event.stream.queueEntry) startedEntry = null
-						if (event.stream.queueEntry.baseItem?.mediaType != MediaType.VIDEO) return@onEach
+						val item = event.stream.queueEntry.baseItem
+						if (item?.mediaType != MediaType.VIDEO || isMusicPath(item)) return@onEach
 
 						// The stream ended on its own, so its end position is its duration; the player may already be on the next item
 						countWatched(event.position.inWholeMilliseconds)
