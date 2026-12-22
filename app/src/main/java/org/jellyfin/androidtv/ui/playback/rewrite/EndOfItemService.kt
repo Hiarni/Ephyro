@@ -93,6 +93,20 @@ class EndOfItemService(
 
 	override suspend fun onEntryEnd(entry: QueueEntry): EntryEndAction = onEntryEnd(entry, manager.queue, state)
 
+	/** The sleep timer is left out: it is used up when asked, and may still be turned off. */
+	override fun stopsAfter(entry: QueueEntry): Boolean {
+		if (entry.isLiveChannel) return true
+		if (isMusicPath(entry)) return false
+
+		return endOfItemAction(
+			type = entry.baseItem?.type,
+			hasNext = true,
+			sleepTimerEndsHere = { false },
+			stillWatchingDue = stillWatchingDue(),
+			nextUpBehavior = nextUpBehavior(),
+		) != EndOfItemAction.ADVANCE
+	}
+
 	internal suspend fun onEntryEnd(entry: QueueEntry, queue: Queue, player: PlayerState): EntryEndAction {
 		if (isMusicPath(entry) && !entry.isLiveChannel) return EntryEndAction.ADVANCE
 

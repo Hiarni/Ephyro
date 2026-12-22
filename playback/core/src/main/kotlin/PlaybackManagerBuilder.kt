@@ -50,8 +50,9 @@ class PlaybackManagerBuilder(context: Context) {
 		for (factory in factories) factory.install(installContext)
 
 		// Add default services
-		services.add(QueueService(entryEndInterceptor = services.firstNotNullOfOrNull { it as? EntryEndInterceptor }))
-		services.add(MediaStreamService(mediaStreamResolvers, 15.seconds))
+		val entryEndInterceptor = services.firstNotNullOfOrNull { it as? EntryEndInterceptor }
+		services.add(QueueService(entryEndInterceptor = entryEndInterceptor))
+		services.add(MediaStreamService(mediaStreamResolvers, 15.seconds, entryEndInterceptor = entryEndInterceptor))
 		services.add(TimedEventService())
 
 		// Only support a single backend right now

@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,9 +13,12 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.playback.core.element.ElementKey
 import org.jellyfin.playback.core.element.element
+import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.EntryEndInterceptor
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.core.timedevent.TimedEvent
@@ -22,6 +26,7 @@ import org.jellyfin.playback.core.timedevent.addTimedEvent
 import org.jellyfin.playback.core.timedevent.timedEvents
 import timber.log.Timber
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private val spentMediaStreamKey = ElementKey<PlayableMediaStream>("SpentMediaStream")
 
@@ -45,6 +50,8 @@ private var QueueEntry.spentStream by element(spentMediaStreamKey)
  *
  * A live stream is never preloaded: it would stay open on the server, with its tuner, when the entry is never played (a stop
  * or a jump elsewhere clears the queue without a stop report for it). Preloading closes it again, playing opens a new one.
+ * For the same reason a channel is asked for only after the one before stopped and the server was told so
+ * ([MediaStreamStopReporter]): with a single tuner it would be refused otherwise.
  * Nothing is preloaded while a live channel plays ([isLiveChannel]): it has no end to prepare for, and its duration, if any, is
  * only the window that can be sought in. The preload would open the next channel, and take a second tuner, again and again.
  *
@@ -57,14 +64,21 @@ class MediaStreamService internal constructor(
 	// The main thread in the app, replaceable so the request logic can run in JVM tests
 	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 	private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+	private val entryEndInterceptor: EntryEndInterceptor? = null,
 ) : PlayerService() {
 	private companion object {
 		private const val TIMED_EVENT_PRELOAD = "MediaStreamServicePreloadNext"
+
+		/** A stop report that takes longer must not keep the next channel from starting. */
+		private val STOP_REPORT_TIMEOUT = 5.seconds
 	}
 
 	// Main thread only: the number of the newest stream request and the entry it is for
 	private var requestCounter = 0
 	private var currentEntry: QueueEntry? = null
+
+	// Main thread only: runs until the server knows that the last live stream stopped
+	private var liveStreamStop: Job? = null
 
 	private val _currentStream = MutableStateFlow<PlayableMediaStream?>(null)
 
@@ -114,6 +128,8 @@ class MediaStreamService internal constructor(
 		if (oldStream != null) {
 			entry.spentStream = oldStream
 			release(oldStream, MediaStreamReleaseReason.REFRESH)
+			// A channel that failed is on its way to be reported as stopped
+			if (oldStream.liveStreamId != null && state.playState.value == PlayState.ERROR) awaitStopReported(oldStream)
 		}
 
 		val (stream, error) = resolve(entry)
@@ -133,8 +149,22 @@ class MediaStreamService internal constructor(
 	private fun isStale(request: Int, entry: QueueEntry) = request != requestCounter || currentEntry !== entry
 
 	private fun stopBackend() {
+		val liveStream = _currentStream.value?.takeIf { it.liveStreamId != null }
 		requireNotNull(manager.backend).stop()
 		_currentStream.value = null
+		if (liveStream != null) liveStreamStop = coroutineScope.launch(mainDispatcher) { awaitStopReported(liveStream) }
+	}
+
+	private suspend fun awaitStopReported(stream: PlayableMediaStream) {
+		val reporter = manager.getService<MediaStreamStopReporter>() ?: return
+		withTimeoutOrNull(STOP_REPORT_TIMEOUT) { reporter.awaitStopReported(stream) }
+			?: Timber.w("The stop of a live stream was not reported in time")
+	}
+
+	/** Stops the channel that plays and waits until the server closed it, so its tuner is free for the next one. */
+	private suspend fun freeTuner() {
+		if (_currentStream.value?.liveStreamId != null) stopBackend()
+		liveStreamStop?.join()
 	}
 
 	/** Returns whether the failure handler took over, the backend is stopped then: nothing plays behind a message or a dialog. */
@@ -237,6 +267,11 @@ class MediaStreamService internal constructor(
 
 	private suspend fun playEntry(entry: QueueEntry, request: Int) {
 		val knownStream = entry.playableStream
+		if (knownStream == null && entry.isLiveChannel) {
+			freeTuner()
+			if (isStale(request, entry)) return
+		}
+
 		val (stream, error) = if (knownStream != null) Resolution(knownStream) else resolve(entry)
 
 		if (isStale(request, entry)) {
@@ -262,7 +297,10 @@ class MediaStreamService internal constructor(
 
 	private fun preloadNextEntry() = coroutineScope.launch(mainDispatcher) {
 		// Not from a live stream, see the class comment
-		if (currentEntry?.isLiveChannel == true) return@launch
+		val endingEntry = currentEntry
+		if (endingEntry?.isLiveChannel == true) return@launch
+		// Playback stops there to ask: a preloaded stream would be thrown away, a transcode started for nothing
+		if (endingEntry != null && entryEndInterceptor?.stopsAfter(endingEntry) == true) return@launch
 
 		// Peek into the next item to preload
 		val nextItem = manager.queue.peekNext() ?: return@launch

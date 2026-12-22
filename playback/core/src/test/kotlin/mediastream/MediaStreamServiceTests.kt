@@ -22,6 +22,8 @@ import kotlinx.coroutines.flow.first
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackend
+import org.jellyfin.playback.core.queue.EntryEndAction
+import org.jellyfin.playback.core.queue.EntryEndInterceptor
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.QueueService
 import org.jellyfin.playback.core.timedevent.BlockActivation
@@ -90,7 +92,23 @@ private class RecordingFailureHandler(private val handled: QueueEntry) : MediaSt
 	}
 }
 
-private class Player(job: Job, preloadDuration: Duration = Duration.ZERO) {
+/** Reports a stop only when the test says so. */
+private class GatedStopReporter : MediaStreamStopReporter() {
+	val awaited = mutableListOf<PlayableMediaStream>()
+	val reported = CompletableDeferred<Unit>()
+
+	override suspend fun awaitStopReported(stream: PlayableMediaStream) {
+		awaited += stream
+		reported.await()
+	}
+}
+
+private class Player(
+	job: Job,
+	preloadDuration: Duration = Duration.ZERO,
+	entryEndInterceptor: EntryEndInterceptor? = null,
+) {
+	var stopReporter: MediaStreamStopReporter? = null
 	var failureHandler: MediaStreamFailureHandler? = null
 	val entries = MutableStateFlow<QueueEntry?>(null)
 	var next: QueueEntry? = null
@@ -104,10 +122,13 @@ private class Player(job: Job, preloadDuration: Duration = Duration.ZERO) {
 		every { backend } returns this@Player.backend
 		every { getService(QueueService::class) } returns queue
 		every { getService(MediaStreamFailureHandler::class) } answers { failureHandler }
+		every { getService(MediaStreamStopReporter::class) } answers { stopReporter }
 	}
 
 	// Unconfined runs the main thread work right away, so each step is done when the call that triggers it returns
-	val service = MediaStreamService(listOf(resolver), preloadDuration, Dispatchers.Unconfined, Dispatchers.Unconfined).apply {
+	val service = MediaStreamService(
+		listOf(resolver), preloadDuration, Dispatchers.Unconfined, Dispatchers.Unconfined, entryEndInterceptor,
+	).apply {
 		initialize(this@Player.manager, mockk<PlayerState>(relaxed = true), job)
 	}
 
@@ -517,6 +538,48 @@ class MediaStreamServiceTests : FunSpec({
 		player.entries.value = channel
 
 		player.preloadFrom(channel, QueueEntry())
+
+		player.resolver.requested.shouldBeEmpty()
+		verify(exactly = 0) { player.backend.prepareItem(any()) }
+	}
+
+	test("the next channel is asked for only once the server knows that the one before stopped") {
+		val player = Player(job).apply { started() }
+		val reporter = GatedStopReporter().also { player.stopReporter = it }
+		val a = QueueEntry().apply { isLiveChannel = true }
+		val liveA = stream(a, liveStreamId = "live-a").also { a.mediaStream = it }
+		player.entries.value = a
+		clearMocks(player.backend, answers = false)
+
+		// Two quick switches: only the last one is asked for
+		val b = QueueEntry().apply { isLiveChannel = true }
+		val c = QueueEntry().apply { isLiveChannel = true }
+		player.entries.value = b
+		player.entries.value = c
+		verify(exactly = 1) { player.backend.stop() }
+		reporter.awaited shouldBe listOf(liveA)
+		player.resolver.requested.shouldBeEmpty()
+
+		reporter.reported.complete(Unit)
+		player.resolver.requested shouldBe listOf(c)
+		player.resolver.answer(c, stream(c, liveStreamId = "live-c"))
+
+		verify(exactly = 1) { player.backend.playItem(c) }
+		// The stop report closes it, a second one could close it for someone else who watches the channel
+		player.resolver.released.shouldBeEmpty()
+	}
+
+	test("nothing is preloaded when playback stops after the current entry to ask") {
+		val asking = object : EntryEndInterceptor {
+			override suspend fun onEntryEnd(entry: QueueEntry) = EntryEndAction.HOLD
+			override fun stopsAfter(entry: QueueEntry) = true
+		}
+		val player = Player(job, preloadDuration = 15.seconds, entryEndInterceptor = asking).apply { started() }
+		val a = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+
+		player.preloadFrom(a, QueueEntry())
 
 		player.resolver.requested.shouldBeEmpty()
 		verify(exactly = 0) { player.backend.prepareItem(any()) }

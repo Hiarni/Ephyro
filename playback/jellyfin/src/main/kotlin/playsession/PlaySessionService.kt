@@ -1,17 +1,19 @@
 package org.jellyfin.playback.jellyfin.playsession
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamStopReporter
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.RepeatMode
-import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.track.PlaybackTracks
@@ -32,9 +34,14 @@ import org.jellyfin.sdk.model.api.RepeatMode as SdkRepeatMode
 
 class PlaySessionService(
 	private val api: ApiClient,
-) : PlayerService() {
+) : MediaStreamStopReporter() {
 	private var lastReportedStream: PlayableMediaStream? = null
 	private var lastReportedPlayState: PlayState? = null
+	private val stoppedStream = MutableStateFlow<PlayableMediaStream?>(null)
+
+	override suspend fun awaitStopReported(stream: PlayableMediaStream) {
+		stoppedStream.first { it == stream }
+	}
 
 	override suspend fun onInitialize() {
 		state.backendEvents
@@ -186,6 +193,11 @@ class PlaySessionService(
 	}
 
 	private suspend fun sendStreamStop(stream: PlayableMediaStream, position: Duration) {
+		reportStreamStop(stream, position)
+		stoppedStream.value = stream
+	}
+
+	private suspend fun reportStreamStop(stream: PlayableMediaStream, position: Duration) {
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.STOPPED) return
 		lastReportedStream = stream
 		lastReportedPlayState = PlayState.STOPPED

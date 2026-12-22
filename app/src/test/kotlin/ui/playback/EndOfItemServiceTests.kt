@@ -91,7 +91,7 @@ class EndOfItemServiceTests : FunSpec({
 		if (!fromMusicPath) it.streamOptions = StreamOptions()
 	}
 
-	class Setup(val current: QueueEntry, val next: QueueEntry?, nextUpBehavior: NextUpBehavior = NextUpBehavior.EXTENDED) {
+	class Setup(val current: QueueEntry, val next: QueueEntry?, var nextUpBehavior: NextUpBehavior = NextUpBehavior.EXTENDED) {
 		var stillWatchingDue = false
 		val entries = MutableStateFlow<QueueEntry?>(current)
 		val queue = mockk<Queue> {
@@ -113,6 +113,17 @@ class EndOfItemServiceTests : FunSpec({
 	}
 
 	afterTest { SleepTimer.clear() }
+
+	test("only when playback goes on by itself the next item is loaded ahead") {
+		val setup = Setup(entry(), entry())
+		setup.service.stopsAfter(setup.current) shouldBe true
+
+		setup.nextUpBehavior = NextUpBehavior.DISABLED
+		setup.service.stopsAfter(setup.current) shouldBe false
+		setup.stillWatchingDue = true
+		setup.service.stopsAfter(setup.current) shouldBe true
+		setup.service.stopsAfter(entry(BaseItemKind.TRAILER)) shouldBe false
+	}
 
 	test("next up stops the player and names the next item with its place in the queue") {
 		val next = entry()
