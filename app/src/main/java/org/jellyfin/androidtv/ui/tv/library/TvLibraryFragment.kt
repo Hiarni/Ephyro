@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Density
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -68,6 +69,9 @@ private const val GRID_CHROME_DP = 146.6f
 
 /** The settings dialog's window stays a moment after closing (DialogBase fades its scrim for 1 s). */
 private const val DIALOG_GONE_MS = 1_100L
+
+/** Saved state: this library was shown and resumed before the fragment was created anew (activity.recreate()). */
+private const val STATE_RESUMED = "library_resumed"
 
 private val squarePosterTypes = setOf(
 	BaseItemKind.AUDIO,
@@ -145,6 +149,9 @@ class TvLibraryFragment : Fragment() {
 		super.onCreate(savedInstanceState)
 		header.value = LibraryHeader(folder.name.orEmpty(), null)
 		imagePrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
+		// Created anew while the view model stayed (UI scale or theme changed): coming back checks deletions and the
+		// focused item as after any other trip away
+		resumedBefore = savedInstanceState?.getBoolean(STATE_RESUMED) == true && viewModel.settings.value != null
 
 		// The grid's shape needs the preferences; the first layout starts the query (see LibraryBrowseViewModel). Its
 		// values come from the store the settings dialog changes, which may be newer than the loaded ones (the view model
@@ -182,7 +189,14 @@ class TvLibraryFragment : Fragment() {
 			.launchIn(lifecycleScope)
 	}
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
+	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): ComposeView {
+		// Back from a details page the view is built anew: it starts in the current shape, so a direction changed on the
+		// settings pages meanwhile never replaces the grid under a focused card
+		if (resumedBefore) refreshLayout()
+		return libraryView()
+	}
+
+	private fun libraryView() = content {
 		val current by layout.collectAsState()
 		JellyfinTheme {
 			ProvideCardEnvironment {
@@ -200,6 +214,11 @@ class TvLibraryFragment : Fragment() {
 		// Back from elsewhere: cover spacing, watched indicator or the library's display preferences may have changed
 		if (resumedBefore) refreshLayout()
 		resumedBefore = true
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		outState.putBoolean(STATE_RESUMED, resumedBefore)
 	}
 
 	override fun onPause() {
