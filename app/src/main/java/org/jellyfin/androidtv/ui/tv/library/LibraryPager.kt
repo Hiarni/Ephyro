@@ -184,6 +184,8 @@ class LibraryPager(
 		}
 		val seen = HashSet<UUID>()
 		val items = response.items.filter { seen.add(it.id) }
+		// What the server sent decides the end, not what is left of it: an item sent twice does not make the page short
+		val ended = response.items.size < pageSize
 		var fresh: List<LibraryEntry>
 		do {
 			val layout = layoutVersion
@@ -203,10 +205,10 @@ class LibraryPager(
 		_state.update { current ->
 			if (current.generation != snapshot.generation) return@update current
 			merged = true
-			val entries = mergeLibraryFirstPage(current.entries, fresh, pageSize)
+			val entries = mergeLibraryFirstPage(current.entries, fresh, ended)
 			current.copy(
 				entries = entries,
-				total = if (items.size < pageSize) entries.size else response.total.coerceAtLeast(items.size),
+				total = if (ended) entries.size else response.total.coerceAtLeast(items.size),
 			)
 		}
 		return if (merged) seen else null
@@ -300,15 +302,16 @@ class LibraryPager(
 }
 
 /**
- * The loaded cards [entries] with the first page loaded again ([fresh], [pageSize] items asked for): the fresh page
+ * The loaded cards [entries] with the first page loaded again ([fresh], without items the server sent twice): the fresh page
  * first, then the loaded cards that are not on it and came after the boundary card. The boundary is the last card of the
  * fresh page that was loaded before, i.e. where the first page ends now. Cards before it which are missing on the fresh
  * page left the query (changed, filtered out, deleted); cards after it were pushed on by new items and stay. A card that
  * moved up from a later page (played again under "last played") is only taken out at its old place, so the cards
- * between the first page and that place stay in order. When the fresh page is not full the query ends with it.
+ * between the first page and that place stay in order. When the query [ended] with it (the server sent fewer items
+ * than asked for) nothing comes after the fresh page.
  */
-fun mergeLibraryFirstPage(entries: List<LibraryEntry>, fresh: List<LibraryEntry>, pageSize: Int): List<LibraryEntry> {
-	if (fresh.size < pageSize) return fresh
+fun mergeLibraryFirstPage(entries: List<LibraryEntry>, fresh: List<LibraryEntry>, ended: Boolean): List<LibraryEntry> {
+	if (ended) return fresh
 	val ids = fresh.mapTo(HashSet()) { it.id }
 	val oldIndex = entries.withIndex().associate { (index, entry) -> entry.id to index }
 	val boundary = fresh.asReversed().firstNotNullOfOrNull { oldIndex[it.id] } ?: -1

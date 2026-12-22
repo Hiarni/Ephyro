@@ -215,20 +215,20 @@ class LibraryPagerTests : FunSpec({
 		// A new item first pushes item 9 off the first page: it stays, behind it the second page as it was
 		val added = pagerItems(1)
 		val fresh = entries(added + items.take(9))
-		mergeLibraryFirstPage(loaded, fresh, 10).map { it.item } shouldBe added + items.take(20)
-		mergeLibraryFirstPage(loaded, fresh, 10).first() shouldBeSameInstanceAs fresh.first()
+		mergeLibraryFirstPage(loaded, fresh, ended = false).map { it.item } shouldBe added + items.take(20)
+		mergeLibraryFirstPage(loaded, fresh, ended = false).first() shouldBeSameInstanceAs fresh.first()
 
 		// Item 3 left the query: item 10 moves up into the first page and is not there twice
 		val moved = entries(items.take(3) + items.slice(4..10))
-		mergeLibraryFirstPage(loaded, moved, 10).map { it.item } shouldBe items.take(3) + items.slice(4..19)
+		mergeLibraryFirstPage(loaded, moved, ended = false).map { it.item } shouldBe items.take(3) + items.slice(4..19)
 
 		// Item 9 was watched in an unwatched grid: it lies before item 10, which the fresh page holds, so it leaves
 		val watched = entries(items.take(9) + items[10])
-		mergeLibraryFirstPage(loaded, watched, 10).map { it.item } shouldBe items.take(9) + items.slice(10..19)
+		mergeLibraryFirstPage(loaded, watched, ended = false).map { it.item } shouldBe items.take(9) + items.slice(10..19)
 
 		// Fewer than a page: the query ends with it
 		val short = entries(items.take(4))
-		mergeLibraryFirstPage(loaded, short, 10).map { it.item } shouldBe items.take(4)
+		mergeLibraryFirstPage(loaded, short, ended = true).map { it.item } shouldBe items.take(4)
 	}
 
 	test("a card that moves up from a later page to the first is taken out at its old place only") {
@@ -239,7 +239,7 @@ class LibraryPagerTests : FunSpec({
 
 		// "Last played": item 250 was played and comes first, the first page now ends with item 98
 		val fresh = entries(listOf(items[250]) + items.take(99))
-		val merged = mergeLibraryFirstPage(loaded, fresh, 100).map { it.item }
+		val merged = mergeLibraryFirstPage(loaded, fresh, ended = false).map { it.item }
 
 		merged shouldBe listOf(items[250]) + items.take(250) + items.slice(251..299)
 		merged.size shouldBe 300
@@ -267,6 +267,33 @@ class LibraryPagerTests : FunSpec({
 			pager.state.value.total shouldBe 23
 			pager.state.value.loading shouldBe false
 			refreshed shouldBe items.take(10).map { it.id }.toSet()
+		}
+	}
+
+	test("a full first page loaded again with an item sent twice keeps the later pages") {
+		runTest {
+			val pager = pager()
+			val items = pagerItems(30)
+			var duplicate = false
+			pager.load(LibrarySource { start, limit ->
+				val page = items.drop(start).take(limit)
+				// The server sends item 0 twice on a full first page: 9 different items, but the query goes on
+				LibrarySourcePage(if (duplicate && start == 0) page.take(9) + page[0] else page, items.size)
+			})
+			advanceUntilIdle()
+			pager.loadMore()
+			advanceUntilIdle()
+			pager.state.value.entries.size shouldBe 20
+
+			duplicate = true
+			launch { pager.refreshFirstPage() }
+			advanceUntilIdle()
+
+			val page = pager.state.value
+			// Item 9 lies after the last card of the fresh page: it stays, and so does the second page
+			page.entries.map { it.item } shouldBe items.take(20)
+			page.total shouldBe 30
+			page.fullyLoaded shouldBe false
 		}
 	}
 
