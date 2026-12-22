@@ -182,7 +182,7 @@ val appModule = module {
 	single { BackgroundService(get(), get(), get(), get(), get()) }
 
 	single { MarkdownRenderer(get()) }
-	single { ItemLauncher() }
+	single { ItemLauncher(get(), get(), get(), get(), get()) }
 	single { ItemActionHandler(get(), get(), get(), get(), get(), get()) }
 	single { KeyProcessor(get()) }
 	single { ReportingHelper(get(), get()) }
