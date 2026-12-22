@@ -192,6 +192,9 @@ class LibraryBrowseViewModel(
 	private var letterIndex: Deferred<LibraryLetterIndex?>? = null
 	private var letterIndexJob: Job? = null
 
+	/** The query generation whose letter index a jump made anew already (checkPlace), -1 for none. */
+	private var letterIndexRenewed = -1
+
 	/** The source of the running query (the letter bar counts with it). */
 	private var source: LibrarySource? = null
 
@@ -376,7 +379,9 @@ class LibraryBrowseViewModel(
 
 	/*
 	 * A place from the letter index, checked against the pages now loaded up to it: when the titles there do not fit the
-	 * letter (the library changed since the index was made), the jump goes where they do and the index is made anew.
+	 * letter, the jump goes where they do. The library may have changed since the index was made, so it is made anew, but
+	 * once per query only: when the pages still differ, the server orders some names its own way (Ñ, Ä after N or A rather
+	 * than after Z), which no new index changes, and the jumps there keep correcting without loading all names each time.
 	 */
 	@Suppress("LongParameterList")
 	private fun checkPlace(
@@ -392,7 +397,10 @@ class LibraryBrowseViewModel(
 		val place = libraryLetterPlace(loaded, page.value.entries, range)
 		if (place != loaded && page.value.generation == generation && _query.value == query) {
 			JumpTrace.mark(JumpTrace.Event.CORRECTED, loaded, place)
-			loadLetterIndex(source, query, generation, delayMs = 0)
+			if (letterIndexRenewed != generation) {
+				letterIndexRenewed = generation
+				loadLetterIndex(source, query, generation, delayMs = 0)
+			}
 		}
 		return place
 	}

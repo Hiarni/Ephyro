@@ -775,6 +775,31 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("when the server orders a name its own way the jumps keep correcting, the letter index is made anew once only") {
+		libraryTest {
+			// The server sorts Ä with the A titles, the index by code point after every letter
+			val umlaut = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "Ä title")
+			val all = titles()
+			val harness = Harness(items = all.take(10) + umlaut + all.drop(10))
+			harness.sources.names = true
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+			harness.sources.nameRequests shouldBe 1
+
+			repeat(3) {
+				viewModel.jumpToLetter("C")
+				advanceUntilIdle()
+				val jump = viewModel.jump.value.shouldNotBeNull()
+				jump.index shouldBe 21
+				harness.entries[21].item.name shouldBe "C title 0"
+				viewModel.onJumpHandled(jump)
+			}
+			harness.sources.nameRequests shouldBe 2
+			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
 	test("a jump with the grid's window asks for the cards around the title first and for nothing after them") {
 		libraryTest {
 			val harness = Harness(items = titles())
