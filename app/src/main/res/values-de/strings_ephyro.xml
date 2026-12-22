@@ -67,6 +67,10 @@
 	<string name="pref_cover_spacing_normal">Normal (Standard)</string>
 	<string name="pref_cover_spacing_wide">Breit</string>
 	<string name="pref_cover_spacing_very_wide">Sehr breit</string>
+	<string name="pref_focus_frame">Fokusrahmen</string>
+	<string name="pref_focus_frame_description">Wie das gewählte Cover hervorgehoben wird, auf der Startseite, in den Bibliotheken und auf Detailseiten</string>
+	<string name="pref_focus_frame_summary">%1$s · %2$s</string>
+	<string name="pref_focus_frame_default">Standard</string>
 	<string name="pref_focus_frame_moonglow">Mondschimmer</string>
 	<string name="pref_focus_frame_moonglow_description">Hauchdünne Kante mit weichem Schimmer rings um das Cover (Standard)</string>
 	<string name="pref_focus_frame_halo">Halo</string>
@@ -77,6 +81,7 @@
 	<string name="pref_focus_frame_line_description">Die dünne Linie der früheren Versionen</string>
 	<string name="pref_focus_frame_off">Aus</string>
 	<string name="pref_focus_frame_off_description">Kein Rahmen, nur die Vergrößerung zeigt die Auswahl</string>
+	<string name="pref_focus_frame_color">Farbe</string>
 	<string name="pref_focus_frame_color_moon_white">Mondweiß</string>
 	<string name="pref_focus_frame_color_lavender">Lavendel</string>
 	<string name="pref_focus_frame_color_sea_blue">Meeresblau</string>
@@ -86,6 +91,9 @@
 	<string name="pref_focus_frame_color_coral">Koralle</string>
 	<string name="pref_focus_frame_color_lime">Lindgrün</string>
 	<string name="pref_focus_frame_color_custom">Eigene Farbe</string>
+	<string name="pref_focus_frame_hue">Farbton der eigenen Farbe</string>
+	<string name="pref_focus_frame_hue_description">Links und rechts drehen den Farbton und wählen die eigene Farbe</string>
+	<string name="pref_focus_frame_hue_value">%1$d°</string>
 	<string name="pref_details_backdrop">Hintergrund auf Detailseiten</string>
 	<string name="pref_details_backdrop_description">Scharfes Bild des Titels hinter den Details, unabhängig von „Hintergründe anzeigen“</string>
 	<string name="tech_details">Technische Details</string>
@@ -141,7 +149,7 @@
 	<string name="pref_interface_caption">Design, Größe, Uhr, Gesehen-Anzeige</string>
 	<string name="pref_home_caption">Reihen, Weiterschauen, TV-Kanäle</string>
 	<string name="home_notification_dismiss_hint">OK zum Ausblenden</string>
-	<string name="pref_libraries_caption">Cover, Abstand, Größe je Bibliothek</string>
+	<string name="pref_libraries_caption">Cover, Abstand, Fokusrahmen, Größe je Bibliothek</string>
 	<string name="pref_backdrops">Hintergründe</string>
 	<string name="pref_backdrops_caption">An oder aus, je Reihe und Bibliothek</string>
 	<string name="pref_per_library">Je Bibliothek</string>

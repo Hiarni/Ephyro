@@ -67,6 +67,10 @@
 	<string name="pref_cover_spacing_normal">Normal (default)</string>
 	<string name="pref_cover_spacing_wide">Wide</string>
 	<string name="pref_cover_spacing_very_wide">Very wide</string>
+	<string name="pref_focus_frame">Focus frame</string>
+	<string name="pref_focus_frame_description">How the selected cover is highlighted on the home screen, in the libraries and on details pages</string>
+	<string name="pref_focus_frame_summary">%1$s · %2$s</string>
+	<string name="pref_focus_frame_default">Default</string>
 	<string name="pref_focus_frame_moonglow">Moonglow</string>
 	<string name="pref_focus_frame_moonglow_description">Hairline edge with a soft shimmer around the cover (default)</string>
 	<string name="pref_focus_frame_halo">Halo</string>
@@ -77,6 +81,7 @@
 	<string name="pref_focus_frame_line_description">The thin line of earlier versions</string>
 	<string name="pref_focus_frame_off">Off</string>
 	<string name="pref_focus_frame_off_description">No frame, only the enlargement shows the selection</string>
+	<string name="pref_focus_frame_color">Color</string>
 	<string name="pref_focus_frame_color_moon_white">Moon white</string>
 	<string name="pref_focus_frame_color_lavender">Lavender</string>
 	<string name="pref_focus_frame_color_sea_blue">Sea blue</string>
@@ -86,6 +91,9 @@
 	<string name="pref_focus_frame_color_coral">Coral</string>
 	<string name="pref_focus_frame_color_lime">Lime green</string>
 	<string name="pref_focus_frame_color_custom">Custom color</string>
+	<string name="pref_focus_frame_hue">Hue of the custom color</string>
+	<string name="pref_focus_frame_hue_description">Left and right turn the hue and pick the custom color</string>
+	<string name="pref_focus_frame_hue_value">%1$d°</string>
 	<string name="pref_details_backdrop">Backdrop on details pages</string>
 	<string name="pref_details_backdrop_description">Sharp picture of the title behind the details, independent of \"Show backdrops\"</string>
 	<string name="tech_details">Technical details</string>
@@ -141,7 +149,7 @@
 	<string name="pref_interface_caption">Theme, size, clock, watched indicator</string>
 	<string name="pref_home_caption">Rows, continue watching, TV channels</string>
 	<string name="home_notification_dismiss_hint">Press OK to dismiss</string>
-	<string name="pref_libraries_caption">Covers, gaps, size of each library</string>
+	<string name="pref_libraries_caption">Covers, gaps, focus frame, size of each library</string>
 	<string name="pref_backdrops">Backdrops</string>
 	<string name="pref_backdrops_caption">On or off, for each row and library</string>
 	<string name="pref_per_library">Each library</string>

@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.settings.screen.library
 
 import org.koin.compose.koinInject
 import org.jellyfin.androidtv.ui.settings.screen.customization.coverSpacingLabel
+import org.jellyfin.androidtv.ui.settings.screen.customization.focusFrameLabel
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -65,6 +67,17 @@ fun SettingsLibrariesScreen() {
 				captionContent = { Text(coverSpacingLabel(userPreferences[UserPreferences.coverSpacing])) },
 				onClick = { router.push(Routes.CUSTOMIZATION_COVER_SPACING) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_COVER_SPACING)
+			)
+		}
+
+		item {
+			val focusFrame by koinInject<FocusFrameSettings>().choice
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_focus_frame)) },
+				captionContent = { Text(focusFrameLabel(focusFrame)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_FOCUS_FRAME) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_FOCUS_FRAME)
 			)
 		}
 
