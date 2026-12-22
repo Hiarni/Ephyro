@@ -29,6 +29,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,8 +50,11 @@ private const val HOME_FOCUS_SCALE = 1.14f
 /** The selected row's header sits this far below the top of the rows area, as in the leanback home screen. */
 private val RowAlignTop = 36.dp
 private val RowPaddingStart = 56.dp
-private const val CACHE_AHEAD = 1f
-private const val CACHE_BEHIND = 0.5f
+// Built outside the visible part (fraction of the viewport): about one row ahead, and two or three cards in a row
+private const val ROWS_AHEAD = 0.5f
+private const val ROWS_BEHIND = 0.25f
+private const val CARDS_AHEAD = 0.3f
+private const val CARDS_BEHIND = 0.15f
 private const val FOCUS_ATTEMPTS = 20
 
 /** The column never scrolls by itself: it moves the selected row to its place when the row changes. */
@@ -77,11 +83,14 @@ fun TvHomeRows(
 	actions: HomeRowActions,
 	focusRequester: FocusRequester,
 	modifier: Modifier = Modifier,
-	listState: LazyListState = rememberLazyListState(LazyLayoutCacheWindow(CACHE_AHEAD, CACHE_BEHIND)),
+	listState: LazyListState = rememberLazyListState(LazyLayoutCacheWindow(ROWS_AHEAD, ROWS_BEHIND)),
 ) {
 	val scope = rememberCoroutineScope()
 	val firstCard = remember { FocusRequester() }
 	val hasFocus = remember { mutableStateOf(false) }
+	// Until a key is pressed in the rows the first row is the start, as in leanback, also when rows arrive above the
+	// one focused first (the recently added rows load after resume and next up)
+	val moved = remember { mutableStateOf(false) }
 
 	BoxWithConstraints(modifier = modifier) {
 		val viewport = maxHeight
@@ -93,6 +102,10 @@ fun TvHomeRows(
 				modifier = Modifier
 					.focusRequester(focusRequester)
 					.onFocusChanged { hasFocus.value = it.hasFocus }
+					.onPreviewKeyEvent { event ->
+						if (event.type == KeyEventType.KeyDown) moved.value = true
+						false
+					}
 					.focusRestorer(firstCard)
 					.keyRepeatBrakeList(
 						layoutInfo = { listState.layoutInfo },
@@ -122,6 +135,17 @@ fun TvHomeRows(
 		}
 	}
 
+	// Rows arrived above the focused one before anything was pressed: back to the top
+	LaunchedEffect(rows.firstOrNull()?.key) {
+		if (rows.isEmpty() || moved.value || !hasFocus.value || listState.firstVisibleItemIndex == 0) return@LaunchedEffect
+		listState.scrollToItem(0)
+		repeat(FOCUS_ATTEMPTS) {
+			withFrameNanos { }
+			if (moved.value) return@LaunchedEffect
+			if (runCatching { firstCard.requestFocus() }.isSuccess) return@LaunchedEffect
+		}
+	}
+
 	// The selected row moves to its place below the header
 	LaunchedEffect(listState) {
 		snapshotFlow { focusedRow.intValue }
@@ -140,7 +164,7 @@ private fun HomeRow(
 	actions: HomeRowActions,
 	requester: FocusRequester?,
 ) {
-	val rowState = rememberLazyListState(LazyLayoutCacheWindow(CACHE_AHEAD, CACHE_BEHIND))
+	val rowState = rememberLazyListState(LazyLayoutCacheWindow(CARDS_AHEAD, CARDS_BEHIND))
 	val focusedIndex = remember { androidx.compose.runtime.mutableIntStateOf(-1) }
 	val rowFirst = remember { FocusRequester() }
 
