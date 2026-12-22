@@ -21,6 +21,7 @@ import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
+import org.jellyfin.androidtv.ui.playback.rewrite.newPlayerNightMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
@@ -94,8 +95,11 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			bufferForPlaybackAfterRebufferDuration = bufferLength.bufferForPlaybackAfterRebufferDuration,
 			targetBufferBytes = bufferLength.targetBufferBytes(context),
 			tunneling = userPreferences[UserPreferences.tunnelingEnabled],
-			// Applied to videos only by the player
-			audioNightMode = userPreferences[UserPreferences.audioNightMode],
+			// Applied to videos only by the player, and not to those of the music path
+			audioNightMode = newPlayerNightMode(
+				nightModeEnabled = userPreferences[UserPreferences.audioNightMode],
+				newVideoPlayerEnabled = userPreferences[UserPreferences.playbackRewriteVideoEnabled],
+			),
 		)
 	})
 

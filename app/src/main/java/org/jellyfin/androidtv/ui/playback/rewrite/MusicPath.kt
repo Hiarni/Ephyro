@@ -19,3 +19,9 @@ fun isMusicPath(item: BaseItemDto?, newVideoPlayerEnabled: Boolean): Boolean =
  */
 fun UserPreferences.musicPathRule(): (BaseItemDto?) -> Boolean =
 	{ item -> isMusicPath(item, this[UserPreferences.playbackRewriteVideoEnabled]) }
+
+/**
+ * Whether the new player runs night mode for the videos of a session. It applies night mode to videos only; with the new video player
+ * switched off every video it plays came along in a mixed music list, and the music path never had night mode.
+ */
+fun newPlayerNightMode(nightModeEnabled: Boolean, newVideoPlayerEnabled: Boolean): Boolean = nightModeEnabled && newVideoPlayerEnabled

@@ -8,6 +8,7 @@ import io.mockk.mockk
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
+import org.jellyfin.androidtv.ui.playback.rewrite.newPlayerNightMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActions
@@ -127,5 +128,13 @@ class MediaSegmentActionsTests : FunSpec({
 		isMusicPath(clip, newVideoPlayerEnabled = true) shouldBe false
 		isMusicPath(episode, newVideoPlayerEnabled = true) shouldBe false
 		isMusicPath(null, newVideoPlayerEnabled = true) shouldBe false
+	}
+
+	test("night mode in the new player only with the new video player switched on") {
+		// Switched off, the new player only plays the music path, where a video from a mixed list never had night mode
+		newPlayerNightMode(nightModeEnabled = true, newVideoPlayerEnabled = false) shouldBe false
+		newPlayerNightMode(nightModeEnabled = true, newVideoPlayerEnabled = true) shouldBe true
+		newPlayerNightMode(nightModeEnabled = false, newVideoPlayerEnabled = true) shouldBe false
+		newPlayerNightMode(nightModeEnabled = false, newVideoPlayerEnabled = false) shouldBe false
 	}
 })
