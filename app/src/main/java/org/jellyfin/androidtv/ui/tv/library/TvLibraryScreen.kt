@@ -38,9 +38,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -51,6 +53,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
@@ -369,14 +372,24 @@ private fun LibraryGrid(
 		)
 	} else PaddingValues(start = TitleStart, end = HORIZONTAL_END_DP.dp)
 
-	// Leaving the grid: up to the chips, right to the letter bar; at the other edges the focus stays, as in leanback.
-	// Coming back in (or back from a details page) lands on the card that had the focus.
+	// Leaving the grid: up to the chips, right to the letter bar (vertical grids); at the other edges the focus stays, as
+	// in leanback. Coming back in (or back from a details page) lands on the card that had the focus.
+	// A step towards the end from the last loaded line waits for the next page and is taken once it is there.
+	val pending = remember { PendingStep() }
+	val moreComing = !page.fullyLoaded && page.error == null
 	val gridModifier = modifier
 		.focusAnchorHost(focus, keys)
 		.onPreviewKeyEvent { event ->
 			val native = event.nativeKeyEvent
-			native.action == KeyEvent.ACTION_DOWN &&
-				gridEdge(native.keyCode, focusedIndex.intValue, entries.size, geometry.lines, geometry.vertical)
+			if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+			val index = focusedIndex.intValue
+			val edge = gridEdge(native.keyCode, index, entries.size, geometry.lines, geometry.vertical)
+			if (edge && pendingStep(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, moreComing)) {
+				pending.keep(page.generation, index, entries.size, native.keyCode)
+			} else if (native.keyCode in arrowKeys) {
+				pending.clear()
+			}
+			edge
 		}
 		.keyRepeatBrake(
 			layoutInfo = { gridState.layoutInfo },
@@ -430,6 +443,16 @@ private fun LibraryGrid(
 	}
 	DisposableEffect(Unit) {
 		onDispose { shown.prefetch?.forgetDisposed() }
+	}
+
+	// The next page is there: take the step that waited for it, if the focus is still where it was pressed
+	val focusManager = LocalFocusManager.current
+	LaunchedEffect(page.generation, entries.size) {
+		val direction = pending.take(page.generation, entries.size) ?: return@LaunchedEffect
+		if (focusedIndex.intValue != pending.index || !focus.hasFocus) return@LaunchedEffect
+		// One frame for the grid to take the new items, so the search finds the next line
+		withFrameNanos { }
+		if (focusedIndex.intValue == pending.index && focus.hasFocus) focusManager.moveFocus(direction)
 	}
 
 	focusMemory.KeepScrollPosition(gridState, keys)
@@ -530,11 +553,14 @@ private class ExactCells(private val count: Int, private val size: Dp) : GridCel
 }
 
 /**
- * True when [keyCode] would leave the grid at an edge where the leanback grid kept the focus: left at the start, down
- * at the bottom (horizontal grids) or below the last row (vertical grids).
+ * True when [keyCode] would leave the grid at an edge where the leanback grid kept the focus. Vertical grids: left in
+ * the first column, down in the last row (right from the last column leads to the letter bar, up from the first row to
+ * the chips). Horizontal grids: left in the first column, down in the bottom row or on the last card, right in the last
+ * column (focusOutEnd was off, so the focus never jumped into the letter bar; up from the top row leads to the chips).
  */
 internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean): Boolean {
 	if (index < 0 || size == 0) return false
+	val lines = lines.coerceAtLeast(1)
 	val last = size - 1
 	return if (vertical) when (keyCode) {
 		KeyEvent.KEYCODE_DPAD_LEFT -> index % lines == 0
@@ -543,7 +569,68 @@ internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical:
 	} else when (keyCode) {
 		KeyEvent.KEYCODE_DPAD_LEFT -> index < lines
 		KeyEvent.KEYCODE_DPAD_DOWN -> index % lines == lines - 1 || index == last
+		KeyEvent.KEYCODE_DPAD_RIGHT -> index / lines == last / lines
 		else -> false
+	}
+}
+
+/**
+ * True when a press of [keyCode] that [gridEdge] stopped at [index] is kept and taken once more items are there: it
+ * goes towards the end (down in a vertical grid, right in a horizontal one) from the last loaded line while the next
+ * page is on its way ([moreComing]), like leanback's pending movement.
+ */
+internal fun pendingStep(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean, moreComing: Boolean): Boolean {
+	if (!moreComing || index < 0 || size == 0) return false
+	val towardsEnd = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
+	val lines = lines.coerceAtLeast(1)
+	return keyCode == towardsEnd && index / lines == (size - 1) / lines
+}
+
+private val arrowKeys = setOf(
+	KeyEvent.KEYCODE_DPAD_UP,
+	KeyEvent.KEYCODE_DPAD_DOWN,
+	KeyEvent.KEYCODE_DPAD_LEFT,
+	KeyEvent.KEYCODE_DPAD_RIGHT,
+)
+
+/** A step towards the end that waits for the next page: the query, the card and the number of items it was pressed at. */
+internal class PendingStep {
+	var generation = -1
+		private set
+	var index = -1
+		private set
+	private var size = -1
+	private var keyCode = 0
+
+	fun keep(generation: Int, index: Int, size: Int, keyCode: Int) {
+		this.generation = generation
+		this.index = index
+		this.size = size
+		this.keyCode = keyCode
+	}
+
+	fun clear() {
+		generation = -1
+		index = -1
+		size = -1
+		keyCode = 0
+	}
+
+	/**
+	 * The direction to move once the query [generation] has more than the [size] items it had when the key was pressed;
+	 * null if nothing waits for it. [index] stays readable until the next [keep].
+	 */
+	fun take(generation: Int, size: Int): FocusDirection? {
+		if (keyCode == 0) return null
+		if (generation != this.generation) {
+			clear()
+			return null
+		}
+		if (size <= this.size) return null
+		val direction = if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN) FocusDirection.Down else FocusDirection.Right
+		keyCode = 0
+		this.size = -1
+		return direction
 	}
 }
 
