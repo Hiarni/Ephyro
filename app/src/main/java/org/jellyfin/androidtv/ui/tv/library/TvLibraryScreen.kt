@@ -664,6 +664,8 @@ private fun LibraryGrid(
 	LaunchedEffect(page.generation, entries.size) {
 		val direction = pending.take(page.generation, entries.size) ?: return@LaunchedEffect
 		if (focusedIndex.intValue != pending.index || !focus.hasFocus) return@LaunchedEffect
+		// Only on in the own column (row): if the new items don't reach it, the focus stays as in leanback
+		if (!hasNextInLine(pending.index, entries.size, geometry.lines)) return@LaunchedEffect
 		// One frame for the grid to take the new items, so the search finds the next line
 		withFrameNanos { }
 		if (focusedIndex.intValue == pending.index && focus.hasFocus) focusManager.moveFocus(direction)
@@ -853,37 +855,45 @@ private class ExactCells(private val count: Int, private val size: Dp) : GridCel
 
 /**
  * True when [keyCode] would leave the grid at an edge where the leanback grid kept the focus. Vertical grids: left in
- * the first column, down in the last row (right from the last column leads to the letter bar, up from the first row to
- * the chips). Horizontal grids: left in the first column, down in the bottom row or on the last card, right in the last
- * column (focusOutEnd was off, so the focus never jumped into the letter bar; up from the top row leads to the chips).
+ * the first column, down where the own column has no card below (right from the last column leads to the letter bar, up
+ * from the first row to the chips). Horizontal grids: left in the first column, down in the bottom row or on the last
+ * card, right where the own row has no card further right (focusOutEnd was off, so the focus never jumped into the letter
+ * bar; up from the top row leads to the chips).
+ *
+ * Towards the end leanback only looked in the own column (row): with a partly filled last line the focus stayed where it
+ * was instead of moving diagonally to the last card, and went on in its column once the next page was there.
  */
 internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean): Boolean {
 	if (index < 0 || size == 0) return false
 	val lines = lines.coerceAtLeast(1)
-	val last = size - 1
 	return if (vertical) when (keyCode) {
 		KeyEvent.KEYCODE_DPAD_LEFT -> index % lines == 0
-		KeyEvent.KEYCODE_DPAD_DOWN -> index / lines == last / lines
+		KeyEvent.KEYCODE_DPAD_DOWN -> !hasNextInLine(index, size, lines)
 		else -> false
 	} else when (keyCode) {
 		KeyEvent.KEYCODE_DPAD_LEFT -> index < lines
-		KeyEvent.KEYCODE_DPAD_DOWN -> index % lines == lines - 1 || index == last
-		KeyEvent.KEYCODE_DPAD_RIGHT -> index / lines == last / lines
+		KeyEvent.KEYCODE_DPAD_DOWN -> index % lines == lines - 1 || index == size - 1
+		KeyEvent.KEYCODE_DPAD_RIGHT -> !hasNextInLine(index, size, lines)
 		else -> false
 	}
 }
 
 /**
  * True when a press of [keyCode] that [gridEdge] stopped at [index] is kept and taken once more items are there: it
- * goes towards the end (down in a vertical grid, right in a horizontal one) from the last loaded line while the next
- * page is on its way ([moreComing]), like leanback's pending movement.
+ * goes towards the end (down in a vertical grid, right in a horizontal one) where the own column (row) has no loaded card
+ * any more while the next page is on its way ([moreComing]), like leanback's pending movement.
  */
 internal fun pendingStep(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean, moreComing: Boolean): Boolean {
 	if (!moreComing || index < 0 || size == 0) return false
 	val towardsEnd = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
-	val lines = lines.coerceAtLeast(1)
-	return keyCode == towardsEnd && index / lines == (size - 1) / lines
+	return keyCode == towardsEnd && !hasNextInLine(index, size, lines)
 }
+
+/**
+ * True when one of [size] items has a card one line further towards the end in the same column of a vertical grid (row
+ * of a horizontal one); items run line by line, so that is the one [lines] places on.
+ */
+internal fun hasNextInLine(index: Int, size: Int, lines: Int): Boolean = index >= 0 && index + lines.coerceAtLeast(1) < size
 
 private val arrowKeys = setOf(
 	KeyEvent.KEYCODE_DPAD_UP,

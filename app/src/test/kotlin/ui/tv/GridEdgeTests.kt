@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.ui.tv.library.PendingStep
 import org.jellyfin.androidtv.ui.tv.library.counterText
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
+import org.jellyfin.androidtv.ui.tv.library.hasNextInLine
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
 
 private const val UP = KeyEvent.KEYCODE_DPAD_UP
@@ -30,11 +31,14 @@ class GridEdgeTests : FunSpec({
 			edge(LEFT, 9) shouldBe false
 		}
 
-		test("down stays in the last row only") {
+		test("down stays where the own column has no card below") {
 			edge(DOWN, 8) shouldBe true
 			edge(DOWN, 9) shouldBe true
-			// Row 1 has a row below, even where its column is empty there: the search finds the nearest card
-			edge(DOWN, 7) shouldBe false
+			// Row 1 has a row below, but not in columns 2 and 3: the focus stays instead of moving diagonally to card 9
+			edge(DOWN, 6) shouldBe true
+			edge(DOWN, 7) shouldBe true
+			edge(DOWN, 5) shouldBe false
+			edge(DOWN, 4) shouldBe false
 			edge(DOWN, 0) shouldBe false
 		}
 
@@ -63,10 +67,13 @@ class GridEdgeTests : FunSpec({
 			edge(DOWN, 7) shouldBe false
 		}
 
-		test("right stays in the last column instead of jumping into the letter bar") {
+		test("right stays where the own row has no card further right instead of jumping into the letter bar") {
 			edge(RIGHT, 9) shouldBe true
-			edge(RIGHT, 8) shouldBe false
+			// Column 3 only has row 0: rows 1 and 2 of column 2 stay instead of moving diagonally up to card 9
+			edge(RIGHT, 7) shouldBe true
+			edge(RIGHT, 8) shouldBe true
 			edge(RIGHT, 6) shouldBe false
+			edge(RIGHT, 5) shouldBe false
 			edge(RIGHT, 0) shouldBe false
 		}
 
@@ -105,9 +112,34 @@ class GridEdgeTests : FunSpec({
 			pendingStep(RIGHT, 9, size = 10, lines = 3, vertical = false, moreComing = true) shouldBe true
 		}
 
+		test("a partly filled last line: the step waits in the own column (row) instead of moving diagonally") {
+			// 11 columns, a page of 100: card 95 (row 8, column 7) has nothing below until the next page is there
+			pendingStep(DOWN, 95, size = 100, lines = 11, vertical = true, moreComing = true) shouldBe true
+			pendingStep(DOWN, 88, size = 100, lines = 11, vertical = true, moreComing = true) shouldBe false
+			pendingStep(DOWN, 6, size = 10, lines = 4, vertical = true, moreComing = true) shouldBe true
+			pendingStep(DOWN, 7, size = 10, lines = 4, vertical = true, moreComing = true) shouldBe true
+			// 3 rows, a page of 100: card 97 (column 32, row 1) has nothing to its right yet
+			pendingStep(RIGHT, 97, size = 100, lines = 3, vertical = false, moreComing = true) shouldBe true
+			pendingStep(RIGHT, 98, size = 100, lines = 3, vertical = false, moreComing = true) shouldBe true
+			pendingStep(RIGHT, 96, size = 100, lines = 3, vertical = false, moreComing = true) shouldBe false
+			pendingStep(RIGHT, 7, size = 10, lines = 3, vertical = false, moreComing = true) shouldBe true
+			pendingStep(RIGHT, 8, size = 10, lines = 3, vertical = false, moreComing = true) shouldBe true
+		}
+
+		test("the kept step only moves once the own column (row) reaches on") {
+			// After the next page card 95 has card 106 below it; a short last page of 3 doesn't reach it
+			hasNextInLine(95, size = 200, lines = 11) shouldBe true
+			hasNextInLine(95, size = 106, lines = 11) shouldBe false
+			hasNextInLine(95, size = 107, lines = 11) shouldBe true
+			hasNextInLine(97, size = 103, lines = 3) shouldBe true
+			hasNextInLine(97, size = 100, lines = 3) shouldBe false
+			hasNextInLine(-1, size = 100, lines = 3) shouldBe false
+		}
+
 		test("only towards the end, from the last line, and only while more is coming") {
 			pendingStep(DOWN, 9, size = 10, lines = 4, vertical = true, moreComing = false) shouldBe false
 			pendingStep(DOWN, 5, size = 10, lines = 4, vertical = true, moreComing = true) shouldBe false
+			pendingStep(DOWN, 3, size = 10, lines = 4, vertical = true, moreComing = true) shouldBe false
 			pendingStep(LEFT, 8, size = 10, lines = 4, vertical = true, moreComing = true) shouldBe false
 			pendingStep(RIGHT, 9, size = 10, lines = 4, vertical = true, moreComing = true) shouldBe false
 			// Down in the bottom row of a horizontal grid goes nowhere, also later
