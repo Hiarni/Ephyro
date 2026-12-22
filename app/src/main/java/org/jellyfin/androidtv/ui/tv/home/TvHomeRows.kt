@@ -92,7 +92,7 @@ class HomeRowActions(
  * [moved] turns true with the first key pressed in the rows: until then the first row is the start, as in leanback,
  * also when rows arrive above the one focused first (the recently added rows load after resume and next up).
  * [fallbackFocus] moves the focus out of the rows when the last one goes away while it has the focus, and says whether
- * it is there.
+ * it is there; once it is, rows arriving later leave it there.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -120,9 +120,11 @@ fun TvHomeRows(
 	}
 	val focus = rememberFocusAnchorHost(column, listState)
 	column.KeepScrollPosition(listState, rowKeys)
+	val firstFocus = remember { HomeFirstFocus() }
 	// The focused row went away (it has nothing left to show): the row now at its place takes the focus, or with no row
 	// left (the last notification dismissed on a server without sections) [fallbackFocus]
-	focus.FollowFocusOnRemoval(rowKeys, fallbackFocus)
+	val handOut = remember(firstFocus, fallbackFocus) { { firstFocus.handOut(fallbackFocus) } }
+	focus.FollowFocusOnRemoval(rowKeys, handOut)
 
 	BoxWithConstraints(modifier = modifier.itemMenuKeyGuard(menus)) {
 		val viewport = maxHeight
@@ -173,17 +175,12 @@ fun TvHomeRows(
 	// The rows arrive after the screen (or are there at once when it comes back): focus the remembered card, the first
 	// one of the first row the first time, unless something already has the focus. A row arriving on top before the
 	// focus landed starts over, so the focus lands in the row that is first now.
-	val firstFocus = remember { FirstFocus() }
 	LaunchedEffect(rows.firstOrNull()?.key) {
-		if (rows.isEmpty()) {
-			firstFocus.pending = true
-			return@LaunchedEffect
-		}
-		if (!firstFocus.pending) return@LaunchedEffect
+		if (rows.isEmpty() || !firstFocus.pending) return@LaunchedEffect
 		// The column holds on to the row that came first: the start is the top
 		if (column.anchor == null && listState.firstVisibleItemIndex != 0) listState.scrollToItem(0)
 		focus.restoreFocus(rowKeys)
-		firstFocus.pending = false
+		firstFocus.done()
 	}
 
 	// Rows arrived above the focused one before anything was pressed: back to the top
@@ -227,9 +224,21 @@ private val HomeColumnRow.contentType: Int
 		is HomeNotificationsRow -> 1
 	}
 
-/** Whether the focus still has to be put into the rows after they arrived. Plain field, only read by effects. */
-private class FirstFocus {
+/**
+ * Whether the focus still has to be put into the rows after they arrive: the first time, and again only when the last
+ * row went away with the focus and nothing outside took it over. A focus handed to the toolbar stays there when the
+ * sections arrive later, the user may be moving in it by then. Plain field, only touched by effects.
+ */
+internal class HomeFirstFocus {
 	var pending = true
+		private set
+
+	fun done() {
+		pending = false
+	}
+
+	/** Moves the focus out of the rows with [fallback] as the last row goes away; returns whether it is there. */
+	fun handOut(fallback: () -> Boolean): Boolean = fallback().also { landed -> pending = !landed }
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
