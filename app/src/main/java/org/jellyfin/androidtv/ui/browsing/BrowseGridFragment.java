@@ -155,7 +155,8 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         // init with some working defaults
         DisplayMetrics display = requireContext().getResources().getDisplayMetrics();
         // top + bottom in dp, elements scale with density so adjust accordingly
-        mGridHeight = Math.round(display.heightPixels / getResources().getDisplayMetrics().density - 130.6f);
+        // 16 dp more than before: room between the filter chips and the covers
+        mGridHeight = Math.round(display.heightPixels / getResources().getDisplayMetrics().density - 146.6f);
         mGridWidth = Math.round(display.widthPixels / getResources().getDisplayMetrics().density);
         mGridWidthPx = display.widthPixels;
 

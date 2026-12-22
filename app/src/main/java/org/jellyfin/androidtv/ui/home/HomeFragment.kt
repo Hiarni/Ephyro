@@ -1,5 +1,17 @@
+@file:OptIn(kotlinx.coroutines.FlowPreview::class)
+
 package org.jellyfin.androidtv.ui.home
 
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.LinearGradientShader
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
+import android.graphics.PorterDuff
+import android.graphics.ComposeShader
+import androidx.compose.runtime.Composable
+import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.Flow
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -53,25 +65,44 @@ class HomeFragment : Fragment() {
 		LaunchedEffect(rowsFocusRequester) { rowsFocusRequester.requestFocus() }
 
 		var rowsSupportFragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
-		val selectedItem by remember(rowsSupportFragment) {
-			rowsSupportFragment?.selectedItem ?: MutableStateFlow(null)
-		}.collectAsState()
+		// While the D-pad is held the header waits until the selection rests, instead of fading in every card it passes.
+		// Collected inside HomeHeroHost, so a new selection redraws only the header and not the toolbar above it.
+		val heroItems = remember(rowsSupportFragment) {
+			(rowsSupportFragment?.selectedItem ?: MutableStateFlow(null))
+				.debounce { if (it == null) 0L else HERO_SETTLE_MS }
+		}
+		val reloadRows = remember(rowsSupportFragment) { { rowsSupportFragment?.reloadRows(); Unit } }
 
 		// Darken the backdrop towards the left and the bottom: it shows sharp at the top right behind the header
+		// Both gradients in one pass over the screen: every full-screen layer costs the weak TV graphics chip a lot
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
-				.background(Brush.horizontalGradient(0f to HeroScrim, 0.6f to Color.Transparent))
-				.background(Brush.verticalGradient(0.3f to Color.Transparent, 0.6f to HeroScrim))
+				.drawWithCache {
+					val left = LinearGradientShader(
+						from = Offset.Zero,
+						to = Offset(size.width, 0f),
+						colors = listOf(HeroScrim, Color.Transparent, Color.Transparent),
+						colorStops = listOf(0f, 0.6f, 1f),
+					)
+					val bottom = LinearGradientShader(
+						from = Offset.Zero,
+						to = Offset(0f, size.height),
+						colors = listOf(Color.Transparent, Color.Transparent, HeroScrim, HeroScrim),
+						colorStops = listOf(0f, 0.3f, 0.6f, 1f),
+					)
+					val scrim = ShaderBrush(ComposeShader(bottom, left, PorterDuff.Mode.SRC_OVER))
+					onDrawBehind { drawRect(scrim) }
+				}
 		)
 
 		Column {
 			MainToolbar(
 				activeButton = MainToolbarActiveButton.Home,
-				onActiveButtonClicked = { rowsSupportFragment?.reloadRows() },
+				onActiveButtonClicked = reloadRows,
 			)
 
-			HomeHero(item = selectedItem)
+			HomeHeroHost(heroItems)
 
 			// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
 			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
@@ -118,3 +149,11 @@ class HomeFragment : Fragment() {
 
 // Background colour of the app (colorGrey975) at 92 %, so text stays readable on bright backdrops
 private val HeroScrim = Color(0xEB0A0E1C)
+
+private const val HERO_SETTLE_MS = 120L
+
+@Composable
+private fun HomeHeroHost(items: Flow<BaseRowItem?>) {
+	val item by items.collectAsState(null)
+	HomeHero(item = item)
+}
