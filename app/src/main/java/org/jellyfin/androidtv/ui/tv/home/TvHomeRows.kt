@@ -152,6 +152,10 @@ fun TvHomeRows(
 	LaunchedEffect(rows.firstOrNull()?.key) {
 		if (rows.isEmpty() || moved.value || !focus.hasFocus || listState.firstVisibleItemIndex == 0) return@LaunchedEffect
 		column.anchor = null
+		// Always scroll: the new first row can already count as placed while it sits in the top padding, mostly out of view,
+		// and focusing it then does not move the column (its focused row index stays 0)
+		listState.scrollToItem(0)
+		if (moved.value) return@LaunchedEffect
 		focus.restoreFocus(rowKeys, force = true, abort = { moved.value })
 	}
 
