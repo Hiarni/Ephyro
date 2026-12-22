@@ -271,7 +271,10 @@ class LibraryBrowseViewModel(
 
 	/**
 	 * The screen is shown (again). The first time nothing happens. Coming back, a card deleted meanwhile leaves the grid
-	 * and after a moment the focused card is loaded again (progress, watched mark), as in the leanback grid.
+	 * at once. After a moment the first page of the query is loaded again and merged by id, as the leanback grid did
+	 * when its view was built again: cards changed elsewhere (watched, favorite) update or leave the filtered grid,
+	 * new items come in and the counter follows; focus, position and later pages stay. The focused card is loaded again
+	 * too when it is not on the first page (progress, watched mark).
 	 */
 	fun onResumed(firstTime: Boolean) {
 		visible = true
@@ -285,7 +288,10 @@ class LibraryBrowseViewModel(
 		resumeJob?.cancel()
 		resumeJob = viewModelScope.launch {
 			delay(RESUME_REFRESH_DELAY_MS)
-			if (visible) focusedEntry()?.let { onItemChanged(it.id) }
+			if (!visible) return@launch
+			val refreshed = pager.refreshFirstPage()
+			if (refreshed != null) followFocus()
+			focusedEntry()?.takeUnless { refreshed?.contains(it.id) == true }?.let { onItemChanged(it.id) }
 		}
 	}
 

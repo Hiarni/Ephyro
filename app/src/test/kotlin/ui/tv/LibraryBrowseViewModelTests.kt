@@ -80,7 +80,7 @@ private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
 	override fun lastChange(): Instant? = null
 }
 
-/** Serves [items] for every query; the pages in [failing] fail once. */
+/** Serves [items] as they are when a page is asked for (the server changes meanwhile); the pages in [failing] fail once. */
 private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 	val queries = mutableListOf<LibraryQueryState>()
 	val starts = mutableListOf<Int>()
@@ -88,11 +88,10 @@ private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 
 	override fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource {
 		queries += query
-		val served = items
 		return LibrarySource { start, limit ->
 			starts += start
 			if (failing.remove(start)) error("Page $start failed")
-			LibrarySourcePage(served.drop(start).take(limit), served.size)
+			LibrarySourcePage(items.drop(start).take(limit), items.size)
 		}
 	}
 }
@@ -548,26 +547,134 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
-	test("coming back removes a deleted card and loads the focused card again after 500 ms") {
+	test("coming back removes a deleted card at once and loads the first page again after 500 ms") {
 		libraryTest {
 			val harness = open()
 			val viewModel = harness.viewModel
 			val deleted = harness.items[1]
-			val focused = harness.items[4]
 			viewModel.onFocused(4)
 			viewModel.onPaused()
 
 			harness.signals.deleted = deleted.id
-			harness.loader.results[focused.id] = { focused }
+			harness.sources.items -= deleted
 			viewModel.onResumed(firstTime = false)
 
 			harness.entries.none { it.id == deleted.id } shouldBe true
 			harness.signals.deleted.shouldBeNull()
 			viewModel.focusedIndex.value shouldBe 3
 			advanceTimeBy(499)
-			harness.loader.loads.shouldBeEmpty()
+			harness.sources.starts shouldBe listOf(0)
 			advanceTimeBy(2)
+			runCurrent()
+			harness.sources.starts shouldBe listOf(0, 0)
+			// The focused card came with the first page, it is not loaded on its own
+			harness.loader.loads.shouldBeEmpty()
+			viewModel.focusedIndex.value shouldBe 3
+			harness.close()
+		}
+	}
+
+	test("coming back, cards of the first page changed elsewhere update or leave the filtered grid, later pages stay") {
+		libraryTest {
+			val items = List(30) { movie(played = false) }
+			val harness = open(Harness(LibrarySettings(unwatched = true), items = items))
+			val viewModel = harness.viewModel
+			viewModel.onFocused(3)
+			viewModel.onFocused(6)
+			advanceUntilIdle()
+			viewModel.onFocused(3)
+			advanceTimeBy(300)
+			harness.entries.size shouldBe 20
+			val untouched = harness.entries[0]
+			val later = harness.entries.drop(10).map { it.model.key }
+			viewModel.onPaused()
+
+			// Elsewhere: card 5 was watched (it leaves the unwatched grid), card 2 got a favorite, a new title came in first
+			val added = movie()
+			val favorite = items[2].copy(userData = userData(favorite = true))
+			harness.sources.items = listOf(added) + items.take(2) + favorite + items.slice(3..4) + items.drop(6)
+			viewModel.onResumed(firstTime = false)
+			advanceTimeBy(501)
+			runCurrent()
+
+			harness.entries.first().item shouldBe added
+			harness.entries.none { it.id == items[5].id } shouldBe true
+			harness.entries[3].item shouldBeSameInstanceAs favorite
+			harness.entries[3].model.key shouldBe items[2].id.toString()
+			harness.entries[1] shouldBeSameInstanceAs untouched
+			// Later pages stay as they are
+			harness.entries.drop(10).map { it.model.key } shouldBe later
+			harness.entries.map { it.id }.toSet().size shouldBe harness.entries.size
+			viewModel.page.value.total shouldBe 30
+			// The focus follows its card, the selection names the card as it is now
+			viewModel.focusedIndex.value shouldBe 4
+			viewModel.focusedKey shouldBe items[3].id.toString()
+			viewModel.selection.value.entry shouldBeSameInstanceAs harness.entries[4]
+			harness.loader.loads.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("coming back, a focused card the first page no longer holds gives the focus to the card at its place") {
+		libraryTest {
+			val items = List(10) { movie(favorite = true) }
+			val harness = open(Harness(LibrarySettings(favorites = true), items = items))
+			val viewModel = harness.viewModel
+			viewModel.onFocused(4)
+			viewModel.onPaused()
+
+			harness.sources.items = items - items[4]
+			viewModel.onResumed(firstTime = false)
+			advanceTimeBy(501)
+			runCurrent()
+
+			harness.entries.size shouldBe 9
+			viewModel.page.value.total shouldBe 9
+			viewModel.focusedIndex.value shouldBe 4
+			viewModel.focusedKey shouldBe items[5].id.toString()
+			harness.loader.loads.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("coming back, a focused card beyond the first page is loaded again on its own") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			viewModel.onFocused(7)
+			advanceUntilIdle()
+			viewModel.onFocused(12)
+			val focused = harness.items[12]
+			harness.loader.results[focused.id] = { focused }
+			viewModel.onPaused()
+
+			viewModel.onResumed(firstTime = false)
+			advanceTimeBy(501)
+			runCurrent()
+
+			harness.sources.starts shouldBe listOf(0, 10, 0)
 			harness.loader.loads shouldBe listOf(focused.id)
+			harness.close()
+		}
+	}
+
+	test("coming back, a first page that fails to load keeps the grid as it is, without an error") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			viewModel.onFocused(2)
+			val before = harness.entries.map { it.model.key }
+			harness.sources.failing += 0
+			harness.loader.results[harness.items[2].id] = { harness.items[2] }
+
+			viewModel.onResumed(firstTime = false)
+			advanceTimeBy(501)
+			runCurrent()
+
+			harness.entries.map { it.model.key } shouldBe before
+			viewModel.page.value.error.shouldBeNull()
+			// Without the first page the focused card is still loaded again
+			harness.loader.loads shouldBe listOf(harness.items[2].id)
 			harness.close()
 		}
 	}
@@ -596,6 +703,7 @@ class LibraryBrowseViewModelTests : FunSpec({
 			advanceTimeBy(1000)
 
 			harness.loader.loads.shouldBeEmpty()
+			harness.sources.starts shouldBe listOf(0)
 			harness.close()
 		}
 	}

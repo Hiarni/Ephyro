@@ -123,6 +123,56 @@ class LibraryPager(
 		fetch(source, startIndex = current.entries.size)
 	}
 
+	/**
+	 * Loads the first page of the running query again and merges it by id into the loaded cards, as the leanback grid
+	 * did when the user came back to it (ItemRowAdapter.Retrieve and setItems): a card whose item is still there keeps
+	 * its key (and its entry when the item did not change), cards of the first page that are no longer on it leave, new
+	 * items come in at their place and the total is taken over. Later pages stay as they are. Nothing shows while it
+	 * loads and a failure keeps the grid as it is. Returns the ids of the first page, or null when nothing was merged
+	 * (nothing loaded yet, a new query meanwhile, an error).
+	 */
+	suspend fun refreshFirstPage(): Set<UUID>? {
+		val source = source ?: return null
+		val snapshot = _state.value
+		if (snapshot.entries.isEmpty()) return null
+		val response = try {
+			source.page(0, pageSize)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			Timber.w(error, "Library first page could not be loaded again")
+			return null
+		}
+		val seen = HashSet<UUID>()
+		val items = response.items.filter { seen.add(it.id) }
+		var fresh: List<LibraryEntry>
+		do {
+			val layout = layoutVersion
+			val known = _state.value.entries.associateBy { it.id }
+			fresh = withContext(workContext) {
+				items.map { item ->
+					val old = known[item.id]
+					when {
+						old == null -> entryFactory.create(item, item.id.toString())
+						old.item == item -> old
+						else -> entryFactory.create(item, old.model.key)
+					}
+				}
+			}
+		} while (layout != layoutVersion)
+		var merged = false
+		_state.update { current ->
+			if (current.generation != snapshot.generation) return@update current
+			merged = true
+			val entries = mergeLibraryFirstPage(current.entries, fresh, pageSize)
+			current.copy(
+				entries = entries,
+				total = if (items.size < pageSize) entries.size else response.total.coerceAtLeast(items.size),
+			)
+		}
+		return if (merged) seen else null
+	}
+
 	/** Replaces one item (after it changed on the server), or removes it when [item] is null. */
 	fun replace(id: UUID, item: BaseItemDto?) {
 		val current = _state.value
@@ -176,9 +226,11 @@ class LibraryPager(
 					added = withContext(workContext) { items.map { item -> entryFactory.create(item, item.id.toString()) } }
 				} while (layout != layoutVersion)
 				_state.update { current ->
-					if (current.generation != generation) current
-					else current.copy(
-						entries = current.entries + added,
+					if (current.generation != generation) return@update current
+					// A first page merged meanwhile may already hold some of these items
+					val present = current.entries.mapTo(HashSet()) { it.id }
+					current.copy(
+						entries = current.entries + added.filter { present.add(it.id) },
 						// An empty page ends the list even if the server counted more (items removed meanwhile)
 						total = if (response.items.isEmpty()) current.entries.size else response.total,
 						loading = false,
@@ -203,4 +255,17 @@ class LibraryPager(
 		/** The next page loads 100 / 1.7 ≈ 59 items before the end, as in the leanback grid. */
 		private const val LOAD_AHEAD_DIVISOR = 1.7
 	}
+}
+
+/**
+ * The loaded cards [entries] with the first page loaded again ([fresh], [pageSize] items asked for): the fresh page
+ * first, then the loaded cards that are not on it and came after the last loaded card it holds. Cards before that one
+ * which are missing on the fresh page left the query (changed, filtered out, deleted); cards after it were pushed on by
+ * new items and stay. When the fresh page is not full the query ends with it and nothing else stays.
+ */
+fun mergeLibraryFirstPage(entries: List<LibraryEntry>, fresh: List<LibraryEntry>, pageSize: Int): List<LibraryEntry> {
+	if (fresh.size < pageSize) return fresh
+	val ids = fresh.mapTo(HashSet()) { it.id }
+	val lastKept = entries.indexOfLast { it.id in ids }
+	return fresh + entries.drop(lastKept + 1).filter { ids.add(it.id) }
 }

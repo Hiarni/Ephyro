@@ -8,6 +8,7 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
@@ -19,6 +20,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
 import org.jellyfin.androidtv.ui.tv.library.LibraryPager
 import org.jellyfin.androidtv.ui.tv.library.LibrarySource
 import org.jellyfin.androidtv.ui.tv.library.LibrarySourcePage
+import org.jellyfin.androidtv.ui.tv.library.mergeLibraryFirstPage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -176,6 +178,93 @@ class LibraryPagerTests : FunSpec({
 
 			pager.state.value.entries.map { it.item } shouldBe new.items
 			pager.state.value.generation shouldBe 2
+		}
+	}
+
+	test("the first page loaded again is merged by id, a short one ends the list") {
+		val factory = pagerFactory("v1")
+		fun entries(items: List<BaseItemDto>) = items.map { factory.create(it, it.id.toString()) }
+		val items = pagerItems(25)
+		val loaded = entries(items.take(20))
+
+		// A new item first pushes item 9 off the first page: it stays, behind it the second page as it was
+		val added = pagerItems(1)
+		val fresh = entries(added + items.take(9))
+		mergeLibraryFirstPage(loaded, fresh, 10).map { it.item } shouldBe added + items.take(20)
+		mergeLibraryFirstPage(loaded, fresh, 10).first() shouldBeSameInstanceAs fresh.first()
+
+		// Item 3 left the query: item 10 moves up into the first page and is not there twice
+		val moved = entries(items.take(3) + items.slice(4..10))
+		mergeLibraryFirstPage(loaded, moved, 10).map { it.item } shouldBe items.take(3) + items.slice(4..19)
+
+		// Item 9 was watched in an unwatched grid: it lies before item 10, which the fresh page holds, so it leaves
+		val watched = entries(items.take(9) + items[10])
+		mergeLibraryFirstPage(loaded, watched, 10).map { it.item } shouldBe items.take(9) + items.slice(10..19)
+
+		// Fewer than a page: the query ends with it
+		val short = entries(items.take(4))
+		mergeLibraryFirstPage(loaded, short, 10).map { it.item } shouldBe items.take(4)
+	}
+
+	test("the first page loaded again keeps unchanged entries, builds changed ones with their key and takes the total") {
+		runTest {
+			val pager = pager()
+			val items = pagerItems(20)
+			var served = items
+			pager.load(LibrarySource { start, limit -> LibrarySourcePage(served.drop(start).take(limit), served.size) })
+			advanceUntilIdle()
+			val before = pager.state.value.entries
+
+			val changed = items[1].copy(name = "changed")
+			served = listOf(items[0], changed) + items.drop(2) + pagerItems(3)
+			var refreshed: Set<UUID>? = null
+			launch { refreshed = pager.refreshFirstPage() }
+			advanceUntilIdle()
+
+			val entries = pager.state.value.entries
+			entries[0] shouldBeSameInstanceAs before[0]
+			entries[1].item shouldBeSameInstanceAs changed
+			entries[1].model.key shouldBe items[1].id.toString()
+			pager.state.value.total shouldBe 23
+			pager.state.value.loading shouldBe false
+			refreshed shouldBe items.take(10).map { it.id }.toSet()
+		}
+	}
+
+	test("a first page loaded again is dropped when a new query came meanwhile") {
+		runTest {
+			val pager = pager()
+			val gate = CompletableDeferred<Unit>()
+			var calls = 0
+			val old = LibrarySource { _, _ ->
+				if (calls++ > 0) gate.await()
+				LibrarySourcePage(pagerItems(3), 3)
+			}
+			pager.load(old)
+			advanceUntilIdle()
+			var refreshed: Set<UUID>? = emptySet()
+			launch { refreshed = pager.refreshFirstPage() }
+			advanceUntilIdle()
+
+			val new = PagerSource(pagerItems(2))
+			pager.load(new)
+			gate.complete(Unit)
+			advanceUntilIdle()
+
+			pager.state.value.entries.map { it.item } shouldBe new.items
+			refreshed.shouldBeNull()
+		}
+	}
+
+	test("nothing is loaded again before the first page is there") {
+		runTest {
+			val pager = pager()
+			pager.refreshFirstPage().shouldBeNull()
+			val source = PagerSource(pagerItems(5), failing = mutableSetOf(0))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.refreshFirstPage().shouldBeNull()
+			source.starts shouldBe listOf(0)
 		}
 	}
 
