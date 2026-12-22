@@ -4,11 +4,21 @@ import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import kotlin.time.Duration
 
+/**
+ * Shared default data source: options built again without one keep the same factory, so a new playback session
+ * does not rebuild the player for it (the factory is compared by identity, see [rebuildDecision]).
+ */
+internal val defaultDataSourceFactory: DataSource.Factory by lazy { DefaultHttpDataSource.Factory() }
+
 data class ExoPlayerOptions(
 	val preferFfmpeg: Boolean = false,
 	val enableDebugLogging: Boolean = false,
 	val enableLibass: Boolean = false,
-	val baseDataSourceFactory: DataSource.Factory = DefaultHttpDataSource.Factory(),
+	/**
+	 * Data source for all requests. Compared by identity when a session starts: a supplier must return the same
+	 * instance each time (for example a Koin single), a new instance rebuilds the player.
+	 */
+	val baseDataSourceFactory: DataSource.Factory = defaultDataSourceFactory,
 	val minBufferDuration: Duration? = null,
 	val maxBufferDuration: Duration? = null,
 	val bufferForPlaybackDuration: Duration? = null,
@@ -36,7 +46,7 @@ internal enum class RebuildDecision {
 internal fun rebuildDecision(old: ExoPlayerOptions, new: ExoPlayerOptions): RebuildDecision = when {
 	old.preferFfmpeg != new.preferFfmpeg -> RebuildDecision.REBUILD
 	old.enableLibass != new.enableLibass -> RebuildDecision.REBUILD
-	// The factory is a single, a different instance means a different source
+	// Factories have no equality, a different instance means a different source (the default is one shared instance)
 	old.baseDataSourceFactory !== new.baseDataSourceFactory -> RebuildDecision.REBUILD
 	old.minBufferDuration != new.minBufferDuration -> RebuildDecision.REBUILD
 	old.maxBufferDuration != new.maxBufferDuration -> RebuildDecision.REBUILD

@@ -54,6 +54,11 @@ class ExoPlayerRebuildTests : FunSpec({
 		}
 	}
 
+	test("options built again with the default data source need nothing") {
+		rebuildDecision(ExoPlayerOptions(), ExoPlayerOptions()) shouldBe RebuildDecision.NONE
+		rebuildDecision(ExoPlayerOptions(), ExoPlayerOptions(tunneling = true)) shouldBe RebuildDecision.PARAMETERS
+	}
+
 	test("a seek made before the first item goes to the rebuilt player") {
 		pendingSeekPosition(timelineEmpty = true, positionMs = 2_400_000) shouldBe 2_400_000
 	}
