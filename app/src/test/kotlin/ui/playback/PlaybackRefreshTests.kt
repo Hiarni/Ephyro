@@ -71,7 +71,58 @@ class PlaybackRefreshTests : FunSpec({
 			PlayerBackendEvent.PlayStateChanged(PlayState.ERROR, stream, 10.seconds),
 		)
 
-		for (event in events) PlaybackRefreshTracker(clock).onEvent(event) shouldBe expected
+		for (event in events) {
+			val tracker = PlaybackRefreshTracker(clock)
+			tracker.onEvent(playing(stream))
+			tracker.onEvent(event) shouldBe expected
+		}
+	}
+
+	test("a stream that stops or fails before it ever played also becomes the last played item") {
+		val events = listOf<(PlayableMediaStream) -> PlayerBackendEvent>(
+			{ PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, it, 0.seconds) },
+			{ PlayerBackendEvent.PlayStateChanged(PlayState.ERROR, it, 0.seconds) },
+			{ PlayerBackendEvent.MediaStreamReplaced(it, 0.seconds) },
+		)
+
+		for (event in events) {
+			val tracker = PlaybackRefreshTracker(clock)
+			val stream = streamFor(BaseItemKind.EPISODE)
+			tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, stream, 0.seconds)).shouldBeNull()
+
+			val changes = tracker.onEvent(event(stream))
+			changes?.lastPlayback shouldBe now
+			changes?.lastTvPlayback shouldBe now
+			changes?.lastPlayedItem shouldBeSameInstanceAs stream.queueEntry.baseItem
+		}
+	}
+
+	test("a stream ending before it played after an earlier stream ended in the same session becomes the last played item") {
+		val tracker = PlaybackRefreshTracker(clock)
+		val earlier = streamFor(BaseItemKind.EPISODE)
+		tracker.onEvent(playing(earlier))
+		tracker.onEvent(PlayerBackendEvent.MediaStreamReplaced(earlier, 10.seconds))
+
+		val next = streamFor(BaseItemKind.EPISODE)
+		tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, next, 0.seconds))?.lastPlayedItem shouldBeSameInstanceAs
+			next.queueEntry.baseItem
+	}
+
+	test("an unstarted stream ending while another one plays does not take over the last played item") {
+		val tracker = PlaybackRefreshTracker(clock)
+		val running = streamFor(BaseItemKind.EPISODE)
+		tracker.onEvent(playing(running))
+
+		val other = streamFor(BaseItemKind.EPISODE)
+		tracker.onEvent(PlayerBackendEvent.MediaStreamReplaced(other, 0.seconds)) shouldBe
+			PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
+	}
+
+	test("music that stops before it played only sets the last playback") {
+		val stream = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
+
+		PlaybackRefreshTracker(clock).onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, stream, 0.seconds)) shouldBe
+			PlaybackRefreshChanges(lastPlayback = now)
 	}
 
 	test("pausing and video size changes set nothing") {

@@ -65,6 +65,8 @@ private val PlayerBackendEvent.eventStream: PlayableMediaStream?
 /**
  * Turns the player events into marker changes. The start of a stream (its first play state PLAYING, not a resume after pausing)
  * remembers the item as last played, like PlaybackController did for the details page; music never did, so it does not here.
+ * A stream that ends without having started (and with no other stream running) is remembered at its end instead, so whenever
+ * the last playback is set the last played item belongs to it, as with the old player.
  */
 class PlaybackRefreshTracker(
 	private val clock: Clock = Clock.systemUTC(),
@@ -77,8 +79,13 @@ class PlaybackRefreshTracker(
 
 		return when {
 			event.endsStream -> {
-				if (startedStream === stream) startedStream = null
-				playbackStoppedChanges(item.type, clock)
+				val started = startedStream
+				if (started === stream) startedStream = null
+				val changes = playbackStoppedChanges(item.type, clock)
+				// A stream that ends before it ever played (Back while buffering, an error before the first frame) still sets the
+				// last playback, so it also becomes the last played item: the details page must never pair the new time with an
+				// older item. Not while another stream runs, its item is the one that counts
+				if (started == null && item.mediaType != MediaType.AUDIO) changes.copy(lastPlayedItem = item) else changes
 			}
 
 			event is PlayerBackendEvent.PlayStateChanged && event.state == PlayState.PLAYING -> {
