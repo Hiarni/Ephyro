@@ -152,6 +152,22 @@ fun LibraryGridGeometry.startPosition(saved: ScrollPosition, anchorIndex: Int, s
 	return ScrollPosition(max(anchorLine - (linesInView - 1) / 2, 0) * lines)
 }
 
+/**
+ * The cards a jump of the letter bar to [index] shows: the grid scrolls the card's line in, then its focus brings the
+ * line to the middle (LibraryScrollSpec), so the lines in view lie around it, with one line more before and after for
+ * a line cut off at the edges. At the start and, with [count] known (-1 when not), at the end the grid can not scroll
+ * on, so the window keeps its size and moves away from the edge.
+ */
+fun LibraryGridGeometry.jumpWindow(index: Int, count: Int = -1): IntRange {
+	val lines = max(this.lines, 1)
+	val linesInView = max(cardsPerScreen / lines - 1, 1)
+	val reach = linesInView / 2 + 1
+	var firstLine = index / lines - reach
+	if (count > 0) firstLine = min(firstLine, (count - 1) / lines - 2 * reach)
+	firstLine = max(firstLine, 0)
+	return firstLine * lines until (firstLine + 2 * reach + 1) * lines
+}
+
 object LibraryGridGeometryCalculator {
 	/** Columns of a vertical grid per size step at 100 % interface size: poster, thumb, banner. */
 	fun defaultColumns(size: PosterSize, imageType: ImageType): Int = when (size) {

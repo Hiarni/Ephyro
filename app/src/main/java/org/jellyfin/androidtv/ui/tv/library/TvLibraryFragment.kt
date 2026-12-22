@@ -525,7 +525,7 @@ class TvLibraryFragment : Fragment() {
 		imagePrefetcher?.prefetch(page.entries.subList(first, end).map { it.model }, page.generation, forward)
 	}
 
-	// From the start of the target's line one screen and one line more (the grid scrolls the target's line to the top)
+	// The lines around the target, where the grid lands with the target's line in the middle (jumpWindow)
 	private fun prefetchJump(preview: LibraryJumpPreview?) {
 		val prefetcher = jumpPrefetcher ?: return
 		val page = viewModel.page.value
@@ -540,9 +540,7 @@ class TvLibraryFragment : Fragment() {
 			jumpPrefetchId = preview.id
 		}
 		val geometry = layout.value?.geometry ?: return
-		val lines = geometry.lines.coerceAtLeast(1)
-		val first = preview.index - preview.index % lines
-		val cards = preview.cardsIn(first until first + geometry.cardsPerScreen + lines, page.entries)
+		val cards = preview.cardsIn(geometry.jumpWindow(preview.index, page.total), page.entries)
 		if (cards.isNotEmpty()) prefetcher.prefetch(cards.map { it.model }, preview.generation, forward = true)
 	}
 

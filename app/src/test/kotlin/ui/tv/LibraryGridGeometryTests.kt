@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometryCalculator
 import org.jellyfin.androidtv.ui.tv.library.centreInPlace
 import org.jellyfin.androidtv.ui.tv.library.glowRoomViewport
 import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
+import org.jellyfin.androidtv.ui.tv.library.jumpWindow
 import org.jellyfin.androidtv.ui.tv.library.letterRailCell
 import org.jellyfin.androidtv.ui.tv.library.startPosition
 import org.jellyfin.androidtv.ui.tv.library.verticalGlowRoomDp
@@ -431,6 +432,38 @@ class LibraryGridGeometryTests : FunSpec({
 			vertical.startPosition(ScrollPosition(14, 0), anchorIndex = 34, sameShape = true) shouldBe ScrollPosition(14, 0)
 			// Row 5 is not: it comes into the middle (rows 4-6)
 			vertical.startPosition(ScrollPosition(14, 0), anchorIndex = 35, sameShape = true) shouldBe ScrollPosition(28, 0)
+		}
+	}
+
+	context("the covers a jump of the letter bar loads ahead") {
+		// 7 columns, 3 rows on screen (2 of them in full): the target's row comes into the middle
+		val vertical = LibraryGridGeometry(
+			vertical = true, lines = 7, cardHeightDp = 200, gapDp = 8, paddingStartPx = 0, paddingEndPx = 0,
+			paddingTopDp = 0, cardsPerScreen = 21,
+		)
+
+		test("the rows around the target, with the row above it that is in view and one more on each side") {
+			// "S" at 554 in row 79 (553-559): rows 77 to 81
+			vertical.jumpWindow(554) shouldBe (539 until 574)
+			vertical.jumpWindow(554, count = 705) shouldBe (539 until 574)
+		}
+
+		test("at the start and the end the window moves away from the edge, where the grid can not scroll on") {
+			vertical.jumpWindow(3) shouldBe (0 until 35)
+			vertical.jumpWindow(9, count = 705) shouldBe (0 until 35)
+			// The last row is 100 (700-704)
+			vertical.jumpWindow(702, count = 705) shouldBe (672 until 707)
+		}
+
+		test("a horizontal grid of one row: the cards left and right of the target") {
+			val row = vertical.copy(vertical = false, lines = 1, cardsPerScreen = 6)
+			row.jumpWindow(40) shouldBe (37 until 44)
+		}
+
+		test("a horizontal grid of 3 rows and 12 columns on screen") {
+			val horizontal = vertical.copy(vertical = false, lines = 3, cardsPerScreen = 36)
+			// Column 20 (60-62), 11 columns in view: columns 14 to 26
+			horizontal.jumpWindow(61) shouldBe (42 until 81)
 		}
 	}
 })
