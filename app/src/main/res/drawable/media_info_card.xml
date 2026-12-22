@@ -2,14 +2,13 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_focused="true">
         <shape android:shape="rectangle">
-            <corners android:radius="12dp" />
+            <corners android:radius="@dimen/media_info_card_radius" />
             <solid android:color="@color/tiefsee_surface_high" />
-            <stroke android:width="1.5dp" android:color="@color/tiefsee_text" />
         </shape>
     </item>
     <item>
         <shape android:shape="rectangle">
-            <corners android:radius="12dp" />
+            <corners android:radius="@dimen/media_info_card_radius" />
             <solid android:color="@color/tiefsee_surface" />
         </shape>
     </item>

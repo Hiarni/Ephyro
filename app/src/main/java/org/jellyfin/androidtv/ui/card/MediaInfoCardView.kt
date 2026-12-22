@@ -1,6 +1,9 @@
 package org.jellyfin.androidtv.ui.card
 
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.Gravity
@@ -11,17 +14,26 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.databinding.ViewCardMediaInfoBinding
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.focus.drawFocusFrame
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
 
 class MediaInfoCardView @JvmOverloads constructor(
 	context: Context,
 	attrs: AttributeSet? = null,
 	defStyleAttr: Int = 0,
 	defStyleRes: Int = 0,
-) : FrameLayout(context, attrs, defStyleAttr, defStyleRes) {
+) : FrameLayout(context, attrs, defStyleAttr, defStyleRes), KoinComponent {
 	private val binding = ViewCardMediaInfoBinding.inflate(LayoutInflater.from(getContext()), this, true)
+
+	// The focus frame of the cards (Personalization), shared state read only while the focused card draws
+	private val focusFrame = get<FocusFrameSettings>().look
+	private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+	private val frameRadius = resources.getDimension(R.dimen.media_info_card_radius)
 
 	init {
 		// Room around each card: the selected card grows and would otherwise touch or cover its neighbours
@@ -33,6 +45,29 @@ class MediaInfoCardView @JvmOverloads constructor(
 		if (AndroidVersion.isAtLeastO) defaultFocusHighlightEnabled = false
 		binding.root.isDuplicateParentStateEnabled = true
 	}
+
+	override fun onFocusChanged(gainFocus: Boolean, direction: Int, previouslyFocusedRect: Rect?) {
+		super.onFocusChanged(gainFocus, direction, previouslyFocusedRect)
+		invalidate()
+	}
+
+	/** The focus frame around the card (the inner layout with the rounded surface), above it and reaching past it. */
+	override fun dispatchDraw(canvas: Canvas) {
+		super.dispatchDraw(canvas)
+		if (!isFocused) return
+		val card = binding.root
+		canvas.drawFocusFrame(
+			look = focusFrame.value,
+			paint = framePaint,
+			left = card.left.toFloat(),
+			top = card.top.toFloat(),
+			width = card.width.toFloat(),
+			height = card.height.toFloat(),
+			radius = frameRadius,
+			density = resources.displayMetrics.density,
+		)
+	}
+
 	private val secondary = ContextCompat.getColor(context, R.color.tiefsee_text_secondary)
 	private val primary = ContextCompat.getColor(context, R.color.tiefsee_text)
 

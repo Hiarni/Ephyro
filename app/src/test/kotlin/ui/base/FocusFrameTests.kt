@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.ui.base
 
+import android.graphics.Canvas
+import android.graphics.Paint
 import androidx.compose.ui.graphics.Color
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.booleans.shouldBeTrue
@@ -23,6 +25,7 @@ import org.jellyfin.androidtv.ui.base.focus.FocusFrameLook
 import org.jellyfin.androidtv.ui.base.focus.FocusFramePainters
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.focus.customFocusFrameColor
+import org.jellyfin.androidtv.ui.base.focus.drawFocusFrame
 import org.jellyfin.androidtv.ui.base.focus.focusFrameBandRect
 import org.jellyfin.androidtv.ui.base.focus.focusFrameBands
 import org.jellyfin.androidtv.ui.base.focus.focusFrameColor
@@ -252,6 +255,33 @@ class FocusFrameTests : FunSpec({
 					}
 				}
 			}
+		}
+	}
+
+	context("classic views") {
+		val gold = Color(0xFFFFD98A)
+
+		test("the line is drawn as on the Compose cards, moved to the card, in the frame's colour at 45 %") {
+			val canvas = mockk<Canvas>(relaxed = true)
+			val paint = mockk<Paint>(relaxed = true)
+			canvas.drawFocusFrame(FocusFrameLook(FocusFrameStyle.LINE, gold), paint, 10f, 20f, WIDTH, HEIGHT, RADIUS, DENSITY)
+			// 1.5 dp = 3 px just inside the edge: the stroke's middle 1.5 px in, the corners shrunk by as much
+			verify(exactly = 1) { canvas.drawRoundRect(11.5f, 21.5f, 208.5f, 318.5f, 22.5f, 22.5f, paint) }
+			verify { paint.color = 0xFFFFD98A.toInt() }
+			verify { paint.alpha = 115 }
+			verify { paint.strokeWidth = 3f }
+		}
+
+		test("every band of a glow is one stroke, nothing at all when the frame is off") {
+			val canvas = mockk<Canvas>(relaxed = true)
+			val paint = mockk<Paint>(relaxed = true)
+			canvas.drawFocusFrame(FocusFrameLook(FocusFrameStyle.MOONGLOW, gold), paint, 0f, 0f, WIDTH, HEIGHT, RADIUS, DENSITY)
+			val count = bands(FocusFrameStyle.MOONGLOW).size
+			verify(exactly = count) { canvas.drawRoundRect(any(), any(), any(), any(), any(), any(), paint) }
+
+			val off = mockk<Canvas>(relaxed = true)
+			off.drawFocusFrame(FocusFrameLook(FocusFrameStyle.OFF, gold), paint, 0f, 0f, WIDTH, HEIGHT, RADIUS, DENSITY)
+			verify(exactly = 0) { off.drawRoundRect(any(), any(), any(), any(), any(), any(), any()) }
 		}
 	}
 
