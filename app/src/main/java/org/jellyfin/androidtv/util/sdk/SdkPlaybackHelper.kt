@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -16,6 +17,7 @@ import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.instantMixApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
@@ -28,6 +30,7 @@ import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.extensions.ticks
+import timber.log.Timber
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -259,7 +262,7 @@ class SdkPlaybackHelper(
 	}
 
 	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context) {
-		getScope(context).launch {
+		launchPlayback(context) {
 			val resumeSubtractDuration =
 				userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull()?.seconds
 					?: Duration.ZERO
@@ -286,7 +289,7 @@ class SdkPlaybackHelper(
 	}
 
 	override fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context) {
-		getScope(context).launch {
+		launchPlayback(context) {
 			val resumeSubtractDuration =
 				userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull()?.seconds
 					?: Duration.ZERO
@@ -315,7 +318,7 @@ class SdkPlaybackHelper(
 	}
 
 	override fun playInstantMix(context: Context, item: BaseItemDto) {
-		getScope(context).launch {
+		launchPlayback(context) {
 			val response = withContext(Dispatchers.IO) {
 				api.instantMixApi.getInstantMixFromItem(
 					itemId = item.id,
@@ -329,6 +332,16 @@ class SdkPlaybackHelper(
 			} else {
 				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
 			}
+		}
+	}
+
+	// The scopes have no exception handler: an item gone or a server out of reach would end the app
+	private fun launchPlayback(context: Context, block: suspend CoroutineScope.() -> Unit) = getScope(context).launch {
+		try {
+			block()
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to start playback")
+			Toast.makeText(context, R.string.msg_cannot_play, Toast.LENGTH_LONG).show()
 		}
 	}
 
