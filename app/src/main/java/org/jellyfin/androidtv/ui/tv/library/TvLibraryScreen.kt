@@ -78,8 +78,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -140,8 +143,10 @@ private val CounterRuleGap = 3.dp
 private val CounterRuleMinWidth = 20.dp
 // Centre of the letters from the screen's end: the bar's space minus its start padding and half its width (6 + 12 dp)
 private val CounterCentreFromEnd = (LETTER_RAIL_SPACE_DP - 18).dp
-// Least room between a wide count and the screen's edge
-private val CounterMinEnd = 8.dp
+// Least room between the count and the screen's edge
+private val CounterMinEnd = 6.dp
+// Widest the counter gets: centred on the letters, it then keeps 2 dp from the grid; wider counts get a smaller font
+private val CounterMaxWidth = (CounterCentreFromEnd - CounterMinEnd) * 2
 // Room between the last letter and the counter
 private val RailCounterGap = 6.dp
 // The letter bar starts 16 + 12 = 28 dp below the chips (marginTop 28dp), the footer below the grid is 31 dp high
@@ -376,7 +381,7 @@ fun TvLibraryScreen(
 				}
 				Box(
 					modifier = Modifier
-						.width(if (chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
+						.width(if (keepsRailSpace(geometry.vertical, chips.letters)) LETTER_RAIL_SPACE_DP.dp else 0.dp)
 						.fillMaxHeight(),
 				) {
 					if (chips.letters) {
@@ -910,13 +915,26 @@ private fun LibraryCounter(focusedIndex: MutableIntState, total: Int, modifier: 
 	val count = libraryCount(focusedIndex.intValue, total) ?: return
 	// Fixed line heights without font padding: the space the letter bar keeps free below itself is reckoned from them
 	val lineStyle = LocalTextStyle.current.copy(platformStyle = PlatformTextStyle(includeFontPadding = false))
+	// A count wider than the bar's column (from 1000 on) gets a smaller font instead of reaching into the grid
+	val measurer = rememberTextMeasurer(cacheSize = 0)
+	val maxWidth = with(LocalDensity.current) { CounterMaxWidth.roundToPx() }
+	val position = count.position.toString()
+	val positionSize = remember(position, maxWidth, lineStyle) {
+		CounterPositionSize * counterFontScale(measurer.measureCount(position, lineStyle, CounterPositionSize), maxWidth)
+	}
+	val totalText = count.total.toString()
+	val totalSize = remember(totalText, maxWidth, lineStyle) {
+		CounterTotalSize * counterFontScale(measurer.measureCount(totalText, lineStyle, CounterTotalSize), maxWidth)
+	}
 	Column(
-		modifier = modifier.width(IntrinsicSize.Max),
+		modifier = modifier
+			.widthIn(max = CounterMaxWidth)
+			.width(IntrinsicSize.Max),
 		horizontalAlignment = Alignment.CenterHorizontally,
 	) {
 		Text(
-			text = count.position.toString(),
-			fontSize = CounterPositionSize,
+			text = position,
+			fontSize = positionSize,
 			lineHeight = CounterPositionLine,
 			fontFamily = FontFamily.SansSerif,
 			fontWeight = FontWeight.Light,
@@ -933,8 +951,8 @@ private fun LibraryCounter(focusedIndex: MutableIntState, total: Int, modifier: 
 				.background(CounterMuted),
 		)
 		Text(
-			text = count.total.toString(),
-			fontSize = CounterTotalSize,
+			text = totalText,
+			fontSize = totalSize,
 			lineHeight = CounterTotalLine,
 			fontFamily = FontFamily.SansSerif,
 			fontWeight = FontWeight.Light,
@@ -944,6 +962,25 @@ private fun LibraryCounter(focusedIndex: MutableIntState, total: Int, modifier: 
 		)
 	}
 }
+
+/** Width in px of one line of the counter in [style] at [size]. */
+private fun TextMeasurer.measureCount(text: String, style: TextStyle, size: TextUnit): Int = measure(
+	text = text,
+	style = style.copy(fontSize = size, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Light),
+	maxLines = 1,
+	softWrap = false,
+).size.width
+
+/** How much a counter line [width] px wide has to shrink to fit [maxWidth] px: 1 when it fits. */
+internal fun counterFontScale(width: Int, maxWidth: Int): Float =
+	if (width <= maxWidth || width <= 0 || maxWidth <= 0) 1f else maxWidth.toFloat() / width
+
+/**
+ * Whether the column of the letter bar at the right stays free: where the bar shows, and always beside a horizontal
+ * grid, whose bottom row would otherwise scroll under the stacked counter; a vertical grid without the bar keeps its
+ * side margin there, which leaves the counter room.
+ */
+internal fun keepsRailSpace(vertical: Boolean, letters: Boolean): Boolean = letters || !vertical
 
 /** What the counter shows: the position of the focused card (from 1) over the [total]. */
 internal data class LibraryCount(val position: Int, val total: Int)

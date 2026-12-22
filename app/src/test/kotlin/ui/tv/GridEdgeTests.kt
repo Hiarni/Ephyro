@@ -6,6 +6,8 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.ui.tv.library.PendingStep
 import org.jellyfin.androidtv.ui.tv.library.chipsLeadToRail
+import org.jellyfin.androidtv.ui.tv.library.counterFontScale
+import org.jellyfin.androidtv.ui.tv.library.keepsRailSpace
 import org.jellyfin.androidtv.ui.tv.library.LibraryCount
 import org.jellyfin.androidtv.ui.tv.library.libraryCount
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
@@ -275,6 +277,22 @@ class GridEdgeTests : FunSpec({
 		test("nothing while the total is unknown (first page loading)") {
 			libraryCount(focusedIndex = -1, total = -1) shouldBe null
 			libraryCount(focusedIndex = 3, total = -1) shouldBe null
+		}
+
+		test("a count that fits keeps its font, a wider one shrinks to the room") {
+			counterFontScale(width = 60, maxWidth = 64) shouldBe 1f
+			counterFontScale(width = 64, maxWidth = 64) shouldBe 1f
+			counterFontScale(width = 80, maxWidth = 64) shouldBe 0.8f
+			counterFontScale(width = 0, maxWidth = 64) shouldBe 1f
+		}
+
+		test("the column of the letter bar stays free where the bar shows and beside every horizontal grid") {
+			keepsRailSpace(vertical = true, letters = true) shouldBe true
+			keepsRailSpace(vertical = false, letters = true) shouldBe true
+			// Sorted by date: the bottom row of a horizontal grid would scroll under the counter
+			keepsRailSpace(vertical = false, letters = false) shouldBe true
+			// A vertical grid without the bar keeps its side margin there
+			keepsRailSpace(vertical = true, letters = false) shouldBe false
 		}
 	}
 
