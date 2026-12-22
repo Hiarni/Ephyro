@@ -191,9 +191,12 @@ class LibraryBrowseViewModel(
 	/** Genre filter, null for all genres; not saved, it lasts while the library is open. */
 	fun setGenre(genre: String?) = changeQuery(save = false) { it.copy(genre = genre) }
 
-	/** Letter filter ("#" or null for all), only when sorted by name; not saved, it lasts while the library is open. */
+	/**
+	 * Letter filter ("#" or null for all; the active letter again turns it off, as in the leanback grid), only when sorted
+	 * by name; not saved, it lasts while the library is open.
+	 */
 	fun setLetter(letter: String?) = changeQuery(save = false) { query ->
-		val value = letter?.takeUnless { it == "#" }
+		val value = letter?.takeUnless { it == "#" || it == query.letter }
 		if (value != null && query.sort.value != ItemSortBy.SORT_NAME) query else query.copy(letter = value)
 	}
 

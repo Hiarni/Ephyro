@@ -298,6 +298,22 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("the active letter again turns the letter filter off") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.setLetter("B")
+			viewModel.query.value.letter shouldBe "B"
+			viewModel.setLetter("B")
+			viewModel.query.value.letter.shouldBeNull()
+			viewModel.chips.value.activeLetter.shouldBeNull()
+			viewModel.setLetter("B")
+			viewModel.query.value.letter shouldBe "B"
+			harness.close()
+		}
+	}
+
 	test("artist grids have no unwatched filter and keep the stored one when saving") {
 		libraryTest {
 			val harness = open(Harness(LibrarySettings(unwatched = true), kind = LibraryQueryKind.ARTISTS))
