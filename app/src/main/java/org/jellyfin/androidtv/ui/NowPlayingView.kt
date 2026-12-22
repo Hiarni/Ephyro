@@ -68,71 +68,85 @@ fun NowPlayingComposable(
 
 	LaunchedEffect(item == null) { onFocusableChange(item != null) }
 
+	// Only showing and hiding the field is a content change: the button must stay the same node across titles, otherwise a
+	// focused field loses the focus on the next title and a focus restorer no longer finds it (its key held the item)
 	AnimatedContent(
 		modifier = modifier,
 		targetState = item,
 		transitionSpec = { fadeIn() togetherWith fadeOut() },
-	) { item ->
-		if (item != null) {
+		contentKey = { it != null },
+	) { shownItem ->
+		if (shownItem != null) {
 			ButtonBase(
 				onClick = { navigationRepository.navigate(Destinations.nowPlaying) },
 				modifier = Modifier
 					.widthIn(100.dp, 250.dp)
 			) {
-				ProvideTextStyle(
-					value = TextStyle.Default.copy(
-						fontSize = 12.sp,
-					)
-				) {
-					Row(
-						horizontalArrangement = Arrangement.spacedBy(6.dp),
-						verticalAlignment = Alignment.CenterVertically,
-						modifier = Modifier
-							.padding(3.dp)
-					) {
-						val image = item.itemImages[ImageType.PRIMARY] ?: item.albumPrimaryImage ?: item.parentImages[ImageType.PRIMARY]
-						val progressFillColor = JellyfinTheme.colorScheme.rangeControlFill
-
-						RemoteImage(
-							url = image?.getUrl(api),
-							blurHash = image?.blurHash,
-							placeholder = painterResource(R.drawable.ic_album),
-							aspectRatio = image?.aspectRatio ?: 1f,
-							modifier = Modifier
-								.size(35.dp)
-								.clip(CircleShape)
-								.drawWithContent {
-									drawContent()
-
-									val width = 3.dp.toPx()
-
-									// Background
-									drawCircle(
-										style = Stroke(width),
-										color = Color.Black,
-										alpha = 0.4f,
-									)
-									// Foreground
-									drawArc(
-										style = Stroke(width, cap = StrokeCap.Round),
-										color = progressFillColor,
-										useCenter = false,
-										startAngle = -90f,
-										sweepAngle = 360f * progress,
-									)
-								},
-							contentScale = ContentScale.Crop,
+				// The next title still fades in, now inside the button
+				AnimatedContent(
+					targetState = shownItem,
+					transitionSpec = { fadeIn() togetherWith fadeOut() },
+				) { item ->
+					ProvideTextStyle(
+						value = TextStyle.Default.copy(
+							fontSize = 12.sp,
 						)
-
-						Column(
-							verticalArrangement = Arrangement.SpaceAround,
+					) {
+						Row(
+							horizontalArrangement = Arrangement.spacedBy(6.dp),
+							verticalAlignment = Alignment.CenterVertically,
 							modifier = Modifier
-								.padding(start = 2.dp, end = 8.dp)
+								.padding(3.dp)
 						) {
-							// Name
-							Text(text = item.name.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-							val artists = item.artists ?: item.albumArtists ?: item.albumArtist?.let(::listOf)
-							Text(text = artists?.joinToString(", ").orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+							val image = item.itemImages[ImageType.PRIMARY] ?: item.albumPrimaryImage ?: item.parentImages[ImageType.PRIMARY]
+							val progressFillColor = JellyfinTheme.colorScheme.rangeControlFill
+
+							RemoteImage(
+								url = image?.getUrl(api),
+								blurHash = image?.blurHash,
+								placeholder = painterResource(R.drawable.ic_album),
+								aspectRatio = image?.aspectRatio ?: 1f,
+								modifier = Modifier
+									.size(35.dp)
+									.clip(CircleShape)
+									.drawWithContent {
+										drawContent()
+
+										val width = 3.dp.toPx()
+
+										// Background
+										drawCircle(
+											style = Stroke(width),
+											color = Color.Black,
+											alpha = 0.4f,
+										)
+										// Foreground
+										drawArc(
+											style = Stroke(width, cap = StrokeCap.Round),
+											color = progressFillColor,
+											useCenter = false,
+											startAngle = -90f,
+											sweepAngle = 360f * progress,
+										)
+									},
+								contentScale = ContentScale.Crop,
+							)
+
+							Column(
+								verticalArrangement = Arrangement.SpaceAround,
+								modifier = Modifier
+									.padding(start = 2.dp, end = 8.dp)
+							) {
+								// Name
+								Text(
+									text = item.name.orEmpty(),
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+									fontWeight = FontWeight.Bold,
+								)
+								val artists = item.artists ?: item.albumArtists ?: item.albumArtist?.let(::listOf)
+								Text(text = artists?.joinToString(", ").orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+							}
 						}
 					}
 				}
