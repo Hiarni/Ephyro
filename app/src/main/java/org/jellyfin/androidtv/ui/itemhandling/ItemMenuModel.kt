@@ -1,0 +1,116 @@
+package org.jellyfin.androidtv.ui.itemhandling
+
+import androidx.annotation.StringRes
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.UserItemDataDto
+
+/** What a card menu entry does. [id] is the menu item id of the leanback popup (the former KeyProcessor.MENU_*). */
+enum class ItemMenuAction(val id: Int) {
+	MarkFavorite(0),
+	UnmarkFavorite(1),
+	MarkPlayed(2),
+	UnmarkPlayed(3),
+	Play(4),
+	PlayShuffle(5),
+	PlayFirstUnwatched(6),
+	AddToQueue(7),
+	PlayFromHere(8),
+	RemoveFromQueue(9),
+	GoToNowPlaying(10),
+	InstantMix(11),
+	ClearQueue(12),
+	ShuffleQueue(13),
+	;
+
+	companion object {
+		fun fromId(id: Int): ItemMenuAction? = entries.firstOrNull { it.id == id }
+	}
+}
+
+/** One entry of a card menu, in the order the menu shows it. */
+data class ItemMenuEntry(
+	val action: ItemMenuAction,
+	@StringRes val label: Int,
+)
+
+/** The state of the music player the menus and key rules depend on, read once when the key arrives. */
+data class AudioState(
+	val isPlaying: Boolean = false,
+	val hasQueueItems: Boolean = false,
+	val queueSize: Int = 0,
+	val currentItem: BaseItemDto? = null,
+)
+
+/**
+ * The entries of the card menus: the item menu (MENU, Y, long press), the play menu (PLAY on containers) and the menu of
+ * an entry of the music queue. Plain Kotlin, the popup (leanback) or popover (Compose) only shows the entries.
+ */
+object ItemMenuModel {
+	private val noFirstUnwatched = setOf(BaseItemKind.MUSIC_ALBUM, BaseItemKind.PLAYLIST, BaseItemKind.MUSIC_ARTIST)
+
+	/** The menu of a card: the queue menu for entries of the music queue, the item menu for everything else. */
+	fun menu(rowItem: BaseRowItem, userData: UserItemDataDto?, audio: AudioState): List<ItemMenuEntry> = when (rowItem) {
+		is AudioQueueBaseRowItem -> queueMenu(rowItem.baseItem, userData, audio)
+		else -> rowItem.baseItem?.let { itemMenu(it, userData) }.orEmpty()
+	}
+
+	fun itemMenu(item: BaseItemDto, userData: UserItemDataDto?): List<ItemMenuEntry> = buildList {
+		val isFolder = item.isFolder == true
+		if (item.canPlay()) {
+			val unplayed = userData?.unplayedItemCount ?: 0
+			if (isFolder && item.type !in noFirstUnwatched && unplayed > 0) {
+				addEntry(ItemMenuAction.PlayFirstUnwatched, R.string.lbl_play_first_unwatched)
+			}
+			addEntry(ItemMenuAction.Play, if (isFolder) R.string.lbl_play_all else R.string.lbl_play)
+			if (isFolder) addEntry(ItemMenuAction.PlayShuffle, R.string.lbl_shuffle_all)
+		}
+
+		if (item.isMusic) {
+			addEntry(ItemMenuAction.AddToQueue, R.string.lbl_add_to_queue)
+			if (item.type != BaseItemKind.PLAYLIST) addEntry(ItemMenuAction.InstantMix, R.string.lbl_instant_mix)
+		} else if (userData?.played == true) {
+			addEntry(ItemMenuAction.UnmarkPlayed, R.string.lbl_mark_unplayed)
+		} else {
+			addEntry(ItemMenuAction.MarkPlayed, R.string.lbl_mark_played)
+		}
+
+		addFavorite(userData)
+	}
+
+	fun playMenu(item: BaseItemDto, isMusic: Boolean): List<ItemMenuEntry> = buildList {
+		if (!isMusic && item.type != BaseItemKind.PLAYLIST) addEntry(ItemMenuAction.PlayFirstUnwatched, R.string.lbl_play_first_unwatched)
+		addEntry(ItemMenuAction.Play, R.string.lbl_play_all)
+		addEntry(ItemMenuAction.PlayShuffle, R.string.lbl_shuffle_all)
+		if (isMusic) addEntry(ItemMenuAction.AddToQueue, R.string.lbl_add_to_queue)
+	}
+
+	fun queueMenu(item: BaseItemDto?, userData: UserItemDataDto?, audio: AudioState): List<ItemMenuEntry> = buildList {
+		// The old Java code compared instances: only the playing entry's own item hides "play from here"
+		if (item !== audio.currentItem) addEntry(ItemMenuAction.PlayFromHere, R.string.lbl_play_from_here)
+		addEntry(ItemMenuAction.GoToNowPlaying, R.string.lbl_goto_now_playing)
+		if (audio.queueSize > 1) addEntry(ItemMenuAction.ShuffleQueue, R.string.lbl_shuffle_queue)
+		addFavorite(userData)
+		addEntry(ItemMenuAction.RemoveFromQueue, R.string.lbl_remove_from_queue)
+		if (audio.hasQueueItems) addEntry(ItemMenuAction.ClearQueue, R.string.lbl_clear_queue)
+	}
+
+	private val BaseItemDto.isMusic
+		get() = type == BaseItemKind.MUSIC_ALBUM ||
+			type == BaseItemKind.MUSIC_ARTIST ||
+			type == BaseItemKind.AUDIO ||
+			(type == BaseItemKind.PLAYLIST && mediaType == MediaType.AUDIO)
+
+	private fun MutableList<ItemMenuEntry>.addFavorite(userData: UserItemDataDto?) {
+		if (userData == null) return
+		if (userData.isFavorite) addEntry(ItemMenuAction.UnmarkFavorite, R.string.lbl_remove_favorite)
+		else addEntry(ItemMenuAction.MarkFavorite, R.string.lbl_add_favorite)
+	}
+
+	private fun MutableList<ItemMenuEntry>.addEntry(action: ItemMenuAction, @StringRes label: Int) {
+		add(ItemMenuEntry(action, label))
+	}
+}
