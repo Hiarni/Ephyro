@@ -379,6 +379,8 @@ class LibraryBrowseViewModelTests : FunSpec({
 
 			viewModel.onJumpHandled(jump)
 			viewModel.jump.value.shouldBeNull()
+			// The grid went there: its covers no longer load ahead
+			viewModel.jumpPreview.value.shouldBeNull()
 
 			// Back to a letter already loaded: no page, a new jump even to the same place
 			viewModel.jumpToLetter("B")
@@ -473,10 +475,13 @@ class LibraryBrowseViewModelTests : FunSpec({
 			runCurrent()
 			viewModel.jump.value.shouldBeNull()
 
+			viewModel.jumpPreview.value.shouldBeNull()
+
 			harness.sources.countFails = true
 			viewModel.jumpToLetter("E")
 			runCurrent()
 			viewModel.jump.value.shouldBeNull()
+			viewModel.jumpPreview.value.shouldBeNull()
 			viewModel.page.value.error.shouldBeNull()
 			harness.close()
 		}
@@ -484,17 +489,26 @@ class LibraryBrowseViewModelTests : FunSpec({
 
 	test("a failed page on the way to the letter shows the error and does not jump") {
 		libraryTest {
-			val harness = open(Harness(items = titles()))
+			val harness = Harness(items = titles())
+			harness.sources.pageDelay = 100
+			open(harness)
+			advanceUntilIdle()
+			// The page with the title comes, the one before it fails later
+			harness.sources.pageDelays[40] = 50
 			harness.sources.failing += 10
 			harness.viewModel.jumpToLetter("E")
-			runCurrent()
+			advanceTimeBy(60)
+			harness.viewModel.jumpPreview.value.shouldNotBeNull().cardsIn(40..40, harness.entries).size shouldBe 1
+			advanceUntilIdle()
 
 			harness.viewModel.jump.value.shouldBeNull()
 			harness.viewModel.page.value.error.shouldNotBeNull()
+			// No covers keep loading for a place the grid does not go to
+			harness.viewModel.jumpPreview.value.shouldBeNull()
 			// None of the pages on the way goes in, the grid stays as it was
 			harness.entries.size shouldBe 10
 			harness.viewModel.retry()
-			runCurrent()
+			advanceUntilIdle()
 			harness.entries.size shouldBe 20
 			harness.close()
 		}

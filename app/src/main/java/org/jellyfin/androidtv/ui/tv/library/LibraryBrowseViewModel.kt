@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.browsing.SortOption
@@ -159,7 +160,10 @@ class LibraryBrowseViewModel(
 
 	private val _jumpPreview = MutableStateFlow<LibraryJumpPreview?>(null)
 
-	/** The page of the latest jump of the letter bar while the pages before it still load, see [LibraryJumpPreview]. */
+	/**
+	 * The latest jump of the letter bar with the pages that came on its way, see [LibraryJumpPreview]; null once it failed,
+	 * was dropped or the grid went there.
+	 */
 	val jumpPreview: StateFlow<LibraryJumpPreview?> = _jumpPreview.asStateFlow()
 
 	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
@@ -271,22 +275,35 @@ class LibraryBrowseViewModel(
 		_jumpPreview.value = null
 		val id = ++jumpCount
 		jumpJob = viewModelScope.launch {
-			val target = countBefore(source, libraryLetterRange(letter, query.sort.order, alphabet)) ?: return@launch
-			val index = coroutineScope {
-				// Every page built on the way, also of a load started by an earlier jump this one waits for
-				val watch = launch {
-					pager.pending.collect { pending ->
-						// The pages go on loading after a new pick or query: only the latest jump shows them
-						if (pending.generation == generation && jumpCount == id && isActive) {
-							_jumpPreview.value = LibraryJumpPreview(target, pending.pages, generation, id)
+			var jumped = false
+			try {
+				val target = countBefore(source, libraryLetterRange(letter, query.sort.order, alphabet)) ?: return@launch
+				val index = coroutineScope {
+					// Every page built on the way, also of a load started by an earlier jump this one waits for
+					val watch = launch {
+						pager.pending.collect { pending ->
+							// The pages go on loading after a new pick or query: only the latest jump shows them
+							if (pending.generation == generation && jumpCount == id && isActive) {
+								_jumpPreview.value = LibraryJumpPreview(target, pending.pages, generation, id)
+							}
 						}
 					}
-				}
-				pager.loadThrough(target).also { watch.cancel() }
-			} ?: return@launch
-			if (page.value.generation != generation || _query.value != query) return@launch
-			_jump.value = LibraryJump(letter, index, generation, id)
+					pager.loadThrough(target).also { watch.cancel() }
+				} ?: return@launch
+				if (page.value.generation != generation || _query.value != query) return@launch
+				_jump.value = LibraryJump(letter, index, generation, id)
+				jumped = true
+			} finally {
+				// A jump that does not come about (failed, dropped) leaves no covers to load; one that does keeps them until
+				// the grid went there (onJumpHandled)
+				if (!jumped) dropJumpPreview(id)
+			}
 		}
+	}
+
+	// Only the preview of jump [id]: a newer jump may have shown its own already
+	private fun dropJumpPreview(id: Int) {
+		_jumpPreview.update { preview -> preview?.takeUnless { it.id == id } }
 	}
 
 	// The number of titles in [range] (the place of a letter), 0 without one (the start), null when it can not be counted
@@ -302,9 +319,10 @@ class LibraryBrowseViewModel(
 		}
 	}
 
-	/** The screen went to [jump] (or gave it up): it is not carried out again. */
+	/** The screen went to [jump] (or gave it up): it is not carried out again, and its covers are no longer loaded ahead. */
 	fun onJumpHandled(jump: LibraryJump) {
 		_jump.compareAndSet(jump, null)
+		dropJumpPreview(jump.id)
 	}
 
 	private fun changeQuery(save: Boolean, change: (LibraryQueryState) -> LibraryQueryState) {
