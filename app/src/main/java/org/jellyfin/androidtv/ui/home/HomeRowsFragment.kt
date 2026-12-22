@@ -53,6 +53,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.itemhandling.ItemRowAdapter
 import org.jellyfin.androidtv.ui.itemhandling.refreshItem
+import org.jellyfin.androidtv.ui.itemhandling.refreshItemInRows
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
@@ -223,7 +224,9 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 			.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
 			.onEach { message ->
 				when (message) {
-					is CustomMessage.RefreshCurrentItem -> refreshCurrentItem()
+					// The changed item, not the focused one: the focus may have moved on while the server took the change
+					is CustomMessage.RefreshCurrentItem ->
+						adapter?.let { rows -> refreshItemInRows(rows, api, this@HomeRowsFragment, message.itemId) }
 					else -> Unit
 				}
 			}.launchIn(lifecycleScope)

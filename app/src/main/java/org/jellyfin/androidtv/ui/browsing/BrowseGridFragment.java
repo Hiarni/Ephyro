@@ -1059,22 +1059,34 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mSelectedListener.registerListener(new ItemViewSelectedListener());
 
         CoroutineUtils.readCustomMessagesOnLifecycle(getLifecycle(), customMessageRepository.getValue(), message -> {
-            if (message instanceof CustomMessage.RefreshCurrentItem) refreshCurrentItem();
+            if (message instanceof CustomMessage.RefreshCurrentItem) refreshItem(((CustomMessage.RefreshCurrentItem) message).getItemId());
             return null;
         });
     }
 
     private void refreshCurrentItem() {
         if (mCurrentItem == null) return;
-        Timber.i("Refresh item \"%s\"", mCurrentItem.getFullName(requireContext()));
-        ItemRowAdapterHelperKt.refreshItem(mAdapter, api.getValue(), this, mCurrentItem, refreshed -> {
+        refreshCard(mCurrentItem);
+    }
+
+    // The changed item, not the focused one: the focus may have moved on while the server took the change
+    private void refreshItem(UUID itemId) {
+        if (mAdapter == null) return;
+        BaseRowItem card = ItemRowAdapterHelperKt.findRowItem(mAdapter, itemId);
+        if (card != null) refreshCard(card);
+    }
+
+    private void refreshCard(BaseRowItem card) {
+        Timber.i("Refresh item \"%s\"", card.getFullName(requireContext()));
+        ItemRowAdapterHelperKt.refreshItem(mAdapter, api.getValue(), this, card, refreshed -> {
             //Now - if filtered make sure we still pass
             // Check the refreshed item: the old one still has the state from before (e.g. not yet played)
             // The screen may have been left while the item was loading
             if (refreshed == null || binding == null || mAdapter.getFilters() == null) return null;
             if ((mAdapter.getFilters().isFavoriteOnly() && !refreshed.isFavorite()) || (mAdapter.getFilters().isUnwatchedOnly() && refreshed.isPlayed())) {
-                // if we are about to remove the current item, throw focus to toolbar so framework doesn't crash
-                binding.toolBar.requestFocus();
+                // if we are about to remove the focused item, throw focus to toolbar so framework doesn't crash
+                // (BaseRowItem equality is by item id, so this also holds for the replaced card)
+                if (mCurrentItem == null || refreshed.equals(mCurrentItem)) binding.toolBar.requestFocus();
                 int index = mAdapter.indexOf(refreshed);
                 mAdapter.remove(refreshed);
                 mAdapter.setTotalItems(mAdapter.getTotalItems() - 1);

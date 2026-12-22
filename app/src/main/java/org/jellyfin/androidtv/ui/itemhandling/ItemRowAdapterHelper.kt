@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
 import android.content.Context
+import androidx.leanback.widget.ListRow
+import androidx.leanback.widget.ObjectAdapter
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -42,6 +44,7 @@ import org.jellyfin.sdk.model.api.request.GetSeasonsRequest
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
 import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest
 import timber.log.Timber
+import java.util.UUID
 import kotlin.math.min
 
 fun <T : Any> ItemRowAdapter.setItems(
@@ -79,6 +82,18 @@ internal fun isSameRowItem(old: Any, new: Any): Boolean {
 	val newId = (new as? BaseRowItem)?.itemId
 	return if (oldId != null && newId != null) old.javaClass == new.javaClass && oldId == newId
 	else old == new
+}
+
+/** The card in [items] that shows the item [itemId], or null; found by id because the focus may have moved on since. */
+fun findRowItem(items: Iterable<*>, itemId: UUID): BaseRowItem? =
+	items.firstOrNull { it is BaseRowItem && it.itemId == itemId } as BaseRowItem?
+
+/** Refreshes the card of the changed item [itemId] in every item row of [rows], wherever the focus is now. */
+fun refreshItemInRows(rows: ObjectAdapter, api: ApiClient, lifecycleOwner: LifecycleOwner, itemId: UUID) {
+	repeat(rows.size()) { i ->
+		val adapter = (rows[i] as? ListRow)?.adapter as? ItemRowAdapter ?: return@repeat
+		findRowItem(adapter, itemId)?.let { card -> adapter.refreshItem(api, lifecycleOwner, card) }
+	}
 }
 
 fun ItemRowAdapter.retrieveResumeItems(api: ApiClient, query: GetResumeItemsRequest) {

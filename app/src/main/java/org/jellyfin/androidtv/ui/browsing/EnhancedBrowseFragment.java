@@ -63,6 +63,7 @@ import org.koin.java.KoinJavaComponent;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import kotlin.Lazy;
 import kotlinx.serialization.json.Json;
@@ -338,7 +339,11 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
         mSelectedListener.registerListener(new ItemViewSelectedListener());
 
         CoroutineUtils.readCustomMessagesOnLifecycle(getLifecycle(), customMessageRepository.getValue(), message -> {
-            if (message instanceof CustomMessage.RefreshCurrentItem) refreshCurrentItem();
+            // The changed item, not the focused one: the focus may have moved on while the server took the change
+            if (message instanceof CustomMessage.RefreshCurrentItem && mRowsAdapter != null) {
+                UUID itemId = ((CustomMessage.RefreshCurrentItem) message).getItemId();
+                ItemRowAdapterHelperKt.refreshItemInRows(mRowsAdapter, api.getValue(), this, itemId);
+            }
             return null;
         });
     }

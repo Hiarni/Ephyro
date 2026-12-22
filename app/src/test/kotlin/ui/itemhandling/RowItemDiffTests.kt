@@ -1,7 +1,9 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.UserItemDataDto
@@ -31,6 +33,21 @@ class RowItemDiffTests : FunSpec({
 		val b = BaseItemDtoBaseRowItem(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE))
 
 		isSameRowItem(a, b) shouldBe false
+	}
+
+	test("the card of a changed item is found by its id, not by where the focus went meanwhile") {
+		val changed = BaseItemDtoBaseRowItem(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE))
+		val focused = BaseItemDtoBaseRowItem(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE))
+		val cards = listOf("button", focused, changed)
+
+		findRowItem(cards, changed.itemId!!) shouldBeSameInstanceAs changed
+		findRowItem(cards, focused.itemId!!) shouldBeSameInstanceAs focused
+	}
+
+	test("an item that is not in the row has no card to refresh") {
+		val card = BaseItemDtoBaseRowItem(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE))
+
+		findRowItem(listOf("button", card), UUID.randomUUID()).shouldBeNull()
 	}
 
 	test("objects without an item id fall back to equality") {
