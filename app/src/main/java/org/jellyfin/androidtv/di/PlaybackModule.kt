@@ -20,13 +20,14 @@ import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
-import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
+import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.androidtv.ui.playback.rewrite.newPlayerNightMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
 import org.jellyfin.playback.core.playbackManager
 import org.jellyfin.playback.core.plugin.playbackPlugin
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
 import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
 import org.jellyfin.playback.media3.exoplayer.exoPlayerPlugin
@@ -34,7 +35,6 @@ import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
-import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
@@ -112,20 +112,18 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	install(media3SessionPlugin(get(), mediaSessionOptions))
 
 	val deviceProfileBuilder = { createDeviceProfile(androidContext(), userPreferences, get()) }
-	// Music, and with the new video player switched off anything a mixed list brings along, keeps the music path's old behavior
-	val musicPath = userPreferences.musicPathRule()
-
-	// Segment action per type from the settings (skip, ask or nothing), read again for each item; the music path skips intros as before
+	// Segment action per type from the settings (skip, ask or nothing), read again for each item. The music path (music and anything
+	// a mixed list brings along) skips intros as before, see isMusicPath
 	val mediaSegmentRepository = get<MediaSegmentRepository>()
-	val segmentActions = { item: BaseItemDto? -> mediaSegmentRepository.getPlayerSegmentActions(musicPath(item)) }
+	val segmentActions = { entry: QueueEntry -> mediaSegmentRepository.getPlayerSegmentActions(isMusicPath(entry)) }
 	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle))
 
 	// Refresh markers for home rows, library grid and details page after playback
 	val dataRefreshService = get<DataRefreshService>()
-	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService, musicPath)) })
+	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService)) })
 
 	// The shared sleep timer pauses the new player too, with the legacy player's toast
-	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context, musicPath)) })
+	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context)) })
 
 	// Options
 	val userSettingPreferences = get<UserSettingPreferences>()

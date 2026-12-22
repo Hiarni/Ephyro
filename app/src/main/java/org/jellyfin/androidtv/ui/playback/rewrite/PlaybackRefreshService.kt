@@ -70,18 +70,17 @@ private val PlayerBackendEvent.eventStream: PlayableMediaStream?
  * The music path (see [isMusicPath]) sets no marker at all: music always plays in this player, also with the new video player
  * switched off, and neither it nor a video a mixed list brought along ever set one there. A track change would otherwise make the
  * details page of an episode load the episode played last and move the focus on the other details pages. [isMusicPath] tells for
- * the item of the event.
+ * the entry of the event.
  */
 class PlaybackRefreshTracker(
 	private val clock: Clock = Clock.systemUTC(),
-	private val isMusicPath: (BaseItemDto?) -> Boolean,
 ) {
 	private var startedStream: PlayableMediaStream? = null
 
 	fun onEvent(event: PlayerBackendEvent): PlaybackRefreshChanges? {
 		val stream = event.eventStream ?: return null
 		val item = stream.queueEntry.baseItem ?: return null
-		if (isMusicPath(item)) return null
+		if (isMusicPath(stream.queueEntry)) return null
 
 		return when {
 			event.endsStream -> {
@@ -129,10 +128,9 @@ internal fun Flow<PlayerBackendEvent>.launchRefreshMarkers(
  */
 class PlaybackRefreshService(
 	private val dataRefreshService: DataRefreshService,
-	isMusicPath: (BaseItemDto?) -> Boolean,
 	clock: Clock = Clock.systemUTC(),
 ) : PlayerService() {
-	private val tracker = PlaybackRefreshTracker(clock, isMusicPath)
+	private val tracker = PlaybackRefreshTracker(clock)
 
 	override suspend fun onInitialize() {
 		// The screens read the markers on the main thread. Immediate, so they are set before the next screen resumes, not a message later

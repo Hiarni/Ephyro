@@ -2,6 +2,7 @@ package org.jellyfin.playback.jellyfin
 
 import androidx.lifecycle.Lifecycle
 import org.jellyfin.playback.core.plugin.playbackPlugin
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.lyrics.LyricsPlayerService
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentService
@@ -9,7 +10,6 @@ import org.jellyfin.playback.jellyfin.mediastream.JellyfinMediaStreamResolver
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionSocketService
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaSegmentType
 
@@ -33,12 +33,12 @@ fun jellyfinPlugin(
 )
 
 /**
- * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each item when it starts.
+ * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each entry when it starts.
  */
 fun jellyfinPlugin(
 	api: ApiClient,
 	deviceProfileBuilder: () -> DeviceProfile,
-	segmentActions: (BaseItemDto?) -> Map<MediaSegmentType, MediaSegmentAction>,
+	segmentActions: (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction>,
 	lifecycle: Lifecycle? = null,
 ) = createJellyfinPlugin(
 	api = api,

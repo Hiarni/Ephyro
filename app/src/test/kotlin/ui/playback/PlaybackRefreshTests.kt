@@ -11,7 +11,6 @@ import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshChanges
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshTracker
 import org.jellyfin.androidtv.ui.playback.rewrite.applyChanges
-import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.androidtv.ui.playback.rewrite.launchRefreshMarkers
 import org.jellyfin.androidtv.ui.playback.rewrite.playbackStoppedChanges
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -20,7 +19,9 @@ import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -33,8 +34,19 @@ import kotlin.time.Duration.Companion.seconds
 private val now = Instant.parse("2026-12-22T20:15:00Z")
 private val clock = Clock.fixed(now, ZoneOffset.UTC)
 
-private fun streamFor(kind: BaseItemKind, mediaType: MediaType = MediaType.VIDEO): PlayableMediaStream {
-	val entry = QueueEntry().apply { baseItem = BaseItemDto(id = UUID.randomUUID(), type = kind, mediaType = mediaType) }
+/**
+ * A stream for an entry of [kind]. Videos come from the video player screen (with stream options) unless [fromMusicPath], music
+ * always from the music path, like the app queues them.
+ */
+private fun streamFor(
+	kind: BaseItemKind,
+	mediaType: MediaType = MediaType.VIDEO,
+	fromMusicPath: Boolean = mediaType == MediaType.AUDIO,
+): PlayableMediaStream {
+	val entry = QueueEntry().apply {
+		baseItem = BaseItemDto(id = UUID.randomUUID(), type = kind, mediaType = mediaType)
+		if (!fromMusicPath) streamOptions = StreamOptions()
+	}
 	return PlayableMediaStream(
 		identifier = "stream",
 		conversionMethod = MediaConversionMethod.None,
@@ -45,11 +57,7 @@ private fun streamFor(kind: BaseItemKind, mediaType: MediaType = MediaType.VIDEO
 	)
 }
 
-/**
- * The tracker as the new player gets it, with the new video player switched on unless said otherwise.
- */
-private fun newTracker(newVideoPlayerEnabled: Boolean = true) =
-	PlaybackRefreshTracker(clock) { item -> isMusicPath(item, newVideoPlayerEnabled) }
+private fun newTracker() = PlaybackRefreshTracker(clock)
 
 private fun playing(stream: PlayableMediaStream) = PlayerBackendEvent.PlayStateChanged(PlayState.PLAYING, stream, 0.seconds)
 
@@ -180,7 +188,7 @@ class PlaybackRefreshTests : FunSpec({
 			PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
 	}
 
-	test("with the new video player switched off a video from a mixed music list sets no marker either") {
+	test("a video from a mixed music list sets no marker either, whatever the switch for the new video player says") {
 		// PlaybackLauncher sends the whole list to the music path once one item is audio; there no video ever set a marker
 		val events = listOf<(PlayableMediaStream) -> PlayerBackendEvent>(
 			{ playing(it) },
@@ -191,14 +199,14 @@ class PlaybackRefreshTests : FunSpec({
 		)
 
 		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.VIDEO, BaseItemKind.EPISODE, BaseItemKind.MOVIE)) {
-			val tracker = newTracker(newVideoPlayerEnabled = false)
-			val stream = streamFor(kind)
+			val tracker = newTracker()
+			val stream = streamFor(kind, fromMusicPath = true)
 			for (event in events) tracker.onEvent(event(stream)).shouldBeNull()
 		}
 	}
 
-	test("with the new video player switched on a video from a mixed music list sets its markers") {
-		val tracker = newTracker(newVideoPlayerEnabled = true)
+	test("a music video from the video player screen sets its markers") {
+		val tracker = newTracker()
 		val clip = streamFor(BaseItemKind.MUSIC_VIDEO)
 
 		tracker.onEvent(playing(clip))?.lastPlayedItem shouldBeSameInstanceAs clip.queueEntry.baseItem

@@ -3,23 +3,29 @@ package org.jellyfin.androidtv.ui.playback
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
-import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
 import org.jellyfin.androidtv.ui.playback.rewrite.newPlayerNightMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActions
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActionsString
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaType
 import java.util.UUID
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
+
+private fun entry(kind: BaseItemKind, mediaType: MediaType, options: StreamOptions? = null) = QueueEntry().apply {
+	baseItem = BaseItemDto(id = UUID.randomUUID(), type = kind, mediaType = mediaType)
+	streamOptions = options
+}
 
 class MediaSegmentActionsTests : FunSpec({
 	class FakeRepository(private val actions: Map<MediaSegmentType, MediaSegmentAction>) : MediaSegmentRepository {
@@ -94,40 +100,31 @@ class MediaSegmentActionsTests : FunSpec({
 	}
 
 	test("music is always on the music path") {
-		val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
-
-		isMusicPath(track, newVideoPlayerEnabled = true) shouldBe true
-		isMusicPath(track, newVideoPlayerEnabled = false) shouldBe true
+		isMusicPath(entry(BaseItemKind.AUDIO, MediaType.AUDIO)) shouldBe true
+		isMusicPath(entry(BaseItemKind.AUDIO, MediaType.AUDIO, StreamOptions())) shouldBe true
 	}
 
-	test("with the new video player switched off a video from a mixed music list stays on the music path") {
-		// PlaybackLauncher sends the whole list to the music path once one item is audio; before the rewrite such a video skipped intros
-		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
-		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
+	test("a video the music path queued stays on it, also with the new video player switched on") {
+		// PlaybackLauncher sends the whole list to the music screen once one item is audio, whatever the switch says; it has no ask
+		// to skip, and before the rewrite such a video skipped intros
+		val defaults = FakeRepository(UserPreferences.mediaSegmentActions.defaultValue.toMediaSegmentActions())
 
-		isMusicPath(clip, newVideoPlayerEnabled = false) shouldBe true
-		isMusicPath(episode, newVideoPlayerEnabled = false) shouldBe true
-		isMusicPath(null, newVideoPlayerEnabled = false) shouldBe true
+		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.VIDEO, BaseItemKind.EPISODE)) {
+			val queued = entry(kind, MediaType.VIDEO)
+			isMusicPath(queued) shouldBe true
+			defaults.getPlayerSegmentActions(isMusicPath(queued)) shouldBe mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
+		}
+		isMusicPath(null) shouldBe true
 	}
 
-	test("the rule reads the switch for the new video player again for each item") {
-		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
-		var enabled = false
-		val preferences = mockk<UserPreferences>().also { every { it[UserPreferences.playbackRewriteVideoEnabled] } answers { enabled } }
-		val rule = preferences.musicPathRule()
+	test("a video the video player screen queued follows the preferences") {
+		val defaults = FakeRepository(UserPreferences.mediaSegmentActions.defaultValue.toMediaSegmentActions())
 
-		rule(clip) shouldBe true
-		enabled = true
-		rule(clip) shouldBe false
-	}
-
-	test("with the new video player switched on videos follow the preferences") {
-		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
-		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
-
-		isMusicPath(clip, newVideoPlayerEnabled = true) shouldBe false
-		isMusicPath(episode, newVideoPlayerEnabled = true) shouldBe false
-		isMusicPath(null, newVideoPlayerEnabled = true) shouldBe false
+		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.EPISODE, BaseItemKind.MOVIE)) {
+			val queued = entry(kind, MediaType.VIDEO, StreamOptions())
+			isMusicPath(queued) shouldBe false
+			defaults.getPlayerSegmentActions(isMusicPath(queued))[MediaSegmentType.INTRO] shouldBe PlayerMediaSegmentAction.ASK_TO_SKIP
+		}
 	}
 
 	test("night mode in the new player only with the new video player switched on") {

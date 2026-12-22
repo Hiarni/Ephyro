@@ -21,7 +21,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
-import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -30,7 +29,9 @@ import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -41,17 +42,29 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * An entry of [type] as the app queues it: videos from the video player screen (with stream options) unless [fromMusicPath], music
+ * always from the music path.
+ */
+private fun queueEntry(
+	type: BaseItemKind,
+	mediaType: MediaType,
+	fromMusicPath: Boolean = mediaType == MediaType.AUDIO,
+) = QueueEntry().also {
+	it.baseItem = BaseItemDto(id = UUID.randomUUID(), type = type, mediaType = mediaType)
+	if (!fromMusicPath) it.streamOptions = StreamOptions()
+}
+
 class SleepTimerPlayerServiceTests : FunSpec({
 	val start = Instant.parse("2026-12-21T21:00:00Z")
 
-	class Setup(playState: PlayState, newVideoPlayerEnabled: Boolean = true) {
+	class Setup(playState: PlayState) {
 		var now: Instant = start
 		var expired = 0
 		val playState = MutableStateFlow(playState)
 		val player = mockk<PlayerState>(relaxed = true).also { every { it.playState } returns this.playState }
-		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
+		val episode = queueEntry(BaseItemKind.EPISODE, MediaType.VIDEO)
 		val service = SleepTimerPlayerService(
-			isMusicPath = { item -> isMusicPath(item, newVideoPlayerEnabled) },
 			onExpired = { expired++ },
 			clock = { now },
 			mainContext = EmptyCoroutineContext,
@@ -103,8 +116,8 @@ class SleepTimerPlayerServiceTests : FunSpec({
 
 	test("music is never paused and leaves the timer for the next video") {
 		val setup = Setup(PlayState.PLAYING)
-		val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
-		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
+		val track = queueEntry(BaseItemKind.AUDIO, MediaType.AUDIO)
+		val episode = queueEntry(BaseItemKind.EPISODE, MediaType.VIDEO)
 		SleepTimer.start(30, start)
 
 		setup.now = start.plusSeconds(30 * 60)
@@ -120,7 +133,7 @@ class SleepTimerPlayerServiceTests : FunSpec({
 	test("the ticker leaves playing music alone") {
 		runTest {
 			val setup = Setup(PlayState.PLAYING)
-			val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
+			val track = queueEntry(BaseItemKind.AUDIO, MediaType.AUDIO)
 			SleepTimer.start(15, start)
 			setup.now = start.plusSeconds(15 * 60)
 
@@ -135,24 +148,25 @@ class SleepTimerPlayerServiceTests : FunSpec({
 		}
 	}
 
-	test("with the new video player switched off a video from a mixed music list is left alone too") {
+	test("a video from a mixed music list is left alone too, whatever the switch for the new video player says") {
 		// Before the rewrite the music path never consumed the timer, whatever it played
-		val setup = Setup(PlayState.PLAYING, newVideoPlayerEnabled = false)
-		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
+		val setup = Setup(PlayState.PLAYING)
+		val clip = queueEntry(BaseItemKind.MUSIC_VIDEO, MediaType.VIDEO, fromMusicPath = true)
+		val episode = queueEntry(BaseItemKind.EPISODE, MediaType.VIDEO, fromMusicPath = true)
 		SleepTimer.start(30, start)
 
 		setup.now = start.plusSeconds(30 * 60)
 		setup.service.checkProgress(setup.player, clip) shouldBe false
-		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
+		setup.service.checkProgress(setup.player, episode) shouldBe false
 		setup.service.checkProgress(setup.player, null) shouldBe false
 		verify(exactly = 0) { setup.player.pause() }
 		setup.expired shouldBe 0
 		SleepTimer.isActive shouldBe true
 	}
 
-	test("with the new video player switched on a video from a mixed music list is paused") {
-		val setup = Setup(PlayState.PLAYING, newVideoPlayerEnabled = true)
-		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
+	test("a music video from the video player screen is paused") {
+		val setup = Setup(PlayState.PLAYING)
+		val clip = queueEntry(BaseItemKind.MUSIC_VIDEO, MediaType.VIDEO)
 		SleepTimer.start(30, start)
 
 		setup.now = start.plusSeconds(30 * 60)
@@ -202,7 +216,7 @@ class SleepTimerPlayerServiceTests : FunSpec({
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class InteractionTrackerNewPlayerTests : FunSpec({
-	class Setup(newVideoPlayerEnabled: Boolean = true) {
+	class Setup {
 		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 16)
 		private val player = mockk<PlayerState>().also { every { it.backendEvents } returns events }
 		private val manager = mockk<PlaybackManager>().also { every { it.state } returns player }
@@ -210,13 +224,11 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 			every { it[UserPreferences.screensaverInAppEnabled] } returns false
 			// Two uninterrupted episodes or one hour
 			every { it[UserPreferences.stillWatchingBehavior] } returns StillWatchingBehavior.SHORT
-			every { it[UserPreferences.playbackRewriteVideoEnabled] } returns newVideoPlayerEnabled
 		}
 		val tracker = InteractionTrackerViewModel(preferences, PlaybackControllerContainer(), manager)
 
-		fun entry(type: BaseItemKind, mediaType: MediaType) = QueueEntry().also {
-			it.baseItem = BaseItemDto(id = UUID.randomUUID(), type = type, mediaType = mediaType)
-		}
+		fun entry(type: BaseItemKind, mediaType: MediaType, fromMusicPath: Boolean = mediaType == MediaType.AUDIO) =
+			queueEntry(type, mediaType, fromMusicPath)
 
 		private fun stream(entry: QueueEntry) = PlayableMediaStream(
 			identifier = "stream",
@@ -265,18 +277,18 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 		setup.tracker.getShowStillWatching() shouldBe false
 	}
 
-	test("with the new video player switched off videos from a mixed music list do not count") {
+	test("videos from a mixed music list do not count, whatever the switch for the new video player says") {
 		// PlaybackLauncher sends the whole list to the music path once one item is audio; the tracker never saw that path before
-		val setup = Setup(newVideoPlayerEnabled = false)
+		val setup = Setup()
 
 		setup.watch(setup.entry(BaseItemKind.AUDIO, MediaType.AUDIO))
-		repeat(3) { setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO)) }
-		setup.watch(setup.entry(BaseItemKind.MUSIC_VIDEO, MediaType.VIDEO))
+		repeat(3) { setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO, fromMusicPath = true)) }
+		setup.watch(setup.entry(BaseItemKind.MUSIC_VIDEO, MediaType.VIDEO, fromMusicPath = true))
 		setup.tracker.getShowStillWatching() shouldBe false
 	}
 
-	test("with the new video player switched on videos from a mixed music list count") {
-		val setup = Setup(newVideoPlayerEnabled = true)
+	test("videos from the video player screen count after music") {
+		val setup = Setup()
 
 		setup.watch(setup.entry(BaseItemKind.AUDIO, MediaType.AUDIO))
 		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
