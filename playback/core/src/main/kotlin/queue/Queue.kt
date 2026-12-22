@@ -30,9 +30,10 @@ interface Queue {
 	val entries: StateFlow<List<QueueEntry>>
 
 	/**
-	 * Add a supplier of queue items to the end of the queue. Will automatically fetch the first item if there is no current entry.
+	 * Add a supplier of queue items to the end of the queue. If there is no current entry, it automatically fetches and plays the
+	 * entry at [startIndex] (an index into the whole queue), or the first entry when the index lies outside the queue.
 	 */
-	fun addSupplier(supplier: QueueSupplier)
+	fun addSupplier(supplier: QueueSupplier, startIndex: Int = 0)
 
 	/**
 	 * Get all current suppliers of this queue.
@@ -45,7 +46,8 @@ interface Queue {
 	fun clear()
 
 	/**
-	 * Set the current entry to the previously played entry. Does nothing if there is no previous entry.
+	 * Set the current entry to the previously played entry. Without play history (playback started in the middle of the queue) it
+	 * goes to the entry before the current one. Does nothing if there is no previous entry.
 	 */
 	suspend fun previous(): QueueEntry?
 
@@ -81,7 +83,7 @@ interface Queue {
 	suspend fun removeEntry(entry: QueueEntry)
 
 	/**
-	 * Get the previously playing entry or null if none.
+	 * Get the entry [previous] would go to or null if none.
 	 */
 	suspend fun peekPrevious(): QueueEntry?
 

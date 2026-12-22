@@ -1,5 +1,6 @@
 package org.jellyfin.playback.core.queue
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +24,10 @@ import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import kotlin.math.max
 import kotlin.time.Duration
 
-class QueueService internal constructor() : PlayerService(), Queue {
+class QueueService internal constructor(
+	// The main thread in the app, replaceable so the queue logic can run in JVM tests
+	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+) : PlayerService(), Queue {
 	private val suppliers = mutableListOf<QueueSupplier>()
 	private var currentSupplierIndex = 0
 	private var currentSupplierEntryIndex = 0
@@ -56,7 +60,7 @@ class QueueService internal constructor() : PlayerService(), Queue {
 					PlaybackOrder.SHUFFLE -> ShuffleOrderIndexProvider()
 				}
 			}
-			.launchIn(coroutineScope + Dispatchers.Main)
+			.launchIn(coroutineScope + mainDispatcher)
 
 		// Automatically advance or repeat when the current stream ends
 		state.backendEvents
@@ -66,23 +70,27 @@ class QueueService internal constructor() : PlayerService(), Queue {
 				val repeat = state.repeatMode.value != RepeatMode.NONE
 				val nextEntry = next(usePlaybackOrder = true, useRepeatMode = true)
 
-				if (nextEntry === currentEntry && repeat) withContext(Dispatchers.Main) {
+				if (nextEntry === currentEntry && repeat) withContext(mainDispatcher) {
 					state.seek(Duration.ZERO)
 					state.play()
 				} else if (nextEntry == null && _entryIndex.value != Queue.INDEX_NONE) {
 					setIndex(Queue.INDEX_NONE, true)
 				}
 			}
-			.launchIn(coroutineScope + Dispatchers.Main)
+			.launchIn(coroutineScope + mainDispatcher)
 	}
 
 	// Entry management
 
-	override fun addSupplier(supplier: QueueSupplier) {
+	override fun addSupplier(supplier: QueueSupplier, startIndex: Int) {
 		suppliers.add(supplier)
 
 		if (_entryIndex.value == Queue.INDEX_NONE) {
-			coroutineScope.launch(Dispatchers.Main) { setIndex(0) }
+			// The chosen entry (e.g. the episode picked in a season list), the first one if the index lies outside the queue
+			val index = startIndex.takeIf { it in 0 until estimatedSize } ?: 0
+			coroutineScope.launch(mainDispatcher) {
+				if (setIndex(index) == null && index != 0) setIndex(0)
+			}
 		}
 	}
 
@@ -150,6 +158,8 @@ class QueueService internal constructor() : PlayerService(), Queue {
 		currentSupplierIndex = 0
 		currentSupplierEntryIndex = 0
 		fetchedEntries.clear()
+		// Left over, the estimated size of the next queue came out too small and cut off its start index
+		removedEntries = 0
 		_entries.value = emptyList()
 		_entry.value = null
 		_entryIndex.value = Queue.INDEX_NONE
@@ -176,8 +186,12 @@ class QueueService internal constructor() : PlayerService(), Queue {
 
 	// Jumping
 
-	override suspend fun previous(): QueueEntry? = currentQueueIndicesPlayed.removeLastOrNull()?.let {
-		setIndex(it)
+	// Without history (playback started in the middle of the queue) the entry before the current one, like the old player
+	private fun previousIndexWithoutHistory(): Int? = (_entryIndex.value - 1).takeIf { _entryIndex.value > 0 }
+
+	override suspend fun previous(): QueueEntry? {
+		val index = currentQueueIndicesPlayed.removeLastOrNull() ?: previousIndexWithoutHistory() ?: return null
+		return setIndex(index)
 	}
 
 	override suspend fun next(usePlaybackOrder: Boolean, useRepeatMode: Boolean): QueueEntry? {
@@ -214,8 +228,9 @@ class QueueService internal constructor() : PlayerService(), Queue {
 
 	// Peeking
 
-	override suspend fun peekPrevious(): QueueEntry? = currentQueueIndicesPlayed.lastOrNull()?.let {
-		getOrSupplyEntry(it)
+	override suspend fun peekPrevious(): QueueEntry? {
+		val index = currentQueueIndicesPlayed.lastOrNull() ?: previousIndexWithoutHistory() ?: return null
+		return getOrSupplyEntry(index)
 	}
 
 	override suspend fun peekNext(
