@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
@@ -733,4 +734,255 @@ class LibraryPagerTests : FunSpec({
 			pager.state.value.error.shouldBeNull()
 		}
 	}
+
+	/** The item ranges [source] was asked for, in order. */
+	fun SlowSource.asked(): List<IntRange> = starts.zip(limits) { start, limit -> start until start + limit }
+
+	/** Every grid index of [count] items was asked for exactly once. */
+	fun SlowSource.askedOnce(count: Int) {
+		asked().flatMap { it.toList() }.filter { it < count }.sorted() shouldBe (0 until count).toList()
+	}
+
+	test("the background loads the rest in big requests two at a time, each round goes into the grid in one step") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+			val sizes = mutableListOf<Int>()
+			val watch = launch { pager.state.collect { sizes += it.entries.size } }
+
+			pager.loadInBackground(limit = 130)
+			advanceUntilIdle()
+
+			// Up to 4 pages per request: 10+40, 50+40 side by side, then the 40 up to the limit
+			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90, 90 until 130)
+			source.mostRunning shouldBe 2
+			sizes.distinct() shouldBe listOf(10, 90, 130)
+			val page = pager.state.value
+			page.entries.map { it.id } shouldBe source.items.take(130).map { it.id }
+			page.total shouldBe 200
+			page.loading shouldBe false
+			page.error.shouldBeNull()
+			watch.cancel()
+		}
+	}
+
+	test("the background loads up to the end in equal parts and shows its times in the trace") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(70))
+			pager.load(source)
+			advanceUntilIdle()
+
+			pager.loadInBackground(limit = 3_000)
+			advanceUntilIdle()
+
+			source.asked() shouldBe listOf(0 until 10, 10 until 40, 40 until 70)
+			pager.state.value.fullyLoaded shouldBe true
+			val text = StringWriter().also { writer -> PrintWriter(writer).use { JumpTrace.print(it) } }.toString()
+			val loading = text.lines().dropWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }.drop(1)
+				.takeWhile { it.isNotBlank() }
+				.map { it.trim().substringAfter("  ").substringBefore(" (") }
+			loading shouldBe listOf(
+				"first page 0+10 started",
+				"first page answered: 10 items",
+				"background request 10+30 started",
+				"background request 40+30 started",
+				"background request 10 answered: 30 items",
+				"background request 40 answered: 30 items",
+				"background loading done, all 70 titles there",
+			)
+		}
+	}
+
+	test("the background waits for a load that runs and for its gate, a new query stops it without a late answer") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			val open = CompletableDeferred<Unit>()
+			pager.loadInBackground(limit = 1_000) { open.await() }
+			advanceUntilIdle()
+			source.asked() shouldBe listOf(0 until 10)
+
+			open.complete(Unit)
+			pager.loadMore()
+			runCurrent()
+			// The next page goes first, the background round follows it
+			source.asked() shouldBe listOf(0 until 10, 10 until 20)
+			advanceTimeBy(150)
+			source.asked().drop(2) shouldBe listOf(20 until 60, 60 until 100)
+
+			val other = SlowSource(pagerItems(30))
+			pager.load(other)
+			advanceUntilIdle()
+			source.finished shouldBe listOf(0, 10)
+			pager.state.value.entries.map { it.id } shouldBe other.items.take(10).map { it.id }
+			other.asked() shouldBe listOf(0 until 10)
+		}
+	}
+
+	test("a jump while the background loads waits for its requests and asks for the rest beside them, nothing twice") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 1_000)
+			advanceTimeBy(50)
+			source.asked().drop(1) shouldBe listOf(10 until 50, 50 until 90)
+			JumpTrace.begin("M", 21)
+			val start = currentTime
+
+			var landed = 0L
+			val result = async { pager.loadThrough(120, 115 until 125).also { landed = currentTime } }
+			runCurrent()
+			// The window first, the items between the background requests and it beside them: four on their way at most
+			source.asked().drop(3) shouldBe listOf(115 until 125, 90 until 115)
+			advanceUntilIdle()
+			result.await() shouldBe 120
+			landed - start shouldBe 100
+			source.mostRunning shouldBe 4
+			// The background went on after the jump, from where it ended
+			source.askedOnce(200)
+			pager.state.value.entries.map { it.id } shouldBe source.items.map { it.id }
+
+			val lines = StringWriter().also { writer -> PrintWriter(writer).use { JumpTrace.print(it) } }.toString().lines()
+				.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
+				.map { it.trim().substringAfter("  ") }
+			lines shouldContain "uses background request 10+40"
+			lines shouldContain "uses background request 50+40"
+			lines shouldContain "background request 50 answered: 40 items"
+			lines shouldContain "request 115+10 started"
+		}
+	}
+
+	test("a jump to a card the background asks for already only waits for its requests up to it") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 90)
+			advanceTimeBy(50)
+
+			val result = async { pager.loadThrough(30, 25 until 35) }
+			advanceTimeBy(51)
+			result.await() shouldBe 30
+			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90)
+			advanceUntilIdle()
+			pager.state.value.entries.size shouldBe 90
+		}
+	}
+
+	test("the next page waits for the background request that asks for it") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 90)
+			advanceTimeBy(50)
+
+			pager.loadMoreIfNeeded(9)
+			pager.loadMore() shouldBe true
+			advanceUntilIdle()
+			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90)
+			pager.state.value.entries.map { it.id } shouldBe source.items.take(90).map { it.id }
+			pager.state.value.loading shouldBe false
+		}
+	}
+
+	test("a failed background request ends the background quietly, what came before goes in, the pages load as before") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+			source.failing += 50
+			source.delays[50] = 50
+
+			pager.loadInBackground(limit = 1_000)
+			advanceUntilIdle()
+			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90)
+			val page = pager.state.value
+			page.entries.size shouldBe 50
+			page.error.shouldBeNull()
+			page.loading shouldBe false
+
+			pager.loadMore() shouldBe true
+			advanceUntilIdle()
+			source.asked().last() shouldBe (50 until 60)
+			pager.state.value.entries.size shouldBe 60
+		}
+	}
+
+	test("a jump whose background request fails asks for those items itself") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+			source.failing += 10
+			pager.loadInBackground(limit = 1_000)
+			advanceTimeBy(50)
+
+			val result = async { pager.loadThrough(60) }
+			advanceUntilIdle()
+			result.await() shouldBe 60
+			source.asked().filter { it.first == 10 }.size shouldBe 2
+			pager.state.value.error.shouldBeNull()
+			pager.state.value.entries.map { it.id } shouldBe source.items.take(pager.state.value.entries.size).map { it.id }
+		}
+	}
+
+	test("a card removed or a first page merged during a round leave its answers out, the next round goes on from the end") {
+		runTest {
+			val pager = pager()
+			val items = pagerItems(100)
+			val source = SlowSource(items)
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 1_000)
+			advanceTimeBy(50)
+
+			val removed = items[3]
+			pager.replace(removed.id, null)
+			advanceUntilIdle()
+
+			val page = pager.state.value
+			page.entries.map { it.id } shouldBe items.filter { it != removed }.map { it.id }
+			page.total shouldBe 100
+			// The first round came after the removal and went nowhere, the next one asked again from the end
+			source.asked().drop(1).first() shouldBe (10 until 50)
+			source.asked().drop(3).first().first shouldBe 9
+
+			val fresh = pager.refreshFirstPage()
+			fresh.shouldNotBeNull()
+			pager.state.value.entries.size shouldBe 100
+		}
+	}
+
+	test("cards a background round built before a new layout are built again before they go in") {
+		runTest {
+			var version = "v1"
+			val factory = LibraryEntryFactory { item, key -> pagerFactory(version).create(item, key) }
+			val pager = LibraryPager(factory, this, 10, EmptyCoroutineContext)
+			val source = SlowSource(pagerItems(90))
+			// The first request of the round is built long before the second comes
+			source.delays[10] = 50
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 1_000)
+			advanceTimeBy(60)
+
+			version = "v2"
+			pager.rebuild()
+			advanceUntilIdle()
+			pager.state.value.entries.map { it.model.title }.distinct() shouldBe listOf("v2")
+			pager.state.value.entries.size shouldBe 90
+		}
+	}
+
 })

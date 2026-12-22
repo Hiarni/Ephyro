@@ -148,6 +148,8 @@ class LibraryBrowseViewModel(
 	pageSize: Int = LibraryPager.PAGE_SIZE,
 	/** The media details of the selected title for the header; none by default. */
 	private val mediaDetailsLoader: LibraryMediaDetailsLoader = LibraryMediaDetailsLoader { null },
+	/** The most titles of a query that load in the background ([loadInBackground]), 0 for none. */
+	private val backgroundLimit: Int = LibraryPager.BACKGROUND_LIMIT,
 ) : ViewModel() {
 	/** Key of the display preferences; without one the item id (users have settings stored under it). */
 	val preferencesId: String = folder.displayPreferencesId ?: folder.id.toString()
@@ -223,7 +225,8 @@ class LibraryBrowseViewModel(
 	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
 	private var storedUnwatched = false
 	private var started = false
-	private var visible = false
+	// Whether the screen is shown: signals wait, the background loading pauses while it is not
+	private val visible = MutableStateFlow(false)
 	private var settingsHintPending = false
 	private var selectionJob: Job? = null
 	private var resumeJob: Job? = null
@@ -233,6 +236,7 @@ class LibraryBrowseViewModel(
 	/** The letter index of the running query: on its way, there (null when it could not be made), or null without one. */
 	private var letterIndex: Deferred<LibraryLetterIndex?>? = null
 	private var letterIndexJob: Job? = null
+	private var backgroundJob: Job? = null
 
 	/** The query generation whose letter index a jump made anew already (checkPlace), -1 for none. */
 	private var letterIndexRenewed = -1
@@ -281,6 +285,7 @@ class LibraryBrowseViewModel(
 				this@LibraryBrowseViewModel.source = source
 				pager.load(source)
 				loadLetterIndex(source, query, page.value.generation, LETTER_INDEX_DELAY_MS)
+				loadInBackground(page.value.generation)
 			}
 		}
 	}
@@ -498,6 +503,29 @@ class LibraryBrowseViewModel(
 		}
 	}
 
+	/*
+	 * The rest of the query of [generation] in the background (LibraryPager.loadInBackground), up to [backgroundLimit]
+	 * titles, so a later jump of the letter bar only scrolls. It starts once the first page is there and its letter index
+	 * too, at least LETTER_INDEX_DELAY_MS after the page, so the covers of the first screen and the index go first, and pauses
+	 * while the screen is hidden. A new query drops it (LibraryPager.load), leaving the library ends it with this scope.
+	 */
+	private fun loadInBackground(generation: Int) {
+		backgroundJob?.cancel()
+		if (backgroundLimit <= 0) return
+		backgroundJob = viewModelScope.launch {
+			val first = page.first { it.generation != generation || (!it.loading && it.error == null && it.total >= 0) }
+			if (first.generation != generation) return@launch
+			// Also without a letter index (another sorting, too big, failed) the covers of the first screen go first
+			val index = letterIndex
+			coroutineScope {
+				launch { delay(LETTER_INDEX_DELAY_MS) }
+				index?.await()
+			}
+			if (page.value.generation != generation) return@launch
+			pager.loadInBackground(backgroundLimit) { visible.first { it } }
+		}
+	}
+
 	private suspend fun makeLetterIndex(source: LibrarySource, generation: Int, delayMs: Long): LibraryLetterIndex? {
 		val first = page.first { it.generation != generation || (!it.loading && it.total >= 0) || it.error != null }
 		if (first.generation != generation || first.error != null) return null
@@ -664,7 +692,7 @@ class LibraryBrowseViewModel(
 	 * too when it is not on the first page (progress, watched mark).
 	 */
 	fun onResumed(firstTime: Boolean) {
-		visible = true
+		visible.value = true
 		if (firstTime) return
 		val deleted = refreshSignals.deletedItemId()
 		if (deleted != null && page.value.entries.any { it.id == deleted }) {
@@ -675,7 +703,7 @@ class LibraryBrowseViewModel(
 		resumeJob?.cancel()
 		resumeJob = viewModelScope.launch {
 			delay(RESUME_REFRESH_DELAY_MS)
-			if (!visible) return@launch
+			if (!visible.value) return@launch
 			val refreshed = pager.refreshFirstPage()
 			if (refreshed != null) followFocus()
 			focusedEntry()?.takeUnless { refreshed?.contains(it.id) == true }?.let { onItemChanged(it.id) }
@@ -684,7 +712,7 @@ class LibraryBrowseViewModel(
 
 	/** The screen is hidden: signals wait until it is shown again. */
 	fun onPaused() {
-		visible = false
+		visible.value = false
 		resumeJob?.cancel()
 	}
 

@@ -222,6 +222,8 @@ private class Harness(
 	pageSize: Int = 10,
 	workContext: CoroutineContext = EmptyCoroutineContext,
 	val details: FakeDetails = FakeDetails(),
+	/** Titles that load in the background; none by default, so the pages load only on the way. */
+	backgroundLimit: Int = 0,
 ) {
 	val folder = BaseItemDto(
 		id = UUID.randomUUID(),
@@ -244,6 +246,7 @@ private class Harness(
 		workContext = workContext,
 		pageSize = pageSize,
 		mediaDetailsLoader = details,
+		backgroundLimit = backgroundLimit,
 	)
 
 	val items get() = sources.items
@@ -1570,6 +1573,121 @@ class LibraryBrowseViewModelTests : FunSpec({
 			text shouldContain "details of card 4 started"
 			text shouldContain "details of card 4 cancelled (focus moved on)"
 			text shouldContain "details of card 5 answered with media details ("
+			harness.close()
+		}
+	}
+
+
+	test("a library loads whole in the background once its first page and letter index are there, then a jump only scrolls") {
+		libraryTest {
+			val harness = Harness(items = titles(), backgroundLimit = 3_000)
+			harness.sources.names = true
+			harness.sources.namesDelay = 100
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			viewModel.onResumed(firstTime = true)
+
+			// First page at 100 ms, the letter index 500 ms later and 100 ms long: the background waits for both
+			advanceTimeBy(100 + LETTER_INDEX_DELAY_MS + 100 - 1)
+			harness.sources.starts shouldBe listOf(0)
+			advanceUntilIdle()
+			harness.sources.nameRequests shouldBe 1
+			// The other 50 titles in two requests side by side
+			harness.sources.starts shouldBe listOf(0, 10, 35)
+			harness.sources.limits shouldBe listOf(10, 25, 25)
+			harness.entries.map { it.id } shouldBe harness.items.map { it.id }
+			viewModel.page.value.total shouldBe 60
+
+			val start = currentTime
+			viewModel.jumpToLetter("D")
+			runCurrent()
+			viewModel.jump.value?.index shouldBe 30
+			currentTime shouldBe start
+			harness.sources.starts.size shouldBe 3
+			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("the background loading waits while the library is hidden") {
+		libraryTest {
+			val harness = Harness(items = titles(), backgroundLimit = 3_000)
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+			harness.sources.starts shouldBe listOf(0)
+
+			viewModel.onResumed(firstTime = true)
+			advanceUntilIdle()
+			harness.entries.size shouldBe 60
+			harness.close()
+		}
+	}
+
+	test("a new query drops the background loading on its way and loads its own after its first page") {
+		libraryTest {
+			val harness = Harness(items = titles(), backgroundLimit = 3_000)
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			viewModel.onResumed(firstTime = true)
+			// Without a letter index the background starts 500 ms after the first page
+			advanceTimeBy(100 + LETTER_INDEX_DELAY_MS + 50)
+			harness.sources.starts shouldBe listOf(0, 10, 35)
+
+			viewModel.toggleFavorites()
+			advanceUntilIdle()
+			harness.sources.queries.size shouldBe 2
+			harness.sources.starts shouldBe listOf(0, 10, 35, 0, 10, 35)
+			viewModel.page.value.generation shouldBe 2
+			harness.entries.map { it.id } shouldBe harness.items.map { it.id }
+			harness.close()
+		}
+	}
+
+	test("a jump while the background still loads uses its requests: nothing is asked for twice") {
+		libraryTest {
+			val harness = Harness(items = titles(), backgroundLimit = 3_000)
+			harness.sources.names = true
+			harness.sources.namesDelay = 100
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			viewModel.onResumed(firstTime = true)
+			advanceTimeBy(100 + LETTER_INDEX_DELAY_MS + 100 + 50)
+			harness.sources.starts shouldBe listOf(0, 10, 35)
+			val start = currentTime
+
+			viewModel.jumpToLetter("E") { index, _ -> index - 2..index + 2 }
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 40
+			// It landed when the background requests came, 50 ms later
+			harness.sources.starts shouldBe listOf(0, 10, 35)
+			harness.sources.counts.shouldBeEmpty()
+			harness.entries.size shouldBe 60
+			currentTime - start shouldBe 50
+			harness.close()
+		}
+	}
+
+	test("coming back while the background loads removes a deleted card and merges the first page, the grid stays right") {
+		libraryTest {
+			val harness = Harness(items = titles(), backgroundLimit = 3_000)
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			viewModel.onResumed(firstTime = true)
+			advanceTimeBy(100 + LETTER_INDEX_DELAY_MS + 50)
+			harness.sources.starts shouldBe listOf(0, 10, 35)
+
+			// Deleted on the details page: the server no longer has it
+			val deleted = harness.items[3]
+			harness.sources.items = harness.items - deleted
+			harness.signals.deleted = deleted.id
+			viewModel.onPaused()
+			viewModel.onResumed(firstTime = false)
+			harness.entries.size shouldBe 9
+			advanceUntilIdle()
+
+			harness.entries.map { it.id } shouldBe harness.items.map { it.id }
+			viewModel.page.value.total shouldBe 59
+			harness.entries.map { it.id }.toSet().size shouldBe 59
 			harness.close()
 		}
 	}

@@ -6,9 +6,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -68,12 +71,20 @@ class LibraryPendingPages(
 	val pages: Map<Int, List<LibraryEntry>> = emptyMap(),
 )
 
+/** One request of the background loading of a library grid: the items [range] of the query, fetched and built. */
+private class AheadRequest(val range: IntRange, val answer: Deferred<BuiltPage?>)
+
+/** The answer to one request with its cards, built for the card layout [layout] (LibraryPager.rebuild counts it). */
+private class BuiltPage(val response: LibrarySourcePage, val entries: List<LibraryEntry>, val layout: Int)
+
 /**
  * Loads the items of a library grid page by page (100 at a time, like the leanback grid) and turns them into card
  * models off the main thread. Only one load runs at a time: a page, or the pages up to a jump of the letter bar, which
- * are asked for side by side ([loadThrough]). The answer of an outdated query is dropped. Items the server sends twice
- * (the order changed between two pages) are left out, so keys stay unique. A page that failed is tried again on the next
- * step near the end, as the leanback adapter did, or with [loadMore] on a step at the end.
+ * are asked for side by side ([loadThrough]). Besides it the rest of the query may load in the background
+ * ([loadInBackground]); a load that needs items the background asks for already waits for its requests instead of
+ * asking again. The answer of an outdated query is dropped. Items the server sends twice (the order changed between two
+ * pages) are left out, so keys stay unique. A page that failed is tried again on the next step near the end, as the
+ * leanback adapter did, or with [loadMore] on a step at the end.
  */
 class LibraryPager(
 	private val entryFactory: LibraryEntryFactory,
@@ -81,6 +92,8 @@ class LibraryPager(
 	private val pageSize: Int = PAGE_SIZE,
 	/** Where the cards are built (Dispatchers.Default; tests pass their own). */
 	private val workContext: CoroutineContext = Dispatchers.Default,
+	/** The most items one request of the background loading asks for ([loadInBackground]). */
+	private val backgroundRequest: Int = pageSize * BACKGROUND_PAGES,
 ) {
 	/** Item grids straight from the server with cards from [factory] in [style] (the first compose grid). */
 	constructor(
@@ -116,16 +129,25 @@ class LibraryPager(
 	/** Counts [rebuild] calls: a page whose cards were built across one is built again, so no card keeps the old style. */
 	private var layoutVersion = 0
 
-	/** The JumpTrace id of the running query, for the times of its first page. */
+	/** The JumpTrace id of the running query, for the times of its first page and its background loading. */
 	private var queryTrace = 0
+
+	/**
+	 * The requests of the background loading on their way, or answered and not in the grid yet, in order: a load that
+	 * needs their items waits for them ([borrow]) instead of asking again. Only touched on the main thread.
+	 */
+	private var ahead: List<AheadRequest> = emptyList()
+	private var backgroundJob: Job? = null
 
 	/** Starts again with [request] (without startIndex and limit). */
 	fun load(request: GetItemsRequest) = load(itemsLibrarySource(checkNotNull(api) { "No api to load items with" }, request))
 
-	/** Starts again with the pages of [source]. */
+	/** Starts again with the pages of [source]; the background loading of the query before stops. */
 	fun load(source: LibrarySource) {
 		job?.cancel()
 		rebuildJob?.cancel()
+		backgroundJob?.cancel()
+		ahead = emptyList()
 		this.source = source
 		queryTrace = JumpTrace.query()
 		_state.update { LibraryPage(loading = true, generation = it.generation + 1) }
@@ -154,7 +176,7 @@ class LibraryPager(
 		if (current.fullyLoaded) return false
 		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, listOf(current.entries.size until current.entries.size + pageSize), nextPage = true)
+		fetchPage(source, current.entries.size)
 		return true
 	}
 
@@ -170,8 +192,10 @@ class LibraryPager(
 	 * Waits for a load that is running already, unless the card is there or the load is only the next page ([loadMore],
 	 * also from the step onto a landed jump) that ends before the card: that one is dropped and its items are asked for
 	 * with the jump's own, so a second jump right after the first does not wait a round trip for a page of 100 items
-	 * with every field. Each request shows in [pending] as soon as it
-	 * is built, so the covers around the card can load while the items before it still come. Returns the index to go to,
+	 * with every field. Requests of the background loading ([loadInBackground]) on their way for the next items are not
+	 * asked for again: the jump waits for those up to the card and asks for the rest beside them at once. Each request
+	 * shows in [pending] as soon as it is built, so the covers around the card can load while the items before it still
+	 * come. Returns the index to go to,
 	 * at most the last card when the list ends before it, or null when the query changed meanwhile, a request failed or
 	 * nothing is there. Its requests and the time it waits for a running load show in JumpTrace, for the latest jump.
 	 */
@@ -201,9 +225,19 @@ class LibraryPager(
 			if (current.fullyLoaded) return (current.entries.size - 1).takeIf { it >= 0 }
 			val source = source ?: return null
 			val start = current.entries.size
-			val parts = window?.let { jumpParts(start, index, it, current.total) } ?: pageParts(start, index, current.total)
+			// The background loading may ask for the next items already: its requests are used, the rest is asked for
+			val borrowed = aheadFrom(start)
+			val covered = borrowed.lastOrNull()?.let { it.range.last + 1 } ?: start
 			_state.update { it.copy(loading = true, error = null) }
-			fetch(source, parts, trace)
+			if (index < covered) {
+				fetch(source, emptyList(), trace, borrowed = borrowed.filter { it.range.first <= index })
+			} else {
+				// Beside the background requests still on their way, so together they stay within JUMP_PARALLEL
+				val parallel = (JUMP_PARALLEL - borrowed.count { !it.answer.isCompleted }).coerceAtLeast(1)
+				val parts = window?.let { jumpParts(covered, index, it, current.total, parallel) }
+					?: pageParts(covered, index, current.total, parallel)
+				fetch(source, parts, trace, borrowed = borrowed)
+			}
 			job?.join()
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
@@ -218,7 +252,15 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, listOf(current.entries.size until current.entries.size + pageSize), nextPage = true)
+		fetchPage(source, current.entries.size)
+	}
+
+	// The next page from [start], with the requests of the background loading on their way for it
+	private fun fetchPage(source: LibrarySource, start: Int) {
+		val end = start + pageSize
+		val borrowed = aheadFrom(start).takeWhile { it.range.first < end }
+		val from = borrowed.lastOrNull()?.let { it.range.last + 1 } ?: start
+		fetch(source, if (from < end) listOf(from until end) else emptyList(), nextPage = true, borrowed = borrowed)
 	}
 
 	/**
@@ -248,8 +290,10 @@ class LibraryPager(
 		var fresh: List<LibraryEntry>
 		do {
 			val layout = layoutVersion
-			val known = _state.value.entries.associateBy { it.id }
+			val loaded = _state.value.entries
 			fresh = withContext(workContext) {
+				// Up to the whole library (background loading): not on the main thread
+				val known = loaded.associateBy { it.id }
 				items.map { item ->
 					val old = known[item.id]
 					when {
@@ -314,13 +358,13 @@ class LibraryPager(
 
 	/*
 	 * A round of a jump without the grid's window: whole pages up to the card at [index], at most JUMP_PAGES of them and
-	 * not beyond the end the server counted ([total]), in at most JUMP_PARALLEL equal requests (at least a page each: the
+	 * not beyond the end the server counted ([total]), in at most [parallel] equal requests (at least a page each: the
 	 * first one may hold more than counted). The one with the card goes first, the one before it next.
 	 */
-	private fun pageParts(start: Int, index: Int, total: Int): List<IntRange> {
+	private fun pageParts(start: Int, index: Int, total: Int, parallel: Int = JUMP_PARALLEL): List<IntRange> {
 		val pages = ((index + 1 - start + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
 		val span = (pages * pageSize).let { if (total < 0) it else it.coerceAtMost(total - start) }
-		val limit = maxOf(pageSize, (span + JUMP_PARALLEL - 1) / JUMP_PARALLEL)
+		val limit = maxOf(pageSize, (span + parallel - 1) / parallel)
 		val starts = List((span + limit - 1) / limit) { start + it * limit }
 		return starts.sortedBy { first ->
 			when (index - first) {
@@ -334,75 +378,217 @@ class LibraryPager(
 	/*
 	 * A round of a jump with the cards the grid shows around the target ([window]): when they are within JUMP_PAGES
 	 * pages, a small request for exactly them (from the loaded end at the most, through the card at [index] at the
-	 * least, not beyond the end the server counted) goes first, and the items before it come in up to JUMP_PARALLEL - 1
-	 * equal requests of at least MIN_JUMP_REQUEST, the nearest first. Further away the round loads whole pages
+	 * least, not beyond the end the server counted) goes first, and the items before it come in up to [parallel] - 1 (at
+	 * least one) equal requests of at least MIN_JUMP_REQUEST, the nearest first. Further away the round loads whole pages
 	 * ([pageParts]) and the next one comes closer.
 	 */
-	private fun jumpParts(start: Int, index: Int, window: IntRange, total: Int): List<IntRange>? {
+	private fun jumpParts(start: Int, index: Int, window: IntRange, total: Int, parallel: Int = JUMP_PARALLEL): List<IntRange>? {
 		val first = window.first.coerceIn(start, index)
 		var end = maxOf(window.last + 1, index + 1)
 		if (total >= 0) end = end.coerceAtMost(total)
 		if (end <= first) return null
 		val gap = first - start
 		if (gap > JUMP_PAGES * pageSize) return null
-		val count = minOf(JUMP_PARALLEL - 1, (gap + MIN_JUMP_REQUEST - 1) / MIN_JUMP_REQUEST)
+		val count = minOf((parallel - 1).coerceAtLeast(1), (gap + MIN_JUMP_REQUEST - 1) / MIN_JUMP_REQUEST)
 		val rest = List(count) { part -> start + gap * part / count until start + gap * (part + 1) / count }
 		return listOf(first until end) + rest.asReversed()
 	}
 
 	/**
+	 * Loads the rest of the query in the background, up to [limit] titles, so a jump of the letter bar later only
+	 * scrolls: in rounds of up to [BACKGROUND_PARALLEL] big requests of at most [backgroundRequest] items side by side,
+	 * each once no other load runs and [gate] lets it go on (the screen is shown). The cards are built off the main thread
+	 * and the items of a round go into the grid in one step at its end, added after the loaded ones; covers are not
+	 * loaded ahead. A page or jump that needs items a round asks for waits for its requests instead of asking again
+	 * ([aheadFrom]). Stops with a new query ([load]), at the end or at the limit, and quietly after a failed request: no
+	 * error shows, the grid loads its pages on the way as before. Its times show in JumpTrace.
+	 */
+	fun loadInBackground(limit: Int, gate: suspend () -> Unit = {}) {
+		backgroundJob?.cancel()
+		val source = source ?: return
+		val generation = _state.value.generation
+		val trace = queryTrace
+		backgroundJob = scope.launch {
+			while (true) {
+				gate()
+				// Not beside another load: that one asks for what the grid needs now
+				val now = _state.first { it.generation != generation || (!it.loading && it.error == null && it.total >= 0) }
+				if (now.generation != generation) return@launch
+				val start = now.entries.size
+				val end = minOf(now.total, limit)
+				if (start >= end) {
+					if (end < now.total) JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_LIMIT, start, now.total)
+					else JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_DONE, start)
+					return@launch
+				}
+				// No suspension from the check above until the requests are known to the loads that may borrow them
+				val requests = backgroundParts(start, end).map { part ->
+					AheadRequest(part, async { backgroundPage(source, part, trace) })
+				}
+				ahead = requests
+				// Known to the loads until its items are in the grid
+				val (answered, added) = try {
+					// The answers up to the first failure go in; after one the background loading ends without a word
+					val answers = requests.map { it.answer.await() }
+					val answered = requests.zip(answers).takeWhile { (_, answer) -> answer != null }.map { (request, answer) ->
+						request.range to checkNotNull(answer)
+					}
+					answered to addInBackground(generation, answered)
+				} finally {
+					if (ahead === requests) ahead = emptyList()
+				}
+				if (answered.size < requests.size) {
+					JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_FAILED, _state.value.entries.size)
+					return@launch
+				}
+				// Only items it had already: the server holds fewer than it counts, nothing more to come
+				if (added == 0) {
+					JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_DONE, _state.value.entries.size)
+					return@launch
+				}
+			}
+		}
+	}
+
+	/*
+	 * The requests of a background round from [start] up to [end]: up to BACKGROUND_PARALLEL of at most
+	 * [backgroundRequest] items, the rest in equal parts.
+	 */
+	private fun backgroundParts(start: Int, end: Int): List<IntRange> {
+		val remaining = end - start
+		val count = minOf(BACKGROUND_PARALLEL, (remaining + backgroundRequest - 1) / backgroundRequest)
+		val size = minOf(backgroundRequest, (remaining + count - 1) / count)
+		return List(count) { part -> start + part * size until minOf(end, start + (part + 1) * size) }.filterNot { it.isEmpty() }
+	}
+
+	// One request of the background loading with its cards, null when it failed (it never fails the loading's job)
+	private suspend fun backgroundPage(source: LibrarySource, part: IntRange, trace: Int): BuiltPage? {
+		val start = part.first
+		val limit = part.last + 1 - start
+		JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_START, start, limit)
+		return try {
+			val response = source.page(start, limit)
+			JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_END, start, response.items.size)
+			val entries = build(response.items)
+			BuiltPage(response, entries, layoutVersion)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			Timber.w(error, "Library items could not be loaded in the background")
+			JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_END, start, -1)
+			null
+		}
+	}
+
+	/*
+	 * The answers of a background round into the grid of [generation], from where the grid ends now: a load that took
+	 * some of them already (it borrowed them) added those, a first page merged meanwhile or a removed card moved the end
+	 * off their boundaries, then the round adds nothing and the next one goes on from the end. The new list is made off
+	 * the main thread; the grid only gets it, as long as nothing changed meanwhile. Returns the number of cards added, -1
+	 * when the round went nowhere because the grid changed.
+	 */
+	private suspend fun addInBackground(generation: Int, answered: List<Pair<IntRange, BuiltPage>>): Int {
+		repeat(BACKGROUND_ADD_TRIES) {
+			val snapshot = _state.value
+			if (snapshot.generation != generation) return -1
+			val from = answered.indexOfFirst { (range, _) -> range.first == snapshot.entries.size }
+			if (from < 0) return -1
+			val pages = answered.drop(from).map { (_, page) -> page.response to cardsOf(page) }
+			val next = withContext(workContext) { snapshot.withPages(pages) }
+			var added = false
+			_state.update { current -> if (current === snapshot) next.also { added = true } else current }
+			if (added) return next.entries.size - snapshot.entries.size
+		}
+		return -1
+	}
+
+	// The cards of [page] in the current card layout: built once more when a rebuild came after they were built
+	private suspend fun cardsOf(page: BuiltPage): List<LibraryEntry> =
+		if (page.layout == layoutVersion) page.entries else build(page.response.items)
+
+	/*
+	 * The requests of the background loading for the items from [start] on, as long as they follow each other without a
+	 * gap: what a load from there can wait for instead of asking.
+	 */
+	private fun aheadFrom(start: Int): List<AheadRequest> {
+		val chain = ArrayList<AheadRequest>()
+		var next = start
+		for (request in ahead) {
+			if (request.range.first != next) break
+			chain += request
+			next = request.range.last + 1
+		}
+		return chain
+	}
+
+	/*
+	 * The answer of a request of the background loading for a load (a page or a jump with JumpTrace id [trace]); when it
+	 * failed, or the background loading stopped while this load goes on, the load asks for its items itself.
+	 */
+	private suspend fun borrow(source: LibrarySource, request: AheadRequest, trace: Int?): Pair<LibrarySourcePage, List<LibraryEntry>> {
+		val start = request.range.first
+		val answer = try {
+			request.answer.await()
+		} catch (error: CancellationException) {
+			// Only the background loading was cancelled, unless this load was too
+			currentCoroutineContext().ensureActive()
+			null
+		}
+		if (trace != null) JumpTrace.markFor(trace, JumpTrace.Event.BORROW_DONE, start, answer?.response?.items?.size ?: -1)
+		if (answer != null) return answer.response to cardsOf(answer)
+		val response = page(source, start, request.range.last + 1 - start, trace)
+		return response to build(response.items)
+	}
+
+	/**
 	 * Loads the items of [parts] (index ranges that follow each other without a gap) side by side, at most
 	 * [JUMP_PARALLEL] at once, asked for in the order given, and adds them in order once every one is there; a failed
-	 * request adds none of them. Cards are built off the main thread as each request comes and show in [pending] until
-	 * they go into the grid. The requests of a jump of the letter bar (with its JumpTrace id [trace]) show their times
-	 * there while it is the latest jump, those of the [firstPage] of a query in its load times. A [nextPage] may be dropped
-	 * by a jump that needs more ([loadThrough]).
+	 * request adds none of them. Requests of the background loading for the items before them ([borrowed]) are waited for
+	 * instead of asked for. Cards are built off the main thread as each request comes and show in [pending] until they go
+	 * into the grid. The requests of a jump of the letter bar (with its JumpTrace id [trace]) show their times there while
+	 * it is the latest jump, those of the [firstPage] of a query in its load times. A [nextPage] may be dropped by a jump
+	 * that needs more ([loadThrough]).
 	 */
+	@Suppress("LongParameterList")
 	private fun fetch(
 		source: LibrarySource,
 		parts: List<IntRange>,
 		trace: Int? = null,
 		nextPage: Boolean = false,
 		firstPage: Boolean = false,
+		borrowed: List<AheadRequest> = emptyList(),
 	) {
 		val generation = _state.value.generation
 		_pending.value = LibraryPendingPages(generation)
-		nextPageEnd = if (nextPage) parts.last().last + 1 else -1
+		val ranges = borrowed.map { it.range } + parts
+		nextPageEnd = if (nextPage && ranges.isNotEmpty()) ranges.maxOf { it.last } + 1 else -1
+		if (trace != null) borrowed.forEach { JumpTrace.markFor(trace, JumpTrace.Event.BORROW, it.range.first, it.range.count()) }
 		job = scope.launch {
 			try {
 				val pages = coroutineScope {
 					val gate = Semaphore(JUMP_PARALLEL)
 					val loads = HashMap<Int, Deferred<Pair<LibrarySourcePage, List<LibraryEntry>>>>()
+					fun shown(start: Int, page: Pair<LibrarySourcePage, List<LibraryEntry>>) = page.also { (_, built) ->
+						_pending.update { pending ->
+							if (pending.generation != generation || _state.value.generation != generation) pending
+							else LibraryPendingPages(generation, pending.pages + (start to built))
+						}
+					}
+					for (request in borrowed) {
+						loads[request.range.first] = async { shown(request.range.first, borrow(source, request, trace)) }
+					}
 					for (part in parts) {
 						val start = part.first
 						loads[start] = async {
 							val response = gate.withPermit { page(source, start, part.last + 1 - start, trace, firstPage) }
-							val built = build(response.items)
-							_pending.update { pending ->
-								if (pending.generation != generation || _state.value.generation != generation) pending
-								else LibraryPendingPages(generation, pending.pages + (start to built))
-							}
-							response to built
+							shown(start, response to build(response.items))
 						}
 					}
-					parts.map { it.first }.sorted().map { loads.getValue(it).await() }
+					loads.keys.sorted().map { loads.getValue(it).await() }
 				}
 				_state.update { current ->
-					if (current.generation != generation) return@update current
-					// A first page merged meanwhile may already hold some of these items, a page may repeat one of the page before
-					val present = current.entries.mapTo(HashSet()) { it.id }
-					val added = ArrayList<LibraryEntry>()
-					var total = current.total
-					for ((response, built) in pages) {
-						// An empty page ends the list even if the server counted more (items removed meanwhile)
-						if (response.items.isEmpty()) {
-							total = current.entries.size + added.size
-							break
-						}
-						built.filterTo(added) { present.add(it.id) }
-						total = response.total
-					}
-					current.copy(entries = current.entries + added, total = total, loading = false, error = null)
+					if (current.generation != generation) current
+					else current.withPages(pages).copy(loading = false, error = null)
 				}
 				dropPending(generation)
 			} catch (error: CancellationException) {
@@ -475,7 +661,42 @@ class LibraryPager(
 
 		/** The next page loads 100 / 1.7 ≈ 59 items before the end, as in the leanback grid. */
 		private const val LOAD_AHEAD_DIVISOR = 1.7
+
+		/**
+		 * The most titles of a query that load in the background ([loadInBackground]): a film or show library is there
+		 * whole, a big music library loads its pages on the way, its card models stay within a few megabytes.
+		 */
+		const val BACKGROUND_LIMIT = 3_000
+
+		/** Requests of a background round on their way side by side: quick, while the covers keep most connections. */
+		const val BACKGROUND_PARALLEL = 2
+
+		/** Pages' worth of items one request of the background loading asks for at the most (400 with pages of 100). */
+		const val BACKGROUND_PAGES = 4
+
+		// Tries to add a background round while the grid changes under it, before it leaves it to the next round
+		private const val BACKGROUND_ADD_TRIES = 3
 	}
+}
+
+/*
+ * [this] with the answers of following requests ([pages], in order) added at the end, without items it holds already (a
+ * first page merged meanwhile may hold some, a page may repeat one of the page before), and the total of the last one.
+ * An empty page ends the list even if the server counted more (items removed meanwhile).
+ */
+private fun LibraryPage.withPages(pages: List<Pair<LibrarySourcePage, List<LibraryEntry>>>): LibraryPage {
+	val present = entries.mapTo(HashSet()) { it.id }
+	val added = ArrayList<LibraryEntry>()
+	var total = total
+	for ((response, built) in pages) {
+		if (response.items.isEmpty()) {
+			total = entries.size + added.size
+			break
+		}
+		built.filterTo(added) { present.add(it.id) }
+		total = response.total
+	}
+	return copy(entries = entries + added, total = total)
 }
 
 /**
