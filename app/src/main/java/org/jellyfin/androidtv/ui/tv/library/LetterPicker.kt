@@ -61,7 +61,7 @@ fun letterFilterFor(letter: String): String? = letter.takeUnless { it == ALL_LET
  * right move and stop at the ends. OK calls [onLetter] with the start letter to filter by (null for [ALL_LETTERS]) and
  * then [onClose]; back, MENU or a click beside it only [onClose]. Show it while it is open and hide it in [onClose]; a
  * chip row that is gone closes it at once. [onLetter] must set the filter to the given letter and not toggle it: picking
- * the active letter again keeps the filter, unlike the letter rail, where the same letter again lifts it.
+ * the active letter again keeps the filter. The letter bar at the right of the grid does not filter, it only jumps.
  */
 @Composable
 fun LetterPicker(

@@ -40,12 +40,15 @@ import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -80,7 +83,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
@@ -89,6 +94,7 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
 import org.jellyfin.androidtv.ui.tv.card.LocalCardEnvironment
 import org.jellyfin.androidtv.ui.tv.card.TvCard
+import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
 import org.jellyfin.androidtv.ui.tv.focus.RestoreFocusOnResume
@@ -170,6 +176,7 @@ data class LibraryChips(
 	val favorites: Boolean,
 	val genre: String?,
 	val letters: Boolean,
+	/** The start letter the A–Z chip filters by, null without a filter. */
 	val activeLetter: String?,
 	/** The settings button at the end; only libraries with display preferences have one (displayPreferencesId). */
 	val showSettings: Boolean = true,
@@ -241,7 +248,10 @@ class LibraryActions(
 	val onGenre: () -> Unit,
 	val onJump: () -> Unit,
 	val onSettings: () -> Unit,
+	/** A letter of the letter bar: the grid goes to the first title with it (no filter). */
 	val onLetter: (String) -> Unit,
+	/** The grid went to a jump of the letter bar, or gave it up. */
+	val onJumpHandled: (LibraryJump) -> Unit,
 )
 
 /**
@@ -273,6 +283,8 @@ fun TvLibraryScreen(
 	 * leaves the focus on the chip, and the grid starts at its first card, which down from the chips leads to.
 	 */
 	keepChipFocus: () -> Boolean = { false },
+	/** Where the letter bar wants the grid to go, see [LibraryJump]. */
+	jump: LibraryJump? = null,
 ) {
 	val anchors = remember { LibraryOverlayAnchors() }
 	// The chips take the focus when the grid has nothing to show
@@ -335,6 +347,7 @@ fun TvLibraryScreen(
 						focusMemory = focusMemory,
 						fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
 						keepChipFocus = keepChipFocus,
+						jump = jump,
 						modifier = Modifier.fillMaxSize(),
 					)
 					// Until the first page of a query is there, quiet placeholders show where its cards will be
@@ -347,7 +360,13 @@ fun TvLibraryScreen(
 						.width(if (chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
 						.fillMaxHeight(),
 				) {
-					if (chips.letters) LetterRail(chips.activeLetter, actions.onLetter, railFocus)
+					if (chips.letters) {
+						LetterRail(
+							active = { focusedRailLetter(page.entries, focusedIndex.intValue) ?: chips.activeLetter },
+							onLetter = actions.onLetter,
+							entryFocus = railFocus,
+						)
+					}
 				}
 			}
 
@@ -610,6 +629,7 @@ private fun LibraryGrid(
 	focusMemory: FocusMemory,
 	fallback: () -> Boolean,
 	keepChipFocus: () -> Boolean,
+	jump: LibraryJump?,
 	modifier: Modifier,
 ) {
 	val density = LocalDensity.current
@@ -707,6 +727,22 @@ private fun LibraryGrid(
 		// One frame for the grid to take the new items, so the search finds the next line
 		withFrameNanos { }
 		if (focusedIndex.intValue == pending.index && focus.hasFocus) focusManager.moveFocus(direction)
+	}
+
+	// The letter bar: to the first title with the letter, once its page is there, and focus it
+	val currentKeys = rememberUpdatedState(keys)
+	val currentGeneration = rememberUpdatedState(page.generation)
+	LaunchedEffect(jump) {
+		val target = jump ?: return@LaunchedEffect
+		val landed = target.generation == currentGeneration.value && withTimeoutOrNull(JUMP_WAIT_MS) {
+			snapshotFlow { currentKeys.value.size }.first { it > target.index }
+		} != null
+		if (landed && target.generation == currentGeneration.value) {
+			val keysNow = currentKeys.value
+			focusMemory.anchor = FocusAnchor(keysNow.keyAt(target.index), target.index)
+			focus.restoreFocus(keysNow, fallback, force = true)
+		}
+		actions.onJumpHandled(target)
 	}
 
 	focusMemory.KeepScrollPosition(gridState, keys)
@@ -835,11 +871,17 @@ internal fun counterText(focusedIndex: Int, total: Int): String? = when {
 	else -> "0 | 0"
 }
 
+/**
+ * The letter bar at the right: a letter goes to the first title with it ([LibraryActions.onLetter]). It marks [active]:
+ * the letter of the focused card, read here alone, so moving the focus only redraws the bar when the letter changes.
+ */
 @Composable
-private fun LetterRail(active: String?, onLetter: (String) -> Unit, entryFocus: FocusRequester) {
+private fun LetterRail(active: () -> String?, onLetter: (String) -> Unit, entryFocus: FocusRequester) {
 	val alphabet = stringResource(R.string.byletter_letters)
-	val letters = remember(alphabet) { listOf("#") + alphabet.map { it.toString() } }
-	val entry = railEntry(letters, active)
+	val letters = remember(alphabet) { letterPickerLetters(alphabet) }
+	val currentActive = rememberUpdatedState(active)
+	val marked by remember(letters) { derivedStateOf { railLetter(currentActive.value(), letters) } }
+	val entry = railEntry(letters, marked)
 	// With a larger interface not all letters fit at 14 dp: they get smaller instead of being cut off (fitLetterRail,
 	// which reckoned from the screen's bottom: the footer below this box belongs to the space)
 	BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
@@ -855,13 +897,16 @@ private fun LetterRail(active: String?, onLetter: (String) -> Unit, entryFocus: 
 		) {
 			letters.forEachIndexed { index, letter ->
 				val modifier = if (index == entry) Modifier.focusRequester(entryFocus) else Modifier
-				RailLetter(letter, letter == active, cell.dp, fontSize, onLetter, modifier)
+				RailLetter(letter, letter == marked, cell.dp, fontSize, onLetter, modifier)
 			}
 		}
 	}
 }
 
 private val RailFontSize = 10.sp
+
+/** Longest a jump of the letter bar waits for the grid to have its card. */
+private const val JUMP_WAIT_MS = 2_000L
 
 /**
  * True when right from the last chip leads into the letter bar. In a horizontal grid the bar can't be reached from the
@@ -872,8 +917,30 @@ private val RailFontSize = 10.sp
  */
 internal fun chipsLeadToRail(vertical: Boolean, letters: Boolean): Boolean = letters && !vertical
 
-/** The letter of the bar the focus enters on: the active one, "#" without a filter. */
+/** The letter of the bar the focus enters on: the marked one, "#" without one. */
 internal fun railEntry(letters: List<String>, active: String?): Int = letters.indexOf(active).coerceAtLeast(0)
+
+/**
+ * The start letter of the card at [index] of [entries] as the server sorts it (by its sort name, else its name), in
+ * capitals; null without a focused card.
+ */
+internal fun focusedRailLetter(entries: List<LibraryEntry>, index: Int): String? {
+	val item = entries.getOrNull(index)?.item ?: return null
+	return libraryStartLetter(item.sortName, item.name)
+}
+
+/** The first letter of [sortName] (else [name]) in capitals, "" when both are empty. */
+internal fun libraryStartLetter(sortName: String?, name: String?): String {
+	val text = sortName?.trimStart()?.takeIf { it.isNotEmpty() } ?: name?.trimStart().orEmpty()
+	return text.take(1).uppercase()
+}
+
+/** Which entry of the bar's [letters] shows [letter]: itself, [ALL_LETTERS] for anything else (digits, signs); null for none. */
+internal fun railLetter(letter: String?, letters: List<String>): String? = when {
+	letter == null -> null
+	letter in letters -> letter
+	else -> ALL_LETTERS
+}
 
 @Composable
 private fun RailLetter(

@@ -243,6 +243,7 @@ class TvLibraryFragment : Fragment() {
 	private fun LibraryContent(shown: GridLayout) {
 		val page by viewModel.page.collectAsState()
 		val chips by viewModel.chips.collectAsState()
+		val jump by viewModel.jump.collectAsState()
 		// Every new view (details page and back) and every new shape starts its grid where the last one was; new card
 		// values alone keep the grid state
 		val gridState = remember(shown.geometry, shown.prefetch) {
@@ -281,6 +282,7 @@ class TvLibraryFragment : Fragment() {
 			menus = menus,
 			overlay = { anchors -> LibraryOverlays(anchors, chips) },
 			keepChipFocus = { chipQueryPending.also { chipQueryPending = false } },
+			jump = jump,
 		)
 	}
 
@@ -307,7 +309,7 @@ class TvLibraryFragment : Fragment() {
 
 			LibraryOverlay.Letters -> LetterPicker(
 				anchor = anchors.chipRow,
-				// The picker sets the letter, a second pick of the active one keeps it (the letter bar toggles instead)
+				// The picker sets the letter, a second pick of the active one keeps it (the letter bar only jumps)
 				onLetter = { start -> if (start != viewModel.chips.value.activeLetter) changeQuery { viewModel.setLetter(start) } },
 				onClose = { closeOverlay(LibraryChipId.LETTERS) },
 			)
@@ -362,8 +364,9 @@ class TvLibraryFragment : Fragment() {
 		onGenre = { openGenres() },
 		onJump = { overlay.value = LibraryOverlay.Letters },
 		onSettings = { settingsOpen.value = true },
-		// The letter bar: "#" or the active letter again shows everything
-		onLetter = { letter -> changeQuery { viewModel.setLetter(letter) } },
+		// The letter bar goes to the first title with the letter and filters nothing (the A–Z chip filters)
+		onLetter = { letter -> viewModel.jumpToLetter(letter) },
+		onJumpHandled = { jump -> viewModel.onJumpHandled(jump) },
 	)
 
 	private fun onFocused(index: Int) {

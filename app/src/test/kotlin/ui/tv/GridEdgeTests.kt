@@ -9,9 +9,11 @@ import org.jellyfin.androidtv.ui.tv.library.chipsLeadToRail
 import org.jellyfin.androidtv.ui.tv.library.counterText
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
 import org.jellyfin.androidtv.ui.tv.library.hasNextInLine
+import org.jellyfin.androidtv.ui.tv.library.libraryStartLetter
 import org.jellyfin.androidtv.ui.tv.library.logicalKey
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
 import org.jellyfin.androidtv.ui.tv.library.railEntry
+import org.jellyfin.androidtv.ui.tv.library.railLetter
 
 private const val UP = KeyEvent.KEYCODE_DPAD_UP
 private const val DOWN = KeyEvent.KEYCODE_DPAD_DOWN
@@ -268,6 +270,22 @@ class GridEdgeTests : FunSpec({
 			chipsLeadToRail(vertical = true, letters = true) shouldBe false
 			chipsLeadToRail(vertical = false, letters = false) shouldBe false
 			chipsLeadToRail(vertical = true, letters = false) shouldBe false
+		}
+
+		test("the bar marks the start letter of the focused card as the server sorts it") {
+			// The sort name leaves out articles
+			libraryStartLetter(sortName = "matrix", name = "The Matrix") shouldBe "M"
+			libraryStartLetter(sortName = null, name = "Alien") shouldBe "A"
+			libraryStartLetter(sortName = "", name = " zoe") shouldBe "Z"
+			libraryStartLetter(sortName = null, name = null) shouldBe ""
+		}
+
+		test("digits and signs mark #, nothing focused marks nothing") {
+			val letters = listOf("#", "A", "B", "C")
+			railLetter("B", letters) shouldBe "B"
+			railLetter("7", letters) shouldBe "#"
+			railLetter("", letters) shouldBe "#"
+			railLetter(null, letters) shouldBe null
 		}
 
 		test("the focus enters on the active letter, on # without one") {

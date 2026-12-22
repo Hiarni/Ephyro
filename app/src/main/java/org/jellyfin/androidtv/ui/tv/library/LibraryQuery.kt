@@ -13,6 +13,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -149,35 +150,51 @@ fun interface LibraryItemLoader {
 	suspend fun load(id: UUID): BaseItemDto
 }
 
+/**
+ * [fields] and the sort name: the letter bar marks the start letter of the focused card as the server sorts and jumps by
+ * it (without articles such as "The"), not by the shown name.
+ */
+private fun withSortName(fields: Collection<ItemFields>?): Collection<ItemFields> =
+	if (fields != null && ItemFields.SORT_NAME in fields) fields else fields.orEmpty() + ItemFields.SORT_NAME
+
 /** The items of [folder] for [query], as the grid asked for them so far (TvLibraryFragment.reload). */
 fun libraryItemsRequest(folder: BaseItemDto, query: LibraryQueryState): GetItemsRequest =
-	BrowsingUtils.createBrowseGridItemsRequest(folder).copy(
-		sortBy = query.sortBy,
-		sortOrder = setOf(query.sort.order),
-		filters = query.itemFilters(LibraryQueryKind.ITEMS),
-		genres = query.genre?.let { setOf(it) },
-		nameStartsWith = query.letter,
-	)
+	BrowsingUtils.createBrowseGridItemsRequest(folder).run {
+		copy(
+			sortBy = query.sortBy,
+			sortOrder = setOf(query.sort.order),
+			filters = query.itemFilters(LibraryQueryKind.ITEMS),
+			genres = query.genre?.let { setOf(it) },
+			nameStartsWith = query.letter,
+			fields = withSortName(fields),
+		)
+	}
 
 /** The artists of the music library [folder] for [query]; unwatched does not apply to artists. */
 fun libraryArtistsRequest(folder: BaseItemDto, query: LibraryQueryState): GetArtistsRequest =
-	BrowsingUtils.createArtistsRequest(folder.id).copy(
-		sortBy = query.sortBy,
-		sortOrder = setOf(query.sort.order),
-		filters = query.itemFilters(LibraryQueryKind.ARTISTS),
-		genres = query.genre?.let { setOf(it) },
-		nameStartsWith = query.letter,
-	)
+	BrowsingUtils.createArtistsRequest(folder.id).run {
+		copy(
+			sortBy = query.sortBy,
+			sortOrder = setOf(query.sort.order),
+			filters = query.itemFilters(LibraryQueryKind.ARTISTS),
+			genres = query.genre?.let { setOf(it) },
+			nameStartsWith = query.letter,
+			fields = withSortName(fields),
+		)
+	}
 
 /** The album artists of the music library [folder] for [query]; unwatched does not apply to artists. */
 fun libraryAlbumArtistsRequest(folder: BaseItemDto, query: LibraryQueryState): GetAlbumArtistsRequest =
-	BrowsingUtils.createAlbumArtistsRequest(folder.id).copy(
-		sortBy = query.sortBy,
-		sortOrder = setOf(query.sort.order),
-		filters = query.itemFilters(LibraryQueryKind.ALBUM_ARTISTS),
-		genres = query.genre?.let { setOf(it) },
-		nameStartsWith = query.letter,
-	)
+	BrowsingUtils.createAlbumArtistsRequest(folder.id).run {
+		copy(
+			sortBy = query.sortBy,
+			sortOrder = setOf(query.sort.order),
+			filters = query.itemFilters(LibraryQueryKind.ALBUM_ARTISTS),
+			genres = query.genre?.let { setOf(it) },
+			nameStartsWith = query.letter,
+			fields = withSortName(fields),
+		)
+	}
 
 /**
  * A source on the server: [query] asks for one part of the query (start, limit, and a name range to count in or null),

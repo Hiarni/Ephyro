@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
@@ -17,6 +18,7 @@ import org.jellyfin.androidtv.ui.tv.library.libraryPart
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -64,6 +66,14 @@ class LibraryQueryTests : FunSpec({
 		request.nameStartsWith shouldBe "B"
 		request.startIndex.shouldBeNull()
 		request.limit.shouldBeNull()
+	}
+
+	test("every grid request asks for the sort name besides the usual fields, for the letter bar") {
+		val query = LibraryQueryState(sort = byName)
+		val expected = ItemRepository.itemFields.toSet() + ItemFields.SORT_NAME
+		libraryItemsRequest(movies, query).fields.orEmpty().toSet() shouldBe expected
+		libraryArtistsRequest(music, query).fields.orEmpty().toSet() shouldBe expected
+		libraryAlbumArtistsRequest(music, query).fields.orEmpty().toSet() shouldBe expected
 	}
 
 	test("an item request without filters sends none") {
