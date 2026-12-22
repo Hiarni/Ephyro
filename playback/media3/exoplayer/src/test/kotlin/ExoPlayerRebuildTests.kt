@@ -4,6 +4,7 @@ import androidx.media3.datasource.DataSource
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import org.jellyfin.playback.core.queue.QueueEntry
 import kotlin.time.Duration.Companion.seconds
 
 class ExoPlayerRebuildTests : FunSpec({
@@ -60,5 +61,15 @@ class ExoPlayerRebuildTests : FunSpec({
 	test("nothing to carry over without a pending seek or with items in the player") {
 		pendingSeekPosition(timelineEmpty = true, positionMs = 0) shouldBe null
 		pendingSeekPosition(timelineEmpty = false, positionMs = 2_400_000) shouldBe null
+	}
+
+	test("a preload without a running session is dropped and starts none") {
+		var optionReads = 0
+		// A strict context: building a player would fail, so the preload must not get that far
+		val backend = ExoPlayerBackend(mockk()) { optionReads++; base }
+
+		backend.prepareItem(QueueEntry())
+
+		optionReads shouldBe 0
 	}
 })

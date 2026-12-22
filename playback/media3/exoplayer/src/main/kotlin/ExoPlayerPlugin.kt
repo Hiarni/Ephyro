@@ -11,8 +11,8 @@ fun exoPlayerPlugin(
 ): PlaybackPlugin = exoPlayerPlugin(androidContext) { exoPlayerOptions }
 
 /**
- * ExoPlayer backend that reads [options] again whenever a playback session starts (the first item after a stop or
- * after the player was built), so changed settings apply without restarting the app.
+ * ExoPlayer backend that reads [options] again whenever a playback session starts (the first played item after a stop
+ * or after the player was built), so changed settings apply without restarting the app. A preload never starts a session.
  */
 fun exoPlayerPlugin(
 	context: Context,

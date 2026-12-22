@@ -85,7 +85,10 @@ class ExoPlayerBackend(
 	/** Options of the running session, read again when the next session starts. */
 	private var options: ExoPlayerOptions? = null
 
-	/** False after construction and after [stop]: the next prepared or played item starts a new session. */
+	/**
+	 * False after construction and after [stop]: the next played item starts a new session. A preload from outside
+	 * while no session runs belongs to a stopped one and is dropped.
+	 */
 	private var sessionActive = false
 
 	/** The player is built on first use and again when a session starts with options it can't take over. */
@@ -344,7 +347,11 @@ class ExoPlayerBackend(
 	}
 
 	override fun prepareItem(item: QueueEntry) {
-		ensureSession()
+		// Only playItem starts a session, a late preload of the previous one must not open the next
+		if (!sessionActive) {
+			Timber.i("Dropping preload of $item, no playback session is running")
+			return
+		}
 
 		val stream = requireNotNull(item.mediaStream)
 		val mediaItem = MediaItem.Builder().apply {
