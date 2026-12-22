@@ -17,11 +17,17 @@ import java.util.Collections
  * The server side of a [DisplayPreferencesStore]: one display preferences document per id and client.
  */
 internal interface DisplayPreferencesRemote {
+	/** The session requests currently go out with; changes when another user signs in. */
+	val session: Any?
+
 	suspend fun get(displayPreferencesId: String, client: String): DisplayPreferencesDto
 	suspend fun update(displayPreferencesId: String, client: String, data: DisplayPreferencesDto)
 }
 
 private class ApiDisplayPreferencesRemote(private val api: ApiClient) : DisplayPreferencesRemote {
+	override val session: Any?
+		get() = api.baseUrl to api.accessToken
+
 	override suspend fun get(displayPreferencesId: String, client: String) = withContext(Dispatchers.IO) {
 		api.displayPreferencesApi.getDisplayPreferences(displayPreferencesId = displayPreferencesId, client = client).content
 	}
@@ -47,6 +53,11 @@ abstract class DisplayPreferencesStore(
 	@Volatile
 	private var displayPreferencesDto: DisplayPreferencesDto? = null
 
+	// The session the values were loaded with. After a user switch the values belong to the previous user, and the
+	// session is swapped before the stores are loaded again, so a save in between would land in the next account.
+	@Volatile
+	private var loadedSession: Any? = null
+
 	// Read on the main thread while a commit may copy it on IO
 	@Volatile
 	private var cachedPreferences: MutableMap<String, String?> = Collections.synchronizedMap(mutableMapOf())
@@ -63,6 +74,11 @@ abstract class DisplayPreferencesStore(
 
 	override suspend fun commit(): Boolean {
 		val dto = displayPreferencesDto ?: return false
+		if (remote.session != loadedSession) {
+			Timber.w("Not saving displaypreferences of another session. (displayPreferencesId=$displayPreferencesId, app=$app)")
+			return false
+		}
+
 		val values = cachedPreferences
 		val customPrefs = synchronized(values) { values.toMap() }
 
@@ -83,15 +99,19 @@ abstract class DisplayPreferencesStore(
 		if (displayPreferencesDto == null) return false
 
 		displayPreferencesDto = null
+		loadedSession = null
 		cachedPreferences = Collections.synchronizedMap(mutableMapOf())
 
 		return true
 	}
 
 	override suspend fun update(): Boolean {
+		// Taken before the request: values that arrive after a user switch still count as the previous user's
+		val session = remote.session
 		try {
 			val result = remote.get(displayPreferencesId, app)
 			cachedPreferences = Collections.synchronizedMap(result.customPrefs.toMutableMap())
+			loadedSession = session
 			displayPreferencesDto = result
 
 			return true
@@ -101,6 +121,7 @@ abstract class DisplayPreferencesStore(
 			// Never keep values that weren't loaded now: after a session change they belong to the previous user,
 			// and a commit would write them (or empty defaults) over the settings on the server
 			displayPreferencesDto = null
+			loadedSession = null
 			cachedPreferences = Collections.synchronizedMap(mutableMapOf())
 
 			return false

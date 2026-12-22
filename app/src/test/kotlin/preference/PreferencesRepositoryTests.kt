@@ -193,4 +193,27 @@ class PreferencesRepositoryTests : FunSpec({
 			remote.gets shouldBe listOf("movies", "movies")
 		}
 	}
+
+	test("saves still pending when the user switches never reach the account of the next user") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote()
+			val repository = repository(remote)
+			val preferences = repository.loadLibraryPreferences("movies")
+			val saves = SaveGate(remote)
+
+			preferences[LibraryPreferences.posterScale] = 110
+			repository.commitLibraryPreferences(preferences)
+			runCurrent()
+			preferences[LibraryPreferences.posterScale] = 120
+			repository.commitLibraryPreferences(preferences)
+			runCurrent()
+
+			// The new token is in place before onSessionChanged runs
+			remote.session = "user-b"
+			saves.open()
+			advanceUntilIdle()
+
+			remote.updates.map { it.second.customPrefs["PosterScale"] } shouldBe listOf("110")
+		}
+	}
 })

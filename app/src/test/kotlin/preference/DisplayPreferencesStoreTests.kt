@@ -12,10 +12,14 @@ import org.jellyfin.sdk.model.api.DisplayPreferencesDto
 import org.jellyfin.sdk.model.api.ScrollDirection
 import org.jellyfin.sdk.model.api.SortOrder
 
-/** Server side for tests: answers with [document] or fails while [failing] is set, and records every save. */
+/**
+ * Server side for tests: answers with [document] or fails while [failing] is set, and records every save. [session]
+ * stands for the signed in user.
+ */
 internal class FakeDisplayPreferencesRemote(
 	var document: DisplayPreferencesDto = displayPreferencesDto(),
 	var failing: Boolean = false,
+	override var session: Any? = "user-a",
 ) : DisplayPreferencesRemote {
 	val gets = mutableListOf<String>()
 	val updates = mutableListOf<Pair<String, DisplayPreferencesDto>>()
@@ -124,5 +128,37 @@ class DisplayPreferencesStoreTests : FunSpec({
 		remote.failing = true
 		store.commit() shouldBe false
 		store.isLoaded shouldBe true
+	}
+
+	test("after a user switch the values of the previous user are never saved, until the store is loaded again") {
+		val remote = FakeDisplayPreferencesRemote(document = displayPreferencesDto(mapOf("PosterScale" to "150")))
+		val store = libraryPreferences(remote)
+		store.update() shouldBe true
+
+		remote.session = "user-b"
+		store[LibraryPreferences.posterScale] = 80
+		store.commit() shouldBe false
+		remote.updates.shouldBeEmpty()
+
+		store.update() shouldBe true
+		store.commit() shouldBe true
+		remote.updates shouldHaveSize 1
+	}
+
+	test("values that arrive after the user switched during the load count as the previous user's") {
+		val remote = FakeDisplayPreferencesRemote()
+		val store = libraryPreferences(remote)
+		val loading = object : DisplayPreferencesRemote by remote {
+			override suspend fun get(displayPreferencesId: String, client: String): DisplayPreferencesDto {
+				val result = remote.get(displayPreferencesId, client)
+				remote.session = "user-b"
+				return result
+			}
+		}
+		store.remote = loading
+
+		store.update() shouldBe true
+		store.commit() shouldBe false
+		remote.updates.shouldBeEmpty()
 	}
 })
