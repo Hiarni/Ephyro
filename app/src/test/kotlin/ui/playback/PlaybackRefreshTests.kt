@@ -1,0 +1,126 @@
+package org.jellyfin.androidtv.ui.playback
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshChanges
+import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshTracker
+import org.jellyfin.androidtv.ui.playback.rewrite.applyChanges
+import org.jellyfin.androidtv.ui.playback.rewrite.playbackStoppedChanges
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamContainer
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
+
+private val now = Instant.parse("2026-12-22T20:15:00Z")
+private val clock = Clock.fixed(now, ZoneOffset.UTC)
+
+private fun streamFor(kind: BaseItemKind, mediaType: MediaType = MediaType.VIDEO): PlayableMediaStream {
+	val entry = QueueEntry().apply { baseItem = BaseItemDto(id = UUID.randomUUID(), type = kind, mediaType = mediaType) }
+	return PlayableMediaStream(
+		identifier = "stream",
+		conversionMethod = MediaConversionMethod.None,
+		container = MediaStreamContainer("mkv"),
+		tracks = emptyList(),
+		queueEntry = entry,
+		url = "https://example.invalid/stream",
+	)
+}
+
+private fun playing(stream: PlayableMediaStream) = PlayerBackendEvent.PlayStateChanged(PlayState.PLAYING, stream, 0.seconds)
+
+class PlaybackRefreshTests : FunSpec({
+	test("a stopped movie sets the last playback and the movie marker") {
+		playbackStoppedChanges(BaseItemKind.MOVIE, clock) shouldBe PlaybackRefreshChanges(lastPlayback = now, lastMoviePlayback = now)
+	}
+
+	test("a stopped episode sets the last playback and the tv marker") {
+		playbackStoppedChanges(BaseItemKind.EPISODE, clock) shouldBe PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
+	}
+
+	test("music and other kinds only set the last playback") {
+		for (kind in listOf(BaseItemKind.AUDIO, BaseItemKind.VIDEO, BaseItemKind.TRAILER, null)) {
+			playbackStoppedChanges(kind, clock) shouldBe PlaybackRefreshChanges(lastPlayback = now)
+		}
+	}
+
+	test("ended, replaced, stopped and failed streams count as finished") {
+		val stream = streamFor(BaseItemKind.EPISODE)
+		val expected = PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
+		val events = listOf(
+			PlayerBackendEvent.MediaStreamEnded(stream, 10.seconds),
+			PlayerBackendEvent.MediaStreamReplaced(stream, 10.seconds),
+			PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, stream, 10.seconds),
+			PlayerBackendEvent.PlayStateChanged(PlayState.ERROR, stream, 10.seconds),
+		)
+
+		for (event in events) PlaybackRefreshTracker(clock).onEvent(event) shouldBe expected
+	}
+
+	test("pausing and video size changes set nothing") {
+		val tracker = PlaybackRefreshTracker(clock)
+		val stream = streamFor(BaseItemKind.MOVIE)
+
+		tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, stream, 5.seconds)).shouldBeNull()
+		tracker.onEvent(PlayerBackendEvent.VideoSizeChanged(1920, 1080)).shouldBeNull()
+		tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, null, null)).shouldBeNull()
+	}
+
+	test("the start of a stream remembers the last played item once") {
+		val tracker = PlaybackRefreshTracker(clock)
+		val stream = streamFor(BaseItemKind.EPISODE)
+
+		tracker.onEvent(playing(stream))?.lastPlayedItem shouldBeSameInstanceAs stream.queueEntry.baseItem
+		tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, stream, 5.seconds)).shouldBeNull()
+		tracker.onEvent(playing(stream)).shouldBeNull()
+
+		val next = streamFor(BaseItemKind.EPISODE)
+		tracker.onEvent(playing(next))?.lastPlayedItem shouldBeSameInstanceAs next.queueEntry.baseItem
+	}
+
+	test("a stream played again after it ended counts as a new start") {
+		val tracker = PlaybackRefreshTracker(clock)
+		val stream = streamFor(BaseItemKind.MOVIE)
+		tracker.onEvent(playing(stream))
+		tracker.onEvent(PlayerBackendEvent.MediaStreamEnded(stream, 10.seconds))
+
+		tracker.onEvent(playing(stream))?.lastPlayedItem shouldBeSameInstanceAs stream.queueEntry.baseItem
+	}
+
+	test("music does not replace the last played item") {
+		val tracker = PlaybackRefreshTracker(clock)
+
+		tracker.onEvent(playing(streamFor(BaseItemKind.AUDIO, MediaType.AUDIO))).shouldBeNull()
+	}
+
+	test("changes only overwrite the markers they carry") {
+		val earlier = now.minusSeconds(3600)
+		val item = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE)
+		val service = DataRefreshService().apply {
+			lastPlayback = earlier
+			lastMoviePlayback = earlier
+			lastTvPlayback = earlier
+			lastPlayedItem = item
+		}
+
+		service.applyChanges(PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now))
+
+		service.lastPlayback shouldBe now
+		service.lastTvPlayback shouldBe now
+		service.lastMoviePlayback shouldBe earlier
+		service.lastPlayedItem shouldBeSameInstanceAs item
+	}
+})

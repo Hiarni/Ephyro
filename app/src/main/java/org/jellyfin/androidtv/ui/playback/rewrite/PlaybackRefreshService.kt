@@ -1,0 +1,115 @@
+package org.jellyfin.androidtv.ui.playback.rewrite
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.plus
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import java.time.Clock
+import java.time.Instant
+
+/**
+ * Changes to the [DataRefreshService] markers caused by one player event. Null fields stay as they are.
+ */
+data class PlaybackRefreshChanges(
+	val lastPlayback: Instant? = null,
+	val lastMoviePlayback: Instant? = null,
+	val lastTvPlayback: Instant? = null,
+	val lastPlayedItem: BaseItemDto? = null,
+)
+
+/**
+ * Markers for a stream that finished (ended, replaced by the next entry, stopped or failed), like ReportingHelper.reportStopped:
+ * the last playback always, movies and episodes also their own marker. Music only sets the last playback.
+ */
+fun playbackStoppedChanges(kind: BaseItemKind?, clock: Clock): PlaybackRefreshChanges {
+	val now = Instant.now(clock)
+	return PlaybackRefreshChanges(
+		lastPlayback = now,
+		lastMoviePlayback = now.takeIf { kind == BaseItemKind.MOVIE },
+		lastTvPlayback = now.takeIf { kind == BaseItemKind.EPISODE },
+	)
+}
+
+/**
+ * Whether [event] means the stream is over for the refresh markers. Pausing is not.
+ */
+val PlayerBackendEvent.endsStream: Boolean
+	get() = when (this) {
+		is PlayerBackendEvent.MediaStreamEnded,
+		is PlayerBackendEvent.MediaStreamReplaced -> true
+
+		is PlayerBackendEvent.PlayStateChanged -> state == PlayState.STOPPED || state == PlayState.ERROR
+		is PlayerBackendEvent.VideoSizeChanged -> false
+	}
+
+private val PlayerBackendEvent.eventStream: PlayableMediaStream?
+	get() = when (this) {
+		is PlayerBackendEvent.MediaStreamEnded -> stream
+		is PlayerBackendEvent.MediaStreamReplaced -> stream
+		is PlayerBackendEvent.PlayStateChanged -> stream
+		is PlayerBackendEvent.VideoSizeChanged -> null
+	}
+
+/**
+ * Turns the player events into marker changes. The start of a stream (its first play state PLAYING, not a resume after pausing)
+ * remembers the item as last played, like PlaybackController did for the details page; music never did, so it does not here.
+ */
+class PlaybackRefreshTracker(
+	private val clock: Clock = Clock.systemUTC(),
+) {
+	private var startedStream: PlayableMediaStream? = null
+
+	fun onEvent(event: PlayerBackendEvent): PlaybackRefreshChanges? {
+		val stream = event.eventStream ?: return null
+		val item = stream.queueEntry.baseItem ?: return null
+
+		return when {
+			event.endsStream -> {
+				if (startedStream === stream) startedStream = null
+				playbackStoppedChanges(item.type, clock)
+			}
+
+			event is PlayerBackendEvent.PlayStateChanged && event.state == PlayState.PLAYING -> {
+				if (startedStream === stream) return null
+				startedStream = stream
+				if (item.mediaType == MediaType.AUDIO) null else PlaybackRefreshChanges(lastPlayedItem = item)
+			}
+
+			else -> null
+		}
+	}
+}
+
+fun DataRefreshService.applyChanges(changes: PlaybackRefreshChanges) {
+	changes.lastPlayback?.let { lastPlayback = it }
+	changes.lastMoviePlayback?.let { lastMoviePlayback = it }
+	changes.lastTvPlayback?.let { lastTvPlayback = it }
+	changes.lastPlayedItem?.let { lastPlayedItem = it }
+}
+
+/**
+ * Writes the [DataRefreshService] markers for the new player, so home rows, the library grid and the details page refresh after
+ * playback like they do after the old player (PlaybackController and ReportingHelper write them there).
+ */
+class PlaybackRefreshService(
+	private val dataRefreshService: DataRefreshService,
+	clock: Clock = Clock.systemUTC(),
+) : PlayerService() {
+	private val tracker = PlaybackRefreshTracker(clock)
+
+	override suspend fun onInitialize() {
+		// The screens read the markers on the main thread
+		state.backendEvents
+			.onEach { event -> tracker.onEvent(event)?.let(dataRefreshService::applyChanges) }
+			.launchIn(coroutineScope + Dispatchers.Main)
+	}
+}
