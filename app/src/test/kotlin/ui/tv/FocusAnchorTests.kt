@@ -97,6 +97,30 @@ class FocusAnchorTests : FunSpec({
 		memory.initialPosition(keys("c", "a", "b")) shouldBe ScrollPosition(0, 20)
 	}
 
+	test("items arriving in front while the list is shown do not move it twice") {
+		// "c" got the focus at 5 with the first visible card at 4; three items came in front while the row was shown,
+		// so the lazy row followed its first visible card to 7 before the position was saved
+		val memory = FocusMemory().apply { anchor = FocusAnchor("c", 5) }
+		val refreshed = keys("n1", "n2", "n3", "a", "b", "p", "q", "r", "c", "d")
+		memory.savePosition(ScrollPosition(7, 12), refreshed)
+		memory.anchor shouldBe FocusAnchor("c", 8)
+		memory.initialPosition(refreshed) shouldBe ScrollPosition(7, 12)
+		// Further changes after saving still move it along
+		memory.initialPosition(keys("m", "n1", "n2", "n3", "a", "b", "p", "q", "r", "c", "d")) shouldBe ScrollPosition(8, 12)
+	}
+
+	test("saving keeps the anchor's index when its key is gone or there is no anchor") {
+		val memory = FocusMemory().apply { anchor = FocusAnchor("c", 2) }
+		memory.savePosition(ScrollPosition(1, 0), keys("a", "b", "x"))
+		memory.anchor shouldBe FocusAnchor("c", 2)
+		memory.position shouldBe ScrollPosition(1, 0)
+
+		val empty = FocusMemory()
+		empty.savePosition(ScrollPosition(3, 4), keys("a", "b"))
+		empty.anchor shouldBe null
+		empty.position shouldBe ScrollPosition(3, 4)
+	}
+
 	test("without an anchor a list starts at the saved position") {
 		val memory = FocusMemory().apply { position = ScrollPosition(5, 3) }
 		memory.initialPosition(keys("a", "b")) shouldBe ScrollPosition(5, 3)

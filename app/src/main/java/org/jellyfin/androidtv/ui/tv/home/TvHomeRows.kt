@@ -104,7 +104,7 @@ fun TvHomeRows(
 		LazyListState(LazyLayoutCacheWindow(ROWS_AHEAD, ROWS_BEHIND), position.index, position.offset)
 	}
 	val focus = rememberFocusAnchorHost(column, listState)
-	column.KeepScrollPosition(listState)
+	column.KeepScrollPosition(listState, rowKeys)
 	// The focused row went away (it has nothing left to show): the row now at its place takes the focus
 	focus.FollowFocusOnRemoval(rowKeys)
 
@@ -185,7 +185,7 @@ private fun HomeRow(
 		LazyListState(LazyLayoutCacheWindow(CARDS_AHEAD, CARDS_BEHIND), position.index, position.offset)
 	}
 	val focus = rememberFocusAnchorHost(memory, rowState)
-	memory.KeepScrollPosition(rowState)
+	memory.KeepScrollPosition(rowState, keys)
 	// A refreshed row that lost the focused card hands the focus to its neighbour
 	focus.FollowFocusOnRemoval(keys)
 	val focusedIndex = remember { mutableIntStateOf(-1) }

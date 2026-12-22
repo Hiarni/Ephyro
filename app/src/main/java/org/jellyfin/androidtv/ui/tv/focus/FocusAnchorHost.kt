@@ -312,19 +312,27 @@ private class FocusAnchorNode(override var anchorKey: Any) : Modifier.Node(), Fo
 	}
 }
 
-/** Saves the scroll position of [state] into this memory when the list leaves the composition. */
+/**
+ * Saves the scroll position of [state] into this memory when the list leaves the composition, see
+ * [FocusMemory.savePosition]; [keys] are the keys of the list's current items.
+ */
 @Composable
-fun FocusMemory.KeepScrollPosition(state: LazyGridState) {
-	DisposableEffect(this, state) {
-		onDispose { position = ScrollPosition(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
+fun FocusMemory.KeepScrollPosition(state: LazyGridState, keys: AnchorKeys) {
+	// Keyed on the items too: the position saved when they change still belongs to the keys of that moment
+	DisposableEffect(this, state, keys) {
+		onDispose { savePosition(ScrollPosition(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset), keys) }
 	}
 }
 
-/** Saves the scroll position of [state] into this memory when the list leaves the composition. */
+/**
+ * Saves the scroll position of [state] into this memory when the list leaves the composition, see
+ * [FocusMemory.savePosition]; [keys] are the keys of the list's current items.
+ */
 @Composable
-fun FocusMemory.KeepScrollPosition(state: LazyListState) {
-	DisposableEffect(this, state) {
-		onDispose { position = ScrollPosition(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset) }
+fun FocusMemory.KeepScrollPosition(state: LazyListState, keys: AnchorKeys) {
+	// Keyed on the items too: the position saved when they change still belongs to the keys of that moment
+	DisposableEffect(this, state, keys) {
+		onDispose { savePosition(ScrollPosition(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset), keys) }
 	}
 }
 

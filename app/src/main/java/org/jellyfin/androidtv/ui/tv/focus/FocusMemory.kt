@@ -18,6 +18,18 @@ class FocusMemory {
 	}
 
 	/**
+	 * Saves the scroll position of the list with the items [keys], and the remembered item's index in that list: the
+	 * anchor's index is written only when an item gets the focus, while a lazy list keeps its first visible item by key
+	 * when items arrive in front of it. Both then describe the same state of the list for [initialPosition].
+	 */
+	fun savePosition(position: ScrollPosition, keys: AnchorKeys) {
+		this.position = position
+		val anchor = anchor ?: return
+		val index = FocusAnchors.indexOf(keys, anchor.key, anchor.index)
+		if (index >= 0 && index != anchor.index) this.anchor = anchor.copy(index = index)
+	}
+
+	/**
 	 * The scroll position for a new state of the list: the saved one, moved along by as many items as the remembered
 	 * item moved meanwhile, so that it is in view at the same place again.
 	 */

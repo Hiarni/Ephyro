@@ -362,7 +362,7 @@ private fun LibraryGrid(
 		onDispose { prefetch.reset() }
 	}
 
-	focusMemory.KeepScrollPosition(gridState)
+	focusMemory.KeepScrollPosition(gridState, keys)
 	focus.FollowFocusOnRemoval(keys, fallback)
 
 	// Once the first page of a query is there (or the screen is back), the remembered card gets the focus, the first one
