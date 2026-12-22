@@ -1,0 +1,615 @@
+package org.jellyfin.androidtv.ui.tv
+
+import androidx.lifecycle.viewModelScope
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
+import org.jellyfin.androidtv.ui.tv.card.CardModel
+import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
+import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
+import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
+import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
+import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
+import org.jellyfin.androidtv.ui.tv.library.LibraryRefreshSignals
+import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
+import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsAccess
+import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsState
+import org.jellyfin.androidtv.ui.tv.library.LibrarySource
+import org.jellyfin.androidtv.ui.tv.library.LibrarySourceFactory
+import org.jellyfin.androidtv.ui.tv.library.LibrarySourcePage
+import org.jellyfin.androidtv.ui.tv.library.libraryFocusAfterChange
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
+import java.time.Instant
+import java.util.UUID
+import kotlin.coroutines.EmptyCoroutineContext
+
+private fun movie(favorite: Boolean = false, played: Boolean = false) = BaseItemDto(
+	id = UUID.randomUUID(),
+	type = BaseItemKind.MOVIE,
+	userData = userData(favorite = favorite, played = played),
+)
+
+private class Save(val favorites: Boolean, val unwatched: Boolean, val sortBy: ItemSortBy, val sortOrder: SortOrder)
+
+private class FakeSettings(var result: LibrarySettings?) : LibrarySettingsAccess {
+	val loads = mutableListOf<String>()
+	val saves = mutableListOf<Save>()
+
+	override suspend fun load(preferencesId: String): LibrarySettings? {
+		loads += preferencesId
+		return result
+	}
+
+	override fun saveFilters(preferencesId: String, favorites: Boolean, unwatched: Boolean, sortBy: ItemSortBy, sortOrder: SortOrder) {
+		saves += Save(favorites, unwatched, sortBy, sortOrder)
+	}
+}
+
+private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
+	var taken = 0
+
+	override fun deletedItemId(): UUID? = deleted
+	override fun takeDeletedItemId(): UUID? = deleted.also {
+		deleted = null
+		taken++
+	}
+
+	override fun lastChange(): Instant? = null
+}
+
+/** Serves [items] for every query; the pages in [failing] fail once. */
+private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
+	val queries = mutableListOf<LibraryQueryState>()
+	val starts = mutableListOf<Int>()
+	val failing = mutableSetOf<Int>()
+
+	override fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource {
+		queries += query
+		val served = items
+		return LibrarySource { start, limit ->
+			starts += start
+			if (failing.remove(start)) error("Page $start failed")
+			LibrarySourcePage(served.drop(start).take(limit), served.size)
+		}
+	}
+}
+
+private class FakeLoader : LibraryItemLoader {
+	val results = mutableMapOf<UUID, () -> BaseItemDto>()
+	val loads = mutableListOf<UUID>()
+
+	override suspend fun load(id: UUID): BaseItemDto {
+		loads += id
+		return checkNotNull(results[id]) { "Unexpected load" }()
+	}
+}
+
+private fun entries(version: String) = LibraryEntryFactory { item, key ->
+	LibraryEntry(item, BaseItemDtoBaseRowItem(item, staticHeight = true), CardModel(key, item.id, version, null, null, null, 0f, 0f, 0))
+}
+
+private class Harness(
+	settings: LibrarySettings? = LibrarySettings(),
+	items: List<BaseItemDto> = List(30) { movie() },
+	kind: LibraryQueryKind = LibraryQueryKind.ITEMS,
+	factory: LibraryEntryFactory? = entries("v1"),
+	pageSize: Int = 10,
+) {
+	val folder = BaseItemDto(
+		id = UUID.randomUUID(),
+		type = BaseItemKind.COLLECTION_FOLDER,
+		collectionType = if (kind == LibraryQueryKind.ITEMS) CollectionType.MOVIES else CollectionType.MUSIC,
+		displayPreferencesId = "prefs",
+	)
+	val settings = FakeSettings(settings)
+	val signals = FakeSignals()
+	val sources = FakeSources(items)
+	val loader = FakeLoader()
+	val viewModel = LibraryBrowseViewModel(
+		folder = folder,
+		kind = kind,
+		sources = sources,
+		settingsAccess = this.settings,
+		refreshSignals = signals,
+		itemLoader = loader,
+		entryFactory = factory,
+		workContext = EmptyCoroutineContext,
+		pageSize = pageSize,
+	)
+
+	val items get() = sources.items
+	val entries get() = viewModel.page.value.entries
+	fun sort(value: ItemSortBy) = viewModel.sortChoices.first { it.value == value }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun libraryTest(body: suspend TestScope.() -> Unit) {
+	val main = StandardTestDispatcher()
+	Dispatchers.setMain(main)
+	try {
+		runTest(main) { body() }
+	} finally {
+		Dispatchers.resetMain()
+	}
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun TestScope.open(harness: Harness = Harness()): Harness {
+	runCurrent()
+	return harness
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LibraryBrowseViewModelTests : FunSpec({
+	fun Harness.close() = viewModel.viewModelScope.cancel()
+
+	test("the stored sorting and filters hold before the first query") {
+		libraryTest {
+			val harness = open(Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED, favorites = true, unwatched = true)))
+
+			harness.settings.loads shouldBe listOf("prefs")
+			harness.viewModel.settingsState.value shouldBe LibrarySettingsState.LOADED
+			harness.sources.queries.size shouldBe 1
+			val query = harness.sources.queries.single()
+			query.sort.value shouldBe ItemSortBy.DATE_CREATED
+			query.favorites shouldBe true
+			query.unwatched shouldBe true
+			harness.entries.size shouldBe 10
+			harness.close()
+		}
+	}
+
+	test("nothing is asked for while the preferences load") {
+		libraryTest {
+			val harness = Harness()
+			harness.viewModel.settingsState.value shouldBe LibrarySettingsState.LOADING
+			harness.viewModel.toggleFavorites()
+			harness.sources.queries.shouldBeEmpty()
+			runCurrent()
+			harness.viewModel.query.value.favorites shouldBe false
+			harness.settings.saves.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("an unknown sort field on the server sorts by name") {
+		libraryTest {
+			val harness = open(Harness(LibrarySettings(sortBy = null)))
+			harness.sources.queries.single().sort.value shouldBe ItemSortBy.SORT_NAME
+			harness.close()
+		}
+	}
+
+	test("after failed preferences the defaults hold locally and no change is ever saved") {
+		libraryTest {
+			val harness = open(Harness(settings = null))
+			val viewModel = harness.viewModel
+
+			viewModel.settingsState.value shouldBe LibrarySettingsState.FAILED
+			viewModel.settings.value shouldBe LibrarySettings()
+			harness.sources.queries.single().sort.value shouldBe ItemSortBy.SORT_NAME
+
+			viewModel.toggleFavorites()
+			viewModel.toggleUnwatched()
+			viewModel.setSort(harness.sort(ItemSortBy.DATE_CREATED))
+			runCurrent()
+
+			harness.settings.saves.shouldBeEmpty()
+			harness.sources.queries.last().favorites shouldBe true
+			harness.sources.queries.last().sort.value shouldBe ItemSortBy.DATE_CREATED
+			viewModel.takeSettingsFailedHint() shouldBe true
+			viewModel.takeSettingsFailedHint() shouldBe false
+			harness.close()
+		}
+	}
+
+	test("loaded preferences show no hint") {
+		libraryTest {
+			val harness = open()
+			harness.viewModel.takeSettingsFailedHint() shouldBe false
+			harness.close()
+		}
+	}
+
+	test("sorting, favorites and unwatched are saved, every change asks again") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.toggleFavorites()
+			runCurrent()
+			viewModel.toggleUnwatched()
+			runCurrent()
+			viewModel.setSort(harness.sort(ItemSortBy.PREMIERE_DATE))
+			runCurrent()
+
+			harness.settings.saves.size shouldBe 3
+			val last = harness.settings.saves.last()
+			last.favorites shouldBe true
+			last.unwatched shouldBe true
+			last.sortBy shouldBe ItemSortBy.PREMIERE_DATE
+			last.sortOrder shouldBe SortOrder.DESCENDING
+			harness.sources.queries.size shouldBe 4
+			viewModel.page.value.generation shouldBe 4
+			harness.close()
+		}
+	}
+
+	test("genre and letter filter but are never saved") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.setGenre("Action")
+			runCurrent()
+			viewModel.setLetter("B")
+			runCurrent()
+
+			harness.settings.saves.shouldBeEmpty()
+			harness.sources.queries.last().genre shouldBe "Action"
+			harness.sources.queries.last().letter shouldBe "B"
+			viewModel.chips.value.activeLetter shouldBe "B"
+			harness.close()
+		}
+	}
+
+	test("the letter filter goes with sorting away from the name and only comes with it") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.setLetter("C")
+			viewModel.setSort(harness.sort(ItemSortBy.DATE_CREATED))
+			viewModel.query.value.letter.shouldBeNull()
+			viewModel.chips.value.letters shouldBe false
+
+			viewModel.setLetter("D")
+			viewModel.query.value.letter.shouldBeNull()
+
+			viewModel.setSort(harness.sort(ItemSortBy.SORT_NAME))
+			viewModel.setLetter("E")
+			viewModel.query.value.letter shouldBe "E"
+			viewModel.setLetter("#")
+			viewModel.query.value.letter.shouldBeNull()
+			harness.close()
+		}
+	}
+
+	test("artist grids have no unwatched filter and keep the stored one when saving") {
+		libraryTest {
+			val harness = open(Harness(LibrarySettings(unwatched = true), kind = LibraryQueryKind.ARTISTS))
+			val viewModel = harness.viewModel
+
+			viewModel.query.value.unwatched shouldBe false
+			viewModel.chips.value.unwatched.shouldBeNull()
+			viewModel.toggleUnwatched()
+			harness.settings.saves.shouldBeEmpty()
+
+			viewModel.toggleFavorites()
+			harness.settings.saves.single().unwatched shouldBe true
+			harness.settings.saves.single().favorites shouldBe true
+			harness.close()
+		}
+	}
+
+	test("the selection names the card at once and settles after 250 ms, also when the same card comes back") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.onFocused(2)
+			viewModel.selection.value.index shouldBe 2
+			viewModel.selection.value.settled shouldBe false
+			viewModel.selection.value.entry shouldBeSameInstanceAs harness.entries[2]
+
+			advanceTimeBy(249)
+			viewModel.selection.value.settled shouldBe false
+			advanceTimeBy(2)
+			viewModel.selection.value.settled shouldBe true
+			viewModel.selection.value.entry shouldBeSameInstanceAs harness.entries[2]
+
+			// The same card gets the focus again (from the chips or the menu): it rests anew
+			viewModel.onFocused(2)
+			viewModel.selection.value.settled shouldBe false
+			advanceTimeBy(251)
+			viewModel.selection.value.settled shouldBe true
+			harness.close()
+		}
+	}
+
+	test("moving on restarts the rest, only the card the selection stops on settles") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.onFocused(0)
+			advanceTimeBy(200)
+			viewModel.onFocused(1)
+			advanceTimeBy(200)
+			viewModel.selection.value.settled shouldBe false
+			advanceTimeBy(51)
+			viewModel.selection.value.settled shouldBe true
+			viewModel.selection.value.index shouldBe 1
+			viewModel.focusedKey shouldBe harness.entries[1].model.key
+			harness.close()
+		}
+	}
+
+	test("a new query clears the selection") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			viewModel.onFocused(3)
+			advanceTimeBy(300)
+
+			viewModel.toggleFavorites()
+			viewModel.focusedIndex.value shouldBe -1
+			viewModel.focusedKey.shouldBeNull()
+			advanceTimeBy(300)
+			viewModel.selection.value.index shouldBe -1
+			viewModel.selection.value.entry.shouldBeNull()
+			harness.close()
+		}
+	}
+
+	test("a failed next page loads again on the next step") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			harness.sources.failing += 10
+
+			viewModel.onFocused(6)
+			advanceUntilIdle()
+			viewModel.page.value.error.shouldNotBeNull()
+			harness.entries.size shouldBe 10
+
+			viewModel.onFocused(7)
+			advanceUntilIdle()
+			viewModel.page.value.error.shouldBeNull()
+			harness.entries.size shouldBe 20
+			harness.close()
+		}
+	}
+
+	test("a card leaving before the focused one moves the focused index with its card") {
+		libraryTest {
+			val items = List(10) { movie(favorite = true) }
+			val harness = open(Harness(LibrarySettings(favorites = true), items = items))
+			val viewModel = harness.viewModel
+			viewModel.onFocused(5)
+			val key = viewModel.focusedKey
+
+			harness.loader.results[items[2].id] = { items[2].copy(userData = userData(favorite = false)) }
+			viewModel.onItemChanged(items[2].id)
+			runCurrent()
+
+			harness.entries.size shouldBe 9
+			viewModel.page.value.total shouldBe 9
+			viewModel.focusedIndex.value shouldBe 4
+			viewModel.focusedKey shouldBe key
+			harness.close()
+		}
+	}
+
+	test("when the focused card leaves the grid the card at its place takes over") {
+		libraryTest {
+			val items = List(10) { movie(played = false) }
+			val harness = open(Harness(LibrarySettings(unwatched = true), items = items))
+			val viewModel = harness.viewModel
+			viewModel.onFocused(3)
+			advanceTimeBy(300)
+
+			harness.loader.results[items[3].id] = { items[3].copy(userData = userData(played = true)) }
+			viewModel.onItemChanged(items[3].id)
+			runCurrent()
+
+			viewModel.focusedIndex.value shouldBe 3
+			viewModel.focusedKey shouldBe items[4].id.toString()
+			viewModel.selection.value.settled shouldBe false
+			advanceTimeBy(251)
+			viewModel.selection.value.entry?.item shouldBe items[4]
+			harness.close()
+		}
+	}
+
+	test("a changed card that still fits is replaced in place") {
+		libraryTest {
+			val harness = open()
+			val item = harness.items[1]
+			val changed = item.copy(name = "new")
+			harness.loader.results[item.id] = { changed }
+
+			harness.viewModel.onItemChanged(item.id)
+			runCurrent()
+
+			harness.entries[1].item shouldBeSameInstanceAs changed
+			harness.entries[1].model.key shouldBe item.id.toString()
+			harness.close()
+		}
+	}
+
+	test("an item the server no longer has (404) leaves the grid, other errors keep it") {
+		libraryTest {
+			val harness = open()
+			val gone = harness.items[0]
+			val broken = harness.items[1]
+			harness.loader.results[gone.id] = { throw InvalidStatusException(404) }
+			harness.loader.results[broken.id] = { throw InvalidStatusException(500) }
+
+			harness.viewModel.onItemChanged(broken.id)
+			harness.viewModel.onItemChanged(gone.id)
+			runCurrent()
+
+			harness.entries.none { it.id == gone.id } shouldBe true
+			harness.entries.any { it.id == broken.id } shouldBe true
+			harness.viewModel.page.value.total shouldBe 29
+			harness.close()
+		}
+	}
+
+	test("items that are not in the grid are not loaded") {
+		libraryTest {
+			val harness = open()
+			harness.viewModel.onItemChanged(UUID.randomUUID())
+			runCurrent()
+			harness.loader.loads.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("the first resume does nothing") {
+		libraryTest {
+			val harness = open()
+			harness.signals.deleted = harness.items[0].id
+			harness.viewModel.onFocused(0)
+
+			harness.viewModel.onResumed(firstTime = true)
+			advanceTimeBy(1000)
+
+			harness.signals.taken shouldBe 0
+			harness.loader.loads.shouldBeEmpty()
+			harness.entries.size shouldBe 10
+			harness.close()
+		}
+	}
+
+	test("coming back removes a deleted card and loads the focused card again after 500 ms") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			val deleted = harness.items[1]
+			val focused = harness.items[4]
+			viewModel.onFocused(4)
+			viewModel.onPaused()
+
+			harness.signals.deleted = deleted.id
+			harness.loader.results[focused.id] = { focused }
+			viewModel.onResumed(firstTime = false)
+
+			harness.entries.none { it.id == deleted.id } shouldBe true
+			harness.signals.deleted.shouldBeNull()
+			viewModel.focusedIndex.value shouldBe 3
+			advanceTimeBy(499)
+			harness.loader.loads.shouldBeEmpty()
+			advanceTimeBy(2)
+			harness.loader.loads shouldBe listOf(focused.id)
+			harness.close()
+		}
+	}
+
+	test("a deleted item that is not in this grid stays for the other screens") {
+		libraryTest {
+			val harness = open()
+			val other = UUID.randomUUID()
+			harness.signals.deleted = other
+
+			harness.viewModel.onResumed(firstTime = false)
+
+			harness.signals.taken shouldBe 0
+			harness.signals.deleted shouldBe other
+			harness.close()
+		}
+	}
+
+	test("leaving again before the 500 ms are over loads nothing") {
+		libraryTest {
+			val harness = open()
+			harness.viewModel.onFocused(0)
+			harness.viewModel.onResumed(firstTime = false)
+			advanceTimeBy(300)
+			harness.viewModel.onPaused()
+			advanceTimeBy(1000)
+
+			harness.loader.loads.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("a new layout builds the cards again without a new query, focus stays") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			viewModel.onFocused(3)
+			val keys = harness.entries.map { it.model.key }
+
+			viewModel.updateLayout(entries("v2"))
+			runCurrent()
+
+			harness.sources.queries.size shouldBe 1
+			harness.sources.starts shouldBe listOf(0)
+			harness.entries.map { it.model.key } shouldBe keys
+			harness.entries.map { it.model.title }.toSet() shouldBe setOf("v2")
+			viewModel.focusedIndex.value shouldBe 3
+			harness.close()
+		}
+	}
+
+	test("without a card factory the grid waits for the first layout") {
+		libraryTest {
+			val harness = open(Harness(factory = null))
+			harness.viewModel.settings.value.shouldNotBeNull()
+			harness.sources.queries.shouldBeEmpty()
+
+			harness.viewModel.updateLayout(entries("v1"))
+			runCurrent()
+			harness.sources.queries.size shouldBe 1
+			harness.entries.size shouldBe 10
+			harness.close()
+		}
+	}
+
+	test("a click launches with the loaded cards, the query type and the sort order of the grid") {
+		libraryTest {
+			val harness = open(Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED)))
+
+			val context = harness.viewModel.launchContext(2).shouldNotBeNull()
+			context.index shouldBe 2
+			context.items.size shouldBe 10
+			context.items[2] shouldBeSameInstanceAs harness.entries[2].row
+			context.queryType shouldBe QueryType.Items
+			context.sortBy shouldBe ItemSortBy.DATE_CREATED
+			context.sortOrder shouldBe SortOrder.DESCENDING
+			harness.viewModel.launchContext(10).shouldBeNull()
+			harness.close()
+		}
+	}
+
+	test("artist grids launch with their own query type") {
+		libraryTest {
+			val harness = open(Harness(kind = LibraryQueryKind.ALBUM_ARTISTS))
+			harness.viewModel.launchContext(0)?.queryType shouldBe QueryType.AlbumArtists
+			harness.close()
+		}
+	}
+
+	test("the focus follows its card by key, else stays at its place within the grid") {
+		libraryFocusAfterChange(listOf("a", "b", "c"), "c", 3) shouldBe 2
+		libraryFocusAfterChange(listOf("a", "b", "c"), "x", 1) shouldBe 1
+		libraryFocusAfterChange(listOf("a", "b"), "x", 2) shouldBe 1
+		libraryFocusAfterChange(emptyList(), "x", 0) shouldBe -1
+		libraryFocusAfterChange(listOf("a"), null, -1) shouldBe -1
+	}
+})

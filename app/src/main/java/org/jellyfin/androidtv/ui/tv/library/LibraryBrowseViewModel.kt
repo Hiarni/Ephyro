@@ -1,0 +1,315 @@
+package org.jellyfin.androidtv.ui.tv.library
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.ui.browsing.SortOption
+import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.ItemSortBy
+import timber.log.Timber
+import java.util.UUID
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
+
+/** State of the library's display preferences. */
+enum class LibrarySettingsState {
+	LOADING,
+	LOADED,
+
+	/** Could not be loaded: the defaults hold locally and nothing is saved until the library is opened again. */
+	FAILED,
+}
+
+/** The card the selection is on: at once with [settled] false, after it rested for [SELECTION_DELAY_MS] with true. */
+data class LibrarySelection(
+	/** -1 when no card is selected (new query, empty grid). */
+	val index: Int,
+	val entry: LibraryEntry?,
+	val settled: Boolean,
+)
+
+/** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
+const val SELECTION_DELAY_MS = 250L
+
+/** Time after coming back before the focused card is loaded again, so it does not hold up the landing (leanback grid). */
+const val RESUME_REFRESH_DELAY_MS = 500L
+
+/**
+ * Where the focus goes after the entries changed: the focused card by its [key] where it is now, else (it left) the card
+ * that took its place at [index], or -1 when the grid is empty.
+ */
+fun libraryFocusAfterChange(keys: List<String>, key: String?, index: Int): Int {
+	val found = if (key == null) -1 else keys.indexOf(key)
+	return when {
+		found >= 0 -> found
+		index < 0 -> index
+		else -> index.coerceAtMost(keys.size - 1)
+	}
+}
+
+/**
+ * State and queries of a library grid: display preferences, sorting and filters, the pages, the focused card and the
+ * delayed selection, refreshing changed and deleted items. Holds no context, so the logic runs in JVM tests; names,
+ * strings and the backdrop stay with the fragment.
+ *
+ * The first query starts once the preferences are loaded (or failed) and a card factory is there, from the constructor
+ * or the first [updateLayout] (the fragment needs the preferences to work out the card size first).
+ */
+class LibraryBrowseViewModel(
+	val folder: BaseItemDto,
+	val kind: LibraryQueryKind,
+	private val sources: LibrarySourceFactory,
+	private val settingsAccess: LibrarySettingsAccess,
+	private val refreshSignals: LibraryRefreshSignals,
+	private val itemLoader: LibraryItemLoader,
+	entryFactory: LibraryEntryFactory? = null,
+	/** Where the cards are built (Dispatchers.Default; tests pass their own). */
+	workContext: CoroutineContext = Dispatchers.Default,
+	pageSize: Int = LibraryPager.PAGE_SIZE,
+) : ViewModel() {
+	/** Key of the display preferences; without one the item id (users have settings stored under it). */
+	val preferencesId: String = folder.displayPreferencesId ?: folder.id.toString()
+
+	/** The sort options of this library in menu order. */
+	val sortChoices: List<SortOption> = SortOption.forCollectionType(folder.collectionType)
+
+	@Volatile
+	private var entryFactory: LibraryEntryFactory? = entryFactory
+	private val pager = LibraryPager(
+		entryFactory = { item, key -> checkNotNull(this.entryFactory).create(item, key) },
+		scope = viewModelScope,
+		pageSize = pageSize,
+		workContext = workContext,
+	)
+
+	private val _settingsState = MutableStateFlow(LibrarySettingsState.LOADING)
+	val settingsState: StateFlow<LibrarySettingsState> = _settingsState.asStateFlow()
+
+	private val _settings = MutableStateFlow<LibrarySettings?>(null)
+
+	/** The loaded preferences (defaults when loading failed), null while loading. */
+	val settings: StateFlow<LibrarySettings?> = _settings.asStateFlow()
+
+	private val _query = MutableStateFlow(LibraryQueryState(sort = LibrarySettings().sortOption(sortChoices)))
+	val query: StateFlow<LibraryQueryState> = _query.asStateFlow()
+
+	private val _chips = MutableStateFlow(_query.value.chips(kind))
+	val chips: StateFlow<LibraryChipState> = _chips.asStateFlow()
+
+	val page: StateFlow<LibraryPage> = pager.state
+
+	private val _focusedIndex = MutableStateFlow(-1)
+
+	/** Position of the focused card, -1 without one; follows the card when cards before it leave the grid. */
+	val focusedIndex: StateFlow<Int> = _focusedIndex.asStateFlow()
+
+	/** Key of the focused card (the anchor for coming back), null without one. */
+	var focusedKey: String? = null
+		private set
+
+	private val _selection = MutableStateFlow(LibrarySelection(-1, null, settled = true))
+	val selection: StateFlow<LibrarySelection> = _selection.asStateFlow()
+
+	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
+	private var storedUnwatched = false
+	private var started = false
+	private var visible = false
+	private var settingsHintPending = false
+	private var selectionJob: Job? = null
+	private var resumeJob: Job? = null
+
+	init {
+		viewModelScope.launch { loadSettings() }
+	}
+
+	private suspend fun loadSettings() {
+		val loaded = try {
+			settingsAccess.load(preferencesId)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			Timber.w(error, "Library preferences could not be loaded")
+			null
+		}
+		val settings = loaded ?: LibrarySettings()
+		storedUnwatched = settings.unwatched
+		setQuery(
+			LibraryQueryState(
+				sort = settings.sortOption(sortChoices),
+				favorites = settings.favorites,
+				unwatched = settings.unwatched && kind.supportsUnwatched,
+			)
+		)
+		_settings.value = settings
+		settingsHintPending = loaded == null
+		_settingsState.value = if (loaded == null) LibrarySettingsState.FAILED else LibrarySettingsState.LOADED
+		startIfReady()
+	}
+
+	/** True once after the preferences could not be loaded: the screen shows a short hint. */
+	fun takeSettingsFailedHint(): Boolean = settingsHintPending.also { settingsHintPending = false }
+
+	private fun startIfReady() {
+		if (started || entryFactory == null || _settingsState.value == LibrarySettingsState.LOADING) return
+		started = true
+		// Every new query is a new generation of the pager: it cancels the old one and drops its late answers
+		viewModelScope.launch {
+			_query.collect { query -> pager.load(sources.create(folder, kind, query)) }
+		}
+	}
+
+	/**
+	 * New card style (image type, card size, watched indicator): builds the cards again from the loaded items without a
+	 * new query; focus and position stay. The first call starts the grid if the constructor got no factory.
+	 */
+	fun updateLayout(entryFactory: LibraryEntryFactory) {
+		this.entryFactory = entryFactory
+		if (started) pager.rebuild() else startIfReady()
+	}
+
+	fun setSort(option: SortOption) = changeQuery(save = true) { query ->
+		// The letter filter only goes with sorting by name
+		query.copy(sort = option, letter = query.letter.takeIf { option.value == ItemSortBy.SORT_NAME })
+	}
+
+	fun toggleFavorites() = changeQuery(save = true) { it.copy(favorites = !it.favorites) }
+
+	fun toggleUnwatched() {
+		if (!kind.supportsUnwatched) return
+		changeQuery(save = true) { it.copy(unwatched = !it.unwatched) }
+	}
+
+	/** Genre filter, null for all genres; not saved, it lasts while the library is open. */
+	fun setGenre(genre: String?) = changeQuery(save = false) { it.copy(genre = genre) }
+
+	/** Letter filter ("#" or null for all), only when sorted by name; not saved, it lasts while the library is open. */
+	fun setLetter(letter: String?) = changeQuery(save = false) { query ->
+		val value = letter?.takeUnless { it == "#" }
+		if (value != null && query.sort.value != ItemSortBy.SORT_NAME) query else query.copy(letter = value)
+	}
+
+	private fun changeQuery(save: Boolean, change: (LibraryQueryState) -> LibraryQueryState) {
+		// Before the preferences are there the query is not known yet, and they would overwrite the change
+		if (_settingsState.value == LibrarySettingsState.LOADING) return
+		val before = _query.value
+		val after = change(before)
+		if (after == before) return
+		setQuery(after)
+		select(-1)
+		if (save && _settingsState.value == LibrarySettingsState.LOADED) {
+			if (kind.supportsUnwatched) storedUnwatched = after.unwatched
+			settingsAccess.saveFilters(preferencesId, after.favorites, storedUnwatched, after.sort.value, after.sort.order)
+		}
+	}
+
+	private fun setQuery(query: LibraryQueryState) {
+		_query.value = query
+		_chips.value = query.chips(kind)
+	}
+
+	/** A card got the focus: remembers it, starts the delayed selection anew and loads more near the end. */
+	fun onFocused(index: Int) {
+		select(index)
+		pager.loadMoreIfNeeded(index)
+	}
+
+	// Every call starts the rest anew, also for the same card (it may come back from the chips or the menu)
+	private fun select(index: Int) {
+		val entry = page.value.entries.getOrNull(index)
+		_focusedIndex.value = index
+		focusedKey = entry?.model?.key
+		_selection.value = LibrarySelection(index, entry, settled = false)
+		selectionJob?.cancel()
+		selectionJob = viewModelScope.launch {
+			delay(SELECTION_DELAY_MS)
+			val settledIndex = _focusedIndex.value
+			_selection.value = LibrarySelection(settledIndex, page.value.entries.getOrNull(settledIndex), settled = true)
+		}
+	}
+
+	/** The focused entry, null without one. */
+	fun focusedEntry(): LibraryEntry? = page.value.entries.getOrNull(_focusedIndex.value)
+
+	/** Loads the page that failed again (the first page; later ones retry on the next step). */
+	fun retry() = pager.retry()
+
+	/**
+	 * An item changed (RefreshCurrentItem): loads it again. It leaves the grid when it no longer passes the filters or
+	 * the server no longer has it (404); the card that then stands at its place takes the focus.
+	 */
+	fun onItemChanged(id: UUID) {
+		if (page.value.entries.none { it.id == id }) return
+		viewModelScope.launch {
+			val item = try {
+				itemLoader.load(id)
+			} catch (error: InvalidStatusException) {
+				if (error.status != HTTP_NOT_FOUND) {
+					Timber.w(error, "Unable to refresh the changed item")
+					return@launch
+				}
+				null
+			} catch (error: ApiClientException) {
+				Timber.w(error, "Unable to refresh the changed item")
+				return@launch
+			}
+			pager.replace(id, item?.takeIf { _query.value.matches(it, kind) })
+			followFocus()
+		}
+	}
+
+	/**
+	 * The screen is shown (again). The first time nothing happens. Coming back, a card deleted meanwhile leaves the grid
+	 * and after a moment the focused card is loaded again (progress, watched mark), as in the leanback grid.
+	 */
+	fun onResumed(firstTime: Boolean) {
+		visible = true
+		if (firstTime) return
+		val deleted = refreshSignals.deletedItemId()
+		if (deleted != null && page.value.entries.any { it.id == deleted }) {
+			refreshSignals.takeDeletedItemId()
+			pager.replace(deleted, null)
+			followFocus()
+		}
+		resumeJob?.cancel()
+		resumeJob = viewModelScope.launch {
+			delay(RESUME_REFRESH_DELAY_MS)
+			if (visible) focusedEntry()?.let { onItemChanged(it.id) }
+		}
+	}
+
+	/** The screen is hidden: signals wait until it is shown again. */
+	fun onPaused() {
+		visible = false
+		resumeJob?.cancel()
+	}
+
+	// After cards left: the focused index follows its card; when the focused card itself left, the next one takes over
+	private fun followFocus() {
+		val entries = page.value.entries
+		val key = focusedKey ?: return
+		val index = libraryFocusAfterChange(entries.map { it.model.key }, key, _focusedIndex.value)
+		if (entries.getOrNull(index)?.model?.key == key) _focusedIndex.value = index
+		else select(index)
+	}
+
+	/** What a click on the card at [index] launches with: the loaded cards, the query type and the grid's sort order. */
+	fun launchContext(index: Int): LaunchContext? {
+		val entries = page.value.entries
+		if (index !in entries.indices) return null
+		val sort = _query.value.sort
+		return LaunchContext(entries.map { it.row }, index, kind.queryType, sort.value, sort.order)
+	}
+
+	private companion object {
+		const val HTTP_NOT_FOUND = 404
+	}
+}
