@@ -451,6 +451,42 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("a focused card replaced in place is named by the selection, settled or not") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+			val item = harness.items[2]
+			viewModel.onFocused(2)
+			advanceTimeBy(300)
+			viewModel.selection.value.settled shouldBe true
+
+			val seen = item.copy(userData = userData(played = true))
+			harness.loader.results[item.id] = { seen }
+			viewModel.onItemChanged(item.id)
+			runCurrent()
+
+			viewModel.focusedIndex.value shouldBe 2
+			viewModel.selection.value.index shouldBe 2
+			viewModel.selection.value.settled shouldBe true
+			viewModel.selection.value.entry?.item shouldBeSameInstanceAs seen
+
+			// Changed while the selection still rests: it names the new entry and settles on time with it
+			viewModel.onFocused(3)
+			advanceTimeBy(100)
+			val other = harness.items[3]
+			val favorite = other.copy(userData = userData(favorite = true))
+			harness.loader.results[other.id] = { favorite }
+			viewModel.onItemChanged(other.id)
+			runCurrent()
+			viewModel.selection.value.settled shouldBe false
+			viewModel.selection.value.entry?.item shouldBeSameInstanceAs favorite
+			advanceTimeBy(151)
+			viewModel.selection.value.settled shouldBe true
+			viewModel.selection.value.entry?.item shouldBeSameInstanceAs favorite
+			harness.close()
+		}
+	}
+
 	test("an item the server no longer has (404) leaves the grid, other errors keep it") {
 		libraryTest {
 			val harness = open()

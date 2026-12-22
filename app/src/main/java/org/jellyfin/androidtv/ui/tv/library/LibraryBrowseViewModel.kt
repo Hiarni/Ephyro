@@ -292,13 +292,20 @@ class LibraryBrowseViewModel(
 		resumeJob?.cancel()
 	}
 
-	// After cards left: the focused index follows its card; when the focused card itself left, the next one takes over
+	/*
+	 * After cards left or changed: the focused index follows its card; when the focused card itself left, the next one
+	 * takes over. When the focused card stays but was built anew (new progress, watched mark, favorite), the selection
+	 * names the new entry without starting the rest again, so the info row does not keep the old state.
+	 */
 	private fun followFocus() {
 		val entries = page.value.entries
 		val key = focusedKey ?: return
 		val index = libraryFocusAfterChange(entries.map { it.model.key }, key, _focusedIndex.value)
-		if (entries.getOrNull(index)?.model?.key == key) _focusedIndex.value = index
-		else select(index)
+		val entry = entries.getOrNull(index)
+		if (entry?.model?.key != key) return select(index)
+		_focusedIndex.value = index
+		val current = _selection.value
+		if (current.index != index || current.entry !== entry) _selection.value = current.copy(index = index, entry = entry)
 	}
 
 	/** What a click on the card at [index] launches with: the loaded cards, the query type and the grid's sort order. */
