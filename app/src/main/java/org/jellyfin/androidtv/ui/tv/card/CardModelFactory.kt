@@ -3,6 +3,8 @@ package org.jellyfin.androidtv.ui.tv.card
 import android.content.Context
 import android.widget.ImageView
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
@@ -29,7 +31,20 @@ data class CardListStyle(
 	val uniformAspect: Boolean = false,
 	/** Rows: title and subtitle below the card. */
 	val showInfo: Boolean = true,
+	/**
+	 * Grids: width to height of the place every card gets. A cover of another shape is made to fit into it
+	 * ([fitCell]), and no text goes below it: the place has no room for one, the header names the focused card.
+	 */
+	val cellAspect: Float? = null,
 )
+
+/** This cover size, scaled down when it is wider than a place of its height with [cellAspect]. */
+internal fun DpSize.fitCell(cellAspect: Float): DpSize {
+	val cellWidth = height * cellAspect
+	// The same shape apart from rounding stays as it is
+	if (width <= cellWidth + 0.5.dp) return this
+	return DpSize(cellWidth, height * (cellWidth / width))
+}
 
 /**
  * Builds [CardModel]s from row items with the same image, size and texts as the leanback CardPresenter. Meant to run off
@@ -52,7 +67,7 @@ class CardModelFactory(
 	fun create(item: BaseRowItem, style: CardListStyle, key: String, decodePlaceholder: Boolean = true): CardModel {
 		val config = item.getDisplayConfig(style.imageType, style.uniformAspect)
 		val aspectRatio = config.cardAspectRatio()
-		val size = item.cardSize(aspectRatio, style.staticHeight)
+		val size = item.cardSize(aspectRatio, style.staticHeight).let { size -> style.cellAspect?.let(size::fitCell) ?: size }
 		val image = config.image
 		val url = image?.getUrl(
 			api,
@@ -62,7 +77,7 @@ class CardModelFactory(
 		val blurHash = image?.blurHash?.takeIf { blurHashAllowed && aspectRatio > 0 }
 		if (blurHash != null && decodePlaceholder) blurHashSize(aspectRatio).let { (w, h) -> decodeBlurHash(blurHash, w, h) }
 
-		val preview = config.overrideShowInfo ?: style.showInfo
+		val preview = style.cellAspect == null && (config.overrideShowInfo ?: style.showInfo)
 		val baseItem = item.baseItem
 
 		return CardModel(

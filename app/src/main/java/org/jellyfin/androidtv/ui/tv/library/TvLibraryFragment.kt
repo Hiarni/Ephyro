@@ -99,6 +99,7 @@ private class ChipFocusRequest(val chip: LibraryChipId, val dialog: Boolean)
 private data class CardKey(
 	val imageType: ImageType,
 	val cardHeightDp: Int,
+	val cellAspect: Float,
 	val lightMode: Boolean,
 )
 
@@ -487,6 +488,7 @@ class TvLibraryFragment : Fragment() {
 		val cards = CardKey(
 			imageType = settings.imageType,
 			cardHeightDp = geometry.cardHeightDp,
+			cellAspect = geometry.aspectRatio.toFloat(),
 			lightMode = userPreferences[UserPreferences.lightModeEnabled],
 		)
 		val current = layout.value
@@ -519,6 +521,7 @@ class TvLibraryFragment : Fragment() {
 			staticHeight = cards.cardHeightDp,
 			uniformAspect = true,
 			showInfo = false,
+			cellAspect = cards.cellAspect,
 		)
 		return cardLibraryEntryFactory(factory, style)
 	}

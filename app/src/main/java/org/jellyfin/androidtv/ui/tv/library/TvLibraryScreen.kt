@@ -122,6 +122,7 @@ import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import java.util.EnumMap
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 // Margins of the old layout (horizontal_grid_browse.xml), in sp like there
@@ -728,7 +729,7 @@ private fun LibraryGrid(
 				modifier = gridModifier,
 			) {
 				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { index, _ -> index % lines }) { index, entry ->
-					LibraryCard(index, entry, actions)
+					LibraryCard(index, entry, geometry, actions)
 				}
 			}
 		} else {
@@ -741,7 +742,7 @@ private fun LibraryGrid(
 				modifier = gridModifier,
 			) {
 				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { index, _ -> index % lines }) { index, entry ->
-					LibraryCard(index, entry, actions)
+					LibraryCard(index, entry, geometry, actions)
 				}
 			}
 		}
@@ -931,6 +932,21 @@ private fun LibraryPlaceholders(geometry: LibraryGridGeometry, modifier: Modifie
 		) {
 			items(count) { placeholder() }
 		}
+	}
+}
+
+@Composable
+private fun LibraryCard(index: Int, entry: LibraryEntry, geometry: LibraryGridGeometry, actions: LibraryActions) {
+	val model = entry.model
+	val cellHeight = geometry.cardHeightDp.toFloat()
+	val cellWidth = cellHeight * geometry.aspectRatio.toFloat()
+	if (abs(model.widthDp - cellWidth) < 1f && abs(model.heightDp - cellHeight) < 1f) return LibraryCard(index, entry, actions)
+	// A cover of another shape than its place (a square album among thumbs, an episode among posters): in the middle of it
+	Box(
+		contentAlignment = Alignment.Center,
+		modifier = if (geometry.vertical) Modifier.height(cellHeight.dp) else Modifier,
+	) {
+		LibraryCard(index, entry, actions)
 	}
 }
 
