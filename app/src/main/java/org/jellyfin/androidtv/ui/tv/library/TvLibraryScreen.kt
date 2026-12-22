@@ -269,6 +269,9 @@ fun TvLibraryScreen(
 	// Up from the chips into the header bar, down from there back to the chip the focus came from
 	val headerFocus = remember { FocusRequester() }
 	val chipReturn = remember { FocusRequester() }
+	// The letter in the bar that right from the last chip lands on (horizontal grids only, see chipsLeadToRail)
+	val railFocus = remember { FocusRequester() }
+	val railFromChips = chipsLeadToRail(geometry.vertical, chips.letters)
 	// The bar is entered only from the chips: up from the top of the grid or the letter bar ends at the chips even where
 	// the bar lies closer, because down from the bar leads back to a chip and not to the card
 	val contentFocused = remember { mutableStateOf(false) }
@@ -286,7 +289,16 @@ fun TvLibraryScreen(
 	) {
 		Column(modifier = Modifier.fillMaxSize()) {
 			LibraryTitle(header, headerWidth = { headerWidth.intValue })
-			LibraryChipRow(chips, actions, chipsFocus, chipsFocused, headerFocus, chipReturn, anchors)
+			LibraryChipRow(
+				chips,
+				actions,
+				chipsFocus,
+				chipsFocused,
+				headerFocus,
+				chipReturn,
+				railFocus.takeIf { railFromChips },
+				anchors,
+			)
 
 			Row(
 				modifier = Modifier
@@ -322,7 +334,7 @@ fun TvLibraryScreen(
 						.width(if (chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
 						.fillMaxHeight(),
 				) {
-					if (chips.letters) LetterRail(chips.activeLetter, actions.onLetter)
+					if (chips.letters) LetterRail(chips.activeLetter, actions.onLetter, railFocus)
 				}
 			}
 
@@ -440,6 +452,8 @@ private fun LibraryChipRow(
 	focused: MutableState<Boolean>,
 	headerFocus: FocusRequester,
 	returnFocus: FocusRequester,
+	/** Where right from the last chip goes; null leaves it to the focus search. */
+	railFocus: FocusRequester?,
 	anchors: LibraryOverlayAnchors,
 ) {
 	// The chip that had the focus last takes it back when the focus comes down from the header bar
@@ -455,7 +469,10 @@ private fun LibraryChipRow(
 			.focusRequester(anchors.requester(id))
 			.onFocusChanged { if (it.isFocused) lastChip.intValue = chip }
 			.then(if (chip == returnIndex) Modifier.focusRequester(returnFocus) else Modifier)
-			.focusProperties { up = headerFocus }
+			.focusProperties {
+				up = headerFocus
+				if (chip == count - 1 && railFocus != null) right = railFocus
+			}
 	}
 
 	Row(
@@ -793,9 +810,10 @@ internal fun counterText(focusedIndex: Int, total: Int): String? = when {
 }
 
 @Composable
-private fun LetterRail(active: String?, onLetter: (String) -> Unit) {
+private fun LetterRail(active: String?, onLetter: (String) -> Unit, entryFocus: FocusRequester) {
 	val alphabet = stringResource(R.string.byletter_letters)
 	val letters = remember(alphabet) { listOf("#") + alphabet.map { it.toString() } }
+	val entry = railEntry(letters, active)
 	// With a larger interface not all letters fit at 14 dp: they get smaller instead of being cut off (fitLetterRail,
 	// which reckoned from the screen's bottom: the footer below this box belongs to the space)
 	BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
@@ -809,19 +827,41 @@ private fun LetterRail(active: String?, onLetter: (String) -> Unit) {
 				.focusGroup(),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
-			letters.forEach { letter -> RailLetter(letter, letter == active, cell.dp, fontSize, onLetter) }
+			letters.forEachIndexed { index, letter ->
+				val modifier = if (index == entry) Modifier.focusRequester(entryFocus) else Modifier
+				RailLetter(letter, letter == active, cell.dp, fontSize, onLetter, modifier)
+			}
 		}
 	}
 }
 
 private val RailFontSize = 10.sp
 
+/**
+ * True when right from the last chip leads into the letter bar. In a horizontal grid the bar can't be reached from the
+ * cards (right at the end and down in the bottom row stay, see [gridEdge]), and the focus search from the last chip ends
+ * on home in the header bar, which lies closer; home stays reachable with up from every chip. By the distances of the
+ * old layout its focus search ended on home as well (right from the chips, down from home back to a chip), so the A-Z
+ * chip was the only way to a letter there. A vertical grid reaches the bar from its last column.
+ */
+internal fun chipsLeadToRail(vertical: Boolean, letters: Boolean): Boolean = letters && !vertical
+
+/** The letter of the bar the focus enters on: the active one, "#" without a filter. */
+internal fun railEntry(letters: List<String>, active: String?): Int = letters.indexOf(active).coerceAtLeast(0)
+
 @Composable
-private fun RailLetter(letter: String, active: Boolean, height: Dp, fontSize: TextUnit, onLetter: (String) -> Unit) {
+private fun RailLetter(
+	letter: String,
+	active: Boolean,
+	height: Dp,
+	fontSize: TextUnit,
+	onLetter: (String) -> Unit,
+	modifier: Modifier = Modifier,
+) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
 	Box(
-		modifier = Modifier
+		modifier = modifier
 			.size(width = 22.dp, height = height)
 			.background(
 				when {
@@ -860,7 +900,7 @@ private class ExactCells(private val count: Int, private val size: Dp) : GridCel
  * the first column, down where the own column has no card below (right from the last column leads to the letter bar, up
  * from the first row to the chips). Horizontal grids: left in the first column, down in the bottom row or on the last
  * card, right where the own row has no card further right (focusOutEnd was off, so the focus never jumped into the letter
- * bar; up from the top row leads to the chips).
+ * bar; up from the top row leads to the chips, right from the last chip into the bar, see [chipsLeadToRail]).
  *
  * Towards the end leanback only looked in the own column (row): with a partly filled last line the focus stayed where it
  * was instead of moving diagonally to the last card, and went on in its column once the next page was there.

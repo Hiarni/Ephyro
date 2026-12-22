@@ -5,10 +5,12 @@ import androidx.compose.ui.focus.FocusDirection
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.ui.tv.library.PendingStep
+import org.jellyfin.androidtv.ui.tv.library.chipsLeadToRail
 import org.jellyfin.androidtv.ui.tv.library.counterText
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
 import org.jellyfin.androidtv.ui.tv.library.hasNextInLine
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
+import org.jellyfin.androidtv.ui.tv.library.railEntry
 
 private const val UP = KeyEvent.KEYCODE_DPAD_UP
 private const val DOWN = KeyEvent.KEYCODE_DPAD_DOWN
@@ -191,6 +193,26 @@ class GridEdgeTests : FunSpec({
 		test("nothing while the total is unknown (first page loading)") {
 			counterText(focusedIndex = -1, total = -1) shouldBe null
 			counterText(focusedIndex = 3, total = -1) shouldBe null
+		}
+	}
+
+	context("way into the letter bar") {
+		test("right from the last chip leads into the bar only in a horizontal grid that shows it") {
+			// The cards keep right at the end and down in the bottom row, so the chips are the way in
+			chipsLeadToRail(vertical = false, letters = true) shouldBe true
+			// The last column leads there
+			chipsLeadToRail(vertical = true, letters = true) shouldBe false
+			chipsLeadToRail(vertical = false, letters = false) shouldBe false
+			chipsLeadToRail(vertical = true, letters = false) shouldBe false
+		}
+
+		test("the focus enters on the active letter, on # without one") {
+			val letters = listOf("#", "A", "B", "C")
+			railEntry(letters, active = "B") shouldBe 2
+			railEntry(letters, active = null) shouldBe 0
+			railEntry(letters, active = "#") shouldBe 0
+			// A letter the bar doesn't have
+			railEntry(letters, active = "Ä") shouldBe 0
 		}
 	}
 })
