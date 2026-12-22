@@ -150,6 +150,8 @@ class TvLibraryFragment : Fragment() {
 	private var positionShape: LibraryGridGeometry? = null
 	private var imagePrefetcher: CardImagePrefetcher? = null
 	private var resumedBefore = false
+	// A query changed from the chips: its first page leaves the focus on the chip
+	private var chipQueryPending = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -277,9 +279,9 @@ class TvLibraryFragment : Fragment() {
 			status = statusText(chips),
 			actions = actions,
 			menus = menus,
-		) { anchors ->
-			LibraryOverlays(anchors, chips)
-		}
+			overlay = { anchors -> LibraryOverlays(anchors, chips) },
+			keepChipFocus = { chipQueryPending.also { chipQueryPending = false } },
+		)
 	}
 
 	@Composable
@@ -397,13 +399,17 @@ class TvLibraryFragment : Fragment() {
 
 	private fun entry(index: Int) = viewModel.page.value.entries.getOrNull(index)
 
-	/** Runs a change of sorting or filters; a new query starts the grid at its first card. */
+	/**
+	 * Runs a change of sorting or filters from the chips; a new query starts the grid at its first card, while the focus
+	 * stays on the chip (down leads to that card).
+	 */
 	private fun changeQuery(change: () -> Unit) {
 		val before = viewModel.query.value
 		change()
 		if (viewModel.query.value == before) return
 		focusedIndex.intValue = -1
 		focusMemory.list.clear()
+		chipQueryPending = true
 	}
 
 	// The genres of the library, loaded anew with every press (the old grid did the same)

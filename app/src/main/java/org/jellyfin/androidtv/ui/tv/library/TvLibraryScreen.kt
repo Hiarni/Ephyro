@@ -268,6 +268,11 @@ fun TvLibraryScreen(
 	 * screen's box; [LibraryOverlayAnchors] tells where the chips are and gives the focus back to them.
 	 */
 	overlay: @Composable BoxScope.(LibraryOverlayAnchors) -> Unit = {},
+	/**
+	 * True once after the query was changed from the chips (sort, genre, letter, unwatched, favorites): its first page
+	 * leaves the focus on the chip, and the grid starts at its first card, which down from the chips leads to.
+	 */
+	keepChipFocus: () -> Boolean = { false },
 ) {
 	val anchors = remember { LibraryOverlayAnchors() }
 	// The chips take the focus when the grid has nothing to show
@@ -329,6 +334,7 @@ fun TvLibraryScreen(
 						menus = menus,
 						focusMemory = focusMemory,
 						fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
+						keepChipFocus = keepChipFocus,
 						modifier = Modifier.fillMaxSize(),
 					)
 					// Until the first page of a query is there, quiet placeholders show where its cards will be
@@ -603,6 +609,7 @@ private fun LibraryGrid(
 	menus: TvItemMenus,
 	focusMemory: FocusMemory,
 	fallback: () -> Boolean,
+	keepChipFocus: () -> Boolean,
 	modifier: Modifier,
 ) {
 	val density = LocalDensity.current
@@ -711,11 +718,18 @@ private fun LibraryGrid(
 	TvItemMenu(menus, onClosed = { scope.launch { focus.restoreFocus(fallback = fallback) } })
 
 	// Once the first page of a query is there (or the screen is back), the remembered card gets the focus, the first one
-	// after a new query, the chips if nothing was found. Further pages never pull the focus away from the chips or the
-	// letter bar.
+	// when the library opens, the chips if nothing was found. A query changed from the chips leaves the focus on its chip
+	// (the user may go on there) with the grid at its start. Further pages never pull the focus away from the chips or
+	// the letter bar.
 	val ready = page.generation > 0 && (entries.isNotEmpty() || !page.loading)
 	LaunchedEffect(page.generation, ready) {
-		if (ready) focus.restoreFocus(keys, fallback)
+		if (!ready) return@LaunchedEffect
+		if (keepChipFocus()) {
+			if (gridState.firstVisibleItemIndex != 0 || gridState.firstVisibleItemScrollOffset != 0) gridState.scrollToItem(0)
+			if (entries.isEmpty()) fallback()
+			return@LaunchedEffect
+		}
+		focus.restoreFocus(keys, fallback)
 	}
 }
 
