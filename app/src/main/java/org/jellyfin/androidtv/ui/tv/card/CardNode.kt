@@ -68,13 +68,16 @@ import coil3.size.Scale
 import coil3.toBitmap
 import coil3.transform.RoundedCornersTransformation
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.base.badge.drawCardBadges
 import org.jellyfin.androidtv.ui.base.focus.drawFocusFrame
 import org.jellyfin.androidtv.ui.cachedBlurHash
+import org.jellyfin.androidtv.ui.decodeBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
@@ -179,6 +182,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	private var request: Disposable? = null
 	private var placeholder: ImageBitmap? = null
 	private var placeholderHash: String? = null
+	private var placeholderJob: Job? = null
 
 	private var clip: Path? = null
 	private var clipSize = Size.Zero
@@ -232,6 +236,10 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	override fun onDetach() {
 		request?.dispose()
 		request = null
+		// A placeholder still being decoded is decoded again on the next attach
+		placeholderJob?.cancel()
+		placeholderJob = null
+		if (placeholder == null) placeholderHash = null
 		image = null
 		imageUrl = null
 		fadeJob = null
@@ -301,12 +309,35 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 
 	// Cover
 
+	/*
+	 * The BlurHash placeholder from the shared cache, where the card factory decoded it. A card built without it (a
+	 * library loaded in the background) or whose placeholder left the small cache decodes it off the main thread and
+	 * draws it once it is there, as long as the cover has not covered it yet.
+	 */
 	private fun updatePlaceholder() {
 		val hash = model.blurHash
 		if (hash == placeholderHash) return
+		placeholderJob?.cancel()
+		placeholderJob = null
+		placeholder = null
+		placeholderHash = null
+		if (hash == null || model.heightDp <= 0f) return
+		val (width, height) = blurHashSize(model.widthDp / model.heightDp)
+		val cached = cachedBlurHash(hash, width, height)
+		if (cached != null) {
+			placeholder = cached.asImageBitmap()
+			placeholderHash = hash
+			return
+		}
+		// Not attached: onAttach asks again
+		if (!isAttached) return
 		placeholderHash = hash
-		placeholder = hash?.let { blurHashSize(model.widthDp / model.heightDp) }
-			?.let { (w, h) -> cachedBlurHash(hash, w, h)?.asImageBitmap() }
+		placeholderJob = coroutineScope.launch {
+			val bitmap = withContext(Dispatchers.Default) { decodeBlurHash(hash, width, height) }
+			if (bitmap == null || placeholderHash != hash) return@launch
+			placeholder = bitmap.asImageBitmap()
+			if (image == null || imageAlpha < 1f) invalidateDraw()
+		}
 	}
 
 	private fun loadImage() {

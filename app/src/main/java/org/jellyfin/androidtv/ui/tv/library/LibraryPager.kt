@@ -38,12 +38,25 @@ class LibraryEntry(val item: BaseItemDto, val row: BaseItemDtoBaseRowItem, val m
 /** Turns an item into a grid card with the lazy layout key [key]; runs off the main thread. */
 fun interface LibraryEntryFactory {
 	fun create(item: BaseItemDto, key: String): LibraryEntry
+
+	/**
+	 * The card of an item far from the screen (background loading, rebuild): without decoding its cover's BlurHash
+	 * placeholder ahead, so thousands of them neither cost the time nor push the placeholders of the shown cards out of
+	 * their cache. The card decodes it once it is shown. The same as [create] for a factory that decodes nothing.
+	 */
+	fun createAhead(item: BaseItemDto, key: String): LibraryEntry = create(item, key)
 }
 
 /** Grid cards from [factory] in [style] (static height, as the leanback grid). */
-fun cardLibraryEntryFactory(factory: CardModelFactory, style: CardListStyle) = LibraryEntryFactory { item, key ->
-	val row = BaseItemDtoBaseRowItem(item, staticHeight = true)
-	LibraryEntry(item, row, factory.create(row, style, key))
+fun cardLibraryEntryFactory(factory: CardModelFactory, style: CardListStyle) = object : LibraryEntryFactory {
+	override fun create(item: BaseItemDto, key: String) = entry(item, key, decodePlaceholder = true)
+
+	override fun createAhead(item: BaseItemDto, key: String) = entry(item, key, decodePlaceholder = false)
+
+	private fun entry(item: BaseItemDto, key: String, decodePlaceholder: Boolean): LibraryEntry {
+		val row = BaseItemDtoBaseRowItem(item, staticHeight = true)
+		return LibraryEntry(item, row, factory.create(row, style, key, decodePlaceholder))
+	}
 }
 
 /** Whether [this] still belongs in a grid filtered to favorites and/or unwatched items (after it changed). */
@@ -367,7 +380,7 @@ class LibraryPager(
 		rebuildJob?.cancel()
 		rebuildJob = scope.launch {
 			val rebuilt = withContext(workContext) {
-				snapshot.entries.associate { entry -> entry.model.key to entryFactory.create(entry.item, entry.model.key) }
+				snapshot.entries.associate { entry -> entry.model.key to entryFactory.createAhead(entry.item, entry.model.key) }
 			}
 			_state.update { current ->
 				if (current.generation != snapshot.generation) current
@@ -491,7 +504,8 @@ class LibraryPager(
 		return try {
 			val response = source.page(start, limit)
 			JumpTrace.load(trace, JumpTrace.LoadEvent.BACKGROUND_END, start, response.items.size)
-			val entries = build(response.items)
+			// Data only: their placeholders are decoded once their cards come near the screen
+			val entries = build(response.items, ahead = true)
 			BuiltPage(response, entries, layoutVersion)
 		} catch (error: CancellationException) {
 			throw error
@@ -526,7 +540,7 @@ class LibraryPager(
 
 	// The cards of [page] in the current card layout: built once more when a rebuild came after they were built
 	private suspend fun cardsOf(page: BuiltPage): List<LibraryEntry> =
-		if (page.layout == layoutVersion) page.entries else build(page.response.items)
+		if (page.layout == layoutVersion) page.entries else build(page.response.items, ahead = true)
 
 	/*
 	 * The requests of the background loading for the items from [start] on, as long as they follow each other without a
@@ -655,12 +669,20 @@ class LibraryPager(
 		_pending.update { if (it.generation == generation && it.pages.isNotEmpty()) LibraryPendingPages(generation) else it }
 	}
 
-	/** Cards for [items] off the main thread; built again when a [rebuild] came meanwhile, so none keeps the old style. */
-	private suspend fun build(items: List<BaseItemDto>): List<LibraryEntry> {
+	/**
+	 * Cards for [items] off the main thread; built again when a [rebuild] came meanwhile, so none keeps the old style.
+	 * Cards [ahead] of the screen (background loading) are built without their placeholders (LibraryEntryFactory.createAhead).
+	 */
+	private suspend fun build(items: List<BaseItemDto>, ahead: Boolean = false): List<LibraryEntry> {
 		var built: List<LibraryEntry>
 		do {
 			val layout = layoutVersion
-			built = withContext(workContext) { items.map { item -> entryFactory.create(item, item.id.toString()) } }
+			built = withContext(workContext) {
+				items.map { item ->
+					val key = item.id.toString()
+					if (ahead) entryFactory.createAhead(item, key) else entryFactory.create(item, key)
+				}
+			}
 		} while (layout != layoutVersion)
 		return built
 	}

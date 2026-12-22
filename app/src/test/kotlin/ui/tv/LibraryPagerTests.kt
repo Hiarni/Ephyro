@@ -1057,6 +1057,41 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("cards loaded in the background and rebuilt cards are built without placeholders, shown pages with them") {
+		runTest {
+			val withPlaceholder = mutableListOf<String>()
+			val ahead = mutableListOf<String>()
+			val factory = object : LibraryEntryFactory {
+				override fun create(item: BaseItemDto, key: String): LibraryEntry {
+					withPlaceholder += key
+					return pagerFactory("v1").create(item, key)
+				}
+
+				override fun createAhead(item: BaseItemDto, key: String): LibraryEntry {
+					ahead += key
+					return pagerFactory("v1").create(item, key)
+				}
+			}
+			val pager = LibraryPager(factory, this, 10, EmptyCoroutineContext)
+			val source = SlowSource(pagerItems(300))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 3_000)
+			advanceUntilIdle()
+
+			pager.state.value.fullyLoaded shouldBe true
+			val keys = source.items.map { it.id.toString() }
+			withPlaceholder shouldBe keys.take(10)
+			ahead shouldBe keys.drop(10)
+
+			ahead.clear()
+			pager.rebuild()
+			advanceUntilIdle()
+			withPlaceholder.size shouldBe 10
+			ahead.sorted() shouldBe keys.sorted()
+		}
+	}
+
 	test("cards a background round built before a new layout are built again before they go in") {
 		runTest {
 			var version = "v1"

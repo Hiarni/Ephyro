@@ -34,8 +34,8 @@ data class CardListStyle(
 
 /**
  * Builds [CardModel]s from row items with the same image, size and texts as the leanback CardPresenter. Meant to run off
- * the main thread (Dispatchers.Default): it also decodes the BlurHash placeholders into their cache, so a card only looks
- * them up while it is composed.
+ * the main thread (Dispatchers.Default): it also decodes the BlurHash placeholders into their cache, so a card shown soon
+ * finds them there while it is composed (a card that does not decodes it off the main thread once it is shown).
  */
 class CardModelFactory(
 	private val context: Context,
@@ -46,7 +46,12 @@ class CardModelFactory(
 ) {
 	private val blurHashAllowed = !lightMode && !isLowRamDevice(context)
 
-	fun create(item: BaseRowItem, style: CardListStyle, key: String): CardModel {
+	/**
+	 * The card of [item]. [decodePlaceholder] false leaves the BlurHash undecoded, for cards built far from the screen
+	 * (a library loaded in the background): thousands of them would push the placeholders of the shown cards out of the
+	 * small shared cache.
+	 */
+	fun create(item: BaseRowItem, style: CardListStyle, key: String, decodePlaceholder: Boolean = true): CardModel {
 		val config = item.getDisplayConfig(style.imageType, style.uniformAspect)
 		val aspectRatio = config.cardAspectRatio()
 		val size = item.cardSize(aspectRatio, style.staticHeight)
@@ -57,7 +62,7 @@ class CardModelFactory(
 			maxHeight = with(density) { size.height.roundToPx() },
 		)
 		val blurHash = image?.blurHash?.takeIf { blurHashAllowed && aspectRatio > 0 }
-		if (blurHash != null) blurHashSize(aspectRatio).let { (w, h) -> decodeBlurHash(blurHash, w, h) }
+		if (blurHash != null && decodePlaceholder) blurHashSize(aspectRatio).let { (w, h) -> decodeBlurHash(blurHash, w, h) }
 
 		val preview = config.overrideShowInfo ?: style.showInfo
 		val baseItem = item.baseItem
@@ -80,6 +85,18 @@ class CardModelFactory(
 			liveProgress = baseItem != null,
 			playable = baseItem != null,
 		)
+	}
+}
+
+/**
+ * Decodes the BlurHash placeholders of [models] into their cache, for cards about to be shown that were built without
+ * them (CardModelFactory.create with decodePlaceholder false). Off the main thread.
+ */
+fun decodePlaceholders(models: List<CardModel>) {
+	for (model in models) {
+		val hash = model.blurHash ?: continue
+		if (model.heightDp <= 0f) continue
+		blurHashSize(model.widthDp / model.heightDp).let { (w, h) -> decodeBlurHash(hash, w, h) }
 	}
 }
 

@@ -24,6 +24,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,8 +48,10 @@ import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
+import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
+import org.jellyfin.androidtv.ui.tv.card.decodePlaceholders
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
@@ -537,7 +540,9 @@ class TvLibraryFragment : Fragment() {
 		val first = indices.first.coerceAtLeast(0)
 		val end = minOf(indices.last + 1, page.entries.size)
 		if (first >= end) return
-		imagePrefetcher?.prefetch(page.entries.subList(first, end).map { it.model }, page.generation, forward)
+		val models = page.entries.subList(first, end).map { it.model }
+		imagePrefetcher?.prefetch(models, page.generation, forward)
+		decodePlaceholdersAhead(models)
 	}
 
 	// The lines around the target, where the grid lands with the target's line in the middle (jumpWindow)
@@ -556,7 +561,20 @@ class TvLibraryFragment : Fragment() {
 		}
 		val geometry = layout.value?.geometry ?: return
 		val cards = preview.cardsIn(geometry.jumpWindow(preview.index, page.total), page.entries)
-		if (cards.isNotEmpty()) prefetcher.prefetch(cards.map { it.model }, preview.generation, forward = true)
+		if (cards.isEmpty()) return
+		val models = cards.map { it.model }
+		prefetcher.prefetch(models, preview.generation, forward = true)
+		decodePlaceholdersAhead(models)
+	}
+
+	/*
+	 * Cards loaded in the background come without their BlurHash placeholders: decoded here off the main thread for the
+	 * cards about to be shown (the line ahead, where a jump lands), so they have them when they are composed. Those
+	 * decoded already are only looked up.
+	 */
+	private fun decodePlaceholdersAhead(models: List<CardModel>) {
+		if (models.none { it.blurHash != null }) return
+		lifecycleScope.launch(Dispatchers.Default) { decodePlaceholders(models) }
 	}
 
 	private fun statusText(chips: LibraryChipState): String {
