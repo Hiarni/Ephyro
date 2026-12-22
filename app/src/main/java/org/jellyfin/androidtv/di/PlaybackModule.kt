@@ -143,6 +143,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 		provide(EndOfItemService(
 			nextUpBehavior = { userPreferences[UserPreferences.nextUpBehavior] },
 			stillWatchingDue = { get<InteractionTrackerViewModel>().getShowStillWatching() },
+			stillWatchingDueAfter = { duration -> get<InteractionTrackerViewModel>().getShowStillWatchingAfter(duration) },
 		))
 		provide(LiveTvPlayerService(get<ApiClient>()))
 	})

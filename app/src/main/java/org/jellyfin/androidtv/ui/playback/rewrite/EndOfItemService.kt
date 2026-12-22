@@ -15,8 +15,10 @@ import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import java.util.UUID
+import kotlin.time.Duration
 
 /**
  * What follows a video that ended on its own.
@@ -84,6 +86,8 @@ sealed interface EndOfItemEvent {
 class EndOfItemService(
 	private val nextUpBehavior: () -> NextUpBehavior,
 	private val stillWatchingDue: () -> Boolean,
+	/** The same before the end, for an item of this length that is not counted yet. */
+	private val stillWatchingDueAfter: (Duration) -> Boolean,
 	private val sleepTimerEndsAt: (UUID?) -> Boolean = SleepTimer::consumeAtEndOf,
 ) : PlayerService(), EntryEndInterceptor {
 	private val _events = MutableSharedFlow<EndOfItemEvent>(extraBufferCapacity = 1)
@@ -102,7 +106,7 @@ class EndOfItemService(
 			type = entry.baseItem?.type,
 			hasNext = true,
 			sleepTimerEndsHere = { false },
-			stillWatchingDue = stillWatchingDue(),
+			stillWatchingDue = stillWatchingDueAfter(entry.baseItem?.runTimeTicks?.ticks ?: Duration.ZERO),
 			nextUpBehavior = nextUpBehavior(),
 		) != EndOfItemAction.ADVANCE
 	}

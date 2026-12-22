@@ -75,11 +75,17 @@ class InteractionTrackerViewModel(
 		playbackManager?.let(::trackNewPlayer)
 	}
 
-	fun getShowStillWatching(): Boolean {
+	fun getShowStillWatching(): Boolean = isStillWatchingDue(episodeCount, watchTime.milliseconds)
+
+	/** What [getShowStillWatching] is going to say once the item that plays now, [duration] long, ended on its own. */
+	fun getShowStillWatchingAfter(duration: Duration): Boolean =
+		isStillWatchingDue(if (episodeWasInterrupted) episodeCount else episodeCount + 1, watchTime.milliseconds + duration)
+
+	private fun isStillWatchingDue(episodeCount: Int, watchTime: Duration): Boolean {
 		if (!stillWatchingBehavior.enabled) return false
 
 		if (stillWatchingBehavior.episodeCount > 0 && episodeCount >= stillWatchingBehavior.episodeCount) return true
-		if (stillWatchingBehavior.minDuration > Duration.ZERO && watchTime.milliseconds >= stillWatchingBehavior.minDuration) return true
+		if (stillWatchingBehavior.minDuration > Duration.ZERO && watchTime >= stillWatchingBehavior.minDuration) return true
 
 		return false
 	}

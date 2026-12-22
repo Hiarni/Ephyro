@@ -93,6 +93,7 @@ class EndOfItemServiceTests : FunSpec({
 
 	class Setup(val current: QueueEntry, val next: QueueEntry?, var nextUpBehavior: NextUpBehavior = NextUpBehavior.EXTENDED) {
 		var stillWatchingDue = false
+		var stillWatchingDueAfter = false
 		val entries = MutableStateFlow<QueueEntry?>(current)
 		val queue = mockk<Queue> {
 			every { entry } returns this@Setup.entries
@@ -100,7 +101,11 @@ class EndOfItemServiceTests : FunSpec({
 			coEvery { peekNext(any<Boolean>(), any<Boolean>()) } answers { next }
 		}
 		val player = mockk<PlayerState>(relaxed = true) { every { stop() } answers { entries.value = null } }
-		val service = EndOfItemService(nextUpBehavior = { nextUpBehavior }, stillWatchingDue = { stillWatchingDue })
+		val service = EndOfItemService(
+			nextUpBehavior = { nextUpBehavior },
+			stillWatchingDue = { stillWatchingDue },
+			stillWatchingDueAfter = { stillWatchingDueAfter },
+		)
 		val events = mutableListOf<EndOfItemEvent>()
 
 		suspend fun end() = service.onEntryEnd(current, queue, player)
@@ -120,7 +125,7 @@ class EndOfItemServiceTests : FunSpec({
 
 		setup.nextUpBehavior = NextUpBehavior.DISABLED
 		setup.service.stopsAfter(setup.current) shouldBe false
-		setup.stillWatchingDue = true
+		setup.stillWatchingDueAfter = true
 		setup.service.stopsAfter(setup.current) shouldBe true
 		setup.service.stopsAfter(entry(BaseItemKind.TRAILER)) shouldBe false
 	}

@@ -270,6 +270,21 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 		setup.tracker.getShowStillWatching() shouldBe true
 	}
 
+	test("still watching is known ahead while the item that makes it due plays") {
+		val setup = Setup()
+		setup.tracker.getShowStillWatchingAfter(20.minutes) shouldBe false
+		setup.tracker.getShowStillWatchingAfter(60.minutes) shouldBe true
+
+		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
+		setup.playState(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO), PlayState.PLAYING)
+		setup.tracker.getShowStillWatching() shouldBe false
+		setup.tracker.getShowStillWatchingAfter(20.minutes) shouldBe true
+
+		// An episode the user interacted with does not count
+		setup.tracker.notifyInteraction(canCancel = true, userInitiated = true)
+		setup.tracker.getShowStillWatchingAfter(20.minutes) shouldBe false
+	}
+
 	test("audio does not count") {
 		val setup = Setup()
 
