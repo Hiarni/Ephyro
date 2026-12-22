@@ -5,6 +5,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.ui.browsing.SortOption
+import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
@@ -12,6 +13,7 @@ import org.jellyfin.androidtv.ui.tv.library.chips
 import org.jellyfin.androidtv.ui.tv.library.libraryAlbumArtistsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryArtistsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryItemsRequest
+import org.jellyfin.androidtv.ui.tv.library.libraryPart
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -122,5 +124,31 @@ class LibraryQueryTests : FunSpec({
 		defaults.favorites shouldBe false
 		defaults.unwatched shouldBe false
 		defaults.posterScale shouldBe 100
+	}
+
+	test("a page keeps the query, a count adds the name range and asks for one item without images") {
+		val query = LibraryQueryState(sort = byName, letter = "M", favorites = true)
+		val request = libraryItemsRequest(movies, query)
+
+		val page = request.libraryPart(100, 100, null)
+		page shouldBe request.copy(startIndex = 100, limit = 100)
+
+		val count = request.libraryPart(0, 1, LibraryNameRange(lessThan = "d"))
+		count.nameLessThan shouldBe "d"
+		count.nameStartsWithOrGreater.shouldBeNull()
+		count.nameStartsWith shouldBe "M"
+		count.filters shouldBe request.filters
+		count.sortBy shouldBe request.sortBy
+		count.limit shouldBe 1
+		count.enableImages shouldBe false
+		count.enableTotalRecordCount shouldBe true
+
+		val artists = libraryArtistsRequest(music, query).libraryPart(0, 1, LibraryNameRange(startsWithOrGreater = "n"))
+		artists.nameStartsWithOrGreater shouldBe "n"
+		artists.nameLessThan.shouldBeNull()
+		artists.limit shouldBe 1
+		val albumArtists = libraryAlbumArtistsRequest(music, query).libraryPart(0, 1, LibraryNameRange(lessThan = "b"))
+		albumArtists.nameLessThan shouldBe "b"
+		albumArtists.enableTotalRecordCount shouldBe true
 	}
 })

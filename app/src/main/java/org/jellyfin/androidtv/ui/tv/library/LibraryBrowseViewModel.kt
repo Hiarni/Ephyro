@@ -37,6 +37,18 @@ data class LibrarySelection(
 	val settled: Boolean,
 )
 
+/**
+ * A jump of the letter bar: the grid scrolls to [index] (the first title with [letter]) and focuses it. [id] tells two
+ * jumps to the same place apart. The screen calls [LibraryBrowseViewModel.onJumpHandled] once it went there.
+ */
+data class LibraryJump(
+	val letter: String,
+	val index: Int,
+	/** The query generation the index belongs to (LibraryPage.generation). */
+	val generation: Int,
+	val id: Int,
+)
+
 /** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
 const val SELECTION_DELAY_MS = 250L
 
@@ -119,6 +131,11 @@ class LibraryBrowseViewModel(
 	private val _selection = MutableStateFlow(LibrarySelection(-1, null, settled = true))
 	val selection: StateFlow<LibrarySelection> = _selection.asStateFlow()
 
+	private val _jump = MutableStateFlow<LibraryJump?>(null)
+
+	/** Where the letter bar wants the grid to go, null when there is nothing to do (see [jumpToLetter]). */
+	val jump: StateFlow<LibraryJump?> = _jump.asStateFlow()
+
 	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
 	private var storedUnwatched = false
 	private var started = false
@@ -126,6 +143,11 @@ class LibraryBrowseViewModel(
 	private var settingsHintPending = false
 	private var selectionJob: Job? = null
 	private var resumeJob: Job? = null
+	private var jumpJob: Job? = null
+	private var jumpCount = 0
+
+	/** The source of the running query (the letter bar counts with it). */
+	private var source: LibrarySource? = null
 
 	init {
 		viewModelScope.launch { loadSettings() }
@@ -163,7 +185,11 @@ class LibraryBrowseViewModel(
 		started = true
 		// Every new query is a new generation of the pager: it cancels the old one and drops its late answers
 		viewModelScope.launch {
-			_query.collect { query -> pager.load(sources.create(folder, kind, query)) }
+			_query.collect { query ->
+				val source = sources.create(folder, kind, query)
+				this@LibraryBrowseViewModel.source = source
+				pager.load(source)
+			}
 		}
 	}
 
@@ -200,12 +226,55 @@ class LibraryBrowseViewModel(
 		if (value != null && query.sort.value != ItemSortBy.SORT_NAME) query else query.copy(letter = value)
 	}
 
+	/**
+	 * The letter bar: goes to the first title starting with [letter] in the running query and sorting, without filtering
+	 * (only the A–Z chip filters, [setLetter]); every title stays. The place comes from the server (the number of titles
+	 * before the letter, [libraryLetterRange]), the pages up to it are loaded, then [jump] names it. [ALL_LETTERS] goes
+	 * to the start. Descending sorting counts from the end of the alphabet. Only when sorted by name: the old grid showed
+	 * the bar only then, and by another field a letter has no place, so nothing happens. A new pick or a new query
+	 * drops a jump still on its way; a failed count or page leaves the grid where it is.
+	 */
+	fun jumpToLetter(letter: String) {
+		val query = _query.value
+		if (query.sort.value != ItemSortBy.SORT_NAME) return
+		val source = source ?: return
+		val generation = page.value.generation
+		jumpJob?.cancel()
+		jumpJob = viewModelScope.launch {
+			val target = countBefore(source, libraryLetterRange(letter, query.sort.order)) ?: return@launch
+			val index = pager.loadThrough(target) ?: return@launch
+			if (page.value.generation != generation || _query.value != query) return@launch
+			_jump.value = LibraryJump(letter, index, generation, ++jumpCount)
+		}
+	}
+
+	// The number of titles in [range] (the place of a letter), 0 without one (the start), null when it can not be counted
+	private suspend fun countBefore(source: LibrarySource, range: LibraryNameRange?): Int? {
+		if (range == null) return 0
+		return try {
+			source.count(range)
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			Timber.w(error, "Unable to find the place of a letter")
+			null
+		}
+	}
+
+	/** The screen went to [jump] (or gave it up): it is not carried out again. */
+	fun onJumpHandled(jump: LibraryJump) {
+		_jump.compareAndSet(jump, null)
+	}
+
 	private fun changeQuery(save: Boolean, change: (LibraryQueryState) -> LibraryQueryState) {
 		// Before the preferences are there the query is not known yet, and they would overwrite the change
 		if (_settingsState.value == LibrarySettingsState.LOADING) return
 		val before = _query.value
 		val after = change(before)
 		if (after == before) return
+		// A jump of the letter bar belongs to the old query
+		jumpJob?.cancel()
+		_jump.value = null
 		setQuery(after)
 		select(-1)
 		if (save && _settingsState.value == LibrarySettingsState.LOADED) {

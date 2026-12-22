@@ -127,6 +127,32 @@ class LibraryPager(
 		return true
 	}
 
+	/**
+	 * Loads pages until the card at [index] is there (the letter bar jumps to it), up to [JUMP_PAGES] pages at a time;
+	 * waits for a page that is loading already. Returns the index to go to, at most the last card when the list ends
+	 * before it, or null when the query changed meanwhile, a page failed or nothing is there.
+	 */
+	suspend fun loadThrough(index: Int): Int? {
+		val generation = _state.value.generation
+		while (true) {
+			job?.join()
+			val current = _state.value
+			if (current.generation != generation) return null
+			if (index < current.entries.size || current.fullyLoaded) {
+				return index.coerceAtMost(current.entries.size - 1).takeIf { it >= 0 }
+			}
+			val source = source ?: return null
+			val pages = ((index + 1 - current.entries.size + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
+			_state.update { it.copy(loading = true, error = null) }
+			fetch(source, startIndex = current.entries.size, limit = pages * pageSize)
+			job?.join()
+			val after = _state.value
+			if (after.generation != generation || after.error != null) return null
+			// Only items it had already: the server holds fewer than it counted, go to what is there
+			if (after.entries.size == current.entries.size) return index.coerceAtMost(after.entries.size - 1).takeIf { it >= 0 }
+		}
+	}
+
 	/** Loads the page that failed again. */
 	fun retry() {
 		val source = source ?: return
@@ -225,11 +251,11 @@ class LibraryPager(
 		}
 	}
 
-	private fun fetch(source: LibrarySource, startIndex: Int) {
+	private fun fetch(source: LibrarySource, startIndex: Int, limit: Int = pageSize) {
 		val generation = _state.value.generation
 		job = scope.launch {
 			try {
-				val response = source.page(startIndex, pageSize)
+				val response = source.page(startIndex, limit)
 				val known = _state.value.entries.mapTo(HashSet()) { it.id }
 				val items = response.items.filter { known.add(it.id) }
 				// The snapshot of a rebuild meanwhile does not hold these cards yet: build them again with the new factory
@@ -264,6 +290,9 @@ class LibraryPager(
 
 	companion object {
 		const val PAGE_SIZE = 100
+
+		/** The most pages one request of [loadThrough] asks for, so a far jump does not load thousands of items at once. */
+		const val JUMP_PAGES = 5
 
 		/** The next page loads 100 / 1.7 ≈ 59 items before the end, as in the leanback grid. */
 		private const val LOAD_AHEAD_DIVISOR = 1.7

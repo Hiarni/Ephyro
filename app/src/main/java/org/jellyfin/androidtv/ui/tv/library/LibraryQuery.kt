@@ -15,6 +15,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
@@ -104,9 +105,38 @@ class LibrarySourcePage(
 	val total: Int,
 )
 
+/**
+ * Sort names to count within (Jellyfin's nameLessThan and nameStartsWithOrGreater, compared with the lower case sort
+ * name on the server). Null bounds are open.
+ */
+data class LibraryNameRange(
+	val lessThan: String? = null,
+	val startsWithOrGreater: String? = null,
+)
+
+/**
+ * The items of a name sorted grid that come before the first title starting with [letter] (the letter bar jumps
+ * there), as a range for [LibrarySource.count]; null for [ALL_LETTERS], which jumps to the start. Ascending these are
+ * the names below the letter, descending the names from the next letter on. The server compares lower case sort
+ * names, so the bounds are lower case; a letter outside the plain code point order of the server (Ñ, Ё) may land a
+ * little off.
+ */
+fun libraryLetterRange(letter: String, order: SortOrder): LibraryNameRange? {
+	if (letter == ALL_LETTERS || letter.isEmpty()) return null
+	val bound = letter.lowercase()
+	return if (order == SortOrder.DESCENDING) {
+		LibraryNameRange(startsWithOrGreater = bound.dropLast(1) + (bound.last() + 1))
+	} else {
+		LibraryNameRange(lessThan = bound)
+	}
+}
+
 /** Loads the pages of one library query. */
 fun interface LibrarySource {
 	suspend fun page(start: Int, limit: Int): LibrarySourcePage
+
+	/** Number of items of the query whose sort name lies in [range]; null when this source can not count. */
+	suspend fun count(range: LibraryNameRange): Int? = null
 }
 
 /** Makes the source for a query of [folder]; a new query gets a new source. */
@@ -149,9 +179,57 @@ fun libraryAlbumArtistsRequest(folder: BaseItemDto, query: LibraryQueryState): G
 		nameStartsWith = query.letter,
 	)
 
+/**
+ * A source on the server: [query] asks for one part of the query (start, limit, and a name range to count in or null),
+ * on the IO dispatcher. A count asks for one item and reads the total, which the server counts before paging.
+ */
+private fun serverLibrarySource(query: suspend (start: Int, limit: Int, range: LibraryNameRange?) -> BaseItemDtoQueryResult) =
+	object : LibrarySource {
+		override suspend fun page(start: Int, limit: Int) = withContext(Dispatchers.IO) { query(start, limit, null).toPage() }
+
+		override suspend fun count(range: LibraryNameRange): Int =
+			withContext(Dispatchers.IO) { query(0, 1, range).totalRecordCount }
+	}
+
+/** One part of [this] request: a page, or with [range] a count of the names in it (one item, no images). */
+fun GetItemsRequest.libraryPart(start: Int, limit: Int, range: LibraryNameRange?): GetItemsRequest =
+	if (range == null) copy(startIndex = start, limit = limit)
+	else copy(
+		startIndex = start,
+		limit = limit,
+		nameLessThan = range.lessThan,
+		nameStartsWithOrGreater = range.startsWithOrGreater,
+		enableImages = false,
+		enableTotalRecordCount = true,
+	)
+
+/** One part of [this] request: a page, or with [range] a count of the names in it (one item, no images). */
+fun GetArtistsRequest.libraryPart(start: Int, limit: Int, range: LibraryNameRange?): GetArtistsRequest =
+	if (range == null) copy(startIndex = start, limit = limit)
+	else copy(
+		startIndex = start,
+		limit = limit,
+		nameLessThan = range.lessThan,
+		nameStartsWithOrGreater = range.startsWithOrGreater,
+		enableImages = false,
+		enableTotalRecordCount = true,
+	)
+
+/** One part of [this] request: a page, or with [range] a count of the names in it (one item, no images). */
+fun GetAlbumArtistsRequest.libraryPart(start: Int, limit: Int, range: LibraryNameRange?): GetAlbumArtistsRequest =
+	if (range == null) copy(startIndex = start, limit = limit)
+	else copy(
+		startIndex = start,
+		limit = limit,
+		nameLessThan = range.lessThan,
+		nameStartsWithOrGreater = range.startsWithOrGreater,
+		enableImages = false,
+		enableTotalRecordCount = true,
+	)
+
 /** Pages of a plain item request (without startIndex and limit), loaded on the IO dispatcher. */
-fun itemsLibrarySource(api: ApiClient, request: GetItemsRequest) = LibrarySource { start, limit ->
-	withContext(Dispatchers.IO) { api.itemsApi.getItems(request.copy(startIndex = start, limit = limit)).content.toPage() }
+fun itemsLibrarySource(api: ApiClient, request: GetItemsRequest): LibrarySource = serverLibrarySource { start, limit, range ->
+	api.itemsApi.getItems(request.libraryPart(start, limit, range)).content
 }
 
 /** The source of a library grid on the server, by [kind]. */
@@ -161,19 +239,13 @@ fun createLibrarySource(api: ApiClient, folder: BaseItemDto, kind: LibraryQueryK
 
 		LibraryQueryKind.ARTISTS -> {
 			val request = libraryArtistsRequest(folder, query)
-			LibrarySource { start, limit ->
-				withContext(Dispatchers.IO) {
-					api.artistsApi.getArtists(request.copy(startIndex = start, limit = limit)).content.toPage()
-				}
-			}
+			serverLibrarySource { start, limit, range -> api.artistsApi.getArtists(request.libraryPart(start, limit, range)).content }
 		}
 
 		LibraryQueryKind.ALBUM_ARTISTS -> {
 			val request = libraryAlbumArtistsRequest(folder, query)
-			LibrarySource { start, limit ->
-				withContext(Dispatchers.IO) {
-					api.artistsApi.getAlbumArtists(request.copy(startIndex = start, limit = limit)).content.toPage()
-				}
+			serverLibrarySource { start, limit, range ->
+				api.artistsApi.getAlbumArtists(request.libraryPart(start, limit, range)).content
 			}
 		}
 	}

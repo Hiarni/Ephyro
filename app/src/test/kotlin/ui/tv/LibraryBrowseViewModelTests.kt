@@ -19,6 +19,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.tv.card.CardModel
@@ -26,6 +27,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
 import org.jellyfin.androidtv.ui.tv.library.LibraryRefreshSignals
@@ -36,6 +38,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibrarySource
 import org.jellyfin.androidtv.ui.tv.library.LibrarySourceFactory
 import org.jellyfin.androidtv.ui.tv.library.LibrarySourcePage
 import org.jellyfin.androidtv.ui.tv.library.libraryFocusAfterChange
+import org.jellyfin.androidtv.ui.tv.library.libraryLetterRange
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -80,20 +83,44 @@ private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
 	override fun lastChange(): Instant? = null
 }
 
-/** Serves [items] as they are when a page is asked for (the server changes meanwhile); the pages in [failing] fail once. */
+/**
+ * Serves [items] as they are when a page is asked for (the server changes meanwhile); the pages in [failing] fail once.
+ * Counts names in a range like the server, by the lower case name.
+ */
 private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 	val queries = mutableListOf<LibraryQueryState>()
 	val starts = mutableListOf<Int>()
+	val limits = mutableListOf<Int>()
 	val failing = mutableSetOf<Int>()
+	val counts = mutableListOf<LibraryNameRange>()
+	var countFails = false
 
 	override fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource {
 		queries += query
-		return LibrarySource { start, limit ->
-			starts += start
-			if (failing.remove(start)) error("Page $start failed")
-			LibrarySourcePage(items.drop(start).take(limit), items.size)
+		return object : LibrarySource {
+			override suspend fun page(start: Int, limit: Int): LibrarySourcePage {
+				starts += start
+				limits += limit
+				if (failing.remove(start)) error("Page $start failed")
+				return LibrarySourcePage(items.drop(start).take(limit), items.size)
+			}
+
+			override suspend fun count(range: LibraryNameRange): Int {
+				counts += range
+				if (countFails) error("Count failed")
+				return items.count { item ->
+					val name = item.name.orEmpty().lowercase()
+					(range.lessThan == null || name < range.lessThan) &&
+						(range.startsWithOrGreater == null || name >= range.startsWithOrGreater)
+				}
+			}
 		}
 	}
+}
+
+/** Ten titles for each of the letters A to F, sorted by name. */
+private fun titles(): List<BaseItemDto> = ('A'..'F').flatMap { letter ->
+	List(10) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "$letter title $it") }
 }
 
 private class FakeLoader : LibraryItemLoader {
@@ -311,6 +338,134 @@ class LibraryBrowseViewModelTests : FunSpec({
 			viewModel.query.value.letter shouldBe "B"
 			harness.close()
 		}
+	}
+
+	test("the letter bar jumps to the first title with the letter, loads the pages up to it and filters nothing") {
+		libraryTest {
+			val harness = open(Harness(items = titles()))
+			val viewModel = harness.viewModel
+
+			viewModel.jumpToLetter("D")
+			runCurrent()
+
+			harness.sources.counts shouldBe listOf(LibraryNameRange(lessThan = "d"))
+			val jump = viewModel.jump.value.shouldNotBeNull()
+			jump.letter shouldBe "D"
+			jump.index shouldBe 30
+			jump.generation shouldBe viewModel.page.value.generation
+			harness.entries[30].item.name shouldBe "D title 0"
+			// The pages up to the title come in one request, every title stays
+			harness.sources.starts shouldBe listOf(0, 10)
+			harness.sources.limits shouldBe listOf(10, 30)
+			harness.sources.queries.size shouldBe 1
+			viewModel.query.value.letter.shouldBeNull()
+			viewModel.chips.value.activeLetter.shouldBeNull()
+			harness.settings.saves.shouldBeEmpty()
+
+			viewModel.onJumpHandled(jump)
+			viewModel.jump.value.shouldBeNull()
+
+			// Back to a letter already loaded: no page, a new jump even to the same place
+			viewModel.jumpToLetter("B")
+			runCurrent()
+			viewModel.jump.value?.index shouldBe 10
+			harness.sources.starts.size shouldBe 2
+			harness.close()
+		}
+	}
+
+	test("# jumps to the start without asking the server") {
+		libraryTest {
+			val harness = open(Harness(items = titles()))
+			harness.viewModel.jumpToLetter("#")
+			runCurrent()
+
+			harness.viewModel.jump.value?.index shouldBe 0
+			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("a letter after every title goes to the last one, far jumps load five pages at a time") {
+		libraryTest {
+			val harness = open(Harness(items = titles() + titles() + titles()))
+			harness.viewModel.jumpToLetter("Z")
+			runCurrent()
+
+			harness.viewModel.jump.value?.index shouldBe 179
+			harness.sources.limits shouldBe listOf(10, 50, 50, 50, 30)
+			harness.viewModel.page.value.fullyLoaded shouldBe true
+			harness.close()
+		}
+	}
+
+	test("sorted by name descending the place counts from the end of the alphabet") {
+		libraryTest {
+			val harness = open(Harness(items = titles().reversed()))
+			val viewModel = harness.viewModel
+			viewModel.setSort(SortOption(0, ItemSortBy.SORT_NAME, SortOrder.DESCENDING))
+			runCurrent()
+
+			viewModel.jumpToLetter("E")
+			runCurrent()
+
+			harness.sources.counts shouldBe listOf(LibraryNameRange(startsWithOrGreater = "f"))
+			viewModel.jump.value?.index shouldBe 10
+			harness.entries[10].item.name shouldBe "E title 9"
+			harness.close()
+		}
+	}
+
+	test("sorted by another field the letter bar does nothing") {
+		libraryTest {
+			val harness = open(Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED), items = titles()))
+			harness.viewModel.jumpToLetter("C")
+			runCurrent()
+
+			harness.viewModel.jump.value.shouldBeNull()
+			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("a new query drops a jump on its way, a failed count leaves the grid where it is") {
+		libraryTest {
+			val harness = open(Harness(items = titles()))
+			val viewModel = harness.viewModel
+
+			viewModel.jumpToLetter("E")
+			viewModel.toggleFavorites()
+			runCurrent()
+			viewModel.jump.value.shouldBeNull()
+
+			harness.sources.countFails = true
+			viewModel.jumpToLetter("E")
+			runCurrent()
+			viewModel.jump.value.shouldBeNull()
+			viewModel.page.value.error.shouldBeNull()
+			harness.close()
+		}
+	}
+
+	test("a failed page on the way to the letter shows the error and does not jump") {
+		libraryTest {
+			val harness = open(Harness(items = titles()))
+			harness.sources.failing += 10
+			harness.viewModel.jumpToLetter("E")
+			runCurrent()
+
+			harness.viewModel.jump.value.shouldBeNull()
+			harness.viewModel.page.value.error.shouldNotBeNull()
+			harness.close()
+		}
+	}
+
+	test("the place of a letter: below it ascending, from the next letter on descending, none for #") {
+		libraryLetterRange("M", SortOrder.ASCENDING) shouldBe LibraryNameRange(lessThan = "m")
+		libraryLetterRange("M", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "n")
+		libraryLetterRange("Z", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "{")
+		libraryLetterRange("Ä", SortOrder.ASCENDING) shouldBe LibraryNameRange(lessThan = "ä")
+		libraryLetterRange("#", SortOrder.ASCENDING).shouldBeNull()
 	}
 
 	test("artist grids have no unwatched filter and keep the stored one when saving") {
