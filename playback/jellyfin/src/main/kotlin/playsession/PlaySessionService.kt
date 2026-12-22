@@ -14,6 +14,8 @@ import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.track.PlaybackTracks
+import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.model.api.PlayMethod
@@ -98,6 +100,10 @@ class PlaySessionService(
 		}
 	}
 
+	/** The playing tracks of [stream], null for music and for a stream that is no longer the playing one. */
+	private fun tracksOf(stream: PlayableMediaStream): PlaybackTracks? =
+		manager.getService<TrackSelectionService>()?.tracks?.value?.takeIf { it.entry === stream.queueEntry }
+
 	private suspend fun getQueue(): List<QueueItem> = withContext(Dispatchers.Main) {
 		// The queues are lazy loaded so we only load a small amount of items to set as queue on the
 		// backend. Peeking can load entries into the queue, which is only changed on the main thread.
@@ -113,6 +119,7 @@ class PlaySessionService(
 		lastReportedPlayState = PlayState.PLAYING
 
 		val item = stream.queueEntry.baseItem ?: return
+		val tracks = tracksOf(stream)
 
 		Timber.d("Reporting playback start for ${item.id} at $position")
 		runCatching {
@@ -123,6 +130,8 @@ class PlaySessionService(
 					playlistItemId = item.playlistItemId,
 					mediaSourceId = stream.mediaSourceId,
 					liveStreamId = stream.liveStreamId,
+					audioStreamIndex = tracks?.selectedAudio,
+					subtitleStreamIndex = tracks?.selectedSubtitle,
 					canSeek = true,
 					isMuted = state.volume.muted,
 					volumeLevel = (state.volume.volume * 100).roundToInt(),
@@ -144,6 +153,7 @@ class PlaySessionService(
 
 	private suspend fun sendStreamUpdate(stream: PlayableMediaStream, position: Duration, paused: Boolean) {
 		val item = stream.queueEntry.baseItem ?: return
+		val tracks = tracksOf(stream)
 
 		Timber.d("Reporting playback progress for ${item.id} at $position")
 		runCatching {
@@ -154,6 +164,8 @@ class PlaySessionService(
 					playlistItemId = item.playlistItemId,
 					mediaSourceId = stream.mediaSourceId,
 					liveStreamId = stream.liveStreamId,
+					audioStreamIndex = tracks?.selectedAudio,
+					subtitleStreamIndex = tracks?.selectedSubtitle,
 					canSeek = true,
 					isMuted = state.volume.muted,
 					volumeLevel = (state.volume.volume * 100).roundToInt(),

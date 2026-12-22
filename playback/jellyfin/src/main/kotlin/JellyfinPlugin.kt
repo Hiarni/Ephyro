@@ -11,6 +11,8 @@ import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
 import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionSocketService
+import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
+import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaSegmentType
@@ -36,17 +38,20 @@ fun jellyfinPlugin(
 
 /**
  * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each entry when it starts.
+ * [languages] keeps the audio and subtitle language chosen last.
  */
 fun jellyfinPlugin(
 	api: ApiClient,
 	deviceProfileBuilder: () -> DeviceProfile,
 	segmentActions: (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction>,
 	lifecycle: Lifecycle? = null,
+	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
 ) = createJellyfinPlugin(
 	api = api,
 	deviceProfileBuilder = deviceProfileBuilder,
 	createMediaSegmentService = { MediaSegmentService(api, segmentActions) },
 	lifecycle = lifecycle,
+	languages = languages,
 )
 
 private fun createJellyfinPlugin(
@@ -54,8 +59,9 @@ private fun createJellyfinPlugin(
 	deviceProfileBuilder: () -> DeviceProfile,
 	createMediaSegmentService: (() -> MediaSegmentService)?,
 	lifecycle: Lifecycle?,
+	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
 ) = playbackPlugin {
-	provide(JellyfinMediaStreamResolver(api, deviceProfileBuilder))
+	provide(JellyfinMediaStreamResolver(api, deviceProfileBuilder, languages))
 
 	val playSessionService = PlaySessionService(api)
 	provide(playSessionService)
@@ -64,6 +70,7 @@ private fun createJellyfinPlugin(
 	val streamRestartService = StreamRestartService()
 	provide(streamRestartService)
 	provide(PlaybackEventService(streamRestartService))
+	provide(TrackSelectionService(streamRestartService, languages))
 
 	provide(LyricsPlayerService(api))
 

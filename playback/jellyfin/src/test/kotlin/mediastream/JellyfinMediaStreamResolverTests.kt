@@ -7,10 +7,15 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.string.shouldStartWith
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
+import org.jellyfin.playback.core.mediastream.SubtitleDelivery
+import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
+import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamReleaseReason
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.queue.QueueEntry
@@ -57,17 +62,23 @@ private class FakeApiClient : ApiClient() {
 }
 
 /** A resolver that answers every PlaybackInfo request with [response] and records what it sends to the server. */
-private class Server(val response: PlaybackInfoResponse) {
+private class Server(
+	val response: PlaybackInfoResponse,
+	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
+	/** Answers after the first one. */
+	val laterResponse: PlaybackInfoResponse = response,
+) {
 	val requests = mutableListOf<PlaybackInfoDto>()
 	val stops = mutableListOf<PlaybackStopInfo>()
 	val stoppedEncodings = mutableListOf<String>()
 	val resolver = JellyfinMediaStreamResolver(
 		api = FakeApiClient(),
 		deviceProfileBuilder = { mockk() },
-		requestPlaybackInfo = { _, request -> requests += request; response },
+		requestPlaybackInfo = { _, request -> requests += request; if (requests.size == 1) response else laterResponse },
 		sendPlaybackStopped = { info -> stops += info },
 		stopEncodingProcess = { playSessionId -> stoppedEncodings += playSessionId },
 		ioDispatcher = Dispatchers.Unconfined,
+		languages = languages,
 	)
 }
 
@@ -179,6 +190,51 @@ class JellyfinMediaStreamResolverTests : FunSpec({
 		stream.liveStreamId shouldBe "live-1"
 		stream.url shouldContain "liveStreamId=live-1"
 		server.requests.single().autoOpenLiveStream shouldBe true
+	}
+
+	test("the languages chosen last go into the request of a video, not of music") {
+		val languages = TrackLanguageMemory.InMemory().apply {
+			audioLanguage = "ger"
+			subtitleLanguage = ""
+		}
+		val streams = listOf(audioStream(1, "eng"), audioStream(2, "ger"), subtitleStream(3, "ger"))
+		val server = Server(response(source(streams = streams)), languages)
+
+		val stream = server.resolver.getStream(entry(movie(listOf(source(streams = streams))))).shouldNotBeNull()
+		server.requests.last().audioStreamIndex shouldBe 2
+		server.requests.last().subtitleStreamIndex shouldBe -1
+		stream.audioIndex shouldBe 2
+		stream.subtitleIndex.shouldBeNull()
+
+		server.resolver.getStream(entry(song(), options = null))
+		server.requests.last().audioStreamIndex.shouldBeNull()
+		server.requests.last().subtitleStreamIndex.shouldBeNull()
+	}
+
+	test("without a stream that has the subtitles in the picture it plays without them and remembers which failed") {
+		val streams = listOf(subtitleStream(3, "ger", SubtitleDeliveryMethod.ENCODE))
+		val server = Server(
+			response(source(directPlay = false, directStream = false, streams = streams, defaultSubtitleStreamIndex = 3)),
+			laterResponse = response(source(streams = streams, defaultSubtitleStreamIndex = 3)),
+		)
+
+		val stream = server.resolver.getStream(entry(movie())).shouldNotBeNull()
+
+		server.requests.map { it.subtitleStreamIndex } shouldBe listOf(null, -1)
+		stream.conversionMethod shouldBe MediaConversionMethod.None
+		stream.subtitleIndex shouldBe 3
+		stream.burnedInSubtitleIndex.shouldBeNull()
+	}
+
+	test("separate subtitle files get a full url that never shows up in logs") {
+		val file = subtitleStream(0, "ger", SubtitleDeliveryMethod.EXTERNAL, isExternal = true, deliveryUrl = "/sub/0.vtt?ApiKey=secret")
+		val server = Server(response(source(streams = listOf(file))))
+
+		val stream = server.resolver.getStream(entry(movie())).shouldNotBeNull()
+
+		val track = stream.tracks.single() as MediaStreamSubtitleTrack
+		track.delivery shouldBe SubtitleDelivery.External("https://demo.test/sub/0.vtt?ApiKey=secret")
+		"$track $stream" shouldNotContain "secret"
 	}
 
 	test("never transcode and nothing plays directly is reported as no compatible stream") {

@@ -79,7 +79,7 @@ class VideoPlayerFragment : Fragment() {
 		lifecycleScope.launch {
 			playbackManager.getService<PlaybackEventService>()?.events?.collect { event ->
 				if (playbackManager.queue.getSuppliers().none { it === queueSupplier }) return@collect
-				if (event is PlaybackEvent.Retrying && event.liveDirectFailed) liveDirectFailed = true
+				if (event is PlaybackEvent.Retrying && event.liveDirectFailed) onLiveDirectFailed()
 				eventHandler.onEvent(event)
 			}
 		}
@@ -175,7 +175,7 @@ class VideoPlayerFragment : Fragment() {
 
 	/**
 	 * Stream options from the settings when the entry is created, like the legacy player reads them for each item: transcode
-	 * behavior, live TV direct play, burn-in and the last chosen audio language. The bitrate cap stays in the device profile.
+	 * behavior, live TV direct play and burn-in. The bitrate cap stays in the device profile.
 	 */
 	private fun createStreamOptions(item: BaseItemDto, startTicks: Long?): StreamOptions = videoStreamOptions(
 		item = item,
@@ -187,8 +187,13 @@ class VideoPlayerFragment : Fragment() {
 		},
 		liveDirect = userPreferences[UserPreferences.liveTvDirectPlayEnabled] && !liveDirectFailed,
 		burnInSubtitles = userPreferences[UserPreferences.subtitlesBurnDuringTranscode],
-		audioLanguage = videoQueueManager.getLastPlayedAudioLanguageIsoCode(),
 	)
+
+	/** For the channels the queue loads from now on, and those it has loaded ahead. */
+	private fun onLiveDirectFailed() {
+		liveDirectFailed = true
+		for (entry in playbackManager.queue.entries.value) entry.streamOptions = entry.streamOptions?.copy(liveDirect = false)
+	}
 
 	/** Leave the player like the legacy one, to the screen below or home when there is none (started from outside the app). */
 	private fun closePlayer() {

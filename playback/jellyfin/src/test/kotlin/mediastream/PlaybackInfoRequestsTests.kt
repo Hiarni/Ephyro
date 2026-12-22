@@ -8,6 +8,7 @@ import io.mockk.mockk
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
+import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.DeviceProfile
@@ -19,6 +20,7 @@ import org.jellyfin.sdk.model.api.MediaStreamProtocol
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import java.util.UUID
 
 internal val movieId: UUID = UUID.fromString("6f1d1c2a-3b4c-4d5e-8f90-a1b2c3d4e5f6")
@@ -35,8 +37,24 @@ internal fun channel() = BaseItemDto(id = channelId, type = BaseItemKind.TV_CHAN
 
 internal fun song() = BaseItemDto(id = movieId, type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
 
-internal fun audioStream(index: Int, language: String?) = MediaStream(
-	type = MediaStreamType.AUDIO,
+internal fun audioStream(index: Int, language: String?, isExternal: Boolean = false) =
+	mediaStream(MediaStreamType.AUDIO, index, language, isExternal)
+
+internal fun subtitleStream(
+	index: Int,
+	language: String?,
+	delivery: SubtitleDeliveryMethod? = SubtitleDeliveryMethod.EMBED,
+	isExternal: Boolean = false,
+	deliveryUrl: String? = null,
+) = mediaStream(MediaStreamType.SUBTITLE, index, language, isExternal).copy(
+	codec = "subrip",
+	deliveryMethod = delivery,
+	deliveryUrl = deliveryUrl,
+	displayTitle = "Subtitles $index",
+)
+
+internal fun mediaStream(type: MediaStreamType, index: Int, language: String? = null, isExternal: Boolean = false) = MediaStream(
+	type = type,
 	index = index,
 	language = language,
 	codec = "aac",
@@ -44,7 +62,7 @@ internal fun audioStream(index: Int, language: String?) = MediaStream(
 	isDefault = false,
 	isForced = false,
 	isHearingImpaired = false,
-	isExternal = false,
+	isExternal = isExternal,
 	isTextSubtitleStream = false,
 	supportsExternalStream = false,
 	isAvc = false,
@@ -64,6 +82,8 @@ internal fun source(
 	transcodingUrl: String? = null,
 	liveStreamId: String? = null,
 	streams: List<MediaStream>? = null,
+	defaultAudioStreamIndex: Int? = null,
+	defaultSubtitleStreamIndex: Int? = null,
 ) = MediaSourceInfo(
 	protocol = protocol,
 	id = id,
@@ -89,6 +109,8 @@ internal fun source(
 	transcodingContainer = transcodingUrl?.let { "ts" },
 	liveStreamId = liveStreamId,
 	mediaStreams = streams,
+	defaultAudioStreamIndex = defaultAudioStreamIndex,
+	defaultSubtitleStreamIndex = defaultSubtitleStreamIndex,
 	hasSegments = false,
 )
 
@@ -263,19 +285,56 @@ class PlaybackInfoRequestsTests : FunSpec({
 		audioStreamIndexForLanguage(null, "ger").shouldBeNull()
 	}
 
-	test("video stream options come from the settings and the item") {
-		val item = movie(listOf(source(streams = listOf(audioStream(1, "eng"), audioStream(2, "ger")))))
+	test("the subtitle stream to ask for follows the language chosen last like the choice when the stream starts") {
+		val streams = source(
+			streams = listOf(subtitleStream(2, "ger"), subtitleStream(3, "ger"), subtitleStream(4, "eng")),
+			defaultSubtitleStreamIndex = 3,
+		)
 
+		subtitleStreamIndexForLanguage(streams, null).shouldBeNull()
+		subtitleStreamIndexForLanguage(streams, "") shouldBe -1
+		subtitleStreamIndexForLanguage(streams, "ger") shouldBe 3
+		subtitleStreamIndexForLanguage(streams, "eng") shouldBe 4
+		subtitleStreamIndexForLanguage(streams, "fre") shouldBe -1
+		// Nothing known about the item: leave it to the server
+		subtitleStreamIndexForLanguage(source(streams = null), "ger").shouldBeNull()
+	}
+
+	test("remembered languages fill in only what was not chosen for the item") {
+		val source = source(streams = listOf(audioStream(1, "eng"), audioStream(2, "ger"), subtitleStream(3, "ger")))
+		val languages = TrackLanguageMemory.InMemory().apply {
+			audioLanguage = "ger"
+			subtitleLanguage = "ger"
+		}
+
+		StreamOptions().withRememberedTracks(source, languages) shouldBe StreamOptions(audioStreamIndex = 2, subtitleStreamIndex = 3)
+		StreamOptions(audioStreamIndex = 1, subtitleStreamIndex = -1).withRememberedTracks(source, languages) shouldBe
+			StreamOptions(audioStreamIndex = 1, subtitleStreamIndex = -1)
+		StreamOptions().withRememberedTracks(source, TrackLanguageMemory.InMemory()) shouldBe StreamOptions()
+	}
+
+	test("the server draws the subtitles it can't deliver, or all of a transcode with the setting") {
+		fun burned(delivery: SubtitleDeliveryMethod?, burnIn: Boolean, method: MediaConversionMethod, requested: Int? = 3) =
+			burnedInSubtitleIndex(source(streams = listOf(subtitleStream(3, "ger", delivery))), requested, burnIn, method)
+
+		burned(SubtitleDeliveryMethod.ENCODE, false, MediaConversionMethod.Transcode) shouldBe 3
+		burned(SubtitleDeliveryMethod.HLS, false, MediaConversionMethod.Transcode).shouldBeNull()
+		burned(SubtitleDeliveryMethod.HLS, true, MediaConversionMethod.Transcode) shouldBe 3
+		burned(SubtitleDeliveryMethod.EXTERNAL, true, MediaConversionMethod.Remux).shouldBeNull()
+		burned(SubtitleDeliveryMethod.DROP, true, MediaConversionMethod.Transcode).shouldBeNull()
+		burned(SubtitleDeliveryMethod.ENCODE, true, MediaConversionMethod.None).shouldBeNull()
+		burned(SubtitleDeliveryMethod.ENCODE, true, MediaConversionMethod.Transcode, requested = -1).shouldBeNull()
+	}
+
+	test("video stream options come from the settings and the item") {
 		videoStreamOptions(
-			item = item,
+			item = movie(),
 			startTicks = 600_000_000,
 			transcodePolicy = TranscodePolicy.NEVER,
 			liveDirect = false,
 			burnInSubtitles = true,
-			audioLanguage = "ger",
 		) shouldBe StreamOptions(
 			startTicks = 600_000_000,
-			audioStreamIndex = 2,
 			burnInSubtitles = true,
 			transcodePolicy = TranscodePolicy.NEVER,
 			liveDirect = false,
@@ -283,8 +342,8 @@ class PlaybackInfoRequestsTests : FunSpec({
 	}
 
 	test("video stream options start at the beginning without a position and on live TV") {
-		videoStreamOptions(movie(), 0, TranscodePolicy.AUTO, true, false, null).startTicks.shouldBeNull()
-		videoStreamOptions(movie(), null, TranscodePolicy.AUTO, true, false, null).startTicks.shouldBeNull()
-		videoStreamOptions(channel(), 600_000_000, TranscodePolicy.AUTO, true, false, null).startTicks.shouldBeNull()
+		videoStreamOptions(movie(), 0, TranscodePolicy.AUTO, true, false).startTicks.shouldBeNull()
+		videoStreamOptions(movie(), null, TranscodePolicy.AUTO, true, false).startTicks.shouldBeNull()
+		videoStreamOptions(channel(), 600_000_000, TranscodePolicy.AUTO, true, false).startTicks.shouldBeNull()
 	}
 })

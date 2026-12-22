@@ -126,9 +126,7 @@ class MediaStreamService internal constructor(
 			return@withContext false
 		}
 
-		val position = seekTo()
-		entry.handOver(stream)
-		if (position != null) requireNotNull(manager.backend).seekTo(position)
+		entry.handOver(stream, seekTo())
 		true
 	}
 
@@ -207,12 +205,17 @@ class MediaStreamService internal constructor(
 		mediaStream = stream
 	}
 
-	/** Set [stream] on this entry and hand it to the backend in one main thread step, callers waiting for the stream rely on it. */
-	private fun QueueEntry.handOver(stream: PlayableMediaStream) {
+	/**
+	 * Set [stream] on this entry and hand it to the backend in one main thread step, callers waiting for the stream rely on it. It
+	 * starts at [position] when there is one; [currentStream] tells of the stream after that.
+	 */
+	private fun QueueEntry.handOver(stream: PlayableMediaStream, position: Duration? = null) {
 		if (mediaStream !== stream) replaceStream(stream)
 		// The stop report of a live stream closes it on the server: playing the entry again needs a new one
 		if (stream.liveStreamId != null) spentStream = stream
-		requireNotNull(manager.backend).playItem(this)
+		val backend = requireNotNull(manager.backend)
+		backend.playItem(this)
+		if (position != null) backend.seekTo(position)
 		_currentStream.value = stream
 	}
 

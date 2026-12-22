@@ -1,14 +1,19 @@
 package org.jellyfin.playback.jellyfin.mediastream
 
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
+import org.jellyfin.playback.jellyfin.track.SUBTITLES_OFF
+import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
+import org.jellyfin.playback.jellyfin.track.chooseSubtitleTrack
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import java.net.URLDecoder
 
@@ -110,6 +115,16 @@ fun BaseItemDto.preferredMediaSource(): MediaSourceInfo? {
 }
 
 /**
+ * These options with the tracks to ask for: those chosen for the item stay, the others follow the [languages] the user chose last, so
+ * the server prepares the right stream at once. Without a language (or streams to look at) the server picks its default. Applied when
+ * the stream is requested, not when the entry is created: the user can switch while the next items are already in the queue.
+ */
+internal fun StreamOptions.withRememberedTracks(source: MediaSourceInfo?, languages: TrackLanguageMemory): StreamOptions = copy(
+	audioStreamIndex = audioStreamIndex ?: audioStreamIndexForLanguage(source, languages.audioLanguage),
+	subtitleStreamIndex = subtitleStreamIndex ?: subtitleStreamIndexForLanguage(source, languages.subtitleLanguage),
+)
+
+/**
  * Jellyfin index of the first audio stream of [source] in [language] (the language last chosen in the player), or null when
  * there is no such stream or no language, so the server picks its default.
  */
@@ -121,10 +136,48 @@ fun audioStreamIndexForLanguage(source: MediaSourceInfo?, language: String?): In
 }
 
 /**
+ * Jellyfin index of the subtitle stream of [source] to ask for with the [language] chosen last, [SUBTITLES_OFF] when subtitles were
+ * turned off or there are none in this language, or null to leave it to the server. Same choice as [chooseSubtitleTrack].
+ */
+fun subtitleStreamIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
+	if (language == null) return null
+	if (language.isEmpty()) return SUBTITLES_OFF
+	val streams = source?.mediaStreams ?: return null
+	return chooseSubtitleTrack(
+		tracks = streams.toTracks { it }.filterIsInstance<MediaStreamSubtitleTrack>(),
+		requested = null,
+		language = language,
+		serverDefault = source.defaultSubtitleStreamIndex,
+	)
+}
+
+/**
+ * Index of the subtitle stream the server draws into the picture of [source], null when it draws none: the asked one ([requested],
+ * otherwise the server's default) when it can't be delivered any other way, or any with [burnIn] (legacy updateBurningSubs).
+ */
+internal fun burnedInSubtitleIndex(
+	source: MediaSourceInfo,
+	requested: Int?,
+	burnIn: Boolean,
+	conversionMethod: MediaConversionMethod,
+): Int? {
+	if (conversionMethod == MediaConversionMethod.None) return null
+	val stream = source.mediaStreams?.firstOrNull {
+		it.type == MediaStreamType.SUBTITLE && it.index == (requested ?: source.defaultSubtitleStreamIndex)
+	}
+
+	return when (stream?.deliveryMethod) {
+		null, SubtitleDeliveryMethod.DROP -> null
+		SubtitleDeliveryMethod.ENCODE -> stream.index
+		else -> stream.index.takeIf { burnIn && conversionMethod == MediaConversionMethod.Transcode }
+	}
+}
+
+/**
  * Stream options for a video entry from the app's settings, like the legacy player's buildExoPlayerOptions: the start position
- * ([startTicks], for the chosen entry), the audio stream in the last chosen [audioLanguage], burn-in, the transcode policy and
- * live direct play. The bitrate cap stays in the device profile (rebuilt per request from pref_max_bitrate, as before) and the
- * subtitle stream is left to the server's default until the player can switch tracks.
+ * ([startTicks], for the chosen entry), burn-in, the transcode policy and live direct play. The bitrate cap stays in the device
+ * profile (rebuilt per request from pref_max_bitrate, as before). The tracks follow when the stream is requested, see
+ * [withRememberedTracks].
  */
 fun videoStreamOptions(
 	item: BaseItemDto,
@@ -132,10 +185,8 @@ fun videoStreamOptions(
 	transcodePolicy: TranscodePolicy,
 	liveDirect: Boolean,
 	burnInSubtitles: Boolean,
-	audioLanguage: String?,
 ): StreamOptions = StreamOptions(
 	startTicks = startTicks?.takeIf { it > 0 && !item.isLiveTvChannel },
-	audioStreamIndex = audioStreamIndexForLanguage(item.preferredMediaSource(), audioLanguage),
 	burnInSubtitles = burnInSubtitles,
 	transcodePolicy = transcodePolicy,
 	liveDirect = liveDirect,

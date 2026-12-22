@@ -10,6 +10,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.api.sockets.subscribeGeneralCommand
@@ -58,6 +59,23 @@ class PlaySessionSocketService(
 					null -> Unit
 				}
 				coroutineScope.launch { playSessionService.sendUpdateIfActive() }
+			}
+		}.launchIn(coroutineScope)
+
+		// Tracks, ignored unless a video plays here (the legacy player listens on its own)
+		api.webSocket.subscribeGeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX).onEach { message ->
+			val index = message["index"]?.toIntOrNull() ?: return@onEach
+			coroutineScope.launch(Dispatchers.Main) {
+				val selected = manager.getService<TrackSelectionService>()?.selectAudio(index) == true
+				if (selected) playSessionService.sendUpdateIfActive()
+			}
+		}.launchIn(coroutineScope)
+
+		api.webSocket.subscribeGeneralCommand(GeneralCommandType.SET_SUBTITLE_STREAM_INDEX).onEach { message ->
+			val index = message["index"]?.toIntOrNull() ?: return@onEach
+			coroutineScope.launch(Dispatchers.Main) {
+				val selected = manager.getService<TrackSelectionService>()?.selectSubtitle(index) == true
+				if (selected) playSessionService.sendUpdateIfActive()
 			}
 		}.launchIn(coroutineScope)
 

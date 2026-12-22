@@ -1,0 +1,262 @@
+package org.jellyfin.playback.jellyfin.track
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import org.jellyfin.playback.core.backend.TrackSelectionResult
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
+import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
+import org.jellyfin.playback.core.mediastream.MediaStreamTrack
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.mediastream.SubtitleDelivery
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.TestPlayer
+import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
+import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
+import org.jellyfin.playback.jellyfin.queue.streamOptions
+import org.jellyfin.playback.jellyfin.testStream
+import org.jellyfin.playback.jellyfin.videoEntry
+import org.jellyfin.sdk.model.extensions.inWholeTicks
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+
+private val drawn = subtitleTrack(5, "fre", SubtitleDelivery.BurnIn)
+private val allTracks = listOf<MediaStreamTrack>(
+	audioTrack(1, "eng"),
+	audioTrack(2, "ger"),
+	subtitleTrack(3, "eng"),
+	subtitleTrack(4, "ger", SubtitleDelivery.Embedded(1)),
+	drawn,
+)
+
+private class Selection(val audio: Int?, val subtitle: Int?, val onResult: (TrackSelectionResult) -> Unit)
+
+class TrackSelectionServiceTests : FunSpec({
+	lateinit var job: Job
+
+	beforeTest { job = Job() }
+	afterTest { job.cancel() }
+
+	class Setup {
+		val player = TestPlayer(job)
+		val languages = TrackLanguageMemory.InMemory()
+		val selections = mutableListOf<Selection>()
+		val restarts = player.start(StreamRestartService(Dispatchers.Unconfined))
+		val service = player.start(TrackSelectionService(restarts, languages, Dispatchers.Unconfined))
+
+		init {
+			every { player.backend.selectTracks(any(), any(), any()) } answers {
+				selections += Selection(
+					audio = firstArg<MediaStreamAudioTrack?>()?.index,
+					subtitle = secondArg<MediaStreamSubtitleTrack?>()?.index,
+					onResult = thirdArg(),
+				)
+			}
+		}
+
+		suspend fun started() = apply { player.awaitStreamCollector() }
+
+		fun play(
+			entry: QueueEntry = videoEntry(),
+			method: MediaConversionMethod = MediaConversionMethod.None,
+			audio: Int? = 1,
+			subtitle: Int? = null,
+			burned: Int? = null,
+			tracks: List<MediaStreamTrack> = allTracks,
+			identifier: String = "session",
+		): PlayableMediaStream = testStream(entry, method, identifier)
+			.copy(tracks = tracks, audioIndex = audio, subtitleIndex = subtitle, burnedInSubtitleIndex = burned)
+			.also(player::play)
+
+		val selected get() = service.tracks.value.let { it.selectedAudio to it.selectedSubtitle }
+	}
+
+	test("a video starts with the server's tracks") {
+		val setup = Setup().started()
+		val stream = setup.play(subtitle = 3)
+
+		setup.selected shouldBe (1 to 3)
+		setup.service.tracks.value.entry shouldBe stream.queueEntry
+		setup.service.tracks.value.subtitles.map { it.index } shouldBe listOf(3, 4, 5)
+		setup.selections.single().let { it.audio to it.subtitle } shouldBe (1 to 3)
+	}
+
+	test("a video starts with the languages chosen last") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "ger"
+		setup.languages.subtitleLanguage = "ger"
+		setup.play(subtitle = 3)
+
+		setup.selected shouldBe (2 to 4)
+		setup.selections.single().let { it.audio to it.subtitle } shouldBe (2 to 4)
+	}
+
+	test("choosing tracks of the file switches in the player and is remembered") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+
+		setup.service.selectAudio(2) shouldBe true
+		setup.service.selectSubtitle(4) shouldBe true
+
+		setup.selected shouldBe (2 to 4)
+		setup.selections.last().let { it.audio to it.subtitle } shouldBe (2 to 4)
+		setup.languages.audioLanguage shouldBe "ger"
+		setup.languages.subtitleLanguage shouldBe "ger"
+		entry.streamOptions shouldBe StreamOptions(audioStreamIndex = 2, subtitleStreamIndex = 4)
+		setup.player.refreshes.shouldBeEmpty()
+
+		setup.service.selectSubtitle(SUBTITLES_OFF) shouldBe true
+		setup.languages.subtitleLanguage shouldBe ""
+		setup.selections.last().subtitle.shouldBeNull()
+	}
+
+	test("the same choice again does nothing") {
+		val setup = Setup().started()
+		setup.play(subtitle = 3)
+
+		setup.service.selectSubtitle(3) shouldBe true
+		setup.service.selectAudio(1) shouldBe true
+		setup.selections shouldHaveSize 1
+		setup.languages.subtitleLanguage.shouldBeNull()
+	}
+
+	test("another audio track of a transcode comes with a new stream at the current position") {
+		val setup = Setup().started()
+		val entry = setup.play(method = MediaConversionMethod.Transcode).queueEntry
+
+		setup.service.selectAudio(2) shouldBe true
+
+		setup.player.refreshes shouldHaveSize 1
+		entry.streamOptions shouldBe
+			StreamOptions(startTicks = 5.minutes.inWholeTicks, audioStreamIndex = 2, subtitleStreamIndex = SUBTITLES_OFF)
+		setup.selected.first shouldBe 2
+
+		// The new stream has the track: nothing more to do
+		setup.player.refreshes.single().done.complete(true)
+		setup.play(entry, MediaConversionMethod.Transcode, audio = 2, identifier = "new")
+		setup.player.refreshes shouldHaveSize 1
+		setup.selected.first shouldBe 2
+	}
+
+	test("subtitles for the picture come with a new stream, and go with another one") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+
+		setup.service.selectSubtitle(5) shouldBe true
+		entry.streamOptions?.subtitleStreamIndex shouldBe 5
+		setup.player.refreshes.single().done.complete(true)
+		setup.play(entry, MediaConversionMethod.Transcode, subtitle = 5, burned = 5, identifier = "burned")
+		setup.selected.second shouldBe 5
+		// The player must not show others on top
+		setup.selections.last().subtitle.shouldBeNull()
+
+		setup.service.selectSubtitle(SUBTITLES_OFF) shouldBe true
+		setup.player.refreshes shouldHaveSize 2
+		entry.streamOptions?.subtitleStreamIndex shouldBe SUBTITLES_OFF
+	}
+
+	test("subtitles the server does not draw although asked are off instead of asking forever") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.service.selectSubtitle(5)
+		setup.player.refreshes.single().done.complete(true)
+
+		setup.play(entry, subtitle = 5, identifier = "not burned")
+
+		setup.selected.second shouldBe SUBTITLES_OFF
+		setup.player.refreshes shouldHaveSize 1
+	}
+
+	test("never transcode: subtitles for the picture are not available, a separate audio file neither") {
+		val setup = Setup().started()
+		val external = audioTrack(7, "fre", containerIndex = null)
+		setup.play(videoEntry(options = StreamOptions(transcodePolicy = TranscodePolicy.NEVER)), tracks = allTracks + external)
+
+		setup.service.selectSubtitle(5) shouldBe false
+		setup.service.selectAudio(7) shouldBe false
+		setup.selected shouldBe (1 to SUBTITLES_OFF)
+		setup.player.refreshes.shouldBeEmpty()
+	}
+
+	test("a track the player lacks: chosen audio comes from the server once, subtitles go off") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.service.selectAudio(2)
+		setup.service.selectSubtitle(4)
+
+		setup.selections.last().onResult(TrackSelectionResult(audioSelected = false, subtitleSelected = false))
+		setup.selected shouldBe (2 to SUBTITLES_OFF)
+		setup.player.refreshes shouldHaveSize 1
+		setup.player.refreshes.last().done.complete(true)
+
+		// The original file again: ask for a stream with only this track
+		setup.play(entry, audio = 2, identifier = "second")
+		setup.selections.last().onResult(TrackSelectionResult(audioSelected = false, subtitleSelected = true))
+		entry.streamOptions?.enableDirectPlay shouldBe false
+		setup.player.refreshes.last().done.complete(true)
+
+		setup.play(entry, MediaConversionMethod.Remux, audio = 2, identifier = "third")
+		setup.selections.last().audio.shouldBeNull()
+		setup.player.refreshes shouldHaveSize 2
+	}
+
+	test("the server's default audio the player can't find is no reason to convert the video") {
+		val setup = Setup().started()
+		setup.play()
+
+		setup.selections.single().onResult(TrackSelectionResult(audioSelected = false, subtitleSelected = true))
+		setup.player.refreshes.shouldBeEmpty()
+	}
+
+	test("a late result of a stream that is gone changes nothing") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "ger"
+		setup.play()
+		val late = setup.selections.single()
+		setup.play()
+
+		late.onResult(TrackSelectionResult(audioSelected = false, subtitleSelected = false))
+		setup.player.refreshes.shouldBeEmpty()
+	}
+
+	test("a stream preloaded before the last choice is corrected with one new stream at the resume position") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "ger"
+		setup.languages.subtitleLanguage = "fre"
+		setup.player.position = setup.player.position.copy(active = Duration.ZERO)
+		val entry = videoEntry(options = StreamOptions(startTicks = 30.minutes.inWholeTicks))
+		setup.play(entry, MediaConversionMethod.Transcode, audio = 1)
+
+		setup.player.refreshes.single().seekTo() shouldBe 30.minutes
+		entry.streamOptions shouldBe
+			StreamOptions(startTicks = 30.minutes.inWholeTicks, audioStreamIndex = 2, subtitleStreamIndex = 5)
+	}
+
+	test("music has no track choice") {
+		val setup = Setup().started()
+		setup.play(videoEntry(options = null))
+
+		setup.service.tracks.value shouldBe PlaybackTracks()
+		setup.service.selectAudio(2) shouldBe false
+		setup.service.selectSubtitle(3) shouldBe false
+		setup.selections.shouldBeEmpty()
+		setup.languages.subtitleLanguage.shouldBeNull()
+	}
+
+	test("nothing is selected once the entry is left or playback stopped") {
+		val setup = Setup().started()
+		setup.play()
+		setup.player.entry.value = videoEntry()
+		setup.service.selectAudio(2) shouldBe false
+
+		setup.player.currentStream.value = null
+		setup.service.tracks.value shouldBe PlaybackTracks()
+	}
+})

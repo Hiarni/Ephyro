@@ -120,7 +120,8 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	// a mixed list brings along) skips intros as before, see isMusicPath
 	val mediaSegmentRepository = get<MediaSegmentRepository>()
 	val segmentActions = { entry: QueueEntry -> mediaSegmentRepository.getPlayerSegmentActions(isMusicPath(entry)) }
-	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle))
+	val languages = get<VideoQueueManager>().trackLanguages
+	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle, languages))
 
 	// Refresh markers for home rows, library grid and details page after playback
 	val dataRefreshService = get<DataRefreshService>()

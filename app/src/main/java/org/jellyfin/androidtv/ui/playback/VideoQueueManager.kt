@@ -7,12 +7,15 @@ import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.mediastream.mediaStreamFlow
 import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
 import org.jellyfin.sdk.model.api.BaseItemDto
 
 class VideoQueueManager {
 	private var _currentVideoQueue: List<BaseItemDto> = emptyList()
 	private var _currentMediaPosition = -1
+	@Volatile
 	private var _lastPlayedAudioLanguageIsoCode: String? = null
+	@Volatile
 	private var _lastPlayedSubtitleLanguageIsoCode: String? = null
 
 	fun setCurrentVideoQueue(items: List<BaseItemDto>?) {
@@ -46,6 +49,12 @@ class VideoQueueManager {
 
 	fun setLastPlayedSubtitleLanguageIsoCode(isoCode: String?) {
 		_lastPlayedSubtitleLanguageIsoCode = isoCode
+	}
+
+	/** The languages chosen last for the new player, shared with the legacy one: both use the same queue. */
+	val trackLanguages = object : TrackLanguageMemory {
+		override var audioLanguage: String? by ::_lastPlayedAudioLanguageIsoCode
+		override var subtitleLanguage: String? by ::_lastPlayedSubtitleLanguageIsoCode
 	}
 
 	fun clearVideoQueue() {

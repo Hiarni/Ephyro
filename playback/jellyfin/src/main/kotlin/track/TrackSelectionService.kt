@@ -1,0 +1,217 @@
+package org.jellyfin.playback.jellyfin.track
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.plus
+import org.jellyfin.playback.core.backend.TrackSelectionResult
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
+import org.jellyfin.playback.core.mediastream.MediaStreamService
+import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
+import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
+import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.isVideoPlayback
+import org.jellyfin.playback.jellyfin.queue.streamOptions
+import org.jellyfin.sdk.model.extensions.ticks
+import timber.log.Timber
+import kotlin.time.Duration
+
+/** The audio and subtitle tracks of the playing video and which of them play. */
+data class PlaybackTracks(
+	/** The entry the tracks belong to, null when no video plays. */
+	val entry: QueueEntry? = null,
+	val audio: List<MediaStreamAudioTrack> = emptyList(),
+	val subtitles: List<MediaStreamSubtitleTrack> = emptyList(),
+	/** Index of the playing audio track, null when it is not known. */
+	val selectedAudio: Int? = null,
+	/** Index of the shown subtitle track, or [SUBTITLES_OFF]. */
+	val selectedSubtitle: Int = SUBTITLES_OFF,
+)
+
+/**
+ * Chooses the tracks of each video when it starts and switches them for the user, like the legacy player: in the player when the
+ * stream has them, otherwise with a new stream at the current position (see [audioAction] and [subtitleAction]). A choice is kept for
+ * the item in its [StreamOptions] and as a language for the next ones in [languages].
+ *
+ * Main thread only. The music path has no track choice (see [isVideoPlayback]).
+ */
+class TrackSelectionService(
+	private val streamRestartService: StreamRestartService,
+	private val languages: TrackLanguageMemory,
+	// Immediate: the choice has to be made in the main thread step that starts a stream, before the player chooses by itself
+	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main.immediate,
+) : PlayerService() {
+	private val _tracks = MutableStateFlow(PlaybackTracks())
+	val tracks: StateFlow<PlaybackTracks> = _tracks.asStateFlow()
+
+	private var currentStream: PlayableMediaStream? = null
+
+	override suspend fun onInitialize() {
+		manager.getService<MediaStreamService>()?.currentStream
+			?.onEach { stream -> onStreamChanged(stream) }
+			?.launchIn(coroutineScope + mainDispatcher)
+	}
+
+	private fun onStreamChanged(stream: PlayableMediaStream?) {
+		currentStream = stream
+		val options = stream?.queueEntry?.streamOptions
+		if (stream == null || options == null || !stream.queueEntry.isVideoPlayback) {
+			_tracks.value = PlaybackTracks()
+			return
+		}
+
+		val audio = stream.tracks.filterIsInstance<MediaStreamAudioTrack>()
+		val subtitles = stream.tracks.filterIsInstance<MediaStreamSubtitleTrack>()
+		_tracks.value = PlaybackTracks(
+			entry = stream.queueEntry,
+			audio = audio,
+			subtitles = subtitles,
+			selectedAudio = chooseAudioTrack(audio, options.audioStreamIndex, languages.audioLanguage, stream.audioIndex),
+			selectedSubtitle = chooseSubtitleTrack(subtitles, options.subtitleStreamIndex, languages.subtitleLanguage, stream.subtitleIndex),
+		)
+		// The stream starts only now: a resume position may not have reached the player yet
+		applySelection(stream, options, startPosition = state.positionInfo.active.takeIf { it > Duration.ZERO } ?: options.startTicks?.ticks)
+	}
+
+	/**
+	 * Play the audio track with this [index]. Returns false when there is no such track, no video plays, or it can't be played with the
+	 * current settings.
+	 */
+	fun selectAudio(index: Int): Boolean {
+		val stream = selectableStream() ?: return false
+		val options = stream.queueEntry.streamOptions ?: return false
+		val track = _tracks.value.audio.firstOrNull { it.index == index } ?: return false
+		if (audioAction(track, stream, options.canTranscode) == TrackAction.UNAVAILABLE) return false
+
+		// The language counts for the next items too, also when this one plays it already
+		track.language?.let { languages.audioLanguage = it }
+		stream.queueEntry.streamOptions = options.copy(audioStreamIndex = index)
+		if (_tracks.value.selectedAudio == index) return true
+
+		Timber.i("Switching audio from ${_tracks.value.selectedAudio} to $index")
+		_tracks.value = _tracks.value.copy(selectedAudio = index)
+		applySelection(stream, stream.queueEntry.streamOptions ?: return false)
+		return true
+	}
+
+	/**
+	 * Show the subtitle track with this [index], or none with [SUBTITLES_OFF] or an index that does not exist. Returns false when no
+	 * video plays or the subtitles can't be shown (they are off then).
+	 */
+	fun selectSubtitle(index: Int): Boolean {
+		val stream = selectableStream() ?: return false
+		val options = stream.queueEntry.streamOptions ?: return false
+		if (_tracks.value.selectedSubtitle == index) return true
+
+		val track = _tracks.value.subtitles.firstOrNull { it.index == index }
+		languages.subtitleLanguage = if (track == null) "" else track.language
+
+		Timber.i("Switching subtitles from ${_tracks.value.selectedSubtitle} to ${track?.index}")
+		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = track?.index ?: SUBTITLES_OFF)
+		_tracks.value = _tracks.value.copy(selectedSubtitle = track?.index ?: SUBTITLES_OFF)
+		applySelection(stream, stream.queueEntry.streamOptions ?: return false)
+		return _tracks.value.selectedSubtitle == index
+	}
+
+	/** The playing stream when it is still the one of the current entry, not one that is about to be left. */
+	private fun selectableStream(): PlayableMediaStream? = currentStream?.takeIf { stream ->
+		_tracks.value.entry === stream.queueEntry && manager.queue.entry.value === stream.queueEntry
+	}
+
+	/** Bring [stream] in line with the selection in [tracks]: in the player, or with one new stream for everything it can't do. */
+	private fun applySelection(stream: PlayableMediaStream, options: StreamOptions, startPosition: Duration? = null) {
+		val selection = _tracks.value
+		val audio = selection.audio.firstOrNull { it.index == selection.selectedAudio }
+		val subtitle = selection.subtitles.firstOrNull { it.index == selection.selectedSubtitle }
+
+		val audioAction = audio?.let { audioAction(it, stream, options.canTranscode) } ?: TrackAction.IN_PLACE
+		var subtitleAction = subtitleAction(subtitle, stream, options.burnInSubtitles, options.canTranscode)
+		// Off takes a new stream as well when the server drew them into the picture
+		if (subtitleAction == TrackAction.RE_RESOLVE && !options.canTranscode) subtitleAction = TrackAction.UNAVAILABLE
+		if (subtitleAction == TrackAction.UNAVAILABLE) {
+			Timber.w("Subtitles ${subtitle?.index} can't be shown, turning them off")
+			turnOffSubtitles()
+		}
+
+		val restartAudio = audioAction == TrackAction.RE_RESOLVE
+		val restartSubtitle = subtitleAction == TrackAction.RE_RESOLVE || subtitleAction == TrackAction.BURN_IN
+		if (restartAudio || restartSubtitle) {
+			restart(stream, startPosition) { it.copy(audioStreamIndex = audio?.index ?: it.audioStreamIndex) }
+			return
+		}
+
+		// Nothing to choose from with one audio track, and a converted stream has only one. Subtitles in the picture need nothing from
+		// the player, others must not cover them
+		val oneAudioTrack = stream.conversionMethod != MediaConversionMethod.None || selection.audio.size == 1
+		manager.backend.selectTracks(
+			audio = audio.takeUnless { oneAudioTrack || audioAction == TrackAction.UNAVAILABLE },
+			subtitle = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE || it?.index == stream.burnedInSubtitleIndex },
+		) { result -> onSelectionResult(stream, audio, subtitle, result) }
+	}
+
+	/** The player does not have a track that should be in the stream, or can't decode it: ask the server once, then give up. */
+	private fun onSelectionResult(
+		stream: PlayableMediaStream,
+		audio: MediaStreamAudioTrack?,
+		subtitle: MediaStreamSubtitleTrack?,
+		result: TrackSelectionResult,
+	) {
+		if (selectableStream() !== stream || (result.audioSelected && result.subtitleSelected)) return
+		val options = stream.queueEntry.streamOptions ?: return
+
+		val changeAudio = audioFallback(stream, options, audio).takeUnless { result.audioSelected }
+		val restartSubtitle = !result.subtitleSelected && options.canTranscode &&
+			stream.conversionMethod != MediaConversionMethod.None && subtitle?.index != stream.subtitleIndex
+		if (!result.subtitleSelected && !restartSubtitle) {
+			Timber.w("The player has no subtitles ${subtitle?.index}, turning them off")
+			turnOffSubtitles()
+		}
+
+		if (changeAudio != null || restartSubtitle) restart(stream) { changeAudio?.invoke(it) ?: it }
+	}
+
+	/**
+	 * How to get [audio] from the server after the player failed to play it, null to leave the player's choice. That is the server's
+	 * default when nobody chose another one: no reason to convert the video.
+	 */
+	private fun audioFallback(
+		stream: PlayableMediaStream,
+		options: StreamOptions,
+		audio: MediaStreamAudioTrack?,
+	): ((StreamOptions) -> StreamOptions)? = when {
+		audio == null || !options.canTranscode -> null
+		options.audioStreamIndex == null && languages.audioLanguage == null -> null
+		audio.index != stream.audioIndex -> { it -> it.copy(audioStreamIndex = audio.index) }
+		// Asked for this track, the server still sent the original file: take a stream with only this track
+		stream.conversionMethod == MediaConversionMethod.None && options.enableDirectPlay -> { it ->
+			it.copy(audioStreamIndex = audio.index, enableDirectPlay = false)
+		}
+
+		else -> null
+	}
+
+	private fun turnOffSubtitles() {
+		_tracks.value = _tracks.value.copy(selectedSubtitle = SUBTITLES_OFF)
+	}
+
+	private fun restart(stream: PlayableMediaStream, position: Duration? = null, change: (StreamOptions) -> StreamOptions) {
+		val subtitle = _tracks.value.selectedSubtitle
+		streamRestartService.restart(stream.queueEntry, position) { options -> change(options).copy(subtitleStreamIndex = subtitle) }
+	}
+
+	// Live TV ignores the transcode setting
+	private val StreamOptions.canTranscode: Boolean
+		get() = transcodePolicy != TranscodePolicy.NEVER || currentStream?.queueEntry?.baseItem?.isLiveTvChannel == true
+}

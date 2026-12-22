@@ -10,7 +10,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
+import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
@@ -31,7 +33,10 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
 import org.jellyfin.playback.core.backend.BasePlayerBackend
+import org.jellyfin.playback.core.backend.TrackSelectionResult
 import org.jellyfin.playback.core.mediastream.MediaStream
+import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
+import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.mediastream.mediatype.MediaType
@@ -72,6 +77,12 @@ class ExoPlayerBackend(
 		var eventLogger: EventLogger?,
 	)
 
+	private class PendingTracks(
+		val audio: MediaStreamAudioTrack?,
+		val subtitle: MediaStreamSubtitleTrack?,
+		val onResult: (TrackSelectionResult) -> Unit,
+	)
+
 	private var currentStream: PlayableMediaStream? = null
 	private var surfaceView: PlayerSurfaceView? = null
 	private var subtitleContainer: PlayerSubtitleView? = null
@@ -81,6 +92,9 @@ class ExoPlayerBackend(
 	private var timedEventState = TimedEventState()
 	private var timedEvents: List<TimedEvent> = emptyList()
 	private var lastKnownDuration: Duration? = null
+
+	/** A choice of tracks that waits until the tracks of the current item are known. */
+	private var pendingTracks: PendingTracks? = null
 
 	/** Options of the running session, read again when the next session starts. */
 	private var options: ExoPlayerOptions? = null
@@ -300,6 +314,10 @@ class ExoPlayerBackend(
 			audioPipeline.setItem(currentOptions().audioNightMode, queueEntry?.mediaType == MediaType.Video)
 		}
 
+		override fun onTracksChanged(tracks: Tracks) {
+			applyPendingTracks()
+		}
+
 		override fun onTimelineChanged(timeline: Timeline, reason: Int) {
 			val duration = player.duration.takeUnless { it == C.TIME_UNSET }?.milliseconds
 			if (duration == lastKnownDuration) return
@@ -375,6 +393,7 @@ class ExoPlayerBackend(
 			setTag(item)
 			setMediaId(stream.hashCode().toString())
 			setUri(stream.url)
+			setSubtitleConfigurations(stream.externalSubtitleConfigurations())
 		}.build()
 
 		// Remove any excessive items from the start
@@ -393,6 +412,7 @@ class ExoPlayerBackend(
 
 		if (previousStream != null) listener?.onMediaStreamReplaced(previousStream, exoPlayer.currentPosition.milliseconds)
 		currentStream = stream
+		resetTracks()
 
 		var preparedItemIndex = findPreparedItem(stream)
 
@@ -460,6 +480,7 @@ class ExoPlayerBackend(
 			player.clearMediaItems()
 		}
 		currentStream = null
+		pendingTracks = null
 		audioPipeline.stop()
 		// The next item reads the options again
 		sessionActive = false
@@ -483,6 +504,64 @@ class ExoPlayerBackend(
 		}
 
 		exoPlayer.setPlaybackSpeed(speed)
+	}
+
+	/** The player chooses by itself again. A choice is bound to the item: another one can have tracks that look the same. */
+	private fun resetTracks() {
+		pendingTracks = null
+		updateTrackSelection {
+			clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+			clearOverridesOfType(C.TRACK_TYPE_TEXT)
+			setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+		}
+	}
+
+	private fun updateTrackSelection(change: DefaultTrackSelector.Parameters.Builder.() -> Unit) {
+		val trackSelector = (instance ?: buildInstance(currentOptions())).trackSelector
+		trackSelector.setParameters(trackSelector.buildUponParameters().apply(change))
+	}
+
+	override fun selectTracks(
+		audio: MediaStreamAudioTrack?,
+		subtitle: MediaStreamSubtitleTrack?,
+		onResult: (TrackSelectionResult) -> Unit,
+	) {
+		if (currentStream == null) return
+
+		pendingTracks = PendingTracks(audio, subtitle, onResult)
+		// No subtitles the user did not ask for until the choice is applied
+		if (exoPlayer.currentTracks.isEmpty) updateTrackSelection { setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true) }
+		else applyPendingTracks()
+	}
+
+	private fun applyPendingTracks() {
+		val pending = pendingTracks ?: return
+		val groups = exoPlayer.currentTracks.groups
+		if (groups.isEmpty()) return
+		// Before the change: it can report changed tracks again
+		pendingTracks = null
+
+		val candidates = groups.map { group -> group.toCandidate() }
+		val audioGroup = pending.audio?.let { track -> findAudioGroup(candidates, track) }?.let(groups::get)
+		val subtitleGroup = pending.subtitle?.let { track -> findSubtitleGroup(candidates, track) }?.let(groups::get)
+		Timber.i("Selecting audio ${pending.audio?.index}: ${audioGroup != null}")
+		Timber.i("Selecting subtitles ${pending.subtitle?.index}: ${subtitleGroup != null}")
+
+		updateTrackSelection {
+			clearOverridesOfType(C.TRACK_TYPE_AUDIO)
+			if (audioGroup != null) addOverride(TrackSelectionOverride(audioGroup.mediaTrackGroup, 0))
+
+			clearOverridesOfType(C.TRACK_TYPE_TEXT)
+			if (subtitleGroup != null) addOverride(TrackSelectionOverride(subtitleGroup.mediaTrackGroup, 0))
+			setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitleGroup == null)
+		}
+
+		pending.onResult(
+			TrackSelectionResult(
+				audioSelected = pending.audio == null || audioGroup != null,
+				subtitleSelected = pending.subtitle == null || subtitleGroup != null,
+			)
+		)
 	}
 
 	override fun getPositionInfo(): PositionInfo = PositionInfo(

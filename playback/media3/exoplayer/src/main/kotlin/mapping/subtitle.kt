@@ -11,6 +11,19 @@ fun getFfmpegSubtitleMimeType(codec: String, fallback: String = codec): String =
 		?: fallback
 }
 
+/**
+ * Media type of a separate subtitle file: the server may convert it, so the extension of its [url] counts first, then the [codec] of
+ * the original (like the legacy player's getSubtitleMediaStreamCodec).
+ */
+fun getSubtitleFileMimeType(codec: String, url: String): String {
+	val extension = url.substringBefore('?').substringBefore('#').substringAfterLast('/').substringAfterLast('.')
+
+	return getFfmpegSubtitleMimeType(extension, "").ifBlank { null }
+		?: getFfmpegSubtitleMimeType(codec, "").ifBlank { null }
+		?: extension.ifBlank { null }
+		?: codec
+}
+
 @OptIn(UnstableApi::class)
 val ffmpegSubtitleMimeTypes = mapOf(
 	"mp4" to MimeTypes.VIDEO_MP4,

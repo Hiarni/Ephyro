@@ -44,6 +44,12 @@ data class PlayableMediaStream(
 	val liveStreamId: String? = null,
 	/** Id of the media source (version) this stream plays, null when unknown. */
 	val mediaSourceId: String? = null,
+	/** Index of the audio track the server prepared: the requested one, otherwise its default. A transcode has only this one. */
+	val audioIndex: Int? = null,
+	/** Index of the subtitle track the server took into account: the requested one, otherwise its default. Null for none. */
+	val subtitleIndex: Int? = null,
+	/** Index of the subtitle track that is part of the picture and can't be turned off by the player, null for none. */
+	val burnedInSubtitleIndex: Int? = null,
 ) : MediaStream {
 	// Streams end up in log messages: the url carries the access token
 	override fun toString(): String =
@@ -82,6 +88,13 @@ data class MediaStreamAudioTrack(
 	val bitrate: Int,
 	val channels: Int,
 	val sampleRate: Int,
+	/** Number of the track on the server, by which it is selected. */
+	val index: Int = -1,
+	/** What to show the user. */
+	val title: String? = null,
+	val language: String? = null,
+	/** Number of the track in the played file, null when it is not in there (a separate file). */
+	val containerIndex: Int? = null,
 ) : MediaStreamTrack
 
 data class MediaStreamVideoTrack(
@@ -92,4 +105,32 @@ data class MediaStreamVideoTrack(
 	val videoRange: String?,
 ) : MediaStreamTrack
 
-// TODO: Add subtitle track
+data class MediaStreamSubtitleTrack(
+	override val codec: String,
+	/** Number of the track on the server, by which it is selected. */
+	val index: Int,
+	/** What to show the user. */
+	val title: String? = null,
+	val language: String? = null,
+	val isDefault: Boolean = false,
+	val isForced: Boolean = false,
+	val delivery: SubtitleDelivery,
+) : MediaStreamTrack
+
+/** How a subtitle track gets to the player. */
+sealed interface SubtitleDelivery {
+	/** The [position]th subtitle track of the played stream (file or HLS playlist), from 0. */
+	data class Embedded(val position: Int) : SubtitleDelivery
+
+	/** A file of its own at [url], added to the played stream. */
+	data class External(val url: String) : SubtitleDelivery {
+		// Tracks end up in log messages: the url carries the access token
+		override fun toString(): String = "External"
+	}
+
+	/** Not playable on its own, only as part of the picture of a transcode. */
+	data object BurnIn : SubtitleDelivery
+
+	/** Not available. */
+	data object None : SubtitleDelivery
+}

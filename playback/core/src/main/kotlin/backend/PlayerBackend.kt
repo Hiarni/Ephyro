@@ -1,6 +1,8 @@
 package org.jellyfin.playback.core.backend
 
 import org.jellyfin.playback.core.mediastream.MediaStream
+import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
+import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
 import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.support.PlaySupportReport
@@ -8,6 +10,12 @@ import org.jellyfin.playback.core.timedevent.TimedEvent
 import org.jellyfin.playback.core.ui.PlayerSubtitleView
 import org.jellyfin.playback.core.ui.PlayerSurfaceView
 import kotlin.time.Duration
+
+/** Whether the asked tracks play. False when the player has no such track or can't decode it, true when none was asked for. */
+data class TrackSelectionResult(
+	val audioSelected: Boolean,
+	val subtitleSelected: Boolean,
+)
 
 /**
  * Implementation for a media player backend. A backend is unaware of queues and can only play or
@@ -39,6 +47,19 @@ interface PlayerBackend {
 	fun setScrubbing(scrubbing: Boolean)
 
 	fun setSpeed(speed: Float)
+
+	/**
+	 * Play these tracks of the current item: [audio] null leaves the choice to the player, [subtitle] null shows none. Until the
+	 * tracks of the item are known the choice waits and no subtitles show. [onResult] is called once the choice was applied, right
+	 * away when it could be; never when the item is left or another choice follows before.
+	 *
+	 * Without a call the player chooses. Each [playItem] of another stream starts without a choice.
+	 */
+	fun selectTracks(
+		audio: MediaStreamAudioTrack?,
+		subtitle: MediaStreamSubtitleTrack?,
+		onResult: (TrackSelectionResult) -> Unit,
+	)
 
 	fun setTimedEvents(timedEvents: List<TimedEvent>)
 }
