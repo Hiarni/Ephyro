@@ -10,6 +10,26 @@
 
 </div>
 
+## 0.7.0
+
+- Einstellungen neu gegliedert: „Nach Updates suchen“ ganz oben, darunter Darstellung, Wiedergabe und Konto sowie App
+- Gibt es eine neue Version, steht oben in der Leiste neben den Einstellungen ein Hinweis „Update“
+- Cover-Größe je Bibliothek stufenlos von 50 bis 200 %, zusätzlich zu den festen Stufen und auf Wunsch für alle Bibliotheken auf einmal
+- Startseite blättert flüssiger: die Abdunklung kostet rund 20 % weniger Grafikleistung, der Kopfbereich wechselt erst, wenn die Auswahl steht
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Die gewählte Karte der technischen Details zeigt ihren runden Rahmen statt eines grauen Kastens und klebt nicht mehr an der Nachbarkarte |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Uhr und Wiedergabe-Hinweis liegen beim Herunterscrollen der Detailseite nicht mehr über den Covern |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Mehr Abstand zwischen Filterleiste und Covern, die Cover kleben nicht mehr an den Filtern |
+
+</details>
+
 ## 0.6.0
 
 - Hintergrund für jede Reihe der Startseite und jede Bibliothek einzeln an- oder ausschaltbar, etwa nur bei „Kürzlich in Filme hinzugefügt“

@@ -17,21 +17,21 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 
 [**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
+<img src=".github/screenshots/titelbild-en.webp" width="100%" alt="Ephyro">
+
 | Home | Library |
 | :---: | :---: |
 | <img src=".github/screenshots/startseite.webp" width="420" alt="Home"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Library"> |
 
-| Details | Technical details |
+| Details page | Series |
 | :---: | :---: |
-| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/technik.webp" width="420" alt="Technical details"> |
+| <img src=".github/screenshots/details.webp" width="420" alt="Details page"> | <img src=".github/screenshots/serie.webp" width="420" alt="Series"> |
 
-| Player | Favorites |
+| Technical details | Settings |
 | :---: | :---: |
-| <img src=".github/screenshots/player.webp" width="420" alt="Player"> | <img src=".github/screenshots/favoriten.webp" width="420" alt="Favorites"> |
+| <img src=".github/screenshots/technik.webp" width="420" alt="Technical details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Settings"> |
 
-| Personalization |
-| :---: |
-| <img src=".github/screenshots/einstellungen.webp" width="420" alt="Personalization"> |
+<sub>All titles, covers and people in these pictures are made up.</sub>
 
 </div>
 
@@ -42,12 +42,12 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | **Smooth library view** | Scroll through movies and shows without stutter, even on weak sticks |
 | **Easy on memory** | Backdrops at screen size instead of full 4K resolution |
 | **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
-| **Updates from within the app** | Checks GitHub every few hours, installs only versions with a valid signature |
+| **Updates from within the app** | Checks GitHub every few hours, shows a new version in the top bar and at the top of the settings, installs only versions with a valid signature |
 | **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
 | **Libraries in the top bar** | Movies, shows, music and all your own libraries sit at the top next to Home and Favorites, whatever their names |
 | **Cinema-style detail page** | Sharp backdrop, title logo, all details in one column, technical details as cards per track; cast in four sizes, cast and chapters can be hidden |
 | **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |
-| **Size as you like it** | The whole interface from 80 to 120 %, round or square covers, gap between covers, backdrop for each home row and each library on its own |
+| **Size as you like it** | The whole interface from 80 to 120 %, covers per library from 50 to 200 % in fine steps (for all libraries at once if you like), round or square, gap between covers, backdrop for each home row and each library on its own |
 | **A look of its own, "Deep Sea"** | Night-blue background, round buttons in lavender and violet, large header on the home screen, subtle frame around the selected title |
 | **Favorites and filters** | Own tab for all favorites; in the library chips for sorting, unwatched, favorites, genre and A–Z plus a letter rail |
 | **Transcoding under control** | Automatic, Never or Always, with a note on why the server is converting |
@@ -67,8 +67,9 @@ Ephyro runs next to the official Jellyfin app, both can be installed at the same
 
 ## Updates
 
-Ephyro checks for a new version on its own every few hours and announces it on start. Under
-**Settings › About › Check for updates** it can be downloaded and installed right away. Only a package whose signature
+Ephyro checks for a new version on its own every few hours. When there is one, an “Update” hint appears in the top bar
+next to the settings. Clicking it or **Settings › Check for updates** (at the very top) downloads and installs it right
+away. Only a package whose signature
 matches the built-in key gets installed.
 
 ## Based on

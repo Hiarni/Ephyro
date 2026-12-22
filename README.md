@@ -17,21 +17,21 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 
 [**APK herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
+<img src=".github/screenshots/titelbild.webp" width="100%" alt="Ephyro">
+
 | Startseite | Bibliothek |
 | :---: | :---: |
 | <img src=".github/screenshots/startseite.webp" width="420" alt="Startseite"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Bibliothek"> |
 
-| Details | Technische Details |
+| Detailseite | Serie |
 | :---: | :---: |
-| <img src=".github/screenshots/details.webp" width="420" alt="Details"> | <img src=".github/screenshots/technik.webp" width="420" alt="Technische Details"> |
+| <img src=".github/screenshots/details.webp" width="420" alt="Detailseite"> | <img src=".github/screenshots/serie.webp" width="420" alt="Serie"> |
 
-| Player | Favoriten |
+| Technische Details | Einstellungen |
 | :---: | :---: |
-| <img src=".github/screenshots/player.webp" width="420" alt="Player"> | <img src=".github/screenshots/favoriten.webp" width="420" alt="Favoriten"> |
+| <img src=".github/screenshots/technik.webp" width="420" alt="Technische Details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Einstellungen"> |
 
-| Personalisierung |
-| :---: |
-| <img src=".github/screenshots/einstellungen.webp" width="420" alt="Personalisierung"> |
+<sub>Alle Titel, Cover und Personen in den Bildern sind erfunden.</sub>
 
 </div>
 
@@ -42,12 +42,12 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | **Flüssige Übersicht** | Filme und Serien lassen sich ohne Ruckeln durchblättern, auch auf schwachen Sticks |
 | **Sparsam mit Speicher** | Hintergrundbilder in Bildschirmgröße statt in voller 4K-Auflösung |
 | **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
-| **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, installiert nur Versionen mit gültiger Signatur |
+| **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, zeigt eine neue Version oben in der Leiste und ganz oben in den Einstellungen, installiert nur Versionen mit gültiger Signatur |
 | **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 | **Bibliotheken in der Leiste** | Filme, Serien, Musik und alle eigenen Bibliotheken stehen oben neben Startseite und Favoriten, auch bei anderen Namen |
 | **Detailseite im Kino-Stil** | Scharfes Hintergrundbild, Logo des Titels, alle Angaben in einer Spalte, technische Details als Karten je Spur; Darsteller in vier Größen, Darsteller und Kapitel ausblendbar |
 | **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
-| **Größe nach Wunsch** | Die ganze Oberfläche von 80 bis 120 %, Cover rund oder eckig, Abstand zwischen den Covern, Hintergrund für jede Reihe der Startseite und jede Bibliothek einzeln |
+| **Größe nach Wunsch** | Die ganze Oberfläche von 80 bis 120 %, Cover je Bibliothek stufenlos von 50 bis 200 % (auf Wunsch für alle Bibliotheken auf einmal), rund oder eckig, Abstand zwischen den Covern, Hintergrund für jede Reihe der Startseite und jede Bibliothek einzeln |
 | **Eigener Look „Tiefsee“** | Nachtblauer Grund, runde Knöpfe in Lavendel und Violett, großer Kopfbereich auf der Startseite, dezenter Rahmen um den gewählten Titel |
 | **Favoriten und Filter** | Eigener Reiter für alle Favoriten; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z sowie eine Buchstabenleiste |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer, mit Hinweis, warum der Server gerade umwandelt |
@@ -67,8 +67,9 @@ Ephyro läuft neben der offiziellen Jellyfin-App, beide können gleichzeitig ins
 
 ## Updates
 
-Ephyro sucht alle paar Stunden selbst nach einer neuen Version und meldet sie beim Start. Unter
-**Einstellungen › Über › Nach Updates suchen** lässt sie sich direkt laden und installieren. Installiert wird nur ein
+Ephyro sucht alle paar Stunden selbst nach einer neuen Version. Gibt es eine, steht oben in der Leiste neben den
+Einstellungen ein Hinweis „Update“. Ein Klick darauf oder **Einstellungen › Nach Updates suchen** (ganz oben) lädt und
+installiert sie direkt. Installiert wird nur ein
 Paket, dessen Signatur zum fest eingebauten Schlüssel passt.
 
 ## Grundlage

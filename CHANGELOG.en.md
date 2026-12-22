@@ -10,6 +10,26 @@
 
 </div>
 
+## 0.7.0
+
+- Settings reorganised: "Check for updates" at the very top, below it Appearance, Playback and account, and App
+- When a new version is out, an "Update" hint appears in the top bar next to the settings
+- Cover size per library from 50 to 200 % in fine steps, on top of the fixed sizes and for all libraries at once if you like
+- Home screen scrolls more smoothly: the shading costs about 20 % less graphics work, the header waits until the selection settles
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | The selected card in the technical details shows its rounded frame instead of a grey box and no longer touches its neighbour |
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | Clock and now-playing chip no longer sit on top of the covers when scrolling down the details page |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | More space between the filter bar and the covers, the covers no longer stick to the filters |
+
+</details>
+
 ## 0.6.0
 
 - Backdrop can be turned on or off for each home row and each library, for example only for "Latest in Movies"
