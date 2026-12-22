@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.integration.dream.visibleInScreensaver
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
 import org.jellyfin.androidtv.ui.playback.MediaManager
-import org.jellyfin.androidtv.ui.playback.PlaybackController
+import org.jellyfin.androidtv.ui.playback.PlaybackState
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PlaybackOrder
@@ -89,10 +89,10 @@ class RewriteMediaManager(
 			notifyListeners {
 				onPlaybackStateChange(
 					when (playState) {
-						PlayState.STOPPED -> PlaybackController.PlaybackState.IDLE
-						PlayState.PLAYING -> PlaybackController.PlaybackState.PLAYING
-						PlayState.PAUSED -> PlaybackController.PlaybackState.PAUSED
-						PlayState.ERROR -> PlaybackController.PlaybackState.ERROR
+						PlayState.STOPPED -> PlaybackState.IDLE
+						PlayState.PLAYING -> PlaybackState.PLAYING
+						PlayState.PAUSED -> PlaybackState.PAUSED
+						PlayState.ERROR -> PlaybackState.ERROR
 					}, currentAudioItem
 				)
 			}

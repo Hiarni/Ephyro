@@ -1444,17 +1444,4 @@ public class PlaybackController implements PlaybackControllerNotifiable {
         if (hasInitializedVideoManager())
             mVideoManager.setZoom(mode);
     }
-
-    /**
-     * List of various states that we can be in
-     */
-    public enum PlaybackState {
-        PLAYING,
-        PAUSED,
-        BUFFERING,
-        IDLE,
-        SEEKING,
-        UNDEFINED,
-        ERROR
-    }
 }
