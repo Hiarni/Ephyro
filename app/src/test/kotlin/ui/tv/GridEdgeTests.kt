@@ -14,6 +14,7 @@ import org.jellyfin.androidtv.ui.tv.library.libraryCount
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
 import org.jellyfin.androidtv.ui.tv.library.hasNextInLine
 import org.jellyfin.androidtv.ui.tv.library.holdsStart
+import org.jellyfin.androidtv.ui.tv.library.leavesUnfilledLine
 import org.jellyfin.androidtv.ui.tv.library.libraryStartLetter
 import org.jellyfin.androidtv.ui.tv.library.logicalKey
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
@@ -39,6 +40,21 @@ class GridEdgeTests : FunSpec({
 			edge(LEFT, 8) shouldBe true
 			edge(LEFT, 5) shouldBe false
 			edge(LEFT, 9) shouldBe false
+		}
+
+		test("right from the last card leaves a line that is not filled, instead of jumping up diagonally") {
+			fun leaves(key: Int, index: Int, size: Int = 10, vertical: Boolean = true, rtl: Boolean = false) =
+				leavesUnfilledLine(key, index, size, lines = 4, vertical = vertical, rtl = rtl)
+
+			leaves(RIGHT, 9) shouldBe true
+			leaves(RIGHT, 8) shouldBe false
+			leaves(RIGHT, 7) shouldBe false
+			leaves(LEFT, 9) shouldBe false
+			// A filled last line leads to the letter bar by itself
+			leaves(RIGHT, 7, size = 8) shouldBe false
+			leaves(RIGHT, 9, vertical = false) shouldBe false
+			leaves(LEFT, 9, rtl = true) shouldBe true
+			leaves(RIGHT, -1, size = 0) shouldBe false
 		}
 
 		test("down stays where the own column has no card below") {

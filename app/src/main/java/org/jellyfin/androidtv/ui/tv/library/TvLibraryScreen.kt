@@ -354,6 +354,7 @@ fun TvLibraryScreen(
 				headerFocus,
 				chipReturn,
 				railFocus.takeIf { railFromChips },
+				gridEmpty = page.entries.isEmpty(),
 				anchors,
 			)
 
@@ -380,6 +381,7 @@ fun TvLibraryScreen(
 						focusMemory = focusMemory,
 						fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
 						keepChipFocus = keepChipFocus,
+						railFocus = railFocus.takeIf { chips.letters },
 						jump = jump,
 						modifier = Modifier.fillMaxSize(),
 					)
@@ -523,6 +525,8 @@ private fun LibraryChipRow(
 	returnFocus: FocusRequester,
 	/** Where right from the last chip goes; null leaves it to the focus search. */
 	railFocus: FocusRequester?,
+	/** Down stays on the chips then: the focus search would end in the letter bar, which has nothing to jump to. */
+	gridEmpty: Boolean,
 	anchors: LibraryOverlayAnchors,
 ) {
 	// The chip that had the focus last takes it back when the focus comes down from the header bar
@@ -540,6 +544,7 @@ private fun LibraryChipRow(
 			.then(if (chip == returnIndex) Modifier.focusRequester(returnFocus) else Modifier)
 			.focusProperties {
 				up = headerFocus
+				if (gridEmpty) down = FocusRequester.Cancel
 				// The letter bar is at the end side: at the left when the layout runs right to left
 				if (chip == count - 1 && railFocus != null) end = railFocus
 			}
@@ -666,6 +671,8 @@ private fun LibraryGrid(
 	focusMemory: FocusMemory,
 	fallback: () -> Boolean,
 	keepChipFocus: () -> Boolean,
+	/** The letter in the bar that right from the last card leads to; null without the bar. */
+	railFocus: FocusRequester?,
 	jump: LibraryJump?,
 	modifier: Modifier,
 ) {
@@ -704,6 +711,10 @@ private fun LibraryGrid(
 				if (asks && actions.onMoreAtEnd()) pending.keep(page.generation, index, entries.size, native.keyCode) else pending.clear()
 			} else if (native.keyCode in arrowKeys) {
 				pending.clear()
+			}
+			if (leavesUnfilledLine(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, rtl)) {
+				railFocus?.let { runCatching { it.requestFocus() } }
+				return@onPreviewKeyEvent true
 			}
 			edge
 		}
@@ -1221,6 +1232,14 @@ internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical:
 		else -> false
 	}
 }
+
+/**
+ * True when [keyCode] goes on from the last card of a vertical grid whose last line is not filled. The focus search finds
+ * nothing beside it and would jump up diagonally; it goes to the letter bar like from every other line, or stays without one.
+ */
+internal fun leavesUnfilledLine(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean, rtl: Boolean = false): Boolean =
+	vertical && size > 0 && index == size - 1 && size % lines.coerceAtLeast(1) != 0 &&
+		logicalKey(keyCode, rtl) == KeyEvent.KEYCODE_DPAD_RIGHT
 
 /**
  * True when a press of [keyCode] that [gridEdge] stopped at [index] is kept and taken once more items are there: it
