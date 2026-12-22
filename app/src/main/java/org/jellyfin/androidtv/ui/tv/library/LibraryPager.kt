@@ -1,13 +1,18 @@
 package org.jellyfin.androidtv.ui.tv.library
 
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
@@ -55,9 +60,10 @@ data class LibraryPage(
 
 /**
  * Loads the items of a library grid page by page (100 at a time, like the leanback grid) and turns them into card
- * models off the main thread. Only one page loads at a time; the answer of an outdated query is dropped. Items the
- * server sends twice (the order changed between two pages) are left out, so keys stay unique. A page that failed is
- * tried again on the next step near the end, as the leanback adapter did, or with [loadMore] on a step at the end.
+ * models off the main thread. Only one load runs at a time: a page, or the pages up to a jump of the letter bar, which
+ * are asked for side by side ([loadThrough]). The answer of an outdated query is dropped. Items the server sends twice
+ * (the order changed between two pages) are left out, so keys stay unique. A page that failed is tried again on the next
+ * step near the end, as the leanback adapter did, or with [loadMore] on a step at the end.
  */
 class LibraryPager(
 	private val entryFactory: LibraryEntryFactory,
@@ -98,7 +104,7 @@ class LibraryPager(
 		rebuildJob?.cancel()
 		this.source = source
 		_state.update { LibraryPage(loading = true, generation = it.generation + 1) }
-		fetch(source, startIndex = 0)
+		fetch(source, listOf(0))
 	}
 
 	/**
@@ -123,28 +129,38 @@ class LibraryPager(
 		if (current.fullyLoaded) return false
 		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, startIndex = current.entries.size)
+		fetch(source, listOf(current.entries.size))
 		return true
 	}
 
 	/**
-	 * Loads pages until the card at [index] is there (the letter bar jumps to it), up to [JUMP_PAGES] pages at a time;
-	 * waits for a page that is loading already. Returns the index to go to, at most the last card when the list ends
-	 * before it, or null when the query changed meanwhile, a page failed or nothing is there.
+	 * Loads pages until the card at [index] is there (the letter bar jumps to it). The missing pages, up to [JUMP_PAGES]
+	 * of them per round, are asked for side by side, [JUMP_PARALLEL] at once, the page with the card first, and go into
+	 * the grid together and in order once all of them are there: one failed page leaves the grid as it was. Waits for a
+	 * load that is running already, unless the card is there. [onTarget] gets the cards of the page with [index] and the
+	 * place of that card in it as soon as that page is built, so its covers can load while the pages before it still
+	 * come. Returns the index to go to, at most the last card when the list ends before it, or null when the query
+	 * changed meanwhile, a page failed or nothing is there.
 	 */
-	suspend fun loadThrough(index: Int): Int? {
+	suspend fun loadThrough(index: Int, onTarget: ((page: List<LibraryEntry>, offset: Int) -> Unit)? = null): Int? {
 		val generation = _state.value.generation
 		while (true) {
-			job?.join()
 			val current = _state.value
 			if (current.generation != generation) return null
-			if (index < current.entries.size || current.fullyLoaded) {
-				return index.coerceAtMost(current.entries.size - 1).takeIf { it >= 0 }
+			if (index < current.entries.size) return index
+			val running = job
+			if (current.loading && running != null && running.isActive) {
+				running.join()
+				continue
 			}
+			if (current.fullyLoaded) return (current.entries.size - 1).takeIf { it >= 0 }
 			val source = source ?: return null
-			val pages = ((index + 1 - current.entries.size + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
+			val start = current.entries.size
+			val pages = ((index + 1 - start + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
+			// Not beyond the end the server counted (the first page always, it may hold more than counted)
+			val starts = List(pages) { start + it * pageSize }.filter { it == start || current.total < 0 || it < current.total }
 			_state.update { it.copy(loading = true, error = null) }
-			fetch(source, startIndex = current.entries.size, limit = pages * pageSize)
+			fetch(source, starts, target = index, onTarget = onTarget)
 			job?.join()
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
@@ -159,7 +175,7 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, startIndex = current.entries.size)
+		fetch(source, listOf(current.entries.size))
 	}
 
 	/**
@@ -253,30 +269,53 @@ class LibraryPager(
 		}
 	}
 
-	private fun fetch(source: LibrarySource, startIndex: Int, limit: Int = pageSize) {
+	/**
+	 * Loads the pages at [starts] side by side, at most [JUMP_PARALLEL] at once, the one holding [target] first, and adds
+	 * them in order once every one is there; a failed page adds none of them. Cards are built off the main thread as
+	 * each page comes.
+	 */
+	private fun fetch(
+		source: LibrarySource,
+		starts: List<Int>,
+		target: Int = -1,
+		onTarget: ((page: List<LibraryEntry>, offset: Int) -> Unit)? = null,
+	) {
 		val generation = _state.value.generation
 		job = scope.launch {
 			try {
-				val response = source.page(startIndex, limit)
-				val known = _state.value.entries.mapTo(HashSet()) { it.id }
-				val items = response.items.filter { known.add(it.id) }
-				// The snapshot of a rebuild meanwhile does not hold these cards yet: build them again with the new factory
-				var added: List<LibraryEntry>
-				do {
-					val layout = layoutVersion
-					added = withContext(workContext) { items.map { item -> entryFactory.create(item, item.id.toString()) } }
-				} while (layout != layoutVersion)
+				val pages = coroutineScope {
+					val gate = Semaphore(JUMP_PARALLEL)
+					val loads = HashMap<Int, Deferred<Pair<LibrarySourcePage, List<LibraryEntry>>>>()
+					// The page with the target asks first: its covers can then load while the pages before it come
+					for (start in starts.sortedByDescending { target - it in 0 until pageSize }) {
+						loads[start] = async {
+							val response = gate.withPermit { source.page(start, pageSize) }
+							val built = build(response.items)
+							val offset = target - start
+							if (onTarget != null && offset in built.indices && _state.value.generation == generation) {
+								onTarget(built, offset)
+							}
+							response to built
+						}
+					}
+					starts.map { loads.getValue(it).await() }
+				}
 				_state.update { current ->
 					if (current.generation != generation) return@update current
-					// A first page merged meanwhile may already hold some of these items
+					// A first page merged meanwhile may already hold some of these items, a page may repeat one of the page before
 					val present = current.entries.mapTo(HashSet()) { it.id }
-					current.copy(
-						entries = current.entries + added.filter { present.add(it.id) },
+					val added = ArrayList<LibraryEntry>()
+					var total = current.total
+					for ((response, built) in pages) {
 						// An empty page ends the list even if the server counted more (items removed meanwhile)
-						total = if (response.items.isEmpty()) current.entries.size else response.total,
-						loading = false,
-						error = null,
-					)
+						if (response.items.isEmpty()) {
+							total = current.entries.size + added.size
+							break
+						}
+						built.filterTo(added) { present.add(it.id) }
+						total = response.total
+					}
+					current.copy(entries = current.entries + added, total = total, loading = false, error = null)
 				}
 			} catch (error: CancellationException) {
 				throw error
@@ -290,11 +329,24 @@ class LibraryPager(
 		}
 	}
 
+	/** Cards for [items] off the main thread; built again when a [rebuild] came meanwhile, so none keeps the old style. */
+	private suspend fun build(items: List<BaseItemDto>): List<LibraryEntry> {
+		var built: List<LibraryEntry>
+		do {
+			val layout = layoutVersion
+			built = withContext(workContext) { items.map { item -> entryFactory.create(item, item.id.toString()) } }
+		} while (layout != layoutVersion)
+		return built
+	}
+
 	companion object {
 		const val PAGE_SIZE = 100
 
-		/** The most pages one request of [loadThrough] asks for, so a far jump does not load thousands of items at once. */
-		const val JUMP_PAGES = 5
+		/** The most pages one round of [loadThrough] asks for, so a far jump does not load thousands of items at once. */
+		const val JUMP_PAGES = 8
+
+		/** Pages of [loadThrough] on their way at the same time: faster than one after the other, without flooding the server. */
+		const val JUMP_PARALLEL = 4
 
 		/** The next page loads 100 / 1.7 ≈ 59 items before the end, as in the leanback grid. */
 		private const val LOAD_AHEAD_DIVISOR = 1.7

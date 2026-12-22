@@ -10,9 +10,11 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -95,12 +97,16 @@ private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 	val counts = mutableListOf<LibraryNameRange>()
 	var countFails = false
 
+	/** Time every page takes on the server, 0 for none. */
+	var pageDelay = 0L
+
 	override fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource {
 		queries += query
 		return object : LibrarySource {
 			override suspend fun page(start: Int, limit: Int): LibrarySourcePage {
 				starts += start
 				limits += limit
+				if (pageDelay > 0) delay(pageDelay)
 				if (failing.remove(start)) error("Page $start failed")
 				return LibrarySourcePage(items.drop(start).take(limit), items.size)
 			}
@@ -354,9 +360,9 @@ class LibraryBrowseViewModelTests : FunSpec({
 			jump.index shouldBe 30
 			jump.generation shouldBe viewModel.page.value.generation
 			harness.entries[30].item.name shouldBe "D title 0"
-			// The pages up to the title come in one request, every title stays
-			harness.sources.starts shouldBe listOf(0, 10)
-			harness.sources.limits shouldBe listOf(10, 30)
+			// The pages up to the title come side by side, the one with the title first; every title stays
+			harness.sources.starts shouldBe listOf(0, 30, 10, 20)
+			harness.sources.limits shouldBe listOf(10, 10, 10, 10)
 			harness.sources.queries.size shouldBe 1
 			viewModel.query.value.letter.shouldBeNull()
 			viewModel.chips.value.activeLetter.shouldBeNull()
@@ -369,7 +375,7 @@ class LibraryBrowseViewModelTests : FunSpec({
 			viewModel.jumpToLetter("B")
 			runCurrent()
 			viewModel.jump.value?.index shouldBe 10
-			harness.sources.starts.size shouldBe 2
+			harness.sources.starts.size shouldBe 4
 			harness.close()
 		}
 	}
@@ -386,14 +392,16 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
-	test("a letter after every title goes to the last one, far jumps load five pages at a time") {
+	test("a letter after every title goes to the last one, far jumps load eight pages per round") {
 		libraryTest {
 			val harness = open(Harness(items = titles() + titles() + titles()))
 			harness.viewModel.jumpToLetter("Z")
 			runCurrent()
 
 			harness.viewModel.jump.value?.index shouldBe 179
-			harness.sources.limits shouldBe listOf(10, 50, 50, 50, 30)
+			// Rounds of 8 pages, the last one only up to the end the server counted
+			harness.sources.starts shouldBe (0..170 step 10).toList()
+			harness.sources.limits.toSet() shouldBe setOf(10)
 			harness.viewModel.page.value.fullyLoaded shouldBe true
 			harness.close()
 		}
@@ -474,6 +482,49 @@ class LibraryBrowseViewModelTests : FunSpec({
 
 			harness.viewModel.jump.value.shouldBeNull()
 			harness.viewModel.page.value.error.shouldNotBeNull()
+			// None of the pages on the way goes in, the grid stays as it was
+			harness.entries.size shouldBe 10
+			harness.viewModel.retry()
+			runCurrent()
+			harness.entries.size shouldBe 20
+			harness.close()
+		}
+	}
+
+	test("a new pick drops the jump on its way, its pages stay and the new one goes to its title") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+
+			viewModel.jumpToLetter("E")
+			advanceTimeBy(50)
+			viewModel.jumpToLetter("B")
+			advanceUntilIdle()
+
+			val jump = viewModel.jump.value.shouldNotBeNull()
+			jump.letter shouldBe "B"
+			jump.index shouldBe 10
+			harness.entries.size shouldBe 50
+			harness.close()
+		}
+	}
+
+	test("a jump to the far end is there after two rounds of parallel pages, not one page after the other") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+			val start = currentTime
+
+			viewModel.jumpToLetter("F")
+			advanceUntilIdle()
+
+			viewModel.jump.value?.index shouldBe 50
+			// Five pages, four at a time: 200 ms instead of 500
+			(currentTime - start) shouldBe 200
 			harness.close()
 		}
 	}

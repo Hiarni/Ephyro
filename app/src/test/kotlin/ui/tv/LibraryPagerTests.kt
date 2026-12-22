@@ -8,9 +8,14 @@ import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
@@ -47,6 +52,38 @@ private class PagerSource(val items: List<BaseItemDto>, val failing: MutableSet<
 		starts += start
 		if (failing.remove(start)) error("Page $start failed")
 		return LibrarySourcePage(items.drop(start).take(limit), items.size)
+	}
+}
+
+/**
+ * Serves [items] like [PagerSource], but every page takes its time on the server ([delays] by start, else
+ * [defaultDelay]); counts how many pages are on their way at once and which ones came back.
+ */
+private class SlowSource(
+	val items: List<BaseItemDto>,
+	val defaultDelay: Long = 100,
+	/** The total the server tells, which may be more than it has. */
+	val counted: Int = items.size,
+) : LibrarySource {
+	val delays = mutableMapOf<Int, Long>()
+	val failing = mutableSetOf<Int>()
+	val starts = mutableListOf<Int>()
+	val finished = mutableListOf<Int>()
+	private var running = 0
+	var mostRunning = 0
+
+	override suspend fun page(start: Int, limit: Int): LibrarySourcePage {
+		starts += start
+		running++
+		mostRunning = maxOf(mostRunning, running)
+		try {
+			delay(delays[start] ?: defaultDelay)
+			if (failing.remove(start)) error("Page $start failed")
+			finished += start
+			return LibrarySourcePage(items.drop(start).take(limit), counted)
+		} finally {
+			running--
+		}
 	}
 }
 
@@ -408,6 +445,123 @@ class LibraryPagerTests : FunSpec({
 			entries.map { it.model.title }.toSet() shouldBe setOf("v2")
 			entries.map { it.model.key } shouldBe source.items.map { it.id.toString() }
 			source.starts shouldBe listOf(0, 10)
+		}
+	}
+
+	test("a jump asks for the pages up to its card side by side, four at once, the page with the card first") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			advanceUntilIdle()
+			// The earlier pages answer last: the grid still takes them in order
+			for (start in 10..60 step 10) source.delays[start] = 200L - start
+			var targetAt = -1L
+			var targetPage: Pair<List<LibraryEntry>, Int>? = null
+			val begin = currentTime
+
+			val result = async { pager.loadThrough(65) { page, offset -> targetAt = currentTime; targetPage = page to offset } }
+			advanceUntilIdle()
+
+			result.await() shouldBe 65
+			source.starts shouldBe listOf(0, 60, 10, 20, 30, 40, 50)
+			source.mostRunning shouldBe 4
+			val page = pager.state.value
+			page.entries.map { it.id } shouldBe source.items.take(70).map { it.id }
+			page.loading shouldBe false
+			page.total shouldBe 100
+			// Page 50 gets its turn when page 30 is done (170 + 150 ms), instead of all one after the other (990 ms)
+			(currentTime - begin) shouldBe 320
+			// The page with the card is there long before the rest, for its covers
+			(targetAt - begin) shouldBe 140
+			val (entries, offset) = targetPage.shouldNotBeNull()
+			entries[offset].id shouldBe source.items[65].id
+		}
+	}
+
+	test("a card already loaded needs no page, even while another load runs") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadMore()
+
+			val result = async { pager.loadThrough(5) }
+			runCurrent()
+
+			result.isCompleted shouldBe true
+			result.await() shouldBe 5
+			pager.state.value.loading shouldBe true
+		}
+	}
+
+	test("a new query drops the pages of a jump on its way") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			advanceUntilIdle()
+			var targetCalled = false
+
+			val result = async { pager.loadThrough(65) { _, _ -> targetCalled = true } }
+			advanceTimeBy(50)
+			val other = SlowSource(pagerItems(30))
+			pager.load(other)
+			advanceUntilIdle()
+
+			result.await().shouldBeNull()
+			targetCalled shouldBe false
+			source.finished shouldBe listOf(0)
+			val page = pager.state.value
+			page.generation shouldBe 2
+			page.entries.map { it.id } shouldBe other.items.take(10).map { it.id }
+		}
+	}
+
+	test("one failed page on the way adds none of them, the next step tries again") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			advanceUntilIdle()
+			source.failing += 30
+
+			val result = async { pager.loadThrough(65) }
+			advanceUntilIdle()
+
+			result.await().shouldBeNull()
+			val page = pager.state.value
+			page.entries.size shouldBe 10
+			page.error.shouldNotBeNull()
+			page.loading shouldBe false
+			// The other pages were stopped once one failed
+			source.finished.size shouldBe 4
+
+			pager.loadMore() shouldBe true
+			advanceUntilIdle()
+			pager.state.value.entries.size shouldBe 20
+			pager.state.value.error.shouldBeNull()
+		}
+	}
+
+	test("items repeated between pages on the way to a jump are left out, an empty page ends the list") {
+		runTest {
+			val pager = pager()
+			val unique = pagerItems(35)
+			// The server repeats the last item of page 10 at the start of page 20 and counts 50, but has only 36
+			val source = SlowSource(unique.take(20) + unique[19] + unique.drop(20), counted = 50)
+			pager.load(source)
+			advanceUntilIdle()
+
+			val result = async { pager.loadThrough(45) }
+			advanceUntilIdle()
+
+			val page = pager.state.value
+			page.entries.map { it.id } shouldBe unique.map { it.id }
+			page.total shouldBe 35
+			page.fullyLoaded shouldBe true
+			result.await() shouldBe 34
 		}
 	}
 
