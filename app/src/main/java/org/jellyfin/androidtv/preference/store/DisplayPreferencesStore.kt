@@ -10,33 +10,64 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.displayPreferencesApi
 import org.jellyfin.sdk.model.api.DisplayPreferencesDto
-import org.jellyfin.sdk.model.api.ScrollDirection
-import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
+import java.util.Collections
+
+/**
+ * The server side of a [DisplayPreferencesStore]: one display preferences document per id and client.
+ */
+internal interface DisplayPreferencesRemote {
+	suspend fun get(displayPreferencesId: String, client: String): DisplayPreferencesDto
+	suspend fun update(displayPreferencesId: String, client: String, data: DisplayPreferencesDto)
+}
+
+private class ApiDisplayPreferencesRemote(private val api: ApiClient) : DisplayPreferencesRemote {
+	override suspend fun get(displayPreferencesId: String, client: String) = withContext(Dispatchers.IO) {
+		api.displayPreferencesApi.getDisplayPreferences(displayPreferencesId = displayPreferencesId, client = client).content
+	}
+
+	override suspend fun update(displayPreferencesId: String, client: String, data: DisplayPreferencesDto) {
+		withContext(Dispatchers.IO) {
+			api.displayPreferencesApi.updateDisplayPreferences(displayPreferencesId = displayPreferencesId, client = client, data = data)
+		}
+	}
+}
 
 @Suppress("TooManyFunctions")
 abstract class DisplayPreferencesStore(
 	protected var displayPreferencesId: String,
 	// Kept on purpose: library views share their sort and filter settings with the official app
 	protected var app: String = "jellyfin-androidtv",
-	private val api: ApiClient,
+	api: ApiClient,
 ) : AsyncPreferenceStore<Unit, Unit>() {
+	// Replaced in tests only
+	internal var remote: DisplayPreferencesRemote = ApiDisplayPreferencesRemote(api)
+
+	// Only set after a successful load: the server document the values were read from
+	@Volatile
 	private var displayPreferencesDto: DisplayPreferencesDto? = null
-	private var cachedPreferences: MutableMap<String, String?> = mutableMapOf()
+
+	// Read on the main thread while a commit may copy it on IO
+	@Volatile
+	private var cachedPreferences: MutableMap<String, String?> = Collections.synchronizedMap(mutableMapOf())
+
+	/**
+	 * Whether the values were loaded from the server. Until then the store holds the defaults and
+	 * [commit] sends nothing, so settings that couldn't be loaded are never overwritten.
+	 */
+	val isLoaded: Boolean
+		get() = displayPreferencesDto != null
+
 	override val shouldUpdate: Boolean
-		get() = displayPreferencesDto == null
+		get() = !isLoaded
 
 	override suspend fun commit(): Boolean {
-		if (displayPreferencesDto == null) return false
+		val dto = displayPreferencesDto ?: return false
+		val values = cachedPreferences
+		val customPrefs = synchronized(values) { values.toMap() }
 
 		try {
-			api.displayPreferencesApi.updateDisplayPreferences(
-				displayPreferencesId = displayPreferencesId,
-				client = app,
-				data = displayPreferencesDto!!.copy(
-					customPrefs = cachedPreferences
-				)
-			)
+			remote.update(displayPreferencesId, app, dto.copy(customPrefs = customPrefs))
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to save displaypreferences. (displayPreferencesId=$displayPreferencesId, app=$app)")
 			return false
@@ -52,30 +83,25 @@ abstract class DisplayPreferencesStore(
 		if (displayPreferencesDto == null) return false
 
 		displayPreferencesDto = null
-		cachedPreferences.clear()
+		cachedPreferences = Collections.synchronizedMap(mutableMapOf())
 
 		return true
 	}
 
 	override suspend fun update(): Boolean {
 		try {
-			val result = withContext(Dispatchers.IO) {
-				api.displayPreferencesApi.getDisplayPreferences(
-					displayPreferencesId = displayPreferencesId,
-					client = app
-				).content
-			}
+			val result = remote.get(displayPreferencesId, app)
+			cachedPreferences = Collections.synchronizedMap(result.customPrefs.toMutableMap())
 			displayPreferencesDto = result
-			cachedPreferences = result.customPrefs.toMutableMap()
 
 			return true
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to retrieve displaypreferences. (displayPreferencesId=$displayPreferencesId, app=$app)")
 
-			if (displayPreferencesDto == null) {
-				Timber.i("Creating an empty DisplayPreferencesDto for next commit.")
-				displayPreferencesDto = DisplayPreferencesDto.empty()
-			}
+			// Never keep values that weren't loaded now: after a session change they belong to the previous user,
+			// and a commit would write them (or empty defaults) over the settings on the server
+			displayPreferencesDto = null
+			cachedPreferences = Collections.synchronizedMap(mutableMapOf())
 
 			return false
 		}
@@ -139,19 +165,4 @@ abstract class DisplayPreferencesStore(
 	override fun runMigrations(body: MigrationContext<Unit, Unit>.() -> Unit) {
 		TODO("The DisplayPreferencesStore does not support migrations")
 	}
-
-	/**
-	 * Create an empty [DisplayPreferencesDto] with default values.
-	 */
-	private fun DisplayPreferencesDto.Companion.empty() = DisplayPreferencesDto(
-		primaryImageHeight = 0,
-		primaryImageWidth = 0,
-		customPrefs = emptyMap(),
-		rememberIndexing = false,
-		scrollDirection = ScrollDirection.HORIZONTAL,
-		rememberSorting = false,
-		showBackdrop = false,
-		showSidebar = false,
-		sortOrder = SortOrder.ASCENDING
-	)
 }
