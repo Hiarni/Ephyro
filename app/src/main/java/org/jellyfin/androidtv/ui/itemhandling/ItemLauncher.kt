@@ -1,8 +1,10 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
 import android.content.Context
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -13,6 +15,7 @@ import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
 import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.util.getActivity
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -33,24 +36,28 @@ class ItemLauncher(
 		launch(rowItem, LaunchContext.fromAdapter(rowItem, adapter), context)
 
 	/**
-	 * Opens or plays [rowItem], the card clicked in [launchContext]. What has to be loaded first runs for [owner], by
-	 * default the activity.
+	 * Opens or plays [rowItem], the card clicked in [launchContext]. What has to be loaded first is bound to [owner], by
+	 * default the screen of the focused card: leaving it (Back) cancels the load, so nothing starts afterwards.
 	 */
 	fun launch(rowItem: BaseRowItem, launchContext: LaunchContext, context: Context, owner: LifecycleOwner? = null) {
 		val item = rowItem.baseItem
 		if (rowItem.baseRowType == BaseRowType.BaseItem && item != null) Timber.i("Item selected: %s (%s)", item.name, item.type)
 
-		perform(ItemLaunchRules.decide(rowItem, launchContext, mediaManager.audioState()), context, owner)
+		perform(ItemLaunchRules.decide(rowItem, launchContext, mediaManager.audioState()), context) { owner ?: screenOwner(context) }
+	}
+
+	// The fragment of the focused card; its view lifecycle ends when the screen is left
+	private fun screenOwner(context: Context): LifecycleOwner {
+		val activity = context.getActivity()
+		return activity?.currentFocus?.findViewTreeLifecycleOwner() ?: activity as? LifecycleOwner ?: ProcessLifecycleOwner.get()
 	}
 
 	@Suppress("CyclomaticComplexMethod")
-	private fun perform(action: ItemLaunchAction, context: Context, owner: LifecycleOwner?) {
-		val activityOwner = owner ?: context as? LifecycleOwner ?: ProcessLifecycleOwner.get()
-		val processOwner = owner ?: ProcessLifecycleOwner.get()
+	private fun perform(action: ItemLaunchAction, context: Context, screen: () -> LifecycleOwner) {
 		when (action) {
 			ItemLaunchAction.None -> Unit
 			is ItemLaunchAction.UserView ->
-				loadThen(activityOwner, { ItemLauncherHelper.getUserViewDestination(action.item) }, navigationRepository::navigate)
+				loadThen(screen(), { ItemLauncherHelper.getUserViewDestination(action.item) }, navigationRepository::navigate)
 
 			is ItemLaunchAction.Details -> navigationRepository.navigate(Destinations.itemDetails(action.itemId))
 			is ItemLaunchAction.TrackList -> navigationRepository.navigate(Destinations.itemList(action.itemId))
@@ -73,13 +80,13 @@ class ItemLauncher(
 			}
 
 			is ItemLaunchAction.Play -> loadThen(
-				activityOwner,
+				screen(),
 				{ playbackHelper.itemsToPlay(context, action.item, action.allowIntros) },
 				{ items -> playbackLauncher.launch(context, items) },
 			)
 
 			is ItemLaunchAction.PlayChapter -> loadThen(
-				processOwner,
+				screen(),
 				{ loadItem(action.itemId) },
 				{ item -> playbackLauncher.launch(context, listOf(item), action.positionMs) },
 			)
@@ -88,16 +95,16 @@ class ItemLauncher(
 				navigationRepository.navigate(Destinations.channelDetails(action.programId, action.channelId, action.program))
 
 			is ItemLaunchAction.PlayProgramChannel ->
-				loadThen(processOwner, { loadItem(action.channelId) }, { channel -> playbackLauncher.launch(context, listOf(channel)) })
+				loadThen(screen(), { loadItem(action.channelId) }, { channel -> playbackLauncher.launch(context, listOf(channel)) })
 
 			is ItemLaunchAction.TuneChannel -> loadThen(
-				processOwner,
+				screen(),
 				{ loadItem(action.channelId)?.let { channel -> playbackHelper.itemsToPlay(context, channel, allowIntros = false) } },
 				{ items -> playbackLauncher.launch(context, items) },
 			)
 
 			is ItemLaunchAction.PlayRecording ->
-				loadThen(processOwner, { loadItem(action.itemId) }, { item -> playbackLauncher.launch(context, listOf(item)) })
+				loadThen(screen(), { loadItem(action.itemId) }, { item -> playbackLauncher.launch(context, listOf(item)) })
 
 			is ItemLaunchAction.SeriesTimerDetails ->
 				navigationRepository.navigate(Destinations.seriesTimerDetails(action.itemId, action.seriesTimer))
@@ -109,11 +116,10 @@ class ItemLauncher(
 		}
 	}
 
-	/** Loads in the background, then acts; nothing happens when loading fails. */
+	/** Loads in the background, then acts; nothing happens when loading fails or [owner] was left meanwhile. */
 	private fun <T : Any> loadThen(owner: LifecycleOwner, load: suspend () -> T?, then: (T) -> Unit) {
 		owner.lifecycleScope.launch {
-			val result = load() ?: return@launch
-			then(result)
+			loadWhileStarted(owner.lifecycle, load)?.let(then)
 		}
 	}
 
@@ -124,3 +130,10 @@ class ItemLauncher(
 		null
 	}
 }
+
+/**
+ * The result of [load], or null when [lifecycle] is no longer started once it arrives (screen hidden, app in the
+ * background). Leaving the screen for good cancels the load itself, together with the lifecycle scope.
+ */
+internal suspend fun <T : Any> loadWhileStarted(lifecycle: Lifecycle, load: suspend () -> T?): T? =
+	load()?.takeIf { lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) }
