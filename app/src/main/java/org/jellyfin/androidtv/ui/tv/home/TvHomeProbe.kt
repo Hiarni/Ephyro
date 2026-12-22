@@ -14,13 +14,17 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.stateIn
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
+import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.PreferencesRepository
@@ -65,6 +69,7 @@ class TvHomeProbe(
 	private val keyProcessor by inject<KeyProcessor>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
 	private val menus by lazy { TvItemMenus(keyProcessor, activity) }
+	private val notificationsRepository by inject<NotificationsRepository>()
 
 	private val source = HomeRowsSource(
 		context = activity,
@@ -82,6 +87,22 @@ class TvHomeProbe(
 		userViewsRepository = userViewsRepository,
 		preferencesRepository = preferencesRepository,
 	)
+
+	// Only touched by the combine below, one change after the other
+	private var specialOrder = emptyList<HomeSpecialRow>()
+
+	/** All rows of the column: the special rows on top (only while they have something to show), then the sections. */
+	private val columnRows: StateFlow<List<HomeColumnRow>> =
+		combine(source.rows, notificationsRepository.notifications) { sections, notifications ->
+			val notificationsRow = HomeNotifications.row(notifications)
+			val present = if (notificationsRow != null) setOf(HomeSpecialRow.NOTIFICATIONS) else emptySet()
+			specialOrder = HomeSpecialRows.order(specialOrder, present)
+			HomeNotifications.column(
+				order = specialOrder,
+				specialRows = { special -> if (special == HomeSpecialRow.NOTIFICATIONS) notificationsRow else null },
+				sections = sections,
+			)
+		}.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
 	private val _selectedItem = MutableStateFlow<BaseRowItem?>(null)
 	val selectedItem: StateFlow<BaseRowItem?> = _selectedItem.asStateFlow()
@@ -105,7 +126,8 @@ class TvHomeProbe(
 			}.launchIn(owner.lifecycleScope)
 	}
 
-	private fun entry(row: Int, index: Int) = source.rows.value.getOrNull(row)?.let { it to it.entries.getOrNull(index) }
+	private fun entry(row: Int, index: Int) =
+		(columnRows.value.getOrNull(row) as? HomeRowUi)?.let { it to it.entries.getOrNull(index) }
 
 	private val actions = HomeRowActions(
 		onFocused = { row, index ->
@@ -135,11 +157,19 @@ class TvHomeProbe(
 		onMenu = { row, index, anchor -> menus.onMenu(entry(row, index)?.second?.row, anchor) },
 		onPlay = { row, index, anchor -> menus.onPlay(entry(row, index)?.second?.row, anchor) },
 		takesPlay = { row, index -> menus.takesPlay(entry(row, index)?.second?.row) },
+		onNotificationFocused = { row ->
+			focusedRow.intValue = row
+			_selectedItem.value = null
+			backgroundService.clearBackgrounds()
+		},
+		onNotificationClick = { card ->
+			notificationsRepository.dismissNotification(card.notification)
+		},
 	)
 
 	@Composable
 	fun Rows(modifier: Modifier = Modifier) {
-		val rows by source.rows.collectAsState()
+		val rows by columnRows.collectAsState()
 		val gap = remember { gap }
 		ProvideCardEnvironment {
 			TvHomeRows(

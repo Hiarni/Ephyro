@@ -78,6 +78,9 @@ class HomeRowActions(
 	val onMenu: (row: Int, index: Int, anchor: TvMenuAnchorSource) -> Unit,
 	val onPlay: (row: Int, index: Int, anchor: TvMenuAnchorSource) -> Unit,
 	val takesPlay: (row: Int, index: Int) -> Boolean,
+	/** A notification card got the focus: nothing is selected for the header and the backdrop. */
+	val onNotificationFocused: (row: Int) -> Unit,
+	val onNotificationClick: (NotificationCard) -> Unit,
 )
 
 /**
@@ -92,7 +95,7 @@ class HomeRowActions(
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
 fun TvHomeRows(
-	rows: List<HomeRowUi>,
+	rows: List<HomeColumnRow>,
 	focusedRow: MutableIntState,
 	gap: Int,
 	actions: HomeRowActions,
@@ -134,15 +137,27 @@ fun TvHomeRows(
 						focusedIndex = { focusedRow.intValue },
 					),
 			) {
-				itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, _ -> 0 }) { rowIndex, row ->
-					HomeRow(
-						rowIndex = rowIndex,
-						row = row,
-						gap = gap,
-						actions = actions,
-						column = column,
-						memory = remember(row.key) { rowMemories[row.key] },
-					)
+				itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.contentType }) { rowIndex, row ->
+					val memory = remember(row.key) { rowMemories[row.key] }
+					when (row) {
+						is HomeRowUi -> HomeRow(
+							rowIndex = rowIndex,
+							row = row,
+							gap = gap,
+							actions = actions,
+							column = column,
+							memory = memory,
+						)
+
+						is HomeNotificationsRow -> NotificationsRow(
+							rowIndex = rowIndex,
+							row = row,
+							gap = gap,
+							actions = actions,
+							column = column,
+							memory = memory,
+						)
+					}
 				}
 			}
 		}
@@ -189,6 +204,12 @@ fun TvHomeRows(
 			.collect { row -> scope.launch { listState.animateScrollToItem(row) } }
 	}
 }
+
+private val HomeColumnRow.contentType: Int
+	get() = when (this) {
+		is HomeRowUi -> 0
+		is HomeNotificationsRow -> 1
+	}
 
 /** Whether the focus still has to be put into the rows after they arrived. Plain field, only read by effects. */
 private class FirstFocus {
@@ -261,6 +282,52 @@ private fun HomeRow(
 						takesPlay = { actions.takesPlay(rowIndex, index) },
 					)
 				}
+			}
+		}
+	}
+}
+
+/** The notifications above the sections, without a header as in leanback; same focus handling as a section row. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NotificationsRow(
+	rowIndex: Int,
+	row: HomeNotificationsRow,
+	gap: Int,
+	actions: HomeRowActions,
+	column: FocusMemory,
+	memory: FocusMemory,
+) {
+	val keys = remember(row.cards) { row.cards.anchorKeys { it.key } }
+	val rowState = remember(memory) {
+		val position = memory.initialPosition(keys)
+		LazyListState(position.index, position.offset)
+	}
+	val focus = rememberFocusAnchorHost(memory, rowState)
+	memory.KeepScrollPosition(rowState, keys)
+	// A dismissed card hands the focus to the one now at its place
+	focus.FollowFocusOnRemoval(keys)
+	val rowKey = row.key
+
+	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
+		LazyRow(
+			state = rowState,
+			contentPadding = PaddingValues(horizontal = RowPaddingStart, vertical = 8.dp),
+			horizontalArrangement = Arrangement.spacedBy(gap.dp),
+			modifier = Modifier
+				.focusAnchor(rowKey)
+				.focusAnchorHost(focus, keys),
+		) {
+			itemsIndexed(row.cards, key = { _, card -> card.key }) { index, card ->
+				HomeNotificationCard(
+					card = card,
+					onFocused = {
+						memory.anchor = FocusAnchor(card.key, index)
+						column.anchor = FocusAnchor(rowKey, rowIndex)
+						actions.onNotificationFocused(rowIndex)
+					},
+					onClick = { actions.onNotificationClick(card) },
+				)
 			}
 		}
 	}
