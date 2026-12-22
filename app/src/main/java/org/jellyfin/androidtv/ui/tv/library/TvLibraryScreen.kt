@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.tv.library
 
 import android.view.KeyEvent
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +52,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.layout
@@ -112,7 +116,14 @@ private val ChipNormal = Color(0x26A78BFA)
 private val ChipText = Color(0xFFE4DDFF)
 private val RailText = Color(0xFF7A84AD)
 private val RailActive = Color(0x40F472B6)
-private val ChipShape = RoundedCornerShape(18.dp)
+private val ChipRadius = 18.dp
+// Space before every chip but the first (marginStart 8dp); the settings button had none
+private val ChipGap = 8.dp
+// Button.Icon at most 26 dp high with 4 dp padding: the 24 dp icon shrinks to 18 dp
+private val SettingsSize = 26.dp
+private val SettingsPadding = 4.dp
+// Selector fade between normal, switched on and focused (button_fade_duration)
+private const val CHIP_FADE_MS = 200
 private val LetterShape = RoundedCornerShape(7.dp)
 
 /**
@@ -141,11 +152,14 @@ class LibraryHeader(
 
 data class LibraryChips(
 	val sortLabel: String,
+	/** Null hides the chip (artist grids, which have no played state). */
 	val unwatched: Boolean?,
 	val favorites: Boolean,
 	val genre: String?,
 	val letters: Boolean,
 	val activeLetter: String?,
+	/** The settings button at the end; only libraries with display preferences have one (displayPreferencesId). */
+	val showSettings: Boolean = true,
 )
 
 class LibraryActions(
@@ -318,12 +332,13 @@ private fun LibraryChipRow(
 ) {
 	// The chip that had the focus last takes it back when the focus comes down from the header bar
 	val lastChip = remember { mutableIntStateOf(0) }
-	val count = 4 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0)
+	val count = 3 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0) + (if (chips.showSettings) 1 else 0)
 	val returnIndex = lastChip.intValue.takeIf { it < count } ?: 0
 	var index = 0
-	fun chipModifier(): Modifier {
+	fun chipModifier(gap: Boolean = true): Modifier {
 		val chip = index++
 		return Modifier
+			.then(if (chip > 0 && gap) Modifier.padding(start = ChipGap) else Modifier)
 			.onFocusChanged { if (it.isFocused) lastChip.intValue = chip }
 			.then(if (chip == returnIndex) Modifier.focusRequester(returnFocus) else Modifier)
 			.focusProperties { up = headerFocus }
@@ -335,7 +350,6 @@ private fun LibraryChipRow(
 			.onFocusChanged { focused.value = it.hasFocus }
 			.focusRequester(focusRequester)
 			.focusGroup(),
-		horizontalArrangement = Arrangement.spacedBy(8.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, chipModifier(), onClick = actions.onSort)
@@ -351,26 +365,38 @@ private fun LibraryChipRow(
 			actions.onGenre,
 		)
 		if (chips.letters) LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, chipModifier(), onClick = actions.onJump)
-		LibraryChip(R.drawable.ic_settings, null, active = false, chipModifier(), onClick = actions.onSettings)
+		if (chips.showSettings) LibrarySettingsButton(chipModifier(gap = false), onClick = actions.onSettings)
 	}
 }
 
+/**
+ * A Tiefsee chip: icon and text in a pill, violet when switched on, light lavender when focused. The ground fades
+ * between them like the old selector; it is read while drawing, so the fade only redraws the chip.
+ */
 @Composable
-private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun LibraryChip(@DrawableRes icon: Int, label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
-	val background = when {
-		focused -> EphyroColors.Text
-		active -> EphyroColors.Violet
-		else -> ChipNormal
-	}
+	val background = animateColorAsState(
+		targetValue = when {
+			focused -> EphyroColors.Text
+			active -> EphyroColors.Violet
+			else -> ChipNormal
+		},
+		animationSpec = tween(CHIP_FADE_MS),
+		label = "chip",
+	)
+	// The text colour switched at once (a colour state list does not fade)
 	val content = if (focused || active) EphyroColors.Background else ChipText
 
 	Row(
 		modifier = modifier
-			.background(background, ChipShape)
+			.drawBehind {
+				val radius = ChipRadius.toPx().coerceAtMost(size.minDimension / 2)
+				drawRoundRect(background.value, cornerRadius = CornerRadius(radius))
+			}
 			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-			.padding(horizontal = if (label == null) 8.dp else 12.dp, vertical = 4.dp),
+			.padding(horizontal = 12.dp, vertical = 4.dp),
 		horizontalArrangement = Arrangement.spacedBy(6.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -380,7 +406,34 @@ private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean,
 			tint = content,
 			modifier = Modifier.size(16.dp),
 		)
-		if (label != null) Text(text = label, fontSize = 13.sp, color = content, maxLines = 1, style = paddedTextStyle())
+		Text(text = label, fontSize = 13.sp, color = content, maxLines = 1, style = paddedTextStyle())
+	}
+}
+
+/** The settings button at the end of the chips, as the old Button.Icon: only the icon, an oval ground while focused. */
+@Composable
+private fun LibrarySettingsButton(modifier: Modifier, onClick: () -> Unit) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	val background = animateColorAsState(
+		targetValue = if (focused) EphyroColors.Text else EphyroColors.Text.copy(alpha = 0f),
+		animationSpec = tween(CHIP_FADE_MS),
+		label = "settings",
+	)
+
+	Box(
+		modifier = modifier
+			.size(SettingsSize)
+			.drawBehind { drawOval(background.value) }
+			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+			.padding(SettingsPadding),
+	) {
+		Icon(
+			imageVector = ImageVector.vectorResource(R.drawable.ic_settings),
+			contentDescription = stringResource(R.string.lbl_settings),
+			tint = if (focused) EphyroColors.Background else ChipText,
+			modifier = Modifier.fillMaxSize(),
+		)
 	}
 }
 
