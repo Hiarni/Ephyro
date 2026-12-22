@@ -160,11 +160,24 @@ fun interface LibraryItemLoader {
 }
 
 /**
- * [fields] and the sort name: the letter bar marks the start letter of the focused card as the server sorts and jumps by
- * it (without articles such as "The"), not by the shown name.
+ * The fields every page of a library grid asks for, only what the grid shows: the card (image ratio, counts for the
+ * subtitle and whether a folder can play), the info row of the header (counts, run time of series and albums, the
+ * media details of the first source, whose streams come with it), the letter bar (the sort name: it marks and jumps by
+ * the start letter as the server sorts, without articles such as "The") and opening a folder (its display preferences).
+ * Details, playback and the card menu load the item again. Left out from the usual fields (ItemRepository.itemFields)
+ * are those that cost the server work per item or make the answer big and that the grid never reads: chapters and
+ * trickplay (a lookup per item), the media streams a second time (MediaStreams repeats those of the first source),
+ * overview, taglines, genres, path, date added, channel info, delete right and the number of sources.
  */
-private fun withSortName(fields: Collection<ItemFields>?): Collection<ItemFields> =
-	if (fields != null && ItemFields.SORT_NAME in fields) fields else fields.orEmpty() + ItemFields.SORT_NAME
+val LIBRARY_GRID_FIELDS: Set<ItemFields> = setOf(
+	ItemFields.SORT_NAME,
+	ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
+	ItemFields.CHILD_COUNT,
+	ItemFields.ITEM_COUNTS,
+	ItemFields.CUMULATIVE_RUN_TIME_TICKS,
+	ItemFields.MEDIA_SOURCES,
+	ItemFields.DISPLAY_PREFERENCES_ID,
+)
 
 /** The items of [folder] for [query], as the grid asked for them so far (TvLibraryFragment.reload). */
 fun libraryItemsRequest(folder: BaseItemDto, query: LibraryQueryState): GetItemsRequest =
@@ -175,7 +188,7 @@ fun libraryItemsRequest(folder: BaseItemDto, query: LibraryQueryState): GetItems
 			filters = query.itemFilters(LibraryQueryKind.ITEMS),
 			genres = query.genre?.let { setOf(it) },
 			nameStartsWith = query.letter,
-			fields = withSortName(fields),
+			fields = LIBRARY_GRID_FIELDS,
 		)
 	}
 
@@ -188,7 +201,7 @@ fun libraryArtistsRequest(folder: BaseItemDto, query: LibraryQueryState): GetArt
 			filters = query.itemFilters(LibraryQueryKind.ARTISTS),
 			genres = query.genre?.let { setOf(it) },
 			nameStartsWith = query.letter,
-			fields = withSortName(fields),
+			fields = LIBRARY_GRID_FIELDS,
 		)
 	}
 
@@ -201,7 +214,7 @@ fun libraryAlbumArtistsRequest(folder: BaseItemDto, query: LibraryQueryState): G
 			filters = query.itemFilters(LibraryQueryKind.ALBUM_ARTISTS),
 			genres = query.genre?.let { setOf(it) },
 			nameStartsWith = query.letter,
-			fields = withSortName(fields),
+			fields = LIBRARY_GRID_FIELDS,
 		)
 	}
 

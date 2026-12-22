@@ -68,12 +68,25 @@ class LibraryQueryTests : FunSpec({
 		request.limit.shouldBeNull()
 	}
 
-	test("every grid request asks for the sort name besides the usual fields, for the letter bar") {
+	test("every grid request asks only for what cards, header and letter bar show, nothing the server looks up per item") {
 		val query = LibraryQueryState(sort = byName)
-		val expected = ItemRepository.itemFields.toSet() + ItemFields.SORT_NAME
+		val expected = setOf(
+			ItemFields.SORT_NAME,
+			ItemFields.PRIMARY_IMAGE_ASPECT_RATIO,
+			ItemFields.CHILD_COUNT,
+			ItemFields.ITEM_COUNTS,
+			ItemFields.CUMULATIVE_RUN_TIME_TICKS,
+			ItemFields.MEDIA_SOURCES,
+			ItemFields.DISPLAY_PREFERENCES_ID,
+		)
 		libraryItemsRequest(movies, query).fields.orEmpty().toSet() shouldBe expected
 		libraryArtistsRequest(music, query).fields.orEmpty().toSet() shouldBe expected
 		libraryAlbumArtistsRequest(music, query).fields.orEmpty().toSet() shouldBe expected
+		// Every field it keeps is one the grid asked for so far
+		(expected - ItemRepository.itemFields - ItemFields.SORT_NAME) shouldBe emptySet()
+		for (heavy in listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY, ItemFields.MEDIA_STREAMS, ItemFields.OVERVIEW)) {
+			(heavy in expected) shouldBe false
+		}
 	}
 
 	test("an item request without filters sends none") {
