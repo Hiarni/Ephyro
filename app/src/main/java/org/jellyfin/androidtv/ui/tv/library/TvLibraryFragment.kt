@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
+import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
@@ -48,7 +49,6 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.SortOrder
 import org.koin.android.ext.android.inject
 
 /** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
@@ -64,8 +64,6 @@ private val squarePosterTypes = setOf(
 	BaseItemKind.MUSIC_ARTIST,
 	BaseItemKind.MUSIC_GENRE,
 )
-
-private data class SortChoice(val labelRes: Int, val sortBy: ItemSortBy, val order: SortOrder)
 
 /**
  * Library grid in Compose, the successor of BrowseGridFragment (for now behind the developer switch). The pager and the
@@ -102,7 +100,7 @@ class TvLibraryFragment : Fragment() {
 		val unwatched: Boolean = false,
 		val genre: String? = null,
 		val letter: String? = null,
-		val sort: SortChoice? = null,
+		val sort: SortOption? = null,
 	)
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -131,7 +129,7 @@ class TvLibraryFragment : Fragment() {
 			filters.value = Filters(
 				favorites = preferences[LibraryPreferences.filterFavoritesOnly],
 				unwatched = preferences[LibraryPreferences.filterUnwatchedOnly],
-				sort = sortChoices().firstOrNull { it.sortBy == preferences[LibraryPreferences.sortBy] } ?: sortChoices().first(),
+				sort = sortChoices().firstOrNull { it.value == preferences[LibraryPreferences.sortBy] } ?: sortChoices().first(),
 			)
 			// Our own prefetch: the next lines in the direction the selection moves (see LinePrefetch)
 			val prefetch = LinePrefetch(geometry.lines)
@@ -172,11 +170,11 @@ class TvLibraryFragment : Fragment() {
 					focusedIndex = focusedIndex,
 					header = { header.value },
 					chips = LibraryChips(
-						sortLabel = currentFilters.sort?.let { getString(it.labelRes) } ?: getString(R.string.lbl_sort_by),
+						sortLabel = currentFilters.sort?.let { getString(it.nameRes) } ?: getString(R.string.lbl_sort_by),
 						unwatched = currentFilters.unwatched,
 						favorites = currentFilters.favorites,
 						genre = currentFilters.genre,
-						letters = currentFilters.sort?.sortBy == ItemSortBy.SORT_NAME,
+						letters = currentFilters.sort?.value == ItemSortBy.SORT_NAME,
 						activeLetter = currentFilters.letter,
 					),
 					status = statusText(currentFilters),
@@ -243,7 +241,7 @@ class TvLibraryFragment : Fragment() {
 		val choices = sortChoices()
 		updateFilters { current ->
 			val next = choices[(choices.indexOf(current.sort) + 1) % choices.size]
-			current.copy(sort = next, letter = if (next.sortBy == ItemSortBy.SORT_NAME) current.letter else null)
+			current.copy(sort = next, letter = if (next.value == ItemSortBy.SORT_NAME) current.letter else null)
 		}
 	}
 
@@ -256,7 +254,7 @@ class TvLibraryFragment : Fragment() {
 			preferences[LibraryPreferences.filterFavoritesOnly] = after.favorites
 			preferences[LibraryPreferences.filterUnwatchedOnly] = after.unwatched
 			after.sort?.let {
-				preferences[LibraryPreferences.sortBy] = it.sortBy
+				preferences[LibraryPreferences.sortBy] = it.value
 				preferences[LibraryPreferences.sortOrder] = it.order
 			}
 			lifecycleScope.launch { preferences.commit() }
@@ -274,7 +272,7 @@ class TvLibraryFragment : Fragment() {
 			if (choice.unwatched) add(ItemFilter.IS_UNPLAYED)
 		}
 		val request = BrowsingUtils.createBrowseGridItemsRequest(folder).copy(
-			sortBy = setOf(sort.sortBy, ItemSortBy.SORT_NAME),
+			sortBy = setOf(sort.value, ItemSortBy.SORT_NAME),
 			sortOrder = setOf(sort.order),
 			filters = itemFilters.takeIf { it.isNotEmpty() },
 			genres = choice.genre?.let { setOf(it) },
@@ -283,24 +281,7 @@ class TvLibraryFragment : Fragment() {
 		current.pager.load(request)
 	}
 
-	private fun sortChoices(): List<SortChoice> {
-		val tvShows = folder.collectionType == CollectionType.TVSHOWS
-		return buildList {
-			add(SortChoice(R.string.lbl_name, ItemSortBy.SORT_NAME, SortOrder.ASCENDING))
-			add(SortChoice(if (tvShows) R.string.lbl_date_show_added else R.string.lbl_date_added, ItemSortBy.DATE_CREATED, SortOrder.DESCENDING))
-			add(SortChoice(R.string.lbl_premier_date, ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING))
-			add(SortChoice(R.string.lbl_rating, ItemSortBy.OFFICIAL_RATING, SortOrder.ASCENDING))
-			add(SortChoice(R.string.lbl_community_rating, ItemSortBy.COMMUNITY_RATING, SortOrder.DESCENDING))
-			add(SortChoice(R.string.lbl_critic_rating, ItemSortBy.CRITIC_RATING, SortOrder.DESCENDING))
-			if (tvShows) {
-				add(SortChoice(R.string.lbl_last_played, ItemSortBy.SERIES_DATE_PLAYED, SortOrder.DESCENDING))
-				add(SortChoice(R.string.lbl_date_episode_added, ItemSortBy.DATE_LAST_CONTENT_ADDED, SortOrder.DESCENDING))
-			} else {
-				add(SortChoice(R.string.lbl_last_played, ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING))
-				if (folder.collectionType == CollectionType.MOVIES) add(SortChoice(R.string.lbl_runtime, ItemSortBy.RUNTIME, SortOrder.ASCENDING))
-			}
-		}
-	}
+	private fun sortChoices(): List<SortOption> = SortOption.forCollectionType(folder.collectionType)
 
 	private fun statusText(filters: Filters): String {
 		val parts = buildList {
@@ -313,7 +294,7 @@ class TvLibraryFragment : Fragment() {
 		filters.letter?.let { text.append(' ').append(getString(R.string.lbl_starting_with)).append(' ').append(it) }
 		text.append(' ').append(getString(R.string.lbl_from)).append(" '").append(folder.name.orEmpty()).append("' ")
 		text.append(getString(R.string.lbl_sorted_by)).append(' ')
-		text.append(getString(filters.sort?.labelRes ?: R.string.lbl_name))
+		text.append(getString(filters.sort?.nameRes ?: R.string.lbl_name))
 		return text.toString()
 	}
 

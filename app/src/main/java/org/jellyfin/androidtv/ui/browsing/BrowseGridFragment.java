@@ -80,9 +80,7 @@ import org.jellyfin.sdk.model.api.SortOrder;
 
 import java.text.MessageFormat;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -178,31 +176,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         else
             setGridPresenter(new HorizontalGridPresenter());
 
-        sortOptions = new HashMap<>();
-        {
-            boolean isTvShows = mFolder.getCollectionType() == CollectionType.TVSHOWS;
-
-            sortOptions.put(0, new SortOption(getString(R.string.lbl_name), ItemSortBy.SORT_NAME, SortOrder.ASCENDING));
-            if (isTvShows) {
-                sortOptions.put(1, new SortOption(getString(R.string.lbl_date_show_added), ItemSortBy.DATE_CREATED, SortOrder.DESCENDING));
-            } else {
-                sortOptions.put(1, new SortOption(getString(R.string.lbl_date_added), ItemSortBy.DATE_CREATED, SortOrder.DESCENDING));
-            }
-            sortOptions.put(2, new SortOption(getString(R.string.lbl_premier_date), ItemSortBy.PREMIERE_DATE, SortOrder.DESCENDING));
-            sortOptions.put(3, new SortOption(getString(R.string.lbl_rating), ItemSortBy.OFFICIAL_RATING, SortOrder.ASCENDING));
-            sortOptions.put(4, new SortOption(getString(R.string.lbl_community_rating), ItemSortBy.COMMUNITY_RATING, SortOrder.DESCENDING));
-            sortOptions.put(5, new SortOption(getString(R.string.lbl_critic_rating), ItemSortBy.CRITIC_RATING, SortOrder.DESCENDING));
-
-            if (isTvShows) {
-                sortOptions.put(6, new SortOption(getString(R.string.lbl_last_played), ItemSortBy.SERIES_DATE_PLAYED, SortOrder.DESCENDING));
-                sortOptions.put(7, new SortOption(getString(R.string.lbl_date_episode_added), ItemSortBy.DATE_LAST_CONTENT_ADDED, SortOrder.DESCENDING));
-            } else {
-                sortOptions.put(6, new SortOption(getString(R.string.lbl_last_played), ItemSortBy.DATE_PLAYED, SortOrder.DESCENDING));
-                if (mFolder.getCollectionType() == CollectionType.MOVIES) {
-                    sortOptions.put(7, new SortOption(getString(R.string.lbl_runtime), ItemSortBy.RUNTIME, SortOrder.ASCENDING));
-                }
-            }
-        }
+        sortOptions = SortOption.forCollectionType(mFolder.getCollectionType());
 
         setDefaultGridRowCols(mPosterSizeSetting, mImageType);
         setAutoCardGridValues();
@@ -333,26 +307,15 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         }
     }
 
-    public class SortOption {
-        public String name;
-        public ItemSortBy value;
-        public SortOrder order;
-
-        public SortOption(String name, ItemSortBy value, SortOrder order) {
-            this.name = name;
-            this.value = value;
-            this.order = order;
-        }
-    }
-
-    private Map<Integer, SortOption> sortOptions;
+    /** The sort menu of this library; the index is the menu item id. */
+    private List<SortOption> sortOptions;
 
     private SortOption getSortOption(ItemSortBy value) {
-        for (SortOption sortOption : sortOptions.values()) {
+        for (SortOption sortOption : sortOptions) {
             if (sortOption.value.equals(value)) return sortOption;
         }
 
-        return new SortOption(getString(R.string.lbl_bracket_unknown), ItemSortBy.SORT_NAME, SortOrder.ASCENDING);
+        return new SortOption(R.string.lbl_bracket_unknown, ItemSortBy.SORT_NAME, SortOrder.ASCENDING);
     }
 
     public void setStatusText(String folderName) {
@@ -373,7 +336,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             text += " " + getString(R.string.lbl_starting_with) + " " + mAdapter.getStartLetter();
         }
 
-        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getSortOption(mAdapter.getSortBy()).name;
+        text += " " + getString(R.string.lbl_from) + " '" + folderName + "' " + getString(R.string.lbl_sorted_by) + " " + getString(getSortOption(mAdapter.getSortBy()).nameRes);
 
         binding.statusText.setText(text);
     }
@@ -821,15 +784,16 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
             public void onClick(View v) {
                 //Create sort menu
                 PopupMenu sortMenu = new PopupMenu(getActivity(), binding.toolBar, Gravity.END);
-                for (Map.Entry<Integer, SortOption> entry : sortOptions.entrySet()) {
-                    MenuItem item = sortMenu.getMenu().add(0, entry.getKey(), entry.getKey(), entry.getValue().name);
-                    item.setChecked(entry.getValue().value.equals(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
+                for (int i = 0; i < sortOptions.size(); i++) {
+                    SortOption option = sortOptions.get(i);
+                    MenuItem item = sortMenu.getMenu().add(0, i, i, getString(option.nameRes));
+                    item.setChecked(option.value.equals(libraryPreferences.get(LibraryPreferences.Companion.getSortBy())));
                 }
                 sortMenu.getMenu().setGroupCheckable(0, true, true);
                 sortMenu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
                     @Override
                     public boolean onMenuItemClick(MenuItem item) {
-                        mAdapter.setSortBy(Objects.requireNonNull(sortOptions.get(item.getItemId())));
+                        mAdapter.setSortBy(sortOptions.get(item.getItemId()));
                         updateSortChip();
                         retrieveItems();
                         item.setChecked(true);
@@ -973,7 +937,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
     private void updateSortChip() {
         if (mSortButton == null || mAdapter == null || mAdapter.getSortBy() == null) return;
         SortOption option = getSortOption(mAdapter.getSortBy());
-        if (option != null) mSortButton.setText(option.name);
+        if (option != null) mSortButton.setText(option.nameRes);
         updateLetterRail();
     }
 

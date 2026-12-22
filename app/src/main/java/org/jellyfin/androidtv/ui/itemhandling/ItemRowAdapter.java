@@ -26,8 +26,8 @@ import org.jellyfin.androidtv.data.querying.GetTrailersRequest;
 import org.jellyfin.androidtv.data.querying.GetUserViewsRequest;
 import org.jellyfin.androidtv.data.repository.UserViewsRepository;
 import org.jellyfin.androidtv.ui.GridButton;
-import org.jellyfin.androidtv.ui.browsing.BrowseGridFragment;
 import org.jellyfin.androidtv.ui.browsing.EnhancedBrowseFragment;
+import org.jellyfin.androidtv.ui.browsing.SortOption;
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter;
 import org.jellyfin.androidtv.ui.presentation.TextItemPresenter;
 import org.jellyfin.androidtv.util.Utils;
@@ -395,7 +395,7 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         clear();
     }
 
-    public void setSortBy(BrowseGridFragment.SortOption option) {
+    public void setSortBy(SortOption option) {
         if (!option.value.equals(mSortBy) || !option.order.equals(sortOrder)) {
             boolean initial = mSortBy == null;
             mSortBy = option.value;
