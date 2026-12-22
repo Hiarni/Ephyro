@@ -373,7 +373,7 @@ class TvLibraryFragment : Fragment() {
 		onJump = { overlay.value = LibraryOverlay.Letters },
 		onSettings = { settingsOpen.value = true },
 		// The letter bar goes to the first title with the letter and filters nothing (the A–Z chip filters)
-		onLetter = { letter -> viewModel.jumpToLetter(letter) },
+		onLetter = { letter -> viewModel.jumpToLetter(letter, getString(R.string.byletter_letters)) },
 		onJumpHandled = { jump -> viewModel.onJumpHandled(jump) },
 	)
 

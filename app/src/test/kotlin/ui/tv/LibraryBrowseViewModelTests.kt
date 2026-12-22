@@ -416,6 +416,24 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("sorted by name descending # goes to the first title with a digit or sign, after every letter") {
+		libraryTest {
+			val digits = List(5) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "${4 - it} title") }
+			val harness = open(Harness(items = titles().reversed() + digits))
+			val viewModel = harness.viewModel
+			viewModel.setSort(SortOption(0, ItemSortBy.SORT_NAME, SortOrder.DESCENDING))
+			runCurrent()
+
+			viewModel.jumpToLetter("#")
+			runCurrent()
+
+			harness.sources.counts shouldBe listOf(LibraryNameRange(startsWithOrGreater = "a"))
+			viewModel.jump.value?.index shouldBe 60
+			harness.entries[60].item.name shouldBe "4 title"
+			harness.close()
+		}
+	}
+
 	test("sorted by another field the letter bar does nothing") {
 		libraryTest {
 			val harness = open(Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED), items = titles()))
@@ -460,12 +478,17 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
-	test("the place of a letter: below it ascending, from the next letter on descending, none for #") {
+	test("the place of a letter: below it ascending, from the next letter on descending, # at the start or after the letters") {
 		libraryLetterRange("M", SortOrder.ASCENDING) shouldBe LibraryNameRange(lessThan = "m")
 		libraryLetterRange("M", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "n")
 		libraryLetterRange("Z", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "{")
 		libraryLetterRange("Ä", SortOrder.ASCENDING) shouldBe LibraryNameRange(lessThan = "ä")
 		libraryLetterRange("#", SortOrder.ASCENDING).shouldBeNull()
+		// Descending digits and signs come after the lowest letter of the bar, whichever alphabet it shows
+		libraryLetterRange("#", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "a")
+		libraryLetterRange("#", SortOrder.DESCENDING, "A B C") shouldBe LibraryNameRange(startsWithOrGreater = "a")
+		libraryLetterRange("#", SortOrder.DESCENDING, "АБВABC") shouldBe LibraryNameRange(startsWithOrGreater = "a")
+		libraryLetterRange("#", SortOrder.DESCENDING, "אבג") shouldBe LibraryNameRange(startsWithOrGreater = "א")
 	}
 
 	test("artist grids have no unwatched filter and keep the stored one when saving") {

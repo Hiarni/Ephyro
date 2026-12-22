@@ -115,15 +115,24 @@ data class LibraryNameRange(
 	val startsWithOrGreater: String? = null,
 )
 
+/** The letters of the letter bar when none are given (R.string.byletter_letters in English). */
+const val LIBRARY_LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
 /**
  * The items of a name sorted grid that come before the first title starting with [letter] (the letter bar jumps
- * there), as a range for [LibrarySource.count]; null for [ALL_LETTERS], which jumps to the start. Ascending these are
- * the names below the letter, descending the names from the next letter on. The server compares lower case sort
- * names, so the bounds are lower case; a letter outside the plain code point order of the server (Ñ, Ё) may land a
- * little off.
+ * there), as a range for [LibrarySource.count]; null for the start. Ascending these are the names below the letter,
+ * descending the names from the next letter on. [ALL_LETTERS] stands for digits and signs: ascending they come first
+ * (the start), descending last, after every name from the lowest letter of the bar's [alphabet] on (with no such title
+ * that is the last one). The server compares lower case sort names, so the bounds are lower case; a letter outside the
+ * plain code point order of the server (Ñ, Ё) may land a little off.
  */
-fun libraryLetterRange(letter: String, order: SortOrder): LibraryNameRange? {
-	if (letter == ALL_LETTERS || letter.isEmpty()) return null
+fun libraryLetterRange(letter: String, order: SortOrder, alphabet: String = LIBRARY_LETTERS): LibraryNameRange? {
+	if (letter.isEmpty()) return null
+	if (letter == ALL_LETTERS) {
+		if (order != SortOrder.DESCENDING) return null
+		val lowest = alphabet.lowercase().filterNot(Char::isWhitespace).minOrNull() ?: return null
+		return LibraryNameRange(startsWithOrGreater = lowest.toString())
+	}
 	val bound = letter.lowercase()
 	return if (order == SortOrder.DESCENDING) {
 		LibraryNameRange(startsWithOrGreater = bound.dropLast(1) + (bound.last() + 1))
