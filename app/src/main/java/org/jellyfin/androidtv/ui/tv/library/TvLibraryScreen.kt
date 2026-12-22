@@ -13,6 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,6 +30,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -79,6 +81,7 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
+import org.jellyfin.androidtv.ui.tv.card.LocalCardEnvironment
 import org.jellyfin.androidtv.ui.tv.card.TvCard
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
@@ -116,6 +119,8 @@ private val ChipNormal = Color(0x26A78BFA)
 private val ChipText = Color(0xFFE4DDFF)
 private val RailText = Color(0xFF7A84AD)
 private val RailActive = Color(0x40F472B6)
+// Tiles while the first page loads: the cards' surface, a little lighter than the ground
+private val PlaceholderColor = EphyroColors.Surface
 private val ChipRadius = 18.dp
 // Space before every chip but the first (marginStart 8dp); the settings button had none
 private val ChipGap = 8.dp
@@ -206,8 +211,6 @@ fun TvLibraryScreen(
 	// The bar is entered only from the chips: up from the top of the grid or the letter bar ends at the chips even where
 	// the bar lies closer, because down from the bar leads back to a chip and not to the card
 	val contentFocused = remember { mutableStateOf(false) }
-	// marginEnd 15dp of the field plus marginStart 8sp of the clock corner, which RelativeLayout added to it
-	val nowPlayingGap = 15.dp + with(LocalDensity.current) { 8.sp.toDp() }
 	// Width of the header bar with its end padding, read only where the title is measured
 	val headerWidth = remember { mutableIntStateOf(0) }
 	val density = LocalDensity.current
@@ -231,20 +234,28 @@ fun TvLibraryScreen(
 					.padding(top = 16.dp)
 					.onFocusChanged { contentFocused.value = it.hasFocus },
 			) {
-				LibraryGrid(
-					page = page,
-					geometry = shown,
-					gridState = gridState,
-					prefetch = prefetch,
-					focusedIndex = focusedIndex,
-					actions = actions,
-					menus = menus,
-					focusMemory = focusMemory,
-					fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
+				Box(
 					modifier = Modifier
 						.weight(1f)
 						.fillMaxSize(),
-				)
+				) {
+					LibraryGrid(
+						page = page,
+						geometry = shown,
+						gridState = gridState,
+						prefetch = prefetch,
+						focusedIndex = focusedIndex,
+						actions = actions,
+						menus = menus,
+						focusMemory = focusMemory,
+						fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
+						modifier = Modifier.fillMaxSize(),
+					)
+					// Until the first page of a query is there, quiet placeholders show where its cards will be
+					if (page.entries.isEmpty() && (page.loading || page.generation == 0)) {
+						LibraryPlaceholders(shown, Modifier.fillMaxSize())
+					}
+				}
 				Box(
 					modifier = Modifier
 						.width(if (chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
@@ -277,18 +288,51 @@ fun TvLibraryScreen(
 				.padding(end = with(density) { CounterEnd.toDp() }, bottom = with(density) { CounterBottom.toDp() }),
 		)
 
-		TvHeaderBar(
-			modifier = Modifier
-				.align(Alignment.TopEnd)
-				.onSizeChanged { headerWidth.intValue = it.width }
-				// The clock corner lined up with the top of the title
-				.padding(top = with(density) { TitleTop.toDp() }, end = with(density) { ClockEnd.toDp() }),
-			nowPlayingGap = nowPlayingGap,
+		LibraryHeaderBar(
+			headerWidth = headerWidth,
 			focusRequester = headerFocus,
 			downFocus = chipReturn,
 			reachable = { !contentFocused.value },
 		)
 	}
+}
+
+/**
+ * What the library screen shows while its settings load, before it knows sort, chips and card size: the library's
+ * name and the header bar with clock and home, at the same places as [TvLibraryScreen], so nothing moves once the
+ * rest follows. Shown inside the same theme as the screen.
+ */
+@Composable
+fun TvLibraryLoading(title: String) {
+	val headerWidth = remember { mutableIntStateOf(0) }
+	val header = remember(title) { LibraryHeader(title, null) }
+	Box(modifier = Modifier.fillMaxSize()) {
+		LibraryTitle({ header }, headerWidth = { headerWidth.intValue })
+		LibraryHeaderBar(headerWidth = headerWidth)
+	}
+}
+
+/** The header bar at the top right of the library screen, as the old clock corner with the now playing field. */
+@Composable
+private fun BoxScope.LibraryHeaderBar(
+	headerWidth: MutableIntState,
+	focusRequester: FocusRequester? = null,
+	downFocus: FocusRequester = FocusRequester.Default,
+	reachable: () -> Boolean = { true },
+) {
+	val density = LocalDensity.current
+	TvHeaderBar(
+		modifier = Modifier
+			.align(Alignment.TopEnd)
+			.onSizeChanged { headerWidth.intValue = it.width }
+			// The clock corner lined up with the top of the title
+			.padding(top = with(density) { TitleTop.toDp() }, end = with(density) { ClockEnd.toDp() }),
+		// marginEnd 15dp of the field plus marginStart 8sp of the clock corner, which RelativeLayout added to it
+		nowPlayingGap = 15.dp + with(density) { ClockGap.toDp() },
+		focusRequester = focusRequester,
+		downFocus = downFocus,
+		reachable = reachable,
+	)
 }
 
 @Composable
@@ -459,17 +503,7 @@ private fun LibraryGrid(
 	val keys = remember(entries) { entries.anchorKeys { it.model.key } }
 	val focus = rememberFocusAnchorHost(focusMemory, gridState)
 
-	val padding = if (geometry.vertical) with(density) {
-		PaddingValues(
-			start = geometry.paddingStartPx.toDp(),
-			end = geometry.paddingEndPx.toDp(),
-			top = geometry.paddingTopDp.dp,
-			bottom = geometry.paddingTopDp.dp,
-		)
-	} else with(density) {
-		// Below the title and up to the clock's margin, as the leanback grid (createGrid)
-		PaddingValues(start = TitleStart.toDp(), end = ClockEnd.toDp())
-	}
+	val padding = gridPadding(geometry, density)
 
 	// Leaving the grid: up to the chips, right to the letter bar (vertical grids); at the other edges the focus stays, as
 	// in leanback. Coming back in (or back from a details page) lands on the card that had the focus.
@@ -506,7 +540,7 @@ private fun LibraryGrid(
 				columns = GridCells.Fixed(geometry.lines),
 				state = gridState,
 				contentPadding = padding,
-				horizontalArrangement = Arrangement.spacedBy(gap + with(density) { geometry.columnSpacingExtraPx.toDp() }),
+				horizontalArrangement = Arrangement.spacedBy(columnGap(geometry, density)),
 				verticalArrangement = Arrangement.spacedBy(gap),
 				modifier = gridModifier,
 			) {
@@ -568,6 +602,71 @@ private fun LibraryGrid(
 	val ready = page.generation > 0 && (entries.isNotEmpty() || !page.loading)
 	LaunchedEffect(page.generation, ready) {
 		if (ready) focus.restoreFocus(keys, fallback)
+	}
+}
+
+private fun gridPadding(geometry: LibraryGridGeometry, density: Density) = with(density) {
+	if (geometry.vertical) PaddingValues(
+		start = geometry.paddingStartPx.toDp(),
+		end = geometry.paddingEndPx.toDp(),
+		top = geometry.paddingTopDp.dp,
+		bottom = geometry.paddingTopDp.dp,
+	)
+	// Below the title and up to the clock's margin, as the leanback grid (createGrid)
+	else PaddingValues(start = TitleStart.toDp(), end = ClockEnd.toDp())
+}
+
+/** Gap between the columns of a vertical grid: the cover spacing, plus a share of the letter bar's space without it. */
+private fun columnGap(geometry: LibraryGridGeometry, density: Density) =
+	geometry.gapDp.dp + with(density) { geometry.columnSpacingExtraPx.toDp() }
+
+/**
+ * Placeholders in the size and at the places of the cards of [geometry], laid out by the same kind of grid: plain
+ * tiles without motion, which the cards replace without anything moving.
+ */
+@Composable
+private fun LibraryPlaceholders(geometry: LibraryGridGeometry, modifier: Modifier) {
+	val density = LocalDensity.current
+	val shape = LocalCardEnvironment.current.coverShape
+	val height = geometry.cardHeightDp.dp
+	// As wide as a card of that height (CardModelFactory: static height times the aspect ratio)
+	val width = height * geometry.aspectRatio.toFloat()
+	val gap = geometry.gapDp.dp
+	// One line more than fits, the grid cuts off what lies outside
+	val count = geometry.cardsPerScreen + geometry.lines
+	val state = rememberLazyGridState()
+	val placeholder: @Composable () -> Unit = {
+		Box(
+			modifier = Modifier
+				.size(width = width, height = height)
+				.background(PlaceholderColor, shape),
+		)
+	}
+
+	if (geometry.vertical) {
+		LazyVerticalGrid(
+			columns = GridCells.Fixed(geometry.lines),
+			state = state,
+			contentPadding = gridPadding(geometry, density),
+			horizontalArrangement = Arrangement.spacedBy(columnGap(geometry, density)),
+			verticalArrangement = Arrangement.spacedBy(gap),
+			userScrollEnabled = false,
+			modifier = modifier,
+		) {
+			items(count) { placeholder() }
+		}
+	} else {
+		LazyHorizontalGrid(
+			rows = remember(geometry) { ExactCells(geometry.lines, height) },
+			state = state,
+			contentPadding = gridPadding(geometry, density),
+			horizontalArrangement = Arrangement.spacedBy(gap),
+			verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
+			userScrollEnabled = false,
+			modifier = modifier,
+		) {
+			items(count) { placeholder() }
+		}
 	}
 }
 
