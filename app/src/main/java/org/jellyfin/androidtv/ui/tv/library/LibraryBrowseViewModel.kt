@@ -401,7 +401,8 @@ class LibraryBrowseViewModel(
 	 * The letter index of the query of [generation] (only sorted by name, where the letter bar is), made once its first
 	 * page is there and after [delayMs] more, so the covers of the first screen go first: from the loaded cards when that
 	 * page holds every title, else with one light request for all of them, unless the library is too big for that. A new
-	 * query drops it, a failure leaves the jumps to the count on the server.
+	 * query drops it, a failure leaves the jumps to the count on the server. When the first page itself failed, the jumps
+	 * count meanwhile and the index follows once a later load of the same query brings it (Retry, or the pages of a jump).
 	 */
 	private fun loadLetterIndex(source: LibrarySource, query: LibraryQueryState, generation: Int, delayMs: Long) {
 		letterIndexJob?.cancel()
@@ -409,13 +410,22 @@ class LibraryBrowseViewModel(
 		JumpTrace.noIndex()
 		if (query.sort.value != ItemSortBy.SORT_NAME) return
 		// Never cancelled itself: a jump waiting for it gets null (and counts) when the load is dropped
-		val result = CompletableDeferred<LibraryLetterIndex?>()
+		var result = CompletableDeferred<LibraryLetterIndex?>()
 		letterIndex = result
 		letterIndexJob = viewModelScope.launch {
-			try {
-				result.complete(makeLetterIndex(source, generation, delayMs))
-			} finally {
-				result.complete(null)
+			while (true) {
+				try {
+					result.complete(makeLetterIndex(source, generation, delayMs))
+				} finally {
+					result.complete(null)
+				}
+				// Made, or none for this query (too big, the light request failed, a new query): nothing more to wait for
+				val now = page.value
+				if (result.await() != null || now.generation != generation || now.total >= 0) break
+				val next = page.first { it.generation != generation || it.total >= 0 }
+				if (next.generation != generation) break
+				result = CompletableDeferred()
+				letterIndex = result
 			}
 		}
 	}

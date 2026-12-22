@@ -699,6 +699,28 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("a first page that failed gets its letter index once it comes after all") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			harness.sources.failing += 0
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+			viewModel.page.value.error.shouldNotBeNull()
+			harness.sources.nameRequests shouldBe 0
+
+			viewModel.retry()
+			advanceUntilIdle()
+			harness.sources.nameRequests shouldBe 1
+
+			viewModel.jumpToLetter("D")
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 30
+			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
 	test("a library that fits on the first page makes the letter index from its cards, a huge one keeps counting") {
 		libraryTest {
 			val harness = Harness(items = titles(), pageSize = 100)
