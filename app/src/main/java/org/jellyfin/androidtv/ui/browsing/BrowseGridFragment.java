@@ -1059,7 +1059,7 @@ public class BrowseGridFragment extends Fragment implements View.OnKeyListener {
         mSelectedListener.registerListener(new ItemViewSelectedListener());
 
         CoroutineUtils.readCustomMessagesOnLifecycle(getLifecycle(), customMessageRepository.getValue(), message -> {
-            if (message.equals(CustomMessage.RefreshCurrentItem.INSTANCE)) refreshCurrentItem();
+            if (message instanceof CustomMessage.RefreshCurrentItem) refreshCurrentItem();
             return null;
         });
     }

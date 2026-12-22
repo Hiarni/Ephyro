@@ -32,6 +32,7 @@ import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
+import org.jellyfin.androidtv.ui.itemhandling.ItemActionHandler
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
@@ -182,7 +183,8 @@ val appModule = module {
 
 	single { MarkdownRenderer(get()) }
 	single { ItemLauncher() }
-	single { KeyProcessor() }
+	single { ItemActionHandler(get(), get(), get(), get(), get(), get()) }
+	single { KeyProcessor(get()) }
 	single { ReportingHelper(get(), get()) }
 	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get()) }
 

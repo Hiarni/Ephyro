@@ -223,7 +223,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 			.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
 			.onEach { message ->
 				when (message) {
-					CustomMessage.RefreshCurrentItem -> refreshCurrentItem()
+					is CustomMessage.RefreshCurrentItem -> refreshCurrentItem()
 					else -> Unit
 				}
 			}.launchIn(lifecycleScope)
