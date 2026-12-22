@@ -11,6 +11,10 @@ import org.jellyfin.androidtv.ui.playback.SleepTimer
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.MediaType
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
@@ -20,6 +24,9 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The [SleepTimer] for the new player: while playing it checks the timer like the legacy player does on progress, and pauses once
  * when it runs out. The timer itself stays the shared singleton, so it keeps counting across items and players.
+ *
+ * Music is left alone: it always plays in this player, also with the new video player switched off, and a timer set in a video
+ * never paused it. The timer then stays as it is for the next video, as before.
  */
 class SleepTimerPlayerService(
 	private val onExpired: () -> Unit = {},
@@ -36,27 +43,29 @@ class SleepTimerPlayerService(
 		)
 	}
 
-	override suspend fun onInitialize() = runTicker(state)
+	override suspend fun onInitialize() = runTicker(state) { manager.queue.entry.value?.baseItem }
 
 	/**
-	 * Check the timer every [tickInterval] while [player] plays, on the main thread like the player itself.
+	 * Check the timer every [tickInterval] while [player] plays [currentItem], on the main thread like the player itself.
 	 */
-	internal suspend fun runTicker(player: PlayerState) {
+	internal suspend fun runTicker(player: PlayerState, currentItem: () -> BaseItemDto? = { null }) {
 		player.playState.collectLatest { playState ->
 			if (playState != PlayState.PLAYING) return@collectLatest
 
 			while (true) {
 				delay(tickInterval)
-				withContext(mainContext) { checkProgress(player) }
+				withContext(mainContext) { checkProgress(player, currentItem()) }
 			}
 		}
 	}
 
 	/**
-	 * Pause [player] when it plays and the timer ran out, like the legacy player on progress. Returns true when it paused.
+	 * Pause [player] when it plays [item] and the timer ran out, like the legacy player on progress. Music never consumes the timer.
+	 * Returns true when it paused.
 	 */
-	fun checkProgress(player: PlayerState): Boolean {
+	fun checkProgress(player: PlayerState, item: BaseItemDto? = null): Boolean {
 		if (player.playState.value != PlayState.PLAYING) return false
+		if (item?.mediaType == MediaType.AUDIO) return false
 		if (!SleepTimer.consumeIfDue(clock())) return false
 
 		player.pause()

@@ -98,6 +98,40 @@ class SleepTimerPlayerServiceTests : FunSpec({
 		SleepTimer.isActive shouldBe true
 	}
 
+	test("music is never paused and leaves the timer for the next video") {
+		val setup = Setup(PlayState.PLAYING)
+		val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
+		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
+		SleepTimer.start(30, start)
+
+		setup.now = start.plusSeconds(30 * 60)
+		setup.service.checkProgress(setup.player, track) shouldBe false
+		verify(exactly = 0) { setup.player.pause() }
+		setup.expired shouldBe 0
+		SleepTimer.isActive shouldBe true
+
+		setup.service.checkProgress(setup.player, episode) shouldBe true
+		verify(exactly = 1) { setup.player.pause() }
+	}
+
+	test("the ticker leaves playing music alone") {
+		runTest {
+			val setup = Setup(PlayState.PLAYING)
+			val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
+			SleepTimer.start(15, start)
+			setup.now = start.plusSeconds(15 * 60)
+
+			val ticker = launch { setup.service.runTicker(setup.player) { track } }
+			advanceTimeBy(1.minutes)
+			runCurrent()
+
+			setup.expired shouldBe 0
+			verify(exactly = 0) { setup.player.pause() }
+			SleepTimer.isActive shouldBe true
+			ticker.cancel()
+		}
+	}
+
 	test("end of item is left to the end-of-item handling") {
 		val setup = Setup(PlayState.PLAYING)
 		val episode = UUID.randomUUID()
