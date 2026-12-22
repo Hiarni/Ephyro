@@ -403,16 +403,17 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
-	test("a letter after every title goes to the last one, far jumps load eight pages per round") {
+	test("a letter after every title goes to the last one, far jumps load eight pages of items per round in four requests") {
 		libraryTest {
 			val harness = open(Harness(items = titles() + titles() + titles()))
 			harness.viewModel.jumpToLetter("Z")
 			runCurrent()
 
 			harness.viewModel.jump.value?.index shouldBe 179
-			// Rounds of 8 pages, the last one only up to the end the server counted
-			harness.sources.starts shouldBe (0..170 step 10).toList()
-			harness.sources.limits.toSet() shouldBe setOf(10)
+			// Rounds of 8 pages in 4 requests of 20, the last one only up to the end the server counted; the request right
+			// before the place of the card goes first in its round
+			harness.sources.starts shouldBe listOf(0, 10, 30, 50, 70, 150, 90, 110, 130, 170)
+			harness.sources.limits shouldBe listOf(10, 20, 20, 20, 20, 20, 20, 20, 20, 10)
 			harness.viewModel.page.value.fullyLoaded shouldBe true
 			harness.close()
 		}
@@ -545,7 +546,7 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
-	test("a jump to the far end is there after two rounds of parallel pages, not one page after the other") {
+	test("a jump to the far end is there after one wave of parallel requests, not one page after the other") {
 		libraryTest {
 			val harness = Harness(items = titles())
 			harness.sources.pageDelay = 100
@@ -557,8 +558,10 @@ class LibraryBrowseViewModelTests : FunSpec({
 			advanceUntilIdle()
 
 			viewModel.jump.value?.index shouldBe 50
-			// Five pages, four at a time: 200 ms instead of 500
-			(currentTime - start) shouldBe 200
+			// Five pages of items in four requests that all go out at once: 100 ms instead of 500, and no second wave
+			(currentTime - start) shouldBe 100
+			harness.sources.starts shouldBe listOf(0, 49, 36, 10, 23)
+			harness.sources.limits shouldBe listOf(10, 13, 13, 13, 13)
 			harness.close()
 		}
 	}

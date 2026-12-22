@@ -151,13 +151,13 @@ class LibraryPager(
 	}
 
 	/**
-	 * Loads pages until the card at [index] is there (the letter bar jumps to it). The missing pages, up to [JUMP_PAGES]
-	 * of them per round, are asked for side by side, [JUMP_PARALLEL] at once, the page with the card first, then the one
-	 * before it, and go into the grid together and in order once all of them are there: one failed page leaves the grid
-	 * as it was. Waits for a load that is running already, unless the card is there. Each page shows in [pending] as soon
-	 * as it is built, so the covers around the card can load while the pages before it still come. Returns the index to
-	 * go to, at most the last card when the list ends before it, or null when the query changed meanwhile, a page failed
-	 * or nothing is there.
+	 * Loads pages until the card at [index] is there (the letter bar jumps to it). The missing items, up to [JUMP_PAGES]
+	 * pages of them per round, are split into at most [JUMP_PARALLEL] requests that all go out at once (no second wave
+	 * waits for a free slot), the one with the card first, then the one before it, and go into the grid together and in
+	 * order once all of them are there: one failed request leaves the grid as it was. Waits for a load that is running
+	 * already, unless the card is there. Each request shows in [pending] as soon as it is built, so the covers around the
+	 * card can load while the items before it still come. Returns the index to go to, at most the last card when the list
+	 * ends before it, or null when the query changed meanwhile, a request failed or nothing is there.
 	 */
 	suspend fun loadThrough(index: Int): Int? {
 		val generation = _state.value.generation
@@ -174,10 +174,13 @@ class LibraryPager(
 			val source = source ?: return null
 			val start = current.entries.size
 			val pages = ((index + 1 - start + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
-			// Not beyond the end the server counted (the first page always, it may hold more than counted)
-			val starts = List(pages) { start + it * pageSize }.filter { it == start || current.total < 0 || it < current.total }
+			// Whole pages up to the card, not beyond the end the server counted
+			val span = (pages * pageSize).let { if (current.total < 0) it else it.coerceAtMost(current.total - start) }
+			// At least a page per request (the first one may hold more than counted), at most JUMP_PARALLEL requests
+			val limit = maxOf(pageSize, (span + JUMP_PARALLEL - 1) / JUMP_PARALLEL)
+			val starts = List((span + limit - 1) / limit) { start + it * limit }
 			_state.update { it.copy(loading = true, error = null) }
-			fetch(source, starts, target = index)
+			fetch(source, starts, limit, target = index)
 			job?.join()
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
@@ -287,11 +290,12 @@ class LibraryPager(
 	}
 
 	/**
-	 * Loads the pages at [starts] side by side, at most [JUMP_PARALLEL] at once, the one holding [target] first and the
-	 * one before it next, and adds them in order once every one is there; a failed page adds none of them. Cards are
-	 * built off the main thread as each page comes and show in [pending] until they go into the grid.
+	 * Loads [limit] items from each of [starts] side by side, at most [JUMP_PARALLEL] at once, the request holding
+	 * [target] first and the one before it next, and adds them in order once every one is there; a failed request adds
+	 * none of them. Cards are built off the main thread as each request comes and show in [pending] until they go into
+	 * the grid.
 	 */
-	private fun fetch(source: LibrarySource, starts: List<Int>, target: Int = -1) {
+	private fun fetch(source: LibrarySource, starts: List<Int>, limit: Int = pageSize, target: Int = -1) {
 		val generation = _state.value.generation
 		_pending.value = LibraryPendingPages(generation)
 		job = scope.launch {
@@ -303,14 +307,14 @@ class LibraryPager(
 					// the other pages come
 					val order = starts.sortedBy { start ->
 						when (target - start) {
-							in 0 until pageSize -> 0
-							in pageSize until 2 * pageSize -> 1
+							in 0 until limit -> 0
+							in limit until 2 * limit -> 1
 							else -> 2
 						}
 					}
 					for (start in order) {
 						loads[start] = async {
-							val response = gate.withPermit { source.page(start, pageSize) }
+							val response = gate.withPermit { source.page(start, limit) }
 							val built = build(response.items)
 							_pending.update { pending ->
 								if (pending.generation != generation || _state.value.generation != generation) pending
@@ -370,10 +374,13 @@ class LibraryPager(
 	companion object {
 		const val PAGE_SIZE = 100
 
-		/** The most pages one round of [loadThrough] asks for, so a far jump does not load thousands of items at once. */
+		/** The most pages' worth of items one round of [loadThrough] asks for, so a far jump does not load thousands at once. */
 		const val JUMP_PAGES = 8
 
-		/** Pages of [loadThrough] on their way at the same time: faster than one after the other, without flooding the server. */
+		/**
+		 * Requests of [loadThrough] on their way at the same time: faster than one after the other, without flooding the
+		 * server, and below the five requests per host OkHttp runs at once, which covers share with the pages.
+		 */
 		const val JUMP_PARALLEL = 4
 
 		/** The next page loads 100 / 1.7 ≈ 59 items before the end, as in the leanback grid. */

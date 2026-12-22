@@ -448,14 +448,14 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
-	test("a jump asks for the pages up to its card side by side, four at once, the page with the card first") {
+	test("a jump asks for the items up to its card in four requests at once, the one with the card first") {
 		runTest {
 			val pager = pager()
 			val source = SlowSource(pagerItems(100))
 			pager.load(source)
 			advanceUntilIdle()
-			// The earlier pages answer last: the grid still takes them in order
-			for (start in 10..60 step 10) source.delays[start] = 200L - start
+			// The earlier requests answer last: the grid still takes them in order
+			for (start in 10..55 step 15) source.delays[start] = 200L - start
 			val begin = currentTime
 			// When each page shows as built, before the pages go into the grid
 			val builtAt = mutableMapOf<Int, Long>()
@@ -463,7 +463,7 @@ class LibraryPagerTests : FunSpec({
 			backgroundScope.launch {
 				pager.pending.collect { pending ->
 					for (start in pending.pages.keys) builtAt.getOrPut(start) { currentTime - begin }
-					if (targetCards == null) targetCards = pending.pages[60]
+					if (targetCards == null) targetCards = pending.pages[55]
 				}
 			}
 
@@ -471,20 +471,20 @@ class LibraryPagerTests : FunSpec({
 			advanceUntilIdle()
 
 			result.await() shouldBe 65
-			// The page with the card first, the one before it next
-			source.starts shouldBe listOf(0, 60, 50, 10, 20, 30, 40)
+			// Six pages of items in four requests of 15, the one with the card first, the one before it next
+			source.starts shouldBe listOf(0, 55, 40, 10, 25)
 			source.mostRunning shouldBe 4
 			val page = pager.state.value
 			page.entries.map { it.id } shouldBe source.items.take(70).map { it.id }
 			page.loading shouldBe false
 			page.total shouldBe 100
-			// Pages 30 and 40 get their turn when pages 60 and 50 are done (140 + 170 ms), instead of all one after the
-			// other (990 ms)
-			(currentTime - begin) shouldBe 310
-			// The page with the card and the one before it are there long before the rest, for their covers
-			builtAt[60] shouldBe 140
-			builtAt[50] shouldBe 150
-			targetCards.shouldNotBeNull()[5].id shouldBe source.items[65].id
+			// One wave: as long as the slowest request, instead of one after the other (670 ms) or a second wave for a
+			// fifth page
+			(currentTime - begin) shouldBe 190
+			// The request with the card and the one before it are there before the rest, for their covers
+			builtAt[55] shouldBe 145
+			builtAt[40] shouldBe 160
+			targetCards.shouldNotBeNull()[10].id shouldBe source.items[65].id
 			// In the grid now, nothing is on its way any more
 			pager.pending.value.pages shouldBe emptyMap()
 		}
@@ -536,7 +536,8 @@ class LibraryPagerTests : FunSpec({
 			val source = SlowSource(pagerItems(100))
 			pager.load(source)
 			advanceUntilIdle()
-			source.failing += 30
+			source.failing += 25
+			source.delays[25] = 50
 
 			val result = async { pager.loadThrough(65) }
 			advanceUntilIdle()
@@ -547,9 +548,9 @@ class LibraryPagerTests : FunSpec({
 			page.error.shouldNotBeNull()
 			pager.pending.value.pages shouldBe emptyMap()
 			page.loading shouldBe false
-			// Page 40, asked for with page 30 after the first four came, was stopped once page 30 failed
-			source.starts.toSet() shouldBe (0..60 step 10).toSet()
-			source.finished.toSet() shouldBe setOf(0, 10, 20, 50, 60)
+			// The other requests, all on their way with it, were stopped once the one at 25 failed
+			source.starts.toSet() shouldBe setOf(0, 10, 25, 40, 55)
+			source.finished shouldBe listOf(0)
 
 			pager.loadMore() shouldBe true
 			advanceUntilIdle()
