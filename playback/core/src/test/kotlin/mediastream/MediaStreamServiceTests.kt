@@ -1,0 +1,249 @@
+package org.jellyfin.playback.core.mediastream
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.PlayerState
+import org.jellyfin.playback.core.backend.PlayerBackend
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.QueueService
+import kotlin.time.Duration
+
+/** Resolves each entry only when the test says so, and records what it is asked to release. */
+private class GatedResolver : MediaStreamResolver, MediaStreamReleaser {
+	private val answers = mutableMapOf<QueueEntry, ArrayDeque<CompletableDeferred<PlayableMediaStream?>>>()
+	val requested = mutableListOf<QueueEntry>()
+	val released = mutableListOf<Pair<PlayableMediaStream, MediaStreamReleaseReason>>()
+
+	private fun pending(entry: QueueEntry) = answers.getOrPut(entry) { ArrayDeque() }
+
+	override suspend fun getStream(queueEntry: QueueEntry): PlayableMediaStream? {
+		requested += queueEntry
+		val answer = CompletableDeferred<PlayableMediaStream?>()
+		pending(queueEntry).addLast(answer)
+		return answer.await()
+	}
+
+	/** Answer the oldest open request for [entry]. */
+	fun answer(entry: QueueEntry, stream: PlayableMediaStream?) {
+		pending(entry).removeFirst().complete(stream)
+	}
+
+	override suspend fun releaseStream(stream: PlayableMediaStream, reason: MediaStreamReleaseReason) {
+		released += stream to reason
+	}
+}
+
+private fun stream(
+	entry: QueueEntry,
+	liveStreamId: String? = null,
+	method: MediaConversionMethod = MediaConversionMethod.None,
+) = PlayableMediaStream(
+	identifier = "session",
+	conversionMethod = method,
+	container = MediaStreamContainer("mkv"),
+	tracks = emptyList(),
+	queueEntry = entry,
+	url = "https://demo.test/${entry.hashCode()}",
+	liveStreamId = liveStreamId,
+)
+
+private class Player(job: Job) {
+	val entries = MutableStateFlow<QueueEntry?>(null)
+	val backend = mockk<PlayerBackend>(relaxed = true)
+	val resolver = GatedResolver()
+	val queue = mockk<QueueService> {
+		every { entry } returns this@Player.entries
+		coEvery { peekNext(any<Boolean>(), any<Boolean>()) } returns null
+	}
+	val manager = mockk<PlaybackManager> {
+		every { backend } returns this@Player.backend
+		every { getService(QueueService::class) } returns queue
+	}
+
+	// Unconfined runs the main thread work right away, so each step is done when the call that triggers it returns
+	val service = MediaStreamService(listOf(resolver), Duration.ZERO, Dispatchers.Unconfined, Dispatchers.Unconfined).apply {
+		initialize(this@Player.manager, mockk<PlayerState>(relaxed = true), job)
+	}
+
+	suspend fun started() {
+		entries.subscriptionCount.first { it > 0 }
+		// The first (empty) entry stops the backend
+		verify(timeout = 5_000) { backend.stop() }
+	}
+}
+
+class MediaStreamServiceTests : FunSpec({
+	lateinit var job: Job
+
+	beforeTest { job = Job() }
+	afterTest { job.cancel() }
+
+	test("the stream of the current entry is handed to the backend") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+
+		player.entries.value = a
+		val streamA = stream(a)
+		player.resolver.answer(a, streamA)
+
+		verify(exactly = 1) { player.backend.playItem(a) }
+		a.mediaStream shouldBeSameInstanceAs streamA
+	}
+
+	test("a late answer for an entry that is no longer current does not play, the newest one does") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+
+		player.entries.value = a
+		player.entries.value = b
+		val streamB = stream(b)
+		player.resolver.answer(b, streamB)
+		val streamA = stream(a)
+		player.resolver.answer(a, streamA)
+
+		verify(exactly = 1) { player.backend.playItem(b) }
+		verify(exactly = 0) { player.backend.playItem(a) }
+		// Kept like a preload, so playing it later needs no new request
+		a.mediaStream shouldBeSameInstanceAs streamA
+		player.resolver.released.shouldBeEmpty()
+	}
+
+	test("a late answer with a live stream is closed instead of kept") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+
+		player.entries.value = a
+		player.entries.value = b
+		val liveA = stream(a, liveStreamId = "live-a")
+		player.resolver.answer(a, liveA)
+
+		verify(exactly = 0) { player.backend.playItem(a) }
+		a.mediaStream.shouldBeNull()
+		player.resolver.released shouldBe listOf(liveA to MediaStreamReleaseReason.STALE)
+	}
+
+	test("a stop while resolving drops the answer") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+
+		player.entries.value = a
+		player.entries.value = null
+		player.resolver.answer(a, stream(a, liveStreamId = "live-a"))
+
+		verify(exactly = 0) { player.backend.playItem(any()) }
+		verify(exactly = 2) { player.backend.stop() }
+		player.resolver.released.map { it.second } shouldBe listOf(MediaStreamReleaseReason.STALE)
+	}
+
+	test("going back to an entry after a quick switch plays only the newest answer") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+
+		player.entries.value = a
+		player.entries.value = b
+		player.entries.value = a
+		val newest = stream(a)
+		// The first request for a answers late, after the switch back, the newest one last
+		player.resolver.answer(a, stream(a))
+		player.resolver.answer(b, stream(b))
+		player.resolver.answer(a, newest)
+
+		verify(exactly = 0) { player.backend.playItem(b) }
+		verify(exactly = 1) { player.backend.playItem(a) }
+	}
+
+	test("a known stream plays right away without a request") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val streamA = stream(a)
+		a.mediaStream = streamA
+
+		player.entries.value = a
+
+		verify(exactly = 1) { player.backend.playItem(a) }
+		player.resolver.requested.shouldBeEmpty()
+	}
+
+	test("leaving an entry forgets its live stream, a file stream stays") {
+		val player = Player(job).apply { started() }
+		val channel = QueueEntry()
+		val movie = QueueEntry()
+		val other = QueueEntry()
+		channel.mediaStream = stream(channel, liveStreamId = "live-1")
+		val movieStream = stream(movie)
+		movie.mediaStream = movieStream
+
+		player.entries.value = channel
+		player.entries.value = movie
+		player.entries.value = other
+
+		// The stop report closed the live stream on the server: playing the channel again asks for a new one
+		channel.mediaStream.shouldBeNull()
+		movie.mediaStream shouldBeSameInstanceAs movieStream
+	}
+
+	test("an entry without a stream and nothing after it stops the backend") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+
+		player.entries.value = a
+		player.resolver.answer(a, null)
+
+		verify(exactly = 0) { player.backend.playItem(any()) }
+		verify(exactly = 2) { player.backend.stop() }
+	}
+
+	test("refreshing releases the old stream first and plays the new one") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val old = stream(a, method = MediaConversionMethod.Transcode)
+		a.mediaStream = old
+		player.entries.value = a
+
+		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) }
+		player.resolver.released shouldBe listOf(old to MediaStreamReleaseReason.REFRESH)
+		a.mediaStream.shouldBeNull()
+
+		val new = stream(a, method = MediaConversionMethod.Transcode)
+		player.resolver.answer(a, new)
+
+		refresh.await() shouldBe true
+		a.mediaStream shouldBeSameInstanceAs new
+		verify(exactly = 2) { player.backend.playItem(a) }
+	}
+
+	test("a refresh for an entry that is no longer current plays nothing") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		a.mediaStream = stream(a)
+		b.mediaStream = stream(b)
+		player.entries.value = a
+
+		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) }
+		player.entries.value = b
+		player.resolver.answer(a, stream(a))
+
+		refresh.await() shouldBe false
+		verify(exactly = 1) { player.backend.playItem(a) }
+		verify(exactly = 1) { player.backend.playItem(b) }
+	}
+})
