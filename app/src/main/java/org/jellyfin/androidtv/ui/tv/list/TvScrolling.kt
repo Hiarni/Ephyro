@@ -66,16 +66,26 @@ private val arrowKeys = setOf(
 	KeyEvent.KEYCODE_DPAD_RIGHT,
 )
 
-/** Applies [KeyRepeatBrake] to a lazy grid; [focusedIndex] returns the index of the item that has the focus. */
+/**
+ * Applies [KeyRepeatBrake] to a lazy grid; [focusedIndex] returns the index of the item that has the focus. A held
+ * key along the scroll axis also waits for [readyToMove] (towards the end or the start of the grid).
+ */
 fun Modifier.keyRepeatBrake(
 	layoutInfo: () -> LazyGridLayoutInfo,
 	focusedIndex: () -> Int,
 	vertical: Boolean,
+	readyToMove: (towardsEnd: Boolean) -> Boolean = { true },
 ) = onPreviewKeyEvent { event ->
 	val native = event.nativeKeyEvent
 	if (native.action != KeyEvent.ACTION_DOWN || native.repeatCount == 0 || native.keyCode !in arrowKeys) {
 		return@onPreviewKeyEvent false
 	}
+	val towardsEnd = when (native.keyCode) {
+		if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT -> true
+		if (vertical) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_LEFT -> false
+		else -> null
+	}
+	if (towardsEnd != null && !readyToMove(towardsEnd)) return@onPreviewKeyEvent true
 	val info = layoutInfo()
 	val index = focusedIndex()
 	val item = info.visibleItemsInfo.firstOrNull { it.index == index }

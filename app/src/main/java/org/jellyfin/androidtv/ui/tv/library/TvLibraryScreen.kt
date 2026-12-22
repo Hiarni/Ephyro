@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
@@ -118,6 +119,7 @@ fun TvLibraryScreen(
 	page: LibraryPage,
 	geometry: LibraryGridGeometry,
 	gridState: LazyGridState,
+	prefetch: LinePrefetch,
 	focusedIndex: MutableIntState,
 	header: () -> LibraryHeader,
 	chips: LibraryChips,
@@ -143,6 +145,7 @@ fun TvLibraryScreen(
 					page = page,
 					geometry = geometry,
 					gridState = gridState,
+					prefetch = prefetch,
 					focusedIndex = focusedIndex,
 					actions = actions,
 					initialFocus = initialFocus,
@@ -271,6 +274,7 @@ private fun LibraryGrid(
 	page: LibraryPage,
 	geometry: LibraryGridGeometry,
 	gridState: LazyGridState,
+	prefetch: LinePrefetch,
 	focusedIndex: MutableIntState,
 	actions: LibraryActions,
 	initialFocus: FocusRequester,
@@ -304,8 +308,12 @@ private fun LibraryGrid(
 			layoutInfo = { gridState.layoutInfo },
 			focusedIndex = { focusedIndex.intValue },
 			vertical = geometry.vertical,
+			readyToMove = prefetch::readyToMove,
 		)
 
+	// One reuse pool per column (row of a horizontal grid): a pool keeps only a few cards, fewer than a line has, so
+	// with one shared pool most cards of every new line were built from scratch
+	val lines = geometry.lines
 	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
 		if (geometry.vertical) {
 			LazyVerticalGrid(
@@ -316,7 +324,7 @@ private fun LibraryGrid(
 				verticalArrangement = Arrangement.spacedBy(gap),
 				modifier = gridModifier,
 			) {
-				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { _, _ -> 0 }) { index, entry ->
+				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { index, _ -> index % lines }) { index, entry ->
 					LibraryCard(index, entry, actions, if (index == restoreIndex) initialFocus else null)
 				}
 			}
@@ -329,11 +337,16 @@ private fun LibraryGrid(
 				verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
 				modifier = gridModifier,
 			) {
-				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { _, _ -> 0 }) { index, entry ->
+				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { index, _ -> index % lines }) { index, entry ->
 					LibraryCard(index, entry, actions, if (index == restoreIndex) initialFocus else null)
 				}
 			}
 		}
+	}
+
+	// What was built ahead belongs to these entries and to this composition: forget it when either goes
+	DisposableEffect(prefetch, page.generation) {
+		onDispose { prefetch.reset() }
 	}
 
 	// Focus the restored card (or the first one) once it is laid out

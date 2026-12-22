@@ -6,7 +6,6 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -58,10 +57,6 @@ private const val DETAIL_DELAY_MS = 250L
 /** Height of the header and footer around the grid in dp, as the leanback grid reckons it. */
 private const val GRID_CHROME_DP = 146.6f
 
-/** Compose screens build this much of the list ahead of the visible part (fraction of the viewport). */
-private const val CACHE_AHEAD = 1f
-private const val CACHE_BEHIND = 0.5f
-
 private val squarePosterTypes = setOf(
 	BaseItemKind.AUDIO,
 	BaseItemKind.GENRE,
@@ -93,6 +88,7 @@ class TvLibraryFragment : Fragment() {
 		val geometry: LibraryGridGeometry,
 		val pager: LibraryPager,
 		val gridState: LazyGridState,
+		val prefetch: LinePrefetch,
 	)
 
 	private val setup = MutableStateFlow<Setup?>(null)
@@ -137,11 +133,14 @@ class TvLibraryFragment : Fragment() {
 				unwatched = preferences[LibraryPreferences.filterUnwatchedOnly],
 				sort = sortChoices().firstOrNull { it.sortBy == preferences[LibraryPreferences.sortBy] } ?: sortChoices().first(),
 			)
+			// Our own prefetch: the next lines in the direction the selection moves (see LinePrefetch)
+			val prefetch = LinePrefetch(geometry.lines)
 			setup.value = Setup(
 				preferences = preferences,
 				geometry = geometry,
 				pager = pager,
-				gridState = LazyGridState(LazyLayoutCacheWindow(CACHE_AHEAD, CACHE_BEHIND), 0, 0),
+				gridState = LazyGridState(0, 0, prefetch),
+				prefetch = prefetch,
 			)
 			reload()
 		}
@@ -169,6 +168,7 @@ class TvLibraryFragment : Fragment() {
 					page = page,
 					geometry = state.geometry,
 					gridState = state.gridState,
+					prefetch = state.prefetch,
 					focusedIndex = focusedIndex,
 					header = { header.value },
 					chips = LibraryChips(
