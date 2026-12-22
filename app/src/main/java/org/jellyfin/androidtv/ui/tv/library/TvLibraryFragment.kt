@@ -3,14 +3,17 @@ package org.jellyfin.androidtv.ui.tv.library
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
+import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.Density
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -18,32 +21,30 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.FlowPreview
+import coil3.ImageLoader
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.constant.GridDirection
-import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.preference.LibraryPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
-import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
-import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
-import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
+import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
@@ -56,22 +57,18 @@ import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
-import org.jellyfin.sdk.model.api.ItemFilter
-import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.android.ext.android.inject
-import timber.log.Timber
-import java.util.UUID
-
-/** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
-private const val DETAIL_DELAY_MS = 250L
+import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.parameter.parametersOf
 
 /** Height of the header and footer around the grid in dp, as the leanback grid reckons it. */
 private const val GRID_CHROME_DP = 146.6f
+
+/** The settings dialog's window stays a moment after closing (DialogBase fades its scrim for 1 s). */
+private const val DIALOG_GONE_MS = 1_100L
 
 private val squarePosterTypes = setOf(
 	BaseItemKind.AUDIO,
@@ -81,12 +78,35 @@ private val squarePosterTypes = setOf(
 	BaseItemKind.MUSIC_GENRE,
 )
 
+/** What the screen shows above the grid, opened from a chip. */
+private sealed interface LibraryOverlay {
+	data object Sort : LibraryOverlay
+	data class Genre(val offer: LibraryGenreOffer.Menu) : LibraryOverlay
+	data object Letters : LibraryOverlay
+}
+
+/** The focus goes back to [chip] once its popover or dialog is gone; a [dialog] window lingers a moment. */
+private class ChipFocusRequest(val chip: LibraryChipId, val dialog: Boolean)
+
+/** What the cards are built from besides the item: a change builds them again (LibraryBrowseViewModel.updateLayout). */
+private data class CardKey(
+	val imageType: ImageType,
+	val cardHeightDp: Int,
+	val watchedIndicator: WatchedIndicatorBehavior,
+	val lightMode: Boolean,
+)
+
+/** The shape of the grid and its prefetch, which belongs to one grid state and the number of lines. */
+private class GridLayout(val geometry: LibraryGridGeometry, val prefetch: LinePrefetch, val cards: CardKey)
+
 /**
- * Library grid in Compose, the successor of BrowseGridFragment (for now behind the developer switch). The pager lives in
- * the fragment and the focused card and grid position in [TvFocusViewModel], so they survive the trip to a details page
- * and back (the view is built anew) like the leanback grid's adapter did.
+ * Library grid in Compose (every library: movies, shows, collections, music albums, artists, album artists, folders,
+ * photo albums), the successor of BrowseGridFragment, which the developer switch "library off" still opens. A thin shell
+ * around [LibraryBrowseViewModel], which holds query, pages, selection and preferences; this fragment turns them into
+ * texts, the card layout, the backdrop and the overlays (sort, genre, letter, settings). The focused card and the grid
+ * position live in [TvFocusViewModel], so they survive the trip to a details page and back (the view is built anew).
  */
-@OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 class TvLibraryFragment : Fragment() {
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
@@ -95,122 +115,203 @@ class TvLibraryFragment : Fragment() {
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
+	private val imageLoader by inject<ImageLoader>()
 	private val focusMemory by viewModels<TvFocusViewModel>()
 	private val menus by lazy { TvItemMenus(keyProcessor, requireActivity()) }
 
-	private lateinit var folder: BaseItemDto
+	private val folder by lazy {
+		Json.decodeFromString(BaseItemDto.serializer(), requireNotNull(requireArguments().getString(Extras.Folder)))
+	}
 
-	private class Setup(
-		val preferences: LibraryPreferences,
-		val geometry: LibraryGridGeometry,
-		val pager: LibraryPager,
-		val prefetch: LinePrefetch,
-	)
+	// Artists or album artists of a music library (music overview), null for item grids
+	private val includeType by lazy { requireArguments().getString(Extras.IncludeType) }
 
-	private val setup = MutableStateFlow<Setup?>(null)
+	private val viewModel: LibraryBrowseViewModel by viewModel { parametersOf(folder, includeType) }
+
+	private val layout = MutableStateFlow<GridLayout?>(null)
+
+	// The display preferences the layout was made from, and the revision of the library preferences they were read at
+	private var layoutSettings: LibrarySettings? = null
+	private var layoutRevision = 0
+	private var layoutJob: Job? = null
+
 	private val focusedIndex = mutableIntStateOf(-1)
 	private val header = mutableStateOf(LibraryHeader("", null))
-	private val filters = mutableStateOf(Filters())
-
-	private data class Filters(
-		val favorites: Boolean = false,
-		val unwatched: Boolean = false,
-		val genre: String? = null,
-		val letter: String? = null,
-		val sort: SortOption? = null,
-	)
+	private val overlay = mutableStateOf<LibraryOverlay?>(null)
+	private val settingsOpen = mutableStateOf(false)
+	private val chipFocus = mutableStateOf<ChipFocusRequest?>(null)
+	private var genreJob: Job? = null
+	private var imagePrefetcher: CardImagePrefetcher? = null
+	private var resumedBefore = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		folder = Json.decodeFromString(BaseItemDto.serializer(), requireNotNull(requireArguments().getString(Extras.Folder)))
 		header.value = LibraryHeader(folder.name.orEmpty(), null)
+		imagePrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
 
+		// The grid's shape needs the preferences; the first layout starts the query (see LibraryBrowseViewModel)
 		lifecycleScope.launch {
-			val preferences = preferencesRepository.loadLibraryPreferences(folder.displayPreferencesId ?: folder.id.toString())
-			val geometry = calculateGeometry(preferences)
-			val density = resources.displayMetrics.density
-			val factory = CardModelFactory(
-				context = requireContext().applicationContext,
-				api = api,
-				density = Density(density, resources.configuration.fontScale),
-				watchedIndicator = userPreferences[UserPreferences.watchedIndicatorBehavior],
-				lightMode = userPreferences[UserPreferences.lightModeEnabled],
-			)
-			val style = CardListStyle(
-				imageType = preferences[LibraryPreferences.imageType],
-				staticHeight = geometry.cardHeightDp,
-				uniformAspect = true,
-				showInfo = false,
-			)
-			val pager = LibraryPager(api, factory, style, lifecycleScope)
-			filters.value = Filters(
-				favorites = preferences[LibraryPreferences.filterFavoritesOnly],
-				unwatched = preferences[LibraryPreferences.filterUnwatchedOnly],
-				sort = sortChoices().firstOrNull { it.value == preferences[LibraryPreferences.sortBy] } ?: sortChoices().first(),
-			)
-			// Our own prefetch: the next lines in the direction the selection moves (see LinePrefetch)
-			val prefetch = LinePrefetch(geometry.lines)
-			setup.value = Setup(
-				preferences = preferences,
-				geometry = geometry,
-				pager = pager,
-				prefetch = prefetch,
-			)
-			reload()
+			val settings = viewModel.settings.filterNotNull().first()
+			layoutRevision = preferencesRepository.libraryPreferencesRevision.value
+			layoutSettings = settings
+			applyLayout(settings)
 		}
 
-		// The info row and the backdrop follow the selection once it rests
+		// Preferences that could not be loaded: the defaults hold and nothing is saved, said once
+		lifecycleScope.launch {
+			viewModel.settingsState.first { it != LibrarySettingsState.LOADING }
+			if (viewModel.takeSettingsFailedHint()) {
+				Toast.makeText(requireContext(), R.string.library_settings_unavailable, Toast.LENGTH_SHORT).show()
+			}
+		}
+
+		// The counter follows the focused card also when cards before it leave the grid
+		viewModel.focusedIndex
+			.onEach { focusedIndex.intValue = it }
+			.launchIn(lifecycleScope)
+
+		// Title at once, info row and backdrop once the selection rests
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
-				snapshotFlow { focusedIndex.intValue }
-					.distinctUntilChanged()
-					.debounce(DETAIL_DELAY_MS)
-					.collect { index -> showDetail(index) }
+				viewModel.selection.collect { selection -> showSelection(selection) }
 			}
 		}
 
 		// Favorite or played set from the menu: the changed card, not the focused one (the focus may have moved on)
 		customMessageRepository.newMessages(lifecycle)
-			.onEach { message -> if (message is CustomMessage.RefreshCurrentItem) refreshItem(message.itemId) }
+			.onEach { message -> if (message is CustomMessage.RefreshCurrentItem) viewModel.onItemChanged(message.itemId) }
 			.launchIn(lifecycleScope)
 	}
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
-		val current by setup.collectAsState()
-		val state = current ?: return@content
-		val page by state.pager.state.collectAsState()
-		val currentFilters by filters
-		// Every new view starts its grid where the last one was (details page and back)
-		val gridState = remember(state) {
-			val entries = state.pager.state.value.entries
-			val position = focusMemory.list.initialPosition(entries.anchorKeys { it.model.key })
-			LazyGridState(position.index, position.offset, state.prefetch)
-		}
-
+		val current by layout.collectAsState()
 		JellyfinTheme {
 			ProvideCardEnvironment {
-				TvLibraryScreen(
-					page = page,
-					geometry = state.geometry,
-					gridState = gridState,
-					prefetch = state.prefetch,
-					focusedIndex = focusedIndex,
-					focusMemory = focusMemory.list,
-					header = { header.value },
-					chips = LibraryChips(
-						sortLabel = currentFilters.sort?.let { getString(it.nameRes) } ?: getString(R.string.lbl_sort_by),
-						unwatched = currentFilters.unwatched,
-						favorites = currentFilters.favorites,
-						genre = currentFilters.genre,
-						letters = currentFilters.sort?.value == ItemSortBy.SORT_NAME,
-						activeLetter = currentFilters.letter,
-					),
-					status = statusText(currentFilters),
-					actions = actions,
-					menus = menus,
-				)
+				val shown = current
+				// Until the preferences are there only the library's name and the header bar, at their final places
+				if (shown == null) TvLibraryLoading(folder.name.orEmpty())
+				else LibraryContent(shown)
 			}
 		}
+	}
+
+	override fun onResume() {
+		super.onResume()
+		viewModel.onResumed(firstTime = !resumedBefore)
+		// Back from elsewhere: cover spacing, watched indicator or the library's display preferences may have changed
+		if (resumedBefore) refreshLayout(force = false)
+		resumedBefore = true
+	}
+
+	override fun onPause() {
+		super.onPause()
+		viewModel.onPaused()
+	}
+
+	override fun onDestroy() {
+		super.onDestroy()
+		imagePrefetcher?.cancel()
+	}
+
+	@Composable
+	private fun LibraryContent(shown: GridLayout) {
+		val page by viewModel.page.collectAsState()
+		val chips by viewModel.chips.collectAsState()
+		// Every new view (details page and back) and every new shape starts its grid where the last one was; new card
+		// values alone keep the grid state
+		val gridState = remember(shown.geometry, shown.prefetch) {
+			val entries = viewModel.page.value.entries
+			val position = focusMemory.list.initialPosition(entries.anchorKeys { it.model.key })
+			LazyGridState(position.index, position.offset, shown.prefetch)
+		}
+
+		TvLibraryScreen(
+			page = page,
+			geometry = shown.geometry,
+			gridState = gridState,
+			prefetch = shown.prefetch,
+			focusedIndex = focusedIndex,
+			focusMemory = focusMemory.list,
+			header = { header.value },
+			chips = LibraryChips(
+				sortLabel = getString(chips.sort.nameRes),
+				unwatched = chips.unwatched,
+				favorites = chips.favorites,
+				genre = chips.genre,
+				letters = chips.letters,
+				activeLetter = chips.activeLetter,
+				showSettings = folder.displayPreferencesId != null,
+			),
+			status = statusText(chips),
+			actions = actions,
+			menus = menus,
+		) { anchors ->
+			LibraryOverlays(anchors, chips)
+		}
+	}
+
+	@Composable
+	private fun LibraryOverlays(anchors: LibraryOverlayAnchors, chips: LibraryChipState) {
+		when (val open = overlay.value) {
+			LibraryOverlay.Sort -> {
+				val choices = viewModel.sortChoices
+				LibraryChoiceMenu(
+					entries = sortMenuEntries(choices, chips.sort.value) { getString(it.nameRes) },
+					anchor = anchors.chipRow,
+					onPick = { index -> changeQuery { viewModel.setSort(choices[index]) } },
+					onClose = { closeOverlay(LibraryChipId.SORT) },
+				)
+			}
+
+			is LibraryOverlay.Genre -> LibraryChoiceMenu(
+				entries = open.offer.entries,
+				anchor = anchors.chipRow,
+				onPick = { index -> changeQuery { viewModel.setGenre(open.offer.genreFor(index)) } },
+				onClose = { closeOverlay(LibraryChipId.GENRE) },
+			)
+
+			LibraryOverlay.Letters -> LetterPicker(
+				anchor = anchors.chipRow,
+				// The picker sets the letter, a second pick of the active one keeps it (the letter bar toggles instead)
+				onLetter = { start -> if (start != viewModel.chips.value.activeLetter) changeQuery { viewModel.setLetter(start) } },
+				onClose = { closeOverlay(LibraryChipId.LETTERS) },
+			)
+
+			null -> Unit
+		}
+
+		// Composed while the library is open, so its own back stack stays between two openings as on the old grid
+		folder.displayPreferencesId?.let { displayPreferencesId ->
+			LibrarySettingsOverlay(
+				visible = settingsOpen.value,
+				itemId = folder.id,
+				displayPreferencesId = displayPreferencesId,
+				onDismiss = {
+					settingsOpen.value = false
+					// Image type, size or direction may have changed: the grid takes its new shape without a new query
+					refreshLayout(force = true)
+					chipFocus.value = ChipFocusRequest(LibraryChipId.SETTINGS, dialog = true)
+				},
+			)
+		}
+
+		// Back to the chip that opened the popover or dialog, once its window is gone
+		val request = chipFocus.value
+		LaunchedEffect(request) {
+			if (request == null) return@LaunchedEffect
+			withFrameNanos { }
+			anchors.restoreChipFocus(request.chip)
+			if (request.dialog) {
+				delay(DIALOG_GONE_MS)
+				anchors.restoreChipFocus(request.chip)
+			}
+			if (chipFocus.value === request) chipFocus.value = null
+		}
+	}
+
+	private fun closeOverlay(chip: LibraryChipId) {
+		overlay.value = null
+		chipFocus.value = ChipFocusRequest(chip, dialog = false)
 	}
 
 	private val actions = LibraryActions(
@@ -219,30 +320,32 @@ class TvLibraryFragment : Fragment() {
 		onPlay = { index, anchor -> menus.onPlay(entry(index)?.row, anchor) },
 		takesPlay = { index -> menus.takesPlay(entry(index)?.row) },
 		onFocused = { index -> onFocused(index) },
-		onSort = { cycleSort() },
-		onUnwatched = { updateFilters { it.copy(unwatched = !it.unwatched) } },
-		onFavorites = { updateFilters { it.copy(favorites = !it.favorites) } },
-		onGenre = {},
-		onJump = {},
-		onSettings = {},
-		onLetter = { letter ->
-			updateFilters { it.copy(letter = if (letter == "#" || letter == it.letter) null else letter) }
-		},
+		onSort = { overlay.value = LibraryOverlay.Sort },
+		onUnwatched = { changeQuery { viewModel.toggleUnwatched() } },
+		onFavorites = { changeQuery { viewModel.toggleFavorites() } },
+		onGenre = { openGenres() },
+		onJump = { overlay.value = LibraryOverlay.Letters },
+		onSettings = { settingsOpen.value = true },
+		// The letter bar: "#" or the active letter again shows everything
+		onLetter = { letter -> changeQuery { viewModel.setLetter(letter) } },
+		onRetry = { viewModel.retry() },
 	)
 
 	private fun onFocused(index: Int) {
 		FrameRecorder.markStep()
 		focusedIndex.intValue = index
-		val current = setup.value ?: return
-		val entry = current.pager.state.value.entries.getOrNull(index) ?: return
-		focusMemory.list.anchor = FocusAnchor(entry.model.key, index)
-		header.value = LibraryHeader(entry.row.getName(requireContext()).orEmpty(), null)
-		current.pager.loadMoreIfNeeded(index)
+		viewModel.onFocused(index)
+		viewModel.focusedKey?.let { key -> focusMemory.list.anchor = FocusAnchor(key, index) }
 	}
 
-	private fun showDetail(index: Int) {
-		val current = setup.value ?: return
-		val entry = current.pager.state.value.entries.getOrNull(index)
+	private fun showSelection(selection: LibrarySelection) {
+		val entry = selection.entry
+		if (!selection.settled) {
+			// While moving on only the short name; the info row waits until the selection rests
+			val title = if (entry != null) entry.row.getName(requireContext()).orEmpty() else header.value.title
+			header.value = LibraryHeader(title, null)
+			return
+		}
 		if (entry == null) {
 			header.value = LibraryHeader(folder.name.orEmpty(), null)
 			backgroundService.clearBackgrounds()
@@ -254,100 +357,131 @@ class TvLibraryFragment : Fragment() {
 	}
 
 	private fun open(index: Int) {
-		val current = setup.value ?: return
-		val entries = current.pager.state.value.entries
-		val entry = entries.getOrNull(index) ?: return
+		val entry = entry(index) ?: return
 		// Music plays the loaded items from here on, photos follow the sort order of the grid
-		val sort = filters.value.sort ?: sortChoices().first()
-		val launchContext = LaunchContext(entries.map { it.row }, index, QueryType.Items, sort.value, sort.order)
+		val launchContext = viewModel.launchContext(index) ?: return
 		itemLauncher.launch(entry.row, launchContext, requireContext(), viewLifecycleOwner)
 	}
 
-	private fun refreshItem(itemId: UUID) {
-		val pager = setup.value?.pager ?: return
-		if (pager.state.value.entries.none { it.id == itemId }) return
-		lifecycleScope.launch {
-			val item = try {
-				withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = itemId).content }
-			} catch (err: ApiClientException) {
-				Timber.w(err, "Unable to refresh the changed item")
-				return@launch
-			}
-			// A card that no longer passes the filters leaves the grid, as in the leanback grid
-			val choice = filters.value
-			pager.replace(itemId, item.takeIf { it.matchesLibraryFilters(choice.favorites, choice.unwatched) })
-		}
-	}
+	private fun entry(index: Int) = viewModel.page.value.entries.getOrNull(index)
 
-	private fun entry(index: Int) = setup.value?.pager?.state?.value?.entries?.getOrNull(index)
-
-	private fun cycleSort() {
-		val choices = sortChoices()
-		updateFilters { current ->
-			val next = choices[(choices.indexOf(current.sort) + 1) % choices.size]
-			current.copy(sort = next, letter = if (next.value == ItemSortBy.SORT_NAME) current.letter else null)
-		}
-	}
-
-	private fun updateFilters(change: (Filters) -> Filters) {
-		val before = filters.value
-		val after = change(before)
-		if (after == before) return
-		filters.value = after
-		setup.value?.preferences?.let { preferences ->
-			preferences[LibraryPreferences.filterFavoritesOnly] = after.favorites
-			preferences[LibraryPreferences.filterUnwatchedOnly] = after.unwatched
-			after.sort?.let {
-				preferences[LibraryPreferences.sortBy] = it.value
-				preferences[LibraryPreferences.sortOrder] = it.order
-			}
-			lifecycleScope.launch { preferences.commit() }
-		}
+	/** Runs a change of sorting or filters; a new query starts the grid at its first card. */
+	private fun changeQuery(change: () -> Unit) {
+		val before = viewModel.query.value
+		change()
+		if (viewModel.query.value == before) return
 		focusedIndex.intValue = -1
 		focusMemory.list.clear()
-		reload()
 	}
 
-	private fun reload() {
-		val current = setup.value ?: return
-		val choice = filters.value
-		val sort = choice.sort ?: sortChoices().first()
-		val itemFilters = buildList {
-			if (choice.favorites) add(ItemFilter.IS_FAVORITE)
-			if (choice.unwatched) add(ItemFilter.IS_UNPLAYED)
+	// The genres of the library, loaded anew with every press (the old grid did the same)
+	private fun openGenres() {
+		if (genreJob?.isActive == true) return
+		genreJob = viewLifecycleOwner.lifecycleScope.launch {
+			val genres = loadLibraryGenres(api, folder.id)
+			val offer = libraryGenreOffer(genres, viewModel.chips.value.genre, getString(R.string.genre_filter_all))
+			when (offer) {
+				is LibraryGenreOffer.None -> Toast.makeText(requireContext(), offer.message, Toast.LENGTH_SHORT).show()
+				is LibraryGenreOffer.Menu -> overlay.value = LibraryOverlay.Genre(offer)
+			}
 		}
-		val request = BrowsingUtils.createBrowseGridItemsRequest(folder).copy(
-			sortBy = setOf(sort.value, ItemSortBy.SORT_NAME),
-			sortOrder = setOf(sort.order),
-			filters = itemFilters.takeIf { it.isNotEmpty() },
-			genres = choice.genre?.let { setOf(it) },
-			nameStartsWith = choice.letter,
-		)
-		current.pager.load(request)
 	}
 
-	private fun sortChoices(): List<SortOption> = SortOption.forCollectionType(folder.collectionType)
+	/**
+	 * Reads the layout's preferences again: after the settings dialog always ([force]), coming back only when a library
+	 * preference was changed meanwhile (on the settings pages, also "apply to all libraries"). The user preferences of
+	 * the cards are read every time.
+	 */
+	private fun refreshLayout(force: Boolean) {
+		val current = layoutSettings ?: return
+		val revision = preferencesRepository.libraryPreferencesRevision.value
+		if (!force && revision == layoutRevision) {
+			applyLayout(current)
+			return
+		}
+		layoutJob?.cancel()
+		layoutJob = lifecycleScope.launch {
+			val settings = preferencesRepository.loadLibraryLayoutSettings(viewModel.preferencesId)
+			layoutRevision = revision
+			layoutSettings = settings
+			applyLayout(settings)
+		}
+	}
 
-	private fun statusText(filters: Filters): String {
+	/**
+	 * Works out the grid's shape and the cards' style from [settings] and the user preferences. A new shape gets a new
+	 * grid state and prefetch; new card values build the cards again from the loaded items, without a new query, and the
+	 * first call starts the grid. Focus and position stay (FocusMemory).
+	 */
+	private fun applyLayout(settings: LibrarySettings) {
+		val geometry = calculateGeometry(settings)
+		val cards = CardKey(
+			imageType = settings.imageType,
+			cardHeightDp = geometry.cardHeightDp,
+			watchedIndicator = userPreferences[UserPreferences.watchedIndicatorBehavior],
+			lightMode = userPreferences[UserPreferences.lightModeEnabled],
+		)
+		val current = layout.value
+		if (current != null && current.geometry == geometry && current.cards == cards) return
+
+		if (current == null || current.cards != cards) viewModel.updateLayout(cardFactory(cards))
+		val prefetch = if (current != null && current.geometry == geometry) current.prefetch else linePrefetch(geometry)
+		layout.value = GridLayout(geometry, prefetch, cards)
+	}
+
+	private fun cardFactory(cards: CardKey): LibraryEntryFactory {
+		val factory = CardModelFactory(
+			context = requireContext().applicationContext,
+			api = api,
+			density = Density(resources.displayMetrics.density, resources.configuration.fontScale),
+			watchedIndicator = cards.watchedIndicator,
+			lightMode = cards.lightMode,
+		)
+		val style = CardListStyle(
+			imageType = cards.imageType,
+			staticHeight = cards.cardHeightDp,
+			uniformAspect = true,
+			showInfo = false,
+		)
+		return cardLibraryEntryFactory(factory, style)
+	}
+
+	// Our own prefetch: the next lines in the direction the selection moves, one more line only as covers on the disk
+	private fun linePrefetch(geometry: LibraryGridGeometry) = LinePrefetch(
+		lines = geometry.lines,
+		onImageLine = { indices, forward -> prefetchImages(indices, forward) },
+		onImageLineReset = { imagePrefetcher?.cancel() },
+	)
+
+	// Main thread, inside the grid's layout: only cut the list and hand it on
+	private fun prefetchImages(indices: IntRange, forward: Boolean) {
+		val page = viewModel.page.value
+		val first = indices.first.coerceAtLeast(0)
+		val end = minOf(indices.last + 1, page.entries.size)
+		if (first >= end) return
+		imagePrefetcher?.prefetch(page.entries.subList(first, end).map { it.model }, page.generation, forward)
+	}
+
+	private fun statusText(chips: LibraryChipState): String {
 		val parts = buildList {
-			if (filters.unwatched) add(getString(R.string.lbl_unwatched))
-			if (filters.favorites) add(getString(R.string.lbl_favorites))
+			if (chips.unwatched == true) add(getString(R.string.lbl_unwatched))
+			if (chips.favorites) add(getString(R.string.lbl_favorites))
 			if (isEmpty()) add(getString(R.string.lbl_all_items))
-			filters.genre?.let { add(getString(R.string.genre_filter_status, it)) }
+			chips.genre?.let { add(getString(R.string.genre_filter_status, it)) }
 		}
 		val text = StringBuilder(getString(R.string.lbl_showing)).append(' ').append(parts.joinToString(" "))
-		filters.letter?.let { text.append(' ').append(getString(R.string.lbl_starting_with)).append(' ').append(it) }
+		chips.activeLetter?.let { text.append(' ').append(getString(R.string.lbl_starting_with)).append(' ').append(it) }
 		text.append(' ').append(getString(R.string.lbl_from)).append(" '").append(folder.name.orEmpty()).append("' ")
 		text.append(getString(R.string.lbl_sorted_by)).append(' ')
-		text.append(getString(filters.sort?.nameRes ?: R.string.lbl_name))
+		text.append(getString(chips.sort.nameRes))
 		return text.toString()
 	}
 
-	private fun calculateGeometry(preferences: LibraryPreferences): LibraryGridGeometry {
+	private fun calculateGeometry(settings: LibrarySettings): LibraryGridGeometry {
 		val metrics = resources.displayMetrics
-		val vertical = preferences[LibraryPreferences.gridDirection] == GridDirection.VERTICAL
-		val imageType = preferences[LibraryPreferences.imageType]
-		val size = preferences[LibraryPreferences.posterSize]
+		val vertical = settings.gridDirection == GridDirection.VERTICAL
+		val imageType = settings.imageType
+		val size = settings.posterSize
 		val lines = if (vertical) LibraryGridGeometryCalculator.defaultColumns(size, imageType)
 		else LibraryGridGeometryCalculator.defaultRows(size, imageType)
 		val square = folder.type in squarePosterTypes ||
@@ -356,7 +490,7 @@ class TvLibraryFragment : Fragment() {
 		return LibraryGridGeometryCalculator.calculate(
 			vertical = vertical,
 			lines = UiScale.scaleCount(requireContext(), lines),
-			posterScale = preferences[LibraryPreferences.posterScale],
+			posterScale = settings.posterScale,
 			imageType = imageType,
 			squarePosters = square,
 			gapDp = userPreferences[UserPreferences.coverSpacing],
