@@ -11,6 +11,7 @@ import android.widget.TextView
 import androidx.core.content.ContextCompat
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.databinding.ViewCardMediaInfoBinding
+import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 
@@ -27,6 +28,10 @@ class MediaInfoCardView @JvmOverloads constructor(
 		val space = dp(14)
 		setPadding(space, dp(10), space, dp(10))
 		clipToPadding = false
+		// Only this frame takes focus. Without these two lines Android draws its own grey square around the frame
+		// and the card's own focused look (lighter surface, light edge) never shows
+		if (AndroidVersion.isAtLeastO) defaultFocusHighlightEnabled = false
+		binding.root.isDuplicateParentStateEnabled = true
 	}
 	private val secondary = ContextCompat.getColor(context, R.color.tiefsee_text_secondary)
 	private val primary = ContextCompat.getColor(context, R.color.tiefsee_text)

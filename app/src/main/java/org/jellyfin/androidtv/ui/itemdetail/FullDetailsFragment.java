@@ -140,6 +140,8 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
 
     private Handler mLoopHandler = new Handler();
     private Runnable mClockLoop;
+    // Clock and now-playing chip float over the page; they fade out once the rows below are scrolled under them
+    private View[] mTopBar;
 
     BaseItemDto mBaseItem;
 
@@ -163,6 +165,7 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         FragmentFullDetailsBinding binding = FragmentFullDetailsBinding.inflate(getLayoutInflater(), container, false);
         mScrim = binding.detailsScrim;
+        mTopBar = new View[]{binding.fdClock, binding.npBug};
 
         BUTTON_SIZE = Utils.convertDpToPixel(requireContext(), 40);
 
@@ -1246,6 +1249,10 @@ public class FullDetailsFragment extends Fragment implements RecordingIndicatorV
                 ValueAnimator animator = ValueAnimator.ofFloat(mScrim.getDim(), dim).setDuration(250);
                 animator.addUpdateListener(a -> { if (mScrim != null) mScrim.setDim((float) a.getAnimatedValue()); });
                 animator.start();
+            }
+            if (mTopBar != null) {
+                float alpha = row == null || row == mDetailsOverviewRow ? 1f : 0f;
+                for (View view : mTopBar) view.animate().alpha(alpha).setDuration(200).start();
             }
         }
     }
