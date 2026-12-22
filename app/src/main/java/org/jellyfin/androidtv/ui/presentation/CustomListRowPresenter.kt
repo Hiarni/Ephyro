@@ -6,6 +6,7 @@ import androidx.core.view.isVisible
 import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ListRowPresenter
 import androidx.leanback.widget.RowPresenter
+import androidx.leanback.widget.VerticalGridView
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.Utils
 import org.koin.core.component.KoinComponent
@@ -35,7 +36,34 @@ open class CustomListRowPresenter @JvmOverloads constructor(
 			// Gap between covers, as chosen under Personalization
 			setHorizontalSpacing(Utils.convertDpToPixel(parent.context, userPreferences[UserPreferences.coverSpacing].coerceAtLeast(0)))
 		}
+		// Nor at the edge of the row or by the list of rows: the zoom and the glow of the focus frame reach past them
+		(holder.view as? ViewGroup)?.clipChildren = false
+		holder.view?.addOnAttachStateChangeListener(UnclipRowParents)
 		return holder
+	}
+
+	/** Lets the row draw past its bounds, up to the list of rows, which the rows' own container still clips. */
+	private object UnclipRowParents : View.OnAttachStateChangeListener {
+		private const val MAX_DEPTH = 3
+
+		// Only on the way to the list of rows (row container, list): a row placed elsewhere leaves its parents alone
+		override fun onViewAttachedToWindow(view: View) {
+			var group = view.parent as? ViewGroup
+			var depth = 0
+			while (group != null && group !is VerticalGridView) {
+				if (++depth >= MAX_DEPTH) return
+				group = group.parent as? ViewGroup
+			}
+			if (group == null) return
+			var current: ViewGroup? = view.parent as? ViewGroup
+			while (current != null) {
+				current.clipChildren = false
+				if (current === group) return
+				current = current.parent as? ViewGroup
+			}
+		}
+
+		override fun onViewDetachedFromWindow(view: View) = Unit
 	}
 
 	override fun onBindRowViewHolder(holder: RowPresenter.ViewHolder, item: Any) {
