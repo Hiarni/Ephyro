@@ -145,6 +145,8 @@ fun TvLibraryScreen(
 	// Up from the chips into the header bar, down from there back to the chip the focus came from
 	val headerFocus = remember { FocusRequester() }
 	val chipReturn = remember { FocusRequester() }
+	// marginEnd 15dp of the field plus marginStart 8sp of the clock corner, which RelativeLayout added to it
+	val nowPlayingGap = 15.dp + with(LocalDensity.current) { 8.sp.toDp() }
 
 	Box(
 		modifier = Modifier
@@ -208,6 +210,7 @@ fun TvLibraryScreen(
 			modifier = Modifier
 				.align(Alignment.TopEnd)
 				.padding(top = 10.dp, end = 40.dp),
+			nowPlayingGap = nowPlayingGap,
 			focusRequester = headerFocus,
 			downFocus = chipReturn,
 		)

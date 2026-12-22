@@ -24,6 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
@@ -47,7 +48,12 @@ private val CornerTop = 7.dp
 private val CornerEnd = 8.dp
 private val ClockStart = 24.dp
 private val NowPlayingTop = 2.dp
-private val NowPlayingEnd = 15.dp
+
+/**
+ * Gap between the now playing field and the home button on the old detail and list screens (marginEnd 25dp at the field,
+ * or marginStart 25dp at the clock corner, which RelativeLayout adds to it).
+ */
+val NowPlayingGapDefault = 25.dp
 
 // TextClock with shadowRadius 4 and no offset
 private val ClockShadow = Shadow(color = Color.Black, blurRadius = 4f)
@@ -56,7 +62,8 @@ private val ClockShadow = Shadow(color = Color.Black, blurRadius = 4f)
  * Header bar for the top right corner of the new screens: the now playing field (only while a music queue exists), the
  * home button and the clock, laid out like the old clock corner with the now playing field to its left.
  *
- * The caller places the bar. [focusRequester] lets the screen send the focus up into the bar, which lands on the button
+ * The caller places the bar. [nowPlayingGap] is the space between the now playing field and the home button, which the old
+ * screens didn't all have the same. [focusRequester] lets the screen send the focus up into the bar, which lands on the button
  * that had it last, the first time on home. Down from the bar goes to [downFocus]; left, right and up lead nowhere, so
  * the focus search can't jump from here to whatever lies far away in that direction.
  *
@@ -66,6 +73,7 @@ private val ClockShadow = Shadow(color = Color.Black, blurRadius = 4f)
 @Composable
 fun TvHeaderBar(
 	modifier: Modifier = Modifier,
+	nowPlayingGap: Dp = NowPlayingGapDefault,
 	focusRequester: FocusRequester? = null,
 	downFocus: FocusRequester = FocusRequester.Default,
 	videoPlayer: Boolean = false,
@@ -101,7 +109,7 @@ fun TvHeaderBar(
 					NowPlayingComposable(
 						onFocusableChange = {},
 						modifier = Modifier
-							.padding(top = NowPlayingTop, end = NowPlayingEnd)
+							.padding(top = NowPlayingTop, end = nowPlayingGap)
 							.focusProperties { down = downFocus },
 					)
 				}
