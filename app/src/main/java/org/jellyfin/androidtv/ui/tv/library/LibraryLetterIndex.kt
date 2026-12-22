@@ -44,14 +44,16 @@ fun LibraryNameRange.holds(name: String): Boolean =
  * The place of a letter at [index] checked against the loaded [entries] (every title up to it is there): right when the
  * title before it lies in [range] (comes before the letter) and the one at it does not. Otherwise the pages differ from
  * the letter index (titles added, removed or renamed since it was made, or the server orders some names differently):
- * the place is then where that holds in the loaded titles, the nearest one to [index]. Without such a place, or when
- * [index] lies beyond the loaded titles, it stays.
+ * the place is then where that holds in the loaded titles, the nearest one to [index]. Null when none of them fits and
+ * the title at [index] still comes before the letter: the place lies beyond the loaded titles (more titles came before
+ * it than the pages reach past [index]), only a count can tell where. When [index] lies beyond the loaded titles, or
+ * nothing fits otherwise, it stays.
  */
-fun libraryLetterPlace(index: Int, entries: List<LibraryEntry>, range: LibraryNameRange): Int {
+fun libraryLetterPlace(index: Int, entries: List<LibraryEntry>, range: LibraryNameRange): Int? {
 	if (index !in entries.indices) return index
 	val fits = { position: Int -> !entries.comesBefore(position, range) && (position == 0 || entries.comesBefore(position - 1, range)) }
 	if (fits(index)) return index
-	var best = index
+	var best: Int? = null
 	var distance = Int.MAX_VALUE
 	for (position in entries.indices) {
 		val away = abs(position - index)
@@ -60,7 +62,7 @@ fun libraryLetterPlace(index: Int, entries: List<LibraryEntry>, range: LibraryNa
 			distance = away
 		}
 	}
-	return best
+	return best ?: index.takeUnless { entries.comesBefore(it, range) }
 }
 
 // Whether the title at [position] comes before the letter of [range]

@@ -775,6 +775,37 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("when more titles came before the letter than the window reaches past it the server counts the place") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+
+			// Eight B titles came after the index was made: every loaded title up to the end of the window is before D
+			val added = List(8) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "B title new $it") }
+			val before = harness.items
+			harness.sources.items = before.take(20) + added + before.drop(20)
+			viewModel.jumpToLetter("D") { index, _ -> index - 5 until index + 5 }
+			advanceUntilIdle()
+
+			val jump = viewModel.jump.value.shouldNotBeNull()
+			jump.index shouldBe 38
+			harness.entries[38].item.name shouldBe "D title 0"
+			harness.sources.counts shouldBe listOf(LibraryNameRange(lessThan = "d"))
+			harness.sources.nameRequests shouldBe 2
+
+			// The new index knows the added titles, no count any more
+			viewModel.onJumpHandled(jump)
+			viewModel.jumpToLetter("F") { index, _ -> index - 5 until index + 5 }
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 58
+			harness.entries[58].item.name shouldBe "F title 0"
+			harness.sources.counts.size shouldBe 1
+			harness.close()
+		}
+	}
+
 	test("when the server orders a name its own way the jumps keep correcting, the letter index is made anew once only") {
 		libraryTest {
 			// The server sorts Ä with the A titles, the index by code point after every letter

@@ -231,7 +231,7 @@ class LibraryQueryTests : FunSpec({
 		libraryLetterPlace(4, entries, range) shouldBe 3
 		// Beyond the loaded titles nothing can be checked
 		libraryLetterPlace(5, entries, range) shouldBe 5
-		// No place fits (no title with the letter or after it): it stays
-		libraryLetterPlace(2, entries.take(3), range) shouldBe 2
+		// No loaded title has the letter or comes after it: the place lies beyond them, only a count can tell
+		libraryLetterPlace(2, entries.take(3), range).shouldBeNull()
 	}
 })

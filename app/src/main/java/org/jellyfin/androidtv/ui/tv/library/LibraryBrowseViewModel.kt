@@ -309,18 +309,9 @@ class LibraryBrowseViewModel(
 				val range = libraryLetterRange(letter, query.sort.order, alphabet)
 				val (target, from) = placeOf(source, range) ?: return@launch
 				JumpTrace.markFor(id, JumpTrace.Event.TARGET, target, from.ordinal)
-				val index = coroutineScope {
-					// Every page built on the way, also of a load started by an earlier jump this one waits for
-					val watch = launch {
-						pager.pending.collect { pending ->
-							// The pages go on loading after a new pick or query: only the latest jump shows them
-							if (pending.generation == generation && jumpCount == id && isActive) {
-								_jumpPreview.value = LibraryJumpPreview(target, pending.pages, generation, id)
-							}
-						}
-					}
-					pager.loadThrough(target, window?.invoke(target, page.value.total)).also { watch.cancel() }
-				}?.let { loaded -> checkPlace(loaded, target, from, range, source, query, generation) } ?: return@launch
+				val loadTo: suspend (Int) -> Int? = { place -> loadJumpPages(place, window, generation, id) }
+				val index = loadTo(target)
+					?.let { loaded -> checkPlace(loaded, target, from, range, source, query, generation, loadTo) } ?: return@launch
 				if (page.value.generation != generation || _query.value != query) return@launch
 				_jump.value = LibraryJump(letter, index, generation, id)
 				JumpTrace.markFor(id, JumpTrace.Event.TARGET_SET, index)
@@ -335,6 +326,27 @@ class LibraryBrowseViewModel(
 				}
 			}
 		}
+	}
+
+	/*
+	 * The pages up to the place [target] of jump [id] (LibraryPager.loadThrough, with the grid's [window] there), each
+	 * shown in [jumpPreview] as soon as it is built, also those of a load started by an earlier jump this one waits for.
+	 */
+	private suspend fun loadJumpPages(
+		target: Int,
+		window: ((index: Int, total: Int) -> IntRange?)?,
+		generation: Int,
+		id: Int,
+	): Int? = coroutineScope {
+		val watch = launch {
+			pager.pending.collect { pending ->
+				// The pages go on loading after a new pick or query: only the latest jump shows them
+				if (pending.generation == generation && jumpCount == id && isActive) {
+					_jumpPreview.value = LibraryJumpPreview(target, pending.pages, generation, id)
+				}
+			}
+		}
+		pager.loadThrough(target, window?.invoke(target, page.value.total)).also { watch.cancel() }
 	}
 
 	// Only the preview of jump [id]: a newer jump may have shown its own already
@@ -383,9 +395,11 @@ class LibraryBrowseViewModel(
 	 * letter, the jump goes where they do. The library may have changed since the index was made, so it is made anew, but
 	 * once per query only: when the pages still differ, the server orders some names its own way (Ñ, Ä after N or A rather
 	 * than after Z), which no new index changes, and the jumps there keep correcting without loading all names each time.
+	 * When the place lies beyond the loaded pages (more titles came before it than they reach past it), the server counts
+	 * it for this jump and [loadTo] loads the pages up to the counted place; null when that fails.
 	 */
 	@Suppress("LongParameterList")
-	private fun checkPlace(
+	private suspend fun checkPlace(
 		loaded: Int,
 		target: Int,
 		from: JumpTrace.Source,
@@ -393,17 +407,20 @@ class LibraryBrowseViewModel(
 		source: LibrarySource,
 		query: LibraryQueryState,
 		generation: Int,
-	): Int {
+		loadTo: suspend (Int) -> Int?,
+	): Int? {
 		if (from != JumpTrace.Source.LETTER_INDEX || range == null || loaded != target) return loaded
 		val place = libraryLetterPlace(loaded, page.value.entries, range)
-		if (place != loaded && page.value.generation == generation && _query.value == query) {
-			JumpTrace.mark(JumpTrace.Event.CORRECTED, loaded, place)
-			if (letterIndexRenewed != generation) {
-				letterIndexRenewed = generation
-				loadLetterIndex(source, query, generation, delayMs = 0)
-			}
+		if (place == loaded || page.value.generation != generation || _query.value != query) return place
+		JumpTrace.mark(JumpTrace.Event.CORRECTED, loaded, place ?: -1)
+		if (letterIndexRenewed != generation) {
+			letterIndexRenewed = generation
+			loadLetterIndex(source, query, generation, delayMs = 0)
 		}
-		return place
+		if (place != null) return place
+		val counted = countBefore(source, range) ?: return null
+		JumpTrace.mark(JumpTrace.Event.TARGET, counted, JumpTrace.Source.COUNT.ordinal)
+		return loadTo(counted)
 	}
 
 	/*
