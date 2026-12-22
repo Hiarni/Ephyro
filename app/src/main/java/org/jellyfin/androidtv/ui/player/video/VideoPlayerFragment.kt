@@ -30,6 +30,7 @@ import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.mediastream.isLiveChannel
 import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
 import org.jellyfin.playback.jellyfin.mediastream.videoStreamOptions
 import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEvent
@@ -37,6 +38,7 @@ import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.extensions.inWholeTicks
@@ -56,6 +58,11 @@ class VideoPlayerFragment : Fragment() {
 	private val navigationRepository by inject<NavigationRepository>()
 
 	private var leaving = false
+
+	/** What this player put into the queue. Another one there belongs to the player above it. */
+	private var ownSupplier: QueueSupplier? = null
+	private val ownsQueue get() = playbackManager.queue.getSuppliers().any { it === ownSupplier }
+
 	/** Playing a channel directly failed: this player asks for the next ones to be transcoded right away, like the legacy one. */
 	private var liveDirectFailed = false
 	private var eventHandler: VideoPlayerEventHandler? = null
@@ -74,6 +81,8 @@ class VideoPlayerFragment : Fragment() {
 			createStreamOptions(item, startTicks = startPosition?.takeIf { index == start.startIndex }?.inWholeTicks)
 		}
 
+		ownSupplier = queueSupplier
+
 		// Before the queue is filled: an entry can fail right away, and a message nobody collects would leave a black screen. Only
 		// while the queue is this one: a player that is still in the back stack must not react to the one above it
 		val eventHandler = VideoPlayerEventHandler(
@@ -83,7 +92,7 @@ class VideoPlayerFragment : Fragment() {
 		).also { eventHandler = it }
 		lifecycleScope.launch {
 			playbackManager.getService<PlaybackEventService>()?.events?.collect { event ->
-				if (playbackManager.queue.getSuppliers().none { it === queueSupplier }) return@collect
+				if (!ownsQueue) return@collect
 				if (event is PlaybackEvent.Retrying && event.liveDirectFailed) onLiveDirectFailed()
 				eventHandler.onEvent(event)
 			}
@@ -113,7 +122,7 @@ class VideoPlayerFragment : Fragment() {
 		// channel are not part of the legacy queue
 		if (start === launched) lifecycleScope.launch {
 			playbackManager.queue.entryIndex.collect { index ->
-				if (playbackManager.queue.getSuppliers().any { it === queueSupplier }) {
+				if (ownsQueue) {
 					videoQueueManager.syncCurrentMediaPosition(launched.items, index)
 				}
 			}
@@ -150,7 +159,7 @@ class VideoPlayerFragment : Fragment() {
 		if (!entry.isLiveChannel || entry.baseItem?.id != launched.items.single().id) return
 
 		val supplier = VideoQueueSupplier(api, start.items) { _, item -> createStreamOptions(item, startTicks = null) }
-		playbackManager.queue.surroundEntry(entry, supplier, start.startIndex)
+		if (playbackManager.queue.surroundEntry(entry, supplier, start.startIndex)) ownSupplier = supplier
 	}
 
 	/**
@@ -162,9 +171,7 @@ class VideoPlayerFragment : Fragment() {
 		leaving = true
 
 		when (event) {
-			EndOfItemEvent.Close ->
-				if (navigationRepository.canGoBack) navigationRepository.goBack()
-				else navigationRepository.reset(Destinations.home)
+			EndOfItemEvent.Close -> goBack()
 
 			is EndOfItemEvent.NextUp -> {
 				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)
@@ -200,8 +207,14 @@ class VideoPlayerFragment : Fragment() {
 		for (entry in playbackManager.queue.entries.value) entry.streamOptions = entry.streamOptions?.copy(liveDirect = false)
 	}
 
-	/** Leave the player like the legacy one, to the screen below or home when there is none (started from outside the app). */
 	private fun closePlayer() {
+		if (leaving) return
+		leaving = true
+		goBack()
+	}
+
+	/** Leave the player like the legacy one, to the screen below or home when there is none (started from outside the app). */
+	private fun goBack() {
 		if (navigationRepository.canGoBack) navigationRepository.goBack()
 		else navigationRepository.reset(Destinations.home)
 	}
