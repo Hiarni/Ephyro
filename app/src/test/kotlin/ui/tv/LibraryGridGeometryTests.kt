@@ -1,15 +1,23 @@
 package org.jellyfin.androidtv.ui.tv
 
+import android.content.Context
+import android.content.SharedPreferences
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.doubles.plusOrMinus
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.PosterSize
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometry
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometryCalculator
 import org.jellyfin.androidtv.ui.tv.library.letterRailCell
 import org.jellyfin.androidtv.ui.tv.library.withRail
 import org.jellyfin.androidtv.util.ImageHelper
+import org.jellyfin.androidtv.util.UiScale
+import kotlin.math.roundToInt
 
 /**
  * Expected values worked out by hand with the formulas of the leanback library grid (BrowseGridFragment
@@ -200,39 +208,89 @@ class LibraryGridGeometryTests : FunSpec({
 		}
 	}
 
+	/**
+	 * The interface size changes the density (UiScale.wrap), the 1080p screen keeps its 1920 x 1080 px: at 120 % it has
+	 * density 2.4 and 800 x 450 dp, the grid round(450 - 146.6) = 303 dp; at 80 % density 1.6 and 1200 x 675 dp, the grid
+	 * round(675 - 146.6) = 528 dp. The lines come from UiScale.scaleCount, as in TvLibraryFragment.calculateGeometry.
+	 */
 	context("interface size") {
-		test("80 % shows more lines, 120 % fewer, as UiScale.scaleCount") {
-			// round(11 * 100 / 80 = 13.75) = 14, round(11 * 100 / 120 = 9.17) = 9
-			LibraryGridGeometryCalculator.scaledCount(11, 80) shouldBe 14
-			LibraryGridGeometryCalculator.scaledCount(11, 120) shouldBe 9
-			LibraryGridGeometryCalculator.scaledCount(11, 100) shouldBe 11
-			// round(3 * 100 / 80 = 3.75) = 4, round(3 * 100 / 120 = 2.5) = 3 (half rounds up)
-			LibraryGridGeometryCalculator.scaledCount(3, 80) shouldBe 4
-			LibraryGridGeometryCalculator.scaledCount(3, 120) shouldBe 3
-			// Never fewer than one
-			LibraryGridGeometryCalculator.scaledCount(1, 120) shouldBe 1
-			// Smallest posters at 80 %: round(15 * 1.25 = 18.75) = 19 columns
-			LibraryGridGeometryCalculator.scaledCount(15, 80) shouldBe 19
+		fun scaleCount(percent: Int, count: Int): Int {
+			val preferences = mockk<SharedPreferences> {
+				every { getInt(UserPreferences.uiScalePercent.key, UiScale.DEFAULT) } returns percent
+			}
+			val context = mockk<Context> {
+				every { packageName } returns "org.jellyfin.androidtv"
+				every { getSharedPreferences(any(), any()) } returns preferences
+			}
+			return UiScale.scaleCount(context, count)
 		}
 
-		test("the scaled count gives the grid") {
-			// 14 columns: (824 - 104) / 14.15 = 50.88 -> 76 dp high, card 103 px; 1920 - 80 - (1442 + 208) = 190 px
-			val small = calculate(vertical = true, lines = LibraryGridGeometryCalculator.scaledCount(11, 80))
-			small.lines shouldBe 14
-			small.cardHeightDp shouldBe 76
-			small.paddingStartPx shouldBe 95
-			small.paddingEndPx shouldBe 95
-			// 9 columns: (824 - 64) / 9.15 = 83.06 -> 124 dp high, card 167 px; 1920 - 80 - (1503 + 128) = 209 px
-			val large = calculate(vertical = true, lines = LibraryGridGeometryCalculator.scaledCount(11, 120))
-			large.lines shouldBe 9
-			large.cardHeightDp shouldBe 124
-			large.paddingStartPx shouldBe 104
-			large.paddingEndPx shouldBe 105
-			// 4 rows: (393 - 24) / 4.15 = 88.92 -> 88; (393 - (352 + 24)) / 2 = 8
-			val rows = calculate(vertical = false, lines = LibraryGridGeometryCalculator.scaledCount(3, 80))
-			rows.lines shouldBe 4
-			rows.cardHeightDp shouldBe 88
-			rows.paddingTopDp shouldBe 8
+		fun scaled(percent: Int, vertical: Boolean, lines: Int): LibraryGridGeometry {
+			val density = percent / 50f
+			return LibraryGridGeometryCalculator.calculate(
+				vertical = vertical,
+				lines = scaleCount(percent, lines),
+				posterScale = 100,
+				imageType = ImageType.POSTER,
+				squarePosters = false,
+				gapDp = 8,
+				focusScale = 1.15,
+				gridWidthDp = (1920 / density).roundToInt(),
+				gridHeightDp = (1080 / density - 146.6f).roundToInt(),
+				gridWidthPx = 1920,
+				density = density,
+			)
+		}
+
+		test("80 % shows more lines, 120 % fewer") {
+			// round(11 * 100 / 80 = 13.75) = 14, round(11 * 100 / 120 = 9.17) = 9
+			scaleCount(80, 11) shouldBe 14
+			scaleCount(120, 11) shouldBe 9
+			scaleCount(100, 11) shouldBe 11
+			// round(3 * 100 / 80 = 3.75) = 4, round(3 * 100 / 120 = 2.5) = 3 (half rounds up)
+			scaleCount(80, 3) shouldBe 4
+			scaleCount(120, 3) shouldBe 3
+			// Never fewer than one
+			scaleCount(120, 1) shouldBe 1
+			// Smallest posters at 80 %: round(15 * 1.25 = 18.75) = 19 columns
+			scaleCount(80, 15) shouldBe 19
+		}
+
+		test("120 %: 9 columns on 800 dp at density 2.4") {
+			// 800 - 40 - 96 = 664 dp: (664 - 64) / 9.15 = 65.57 dp wide -> 98 dp high; card ceil(65.33 * 2.4) + 1 = 158 px,
+			// gap 19 px, letter bar 96 px: 1920 - 96 - (1422 + 152) = 250 px for both sides
+			val geometry = scaled(120, vertical = true, lines = 11)
+			geometry.lines shouldBe 9
+			geometry.cardHeightDp shouldBe 98
+			geometry.paddingStartPx shouldBe 125
+			geometry.paddingEndPx shouldBe 125
+			// round(98 * 0.15 / 2 = 7.35) + 12
+			geometry.paddingTopDp shouldBe 19
+		}
+
+		test("80 %: 14 columns on 1200 dp at density 1.6") {
+			// 1200 - 40 - 96 = 1064 dp: (1064 - 104) / 14.15 = 67.84 dp wide -> 101 dp high; card ceil(67.33 * 1.6) + 1 =
+			// 109 px, gap 13 px, letter bar 64 px: 1920 - 64 - (1526 + 169) = 161 px for both sides
+			val geometry = scaled(80, vertical = true, lines = 11)
+			geometry.lines shouldBe 14
+			geometry.cardHeightDp shouldBe 101
+			geometry.paddingStartPx shouldBe 80
+			geometry.paddingEndPx shouldBe 81
+			// round(101 * 0.15 / 2 = 7.58) + 12
+			geometry.paddingTopDp shouldBe 20
+		}
+
+		test("horizontal grids get their rows in the scaled height") {
+			// 80 %: 4 rows in 528 dp: (528 - 24) / 4.15 = 121.45 -> 121; (528 - (484 + 24)) / 2 = 10
+			val small = scaled(80, vertical = false, lines = 3)
+			small.lines shouldBe 4
+			small.cardHeightDp shouldBe 121
+			small.paddingTopDp shouldBe 10
+			// 120 %: 3 rows in 303 dp: (303 - 16) / 3.15 = 91.11 -> 91; (303 - (273 + 16)) / 2 = 7
+			val large = scaled(120, vertical = false, lines = 3)
+			large.lines shouldBe 3
+			large.cardHeightDp shouldBe 91
+			large.paddingTopDp shouldBe 7
 		}
 	}
 

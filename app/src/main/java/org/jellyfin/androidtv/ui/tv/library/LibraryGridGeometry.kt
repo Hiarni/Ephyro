@@ -118,15 +118,6 @@ object LibraryGridGeometryCalculator {
 		PosterSize.X_LARGE -> pick(imageType, 1, 2, 5)
 	}
 
-	/**
-	 * A count of columns or rows chosen for 100 % at an interface size of [percent], as UiScale.scaleCount: a larger
-	 * interface shows fewer and larger cards, a smaller one more and smaller cards, always at least one.
-	 */
-	fun scaledCount(count: Int, percent: Int): Int =
-		max(1, (count * DEFAULT_INTERFACE_PERCENT.toDouble() / percent.coerceAtLeast(1)).roundToInt())
-
-	private const val DEFAULT_INTERFACE_PERCENT = 100
-
 	private fun pick(imageType: ImageType, poster: Int, thumb: Int, banner: Int) = when (imageType) {
 		ImageType.POSTER -> poster
 		ImageType.THUMB -> thumb
