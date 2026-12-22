@@ -7,7 +7,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +20,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
 import timber.log.Timber
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Repository to access special preference stores.
@@ -47,6 +51,10 @@ class PreferencesRepository internal constructor(
 
 	private val prefetchScope = CoroutineScope(SupervisorJob() + ioDispatcher)
 	private var prefetchJob: Job? = null
+
+	// Loads the live TV and user settings again after a failed load at sign in: until then they show the defaults and
+	// can't save, so without a retry every change there would be lost until the next sign in
+	private var sessionStoresRetryJob: Job? = null
 
 	// Saving outlives the screen that changed a value; a session change cancels what is still pending
 	private val commitScope = CoroutineScope(SupervisorJob() + ioDispatcher)
@@ -169,14 +177,16 @@ class PreferencesRepository internal constructor(
 
 	suspend fun onSessionChanged() {
 		prefetchJob?.cancel()
+		// Finished before loading for the new user, so a late answer for the previous one can't overwrite those values
+		sessionStoresRetryJob?.cancelAndJoin()
 		// Values of the previous user must not end up in the account of the next one
 		commitScope.coroutineContext.cancelChildren()
 		synchronized(commitStates) { commitStates.clear() }
 
 		// Note: Do not run parallel as the server can't deal with that
 		// Relevant server issue: https://github.com/jellyfin/jellyfin/issues/5261
-		liveTvPreferences.update()
-		userSettingPreferences.update()
+		val liveTvLoaded = liveTvPreferences.update()
+		val userSettingsLoaded = userSettingPreferences.update()
 
 		withContext(ioDispatcher) {
 			libraryMutex.withLock {
@@ -184,5 +194,24 @@ class PreferencesRepository internal constructor(
 				fallbackStores.clear()
 			}
 		}
+
+		if (!liveTvLoaded || !userSettingsLoaded) retrySessionStores()
+	}
+
+	private fun retrySessionStores() {
+		sessionStoresRetryJob = prefetchScope.launch {
+			for (wait in SESSION_STORES_RETRY_DELAYS) {
+				delay(wait)
+				val pending = listOf(liveTvPreferences, userSettingPreferences).filter { !it.isLoaded }
+				if (pending.isEmpty()) return@launch
+
+				// One request at a time, also next to the loads and saves of library preferences
+				libraryMutex.withLock { pending.forEach { it.update() } }
+			}
+		}
+	}
+
+	private companion object {
+		val SESSION_STORES_RETRY_DELAYS = listOf(10.seconds, 30.seconds, 1.minutes, 2.minutes, 5.minutes)
 	}
 }

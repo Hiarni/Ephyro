@@ -12,16 +12,23 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.constant.PosterSize
+import kotlin.time.Duration.Companion.seconds
 
 class PreferencesRepositoryTests : FunSpec({
-	fun TestScope.repository(remote: FakeDisplayPreferencesRemote, created: MutableList<String> = mutableListOf()) =
+	fun TestScope.repository(
+		remote: FakeDisplayPreferencesRemote,
+		created: MutableList<String> = mutableListOf(),
+		liveTvPreferences: LiveTvPreferences = mockk(relaxed = true),
+		userSettingPreferences: UserSettingPreferences = mockk(relaxed = true),
+	) =
 		PreferencesRepository(
-			liveTvPreferences = mockk(relaxed = true),
-			userSettingPreferences = mockk(relaxed = true),
+			liveTvPreferences = liveTvPreferences,
+			userSettingPreferences = userSettingPreferences,
 			ioDispatcher = StandardTestDispatcher(testScheduler),
 			createLibraryPreferences = { id ->
 				created += id
@@ -239,6 +246,74 @@ class PreferencesRepositoryTests : FunSpec({
 			val after = repository.loadLibraryPreferences("movies")
 			(after === before) shouldBe false
 			remote.gets shouldBe listOf("movies", "movies")
+		}
+	}
+
+	test("live TV and user settings that failed to load at sign in are loaded again later") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote(document = displayPreferencesDto(mapOf("guide-indicator-hd" to "true")))
+			val liveTv = LiveTvPreferences(mockk(relaxed = true)).also { it.remote = remote }
+			val userSettings = UserSettingPreferences(mockk(relaxed = true)).also { it.remote = remote }
+			val repository = repository(remote, liveTvPreferences = liveTv, userSettingPreferences = userSettings)
+
+			remote.failing = true
+			repository.onSessionChanged()
+			liveTv.isLoaded shouldBe false
+			userSettings.isLoaded shouldBe false
+
+			// Still offline at the first retry
+			advanceTimeBy(10.seconds)
+			runCurrent()
+			remote.gets shouldBe listOf("livetv", "usersettings", "livetv", "usersettings")
+
+			remote.failing = false
+			advanceUntilIdle()
+			liveTv.isLoaded shouldBe true
+			userSettings.isLoaded shouldBe true
+			liveTv[LiveTvPreferences.showHDIndicator] shouldBe true
+			// Loaded: no further requests
+			remote.gets.size shouldBe 6
+
+			liveTv[LiveTvPreferences.showHDIndicator] = false
+			liveTv.commit() shouldBe true
+		}
+	}
+
+	test("retries of live TV and user settings stop after a while and with the next session change") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote(failing = true)
+			val liveTv = LiveTvPreferences(mockk(relaxed = true)).also { it.remote = remote }
+			val userSettings = UserSettingPreferences(mockk(relaxed = true)).also { it.remote = remote }
+			val repository = repository(remote, liveTvPreferences = liveTv, userSettingPreferences = userSettings)
+
+			repository.onSessionChanged()
+			advanceUntilIdle()
+			// The load at sign in and five retries, each for both stores
+			remote.gets.size shouldBe 12
+
+			remote.gets.clear()
+			repository.onSessionChanged()
+			advanceTimeBy(15.seconds)
+			runCurrent()
+			repository.onSessionChanged()
+			advanceTimeBy(45.seconds)
+			runCurrent()
+			// Each session change loads once and its own retries follow after 10 and 40 s; those of the earlier session
+			// (next one 40 s after it) are gone
+			remote.gets.size shouldBe 2 + 2 + 2 + 2 + 2
+		}
+	}
+
+	test("a store loaded at sign in isn't loaded again") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote()
+			val liveTv = LiveTvPreferences(mockk(relaxed = true)).also { it.remote = remote }
+			val userSettings = UserSettingPreferences(mockk(relaxed = true)).also { it.remote = remote }
+			val repository = repository(remote, liveTvPreferences = liveTv, userSettingPreferences = userSettings)
+
+			repository.onSessionChanged()
+			advanceUntilIdle()
+			remote.gets shouldBe listOf("livetv", "usersettings")
 		}
 	}
 
