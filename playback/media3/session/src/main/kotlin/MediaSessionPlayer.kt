@@ -153,7 +153,7 @@ internal class MediaSessionPlayer(
 		setPlaybackParameters(PlaybackParameters(state.speed.value))
 		setShuffleModeEnabled(state.playbackOrder.value != PlaybackOrder.DEFAULT)
 		setRepeatMode(if (state.repeatMode.value == RepeatMode.NONE) REPEAT_MODE_OFF else REPEAT_MODE_ALL)
-		setVideoSize(state.videoSize.value.let { VideoSize(it.width, it.height) })
+		setVideoSize(state.videoSize.value.let { VideoSize(it.width, it.height, it.pixelRatio) })
 		@Suppress("MagicNumber")
 		setDeviceVolume((state.volume.volume * 100).toInt())
 		setIsDeviceMuted(state.volume.muted)

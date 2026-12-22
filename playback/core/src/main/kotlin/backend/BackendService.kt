@@ -88,8 +88,8 @@ class BackendService {
 			callListeners { onPlayStateChange(state, stream, position) }
 		}
 
-		override fun onVideoSizeChange(width: Int, height: Int) {
-			callListeners { onVideoSizeChange(width, height) }
+		override fun onVideoSizeChange(width: Int, height: Int, pixelRatio: Float) {
+			callListeners { onVideoSizeChange(width, height, pixelRatio) }
 		}
 
 		override fun onMediaStreamEnd(mediaStream: PlayableMediaStream, position: Duration) {

@@ -270,7 +270,7 @@ class ExoPlayerBackend(
 
 		override fun onVideoSizeChanged(size: VideoSize) {
 			if (size != VideoSize.UNKNOWN) {
-				listener?.onVideoSizeChange(size.width, size.height)
+				listener?.onVideoSizeChange(size.width, size.height, size.pixelWidthHeightRatio)
 			}
 		}
 

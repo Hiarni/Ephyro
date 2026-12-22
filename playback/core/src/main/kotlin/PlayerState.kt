@@ -101,8 +101,8 @@ class MutablePlayerState(
 				_backendEvents.tryEmit(PlayerBackendEvent.PlayStateChanged(state, stream, position))
 			}
 
-			override fun onVideoSizeChange(width: Int, height: Int) {
-				_videoSize.value = VideoSize(width, height)
+			override fun onVideoSizeChange(width: Int, height: Int, pixelRatio: Float) {
+				_videoSize.value = VideoSize(width, height, pixelRatio)
 
 				_backendEvents.tryEmit(PlayerBackendEvent.VideoSizeChanged(width, height))
 			}
