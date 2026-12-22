@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.util
 
 import android.graphics.Bitmap
-import android.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.pow
@@ -12,16 +11,36 @@ object BlurHashDecoder {
 	private const val CHARS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz#$%*+,-.:;=?@[]^_{|}~"
 
 	/**
-	 * Decode a blur hash into a new bitmap.
+	 * Whether [blurHash] is well formed: only BlurHash characters, and exactly as long as its first character says.
+	 */
+	fun isValid(blurHash: String?): Boolean {
+		if (blurHash == null || blurHash.length < 6) return false
+		if (blurHash.any { CHARS.indexOf(it) == -1 }) return false
+
+		val numCompEnc = decode83(blurHash, 0, 1)
+		val numCompX = (numCompEnc % 9) + 1
+		val numCompY = (numCompEnc / 9) + 1
+		return blurHash.length == 4 + 2 * numCompX * numCompY
+	}
+
+	/**
+	 * Decode a blur hash into a new bitmap, or null for a broken hash or size.
 	 */
 	fun decode(blurHash: String?, width: Int, height: Int, punch: Float = 1f): Bitmap? {
-		if (blurHash == null || blurHash.length < 6 || width <= 0 || height <= 0) return null
+		val pixels = decodePixels(blurHash, width, height, punch) ?: return null
+		return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+	}
+
+	/**
+	 * Decode a blur hash into opaque ARGB pixels, row by row, or null for a broken hash or size.
+	 */
+	fun decodePixels(blurHash: String?, width: Int, height: Int, punch: Float = 1f): IntArray? {
+		if (blurHash == null || width <= 0 || height <= 0 || !isValid(blurHash)) return null
 
 		val numCompEnc = decode83(blurHash, 0, 1)
 		val numCompX = (numCompEnc % 9) + 1
 		val numCompY = (numCompEnc / 9) + 1
 		val totalComp = numCompX * numCompY
-		if (blurHash.length != 4 + 2 * totalComp) return null
 
 		val maxAcEnc = decode83(blurHash, 1, 2)
 		val maxAc = (maxAcEnc + 1) / 166f
@@ -35,7 +54,7 @@ object BlurHashDecoder {
 			decodeAc(colorEnc, maxAc * punch, colors, i * 3)
 		}
 
-		return composeBitmap(width, height, numCompX, numCompY, colors)
+		return composePixels(width, height, numCompX, numCompY, colors)
 	}
 
 	private fun decode83(str: String, from: Int, to: Int): Int {
@@ -80,7 +99,7 @@ object BlurHashDecoder {
 
 	private fun signedPow2(value: Float) = (value * value).withSign(value)
 
-	private fun composeBitmap(width: Int, height: Int, numCompX: Int, numCompY: Int, colors: FloatArray): Bitmap {
+	private fun composePixels(width: Int, height: Int, numCompX: Int, numCompY: Int, colors: FloatArray): IntArray {
 		// use an array for better performance when writing pixel colors
 		val imageArray = IntArray(width * height)
 		val cosinesX = createCosines(width, numCompX)
@@ -108,12 +127,15 @@ object BlurHashDecoder {
 					}
 				}
 
-				imageArray[x + width * y] = Color.rgb(linearToSrgb(r), linearToSrgb(g), linearToSrgb(b))
+				imageArray[x + width * y] = rgb(linearToSrgb(r), linearToSrgb(g), linearToSrgb(b))
 			}
 		}
 
-		return Bitmap.createBitmap(imageArray, width, height, Bitmap.Config.ARGB_8888)
+		return imageArray
 	}
+
+	// Same value as android.graphics.Color.rgb, without the platform, so the decoding runs in JVM tests
+	private fun rgb(red: Int, green: Int, blue: Int) = (0xFF shl 24) or (red shl 16) or (green shl 8) or blue
 
 	private fun createCosines(size: Int, numComp: Int) = FloatArray(size * numComp) { index ->
 		val x = index / numComp
