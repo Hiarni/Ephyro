@@ -20,7 +20,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.key.KeyInputModifierNode
@@ -75,7 +74,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import org.jellyfin.androidtv.ui.base.EphyroColors
+import org.jellyfin.androidtv.ui.base.focus.drawFocusFrame
 import org.jellyfin.androidtv.ui.cachedBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
@@ -85,7 +84,6 @@ import kotlin.math.roundToInt
 
 private const val FOCUS_ANIMATION_MS = 150f
 private const val CROSSFADE_MS = 100f
-private val FocusFrameColor = EphyroColors.Text.copy(alpha = 0.45f)
 
 /** What a card does when used; kept apart from the look, so a new lambda only swaps the reference. */
 internal class CardCallbacks(
@@ -370,9 +368,8 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	// Drawing
 
 	override fun ContentDrawScope.draw() {
-		val width = model.widthDp.dp.toPx()
-		val height = model.heightDp.dp.toPx()
-		val coverSize = Size(width, height)
+		// In whole pixels, as the image is decoded and drawn, so the frame lies exactly on the cover's edge
+		val coverSize = Size(model.widthDp.dp.roundToPx().toFloat(), model.heightDp.dp.roundToPx().toFloat())
 		val image = image
 		val radius = environment.coverShape.topStart.toPx(coverSize, this)
 
@@ -383,17 +380,8 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		drawContent()
 		environment.artwork?.let { drawOverlay(it, coverSize) }
 
-		if (focused) {
-			val stroke = environment.artwork?.frameWidth ?: 1.5.dp.toPx()
-			val inset = stroke / 2
-			drawRoundRect(
-				color = FocusFrameColor,
-				topLeft = Offset(inset, inset),
-				size = Size(width - stroke, height - stroke),
-				cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
-				style = Stroke(stroke),
-			)
-		}
+		// Only the focused card reads the shared frame setting, so a new one redraws only that card
+		if (focused) drawFocusFrame(environment.focusFrame.value, coverSize, radius)
 	}
 
 	private fun DrawScope.drawPlaceholder(bitmap: ImageBitmap, coverSize: Size, radius: Float) {

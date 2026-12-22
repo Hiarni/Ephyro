@@ -9,6 +9,8 @@ import org.jellyfin.androidtv.preference.constant.BackdropBehavior
 import org.jellyfin.androidtv.preference.constant.BitstreamAudioMode
 import org.jellyfin.androidtv.preference.constant.BufferLength
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
+import org.jellyfin.androidtv.preference.constant.FocusFrameColor
+import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
 import org.jellyfin.androidtv.preference.constant.HEVCLevel
 import org.jellyfin.androidtv.preference.constant.HdrOverrideMode
 import org.jellyfin.androidtv.preference.constant.NextUpBehavior
@@ -393,6 +395,13 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Gap between covers in rows and library grids, in dp
 		 */
 		var coverSpacing = intPreference("cover_spacing_dp", 8)
+
+		/**
+		 * Look of the frame around the focused card, its colour and the hue of the custom colour (0–359)
+		 */
+		var focusFrameStyle = enumPreference("focus_frame_style", FocusFrameStyle.MOONGLOW)
+		var focusFrameColor = enumPreference("focus_frame_color", FocusFrameColor.MOON_WHITE)
+		var focusFrameHue = intPreference("focus_frame_hue", 255)
 
 		/**
 		 * Home rows that show no backdrop, keys from HomeBackdrop separated by commas

@@ -33,13 +33,16 @@ import java.util.UUID
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameLook
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.design.Tokens
 import org.koin.compose.koinInject
 
 /**
  * What every card of a screen shares, read once per screen instead of once per card: the image loader, the cover
- * shape, light mode and the [CardArtwork] the cards draw. Static on purpose: changing it rebuilds the screen's cards,
- * which only happens with a setting.
+ * shape, light mode, the focus frame and the [CardArtwork] the cards draw. Static on purpose: changing it rebuilds the
+ * screen's cards, which only happens with a setting. The focus frame is a state of its own instead, read only by the
+ * focused card while it draws, so a new frame shows at once without rebuilding anything.
  */
 @Stable
 class CardEnvironment(
@@ -50,7 +53,10 @@ class CardEnvironment(
 	val nowPlaying: NowPlayingState,
 	val lineHeights: CardLineHeights = CardLineHeights(),
 	val artwork: CardArtwork? = null,
+	val focusFrame: State<FocusFrameLook> = DefaultFocusFrame,
 )
+
+private val DefaultFocusFrame: State<FocusFrameLook> = mutableStateOf(FocusFrameLook.Default)
 
 /** Heights of one title and one subtitle line below row cards, measured once, so cards reserve their text space. */
 data class CardLineHeights(val title: Dp = 16.dp, val subtitle: Dp = 13.dp)
@@ -75,7 +81,6 @@ class CardArtwork(
 	val badgeSize: Float,
 	val iconSize: Float,
 	val progressHeight: Float,
-	val frameWidth: Float,
 	private val textMeasurer: TextMeasurer,
 	private val badgeStyle: TextStyle,
 	private val density: Density,
@@ -119,7 +124,6 @@ private val BadgeSize = 24.dp
 private val IconSize = 24.dp
 private val WatchedIconSize = 12.dp
 private val ProgressHeight = 4.dp
-private val FrameWidth = 1.5.dp
 
 /** Provides the [CardEnvironment] for the cards below, from the current settings. */
 @Composable
@@ -130,6 +134,7 @@ fun ProvideCardEnvironment(
 	val context = LocalContext.current
 	val imageLoader = koinInject<ImageLoader>()
 	val userPreferences = koinInject<UserPreferences>()
+	val focusFrame = koinInject<FocusFrameSettings>().look
 	val rounded = remember { userPreferences[UserPreferences.coverRoundedCorners] }
 	val lightMode = remember { userPreferences[UserPreferences.lightModeEnabled] }
 	val shape = if (rounded) JellyfinTheme.shapes.medium else RoundedCornerShape(0.dp)
@@ -162,7 +167,6 @@ fun ProvideCardEnvironment(
 				badgeSize = BadgeSize.toPx(),
 				iconSize = IconSize.toPx(),
 				progressHeight = ProgressHeight.toPx(),
-				frameWidth = FrameWidth.toPx(),
 				textMeasurer = textMeasurer,
 				badgeStyle = badgeStyle.copy(color = colors.onBadge),
 				density = density,
@@ -170,8 +174,8 @@ fun ProvideCardEnvironment(
 		}
 	}
 	val appContext = context.applicationContext
-	val environment = remember(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork) {
-		CardEnvironment(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork)
+	val environment = remember(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork, focusFrame) {
+		CardEnvironment(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork, focusFrame)
 	}
 	CompositionLocalProvider(LocalCardEnvironment provides environment, content = content)
 }

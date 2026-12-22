@@ -18,12 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -35,8 +30,11 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.focus.focusFrame
 import org.jellyfin.androidtv.ui.tv.card.CARD_FOCUS_SCALE
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchor
+import org.koin.compose.koinInject
 
 private val CardWidth = 300.dp
 
@@ -44,10 +42,8 @@ private val CardWidth = 300.dp
 private val CardHeight = 150.dp
 private val CardPadding = 16.dp
 private val IconSize = 24.dp
-private val FrameWidth = 1.5.dp
 private const val FOCUS_ANIMATION_MS = 150
 private const val MESSAGE_MAX_LINES = 5
-private val FocusFrameColor = EphyroColors.Text.copy(alpha = 0.45f)
 
 /** Focus look of one notification card: read only while placing and drawing, so a focus change does not recompose. */
 @Stable
@@ -68,6 +64,7 @@ fun HomeNotificationCard(
 	modifier: Modifier = Modifier,
 ) {
 	val focus = remember { NotificationCardFocus() }
+	val focusFrame = koinInject<FocusFrameSettings>().look
 	val scope = rememberCoroutineScope()
 	val shape = JellyfinTheme.shapes.small
 	val colors = JellyfinTheme.colorScheme
@@ -85,21 +82,8 @@ fun HomeNotificationCard(
 				}
 			}
 			.size(CardWidth, CardHeight)
-			.drawWithContent {
-				drawContent()
-				if (focus.focused.value) {
-					val stroke = FrameWidth.toPx()
-					val inset = stroke / 2
-					val radius = shape.topStart.toPx(size, this)
-					drawRoundRect(
-						color = FocusFrameColor,
-						topLeft = Offset(inset, inset),
-						size = Size(size.width - stroke, size.height - stroke),
-						cornerRadius = CornerRadius((radius - inset).coerceAtLeast(0f)),
-						style = Stroke(stroke),
-					)
-				}
-			}
+			// The frame of the other cards; the focus is read only while drawing
+			.focusFrame(shape, focusFrame) { focus.focused.value }
 			.background(colors.surface, shape)
 			.focusAnchor(card.key)
 			.onFocusChanged { state ->

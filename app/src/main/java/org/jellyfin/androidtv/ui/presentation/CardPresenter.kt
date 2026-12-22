@@ -57,9 +57,9 @@ import coil3.ImageLoader
 import androidx.compose.ui.unit.Density
 import android.content.Context
 import org.jellyfin.androidtv.util.AndroidVersion
-import org.jellyfin.androidtv.ui.base.EphyroColors
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.focus.focusFrame
 import androidx.compose.ui.draw.alpha
-import androidx.compose.foundation.border
 
 class CardPresenter(
 	val showInfo: Boolean,
@@ -81,6 +81,8 @@ class CardPresenter(
 			isFocusableInTouchMode = true
 			// The card draws its own focus frame, Android's grey highlight box would sit behind it
 			if (AndroidVersion.isAtLeastO) defaultFocusHighlightEnabled = false
+			// The frame's glow reaches beyond the card: don't cut it off at the card's own bounds
+			clipChildren = false
 
 			setOnLongClickListener {
 				context.getActivity()?.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MENU)) ?: false
@@ -168,9 +170,6 @@ class CardPresenter(
 	}
 }
 
-// Subtle focus frame: thin, half see-through lavender; the zoom of the row does the rest
-private val FocusFrameColor = EphyroColors.Text.copy(alpha = 0.45f)
-
 @Composable
 @Stable
 private fun CardViewHolderContent(
@@ -199,6 +198,8 @@ private fun CardViewHolderContent(
 	val userPreferences = koinInject<UserPreferences>()
 	val roundedCovers = remember { userPreferences[UserPreferences.coverRoundedCorners] }
 	val coverShape = if (roundedCovers) JellyfinTheme.shapes.medium else PlainCoverShape
+	// The frame as chosen under Libraries, shared by all cards; only added to the focused card
+	val focusFrame = koinInject<FocusFrameSettings>().look
 
 	val card = @Composable {
 		ItemCard(
@@ -274,7 +275,7 @@ private fun CardViewHolderContent(
 			clip = image == null,
 			modifier = Modifier
 				.size(size)
-				.then(if (focused) Modifier.border(1.5.dp, FocusFrameColor, coverShape) else Modifier)
+				.then(if (focused) Modifier.focusFrame(coverShape, focusFrame) else Modifier)
 		)
 	}
 
