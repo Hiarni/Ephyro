@@ -19,6 +19,7 @@ import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.extensions.ticks
@@ -28,11 +29,12 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Loads the media segments of the playing item and acts on them per segment type: skip, ask to skip (see [askToSkip]) or nothing.
- * [segmentActions] is read each time an item starts, so changed preferences apply from the next item on.
+ * [segmentActions] is read for each item when it starts (null when it has no base item), so changed preferences apply from the next
+ * item on and the actions may differ per item, e.g. for music.
  */
 class MediaSegmentService(
 	private val api: ApiClient,
-	private val segmentActions: () -> Map<MediaSegmentType, MediaSegmentAction>,
+	private val segmentActions: (BaseItemDto?) -> Map<MediaSegmentType, MediaSegmentAction>,
 ) : PlayerService() {
 	/**
 	 * Skip every segment of [skipTypes] automatically, as before the per-type actions.
@@ -45,7 +47,7 @@ class MediaSegmentService(
 	companion object {
 		const val TIMED_EVENT_PREFIX = "MediaSegment:"
 
-		private fun skipAll(types: Set<MediaSegmentType>): () -> Map<MediaSegmentType, MediaSegmentAction> {
+		private fun skipAll(types: Set<MediaSegmentType>): (BaseItemDto?) -> Map<MediaSegmentType, MediaSegmentAction> {
 			val actions = types.associateWith { MediaSegmentAction.SKIP }
 			return { actions }
 		}
@@ -66,7 +68,7 @@ class MediaSegmentService(
 			// The player drops the blocks of the previous item without deactivating them, so withdraw its offer here
 			.withdrawOfferOnChange(askTracker) { event -> _askToSkip.tryEmit(event) }
 			.onEach { entry ->
-				val actions = segmentActions()
+				val actions = segmentActions(entry.baseItem)
 				fetchMediaSegments(entry, actions)
 				createTimedEvents(entry, actions)
 			}

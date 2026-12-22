@@ -32,6 +32,7 @@ import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
@@ -106,9 +107,9 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	install(media3SessionPlugin(get(), mediaSessionOptions))
 
 	val deviceProfileBuilder = { createDeviceProfile(androidContext(), userPreferences, get()) }
-	// Segment action per type from the settings (skip, ask or nothing), read again for each item
+	// Segment action per type from the settings (skip, ask or nothing), read again for each item; music skips intros as before
 	val mediaSegmentRepository = get<MediaSegmentRepository>()
-	val segmentActions = { mediaSegmentRepository.getPlayerSegmentActions() }
+	val segmentActions = { item: BaseItemDto? -> mediaSegmentRepository.getPlayerSegmentActions(item) }
 	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle))
 
 	// Refresh markers for home rows, library grid and details page after playback

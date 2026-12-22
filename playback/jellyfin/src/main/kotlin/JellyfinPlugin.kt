@@ -9,6 +9,7 @@ import org.jellyfin.playback.jellyfin.mediastream.JellyfinMediaStreamResolver
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionSocketService
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaSegmentType
 
@@ -32,12 +33,12 @@ fun jellyfinPlugin(
 )
 
 /**
- * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read when an item starts.
+ * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each item when it starts.
  */
 fun jellyfinPlugin(
 	api: ApiClient,
 	deviceProfileBuilder: () -> DeviceProfile,
-	segmentActions: () -> Map<MediaSegmentType, MediaSegmentAction>,
+	segmentActions: (BaseItemDto?) -> Map<MediaSegmentType, MediaSegmentAction>,
 	lifecycle: Lifecycle? = null,
 ) = createJellyfinPlugin(
 	api = api,

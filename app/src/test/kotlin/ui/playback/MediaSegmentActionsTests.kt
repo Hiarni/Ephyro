@@ -10,7 +10,10 @@ import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActions
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActionsString
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.api.MediaType
+import java.util.UUID
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
 
 class MediaSegmentActionsTests : FunSpec({
@@ -63,5 +66,27 @@ class MediaSegmentActionsTests : FunSpec({
 
 		FakeRepository(mapOf(MediaSegmentType.RECAP to MediaSegmentAction.SKIP)).getPlayerSegmentActions()[MediaSegmentType.RECAP] shouldBe
 			PlayerMediaSegmentAction.SKIP
+	}
+
+	test("music only skips intros, whatever the preferences say") {
+		val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
+		val preferences = listOf(
+			UserPreferences.mediaSegmentActions.defaultValue.toMediaSegmentActions(),
+			MediaSegmentRepository.SupportedTypes.associateWith { MediaSegmentAction.NOTHING },
+			MediaSegmentRepository.SupportedTypes.associateWith { MediaSegmentAction.SKIP },
+		)
+
+		for (actions in preferences) {
+			FakeRepository(actions).getPlayerSegmentActions(track) shouldBe mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
+		}
+	}
+
+	test("videos and items without a base item follow the preferences") {
+		val repository = FakeRepository(mapOf(MediaSegmentType.OUTRO to MediaSegmentAction.SKIP))
+		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
+
+		repository.getPlayerSegmentActions(episode) shouldBe repository.getPlayerSegmentActions()
+		repository.getPlayerSegmentActions(null) shouldBe repository.getPlayerSegmentActions()
+		repository.getPlayerSegmentActions(episode)[MediaSegmentType.OUTRO] shouldBe PlayerMediaSegmentAction.SKIP
 	}
 })

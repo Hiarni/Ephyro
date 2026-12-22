@@ -10,6 +10,7 @@ import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.api.MediaType
 import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
 
@@ -25,6 +26,12 @@ interface MediaSegmentRepository {
 			MediaSegmentType.RECAP,
 			MediaSegmentType.COMMERCIAL,
 		)
+
+		/**
+		 * The new player's actions for music: intros are skipped whatever the preferences say, as the new player always did for music.
+		 * The preferences belong to the video players.
+		 */
+		val MusicPlayerSegmentActions = mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
 
 		/**
 		 * The minimum duration for a media segment to allow the [MediaSegmentAction.SKIP] action.
@@ -54,6 +61,13 @@ interface MediaSegmentRepository {
 	 */
 	fun getPlayerSegmentActions(): Map<MediaSegmentType, PlayerMediaSegmentAction> =
 		MediaSegmentRepository.SupportedTypes.associateWith { type -> getDefaultSegmentTypeAction(type).toPlayerAction() }
+
+	/**
+	 * The new player's actions for [item]: [MusicPlayerSegmentActions] for music, which plays in the new player also with the new video
+	 * player switched off, otherwise [getPlayerSegmentActions].
+	 */
+	fun getPlayerSegmentActions(item: BaseItemDto?): Map<MediaSegmentType, PlayerMediaSegmentAction> =
+		if (item?.mediaType == MediaType.AUDIO) MediaSegmentRepository.MusicPlayerSegmentActions else getPlayerSegmentActions()
 }
 
 fun Map<MediaSegmentType, MediaSegmentAction>.toMediaSegmentActionsString() =
