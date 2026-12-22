@@ -166,7 +166,7 @@ class MainActivity : FragmentActivity() {
 
 	// Measuring scrolling on a real TV: adb shell dumpsys activity <this activity> ephyro-frames start|stop
 	// Switching rebuilt screens on and off there: ... ephyro-dev library on|off (on is the default, off the leanback grid)
-	// The times of the latest jump of the letter bar: ... ephyro-dev jumptrace
+	// The times of the latest jump of the letter bar, the background loading and the header details: ... ephyro-dev jumptrace
 	override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
 		when (args?.firstOrNull()) {
 			"ephyro-frames" -> FrameRecorder.command(this, args.getOrNull(1), writer)
@@ -186,7 +186,8 @@ class MainActivity : FragmentActivity() {
 			writer.println("usage: ephyro-dev library|home on|off, ephyro-dev jumptrace")
 			writer.println("  library on: Compose library grid (default), off: leanback library grid")
 			writer.println("  home on: Compose home rows, off: leanback home rows (default)")
-			writer.println("  jumptrace: times of the latest jump of the letter bar (key, target, requests, focus)")
+			writer.println("  jumptrace: times of the latest jump of the letter bar (key, target, requests, focus),")
+			writer.println("    of the background loading of the open library and of the media details of its header")
 			return
 		}
 		// Written at once (commit): the measuring script restarts the app right after switching

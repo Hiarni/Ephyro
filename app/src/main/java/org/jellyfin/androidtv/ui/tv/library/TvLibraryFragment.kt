@@ -140,6 +140,8 @@ class TvLibraryFragment : Fragment() {
 
 	private val focusedIndex = mutableIntStateOf(-1)
 	private val header = mutableStateOf(LibraryHeader("", null))
+	// The media details the header asked for last (LibraryBrowseViewModel.mediaDetails)
+	private val headerMedia = mutableStateOf<LibraryMediaDetails?>(null)
 	private val overlay = mutableStateOf<LibraryOverlay?>(null)
 	private val settingsOpen = mutableStateOf(false)
 	private val chipFocus = mutableStateOf<ChipFocusRequest?>(null)
@@ -195,6 +197,11 @@ class TvLibraryFragment : Fragment() {
 				viewModel.selection.collect { selection -> showSelection(selection) }
 			}
 		}
+
+		// The media details of the selected title come on their own, after the rest of the header
+		viewModel.mediaDetails
+			.onEach { headerMedia.value = it }
+			.launchIn(lifecycleScope)
 
 		// A jump of the letter bar: the covers of the screen it lands on load while the pages before it still come
 		viewModel.jumpPreview
@@ -415,7 +422,10 @@ class TvLibraryFragment : Fragment() {
 		}
 		if (HomeBackdrop.isLibraryEnabled(userPreferences, folder.id)) backgroundService.setBackground(entry.item)
 		else backgroundService.clearBackgrounds()
-		header.value = LibraryHeader(entry.row.getFullName(requireContext()).orEmpty(), entry.item)
+		val item = entry.item
+		header.value = LibraryHeader(entry.row.getFullName(requireContext()).orEmpty(), item) {
+			headerMedia.value?.takeIf { it.itemId == item.id }?.source ?: item.mediaSources?.firstOrNull()
+		}
 	}
 
 	private fun open(index: Int) {

@@ -593,7 +593,12 @@ class LibraryPagerTests : FunSpec({
 
 			val text = StringWriter()
 			PrintWriter(text).use { JumpTrace.print(it) }
-			val lines = text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
+			val lines = text.toString().lines()
+				.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
+				.map { it.trim() }
+				.filter { it.isNotEmpty() }
+				.drop(2)
+				.map { it.substringAfter("  ") }
 			lines shouldBe listOf(
 				"letter picked (jump 9)",
 				"waiting for a load that runs already (10 items loaded)",
@@ -628,7 +633,12 @@ class LibraryPagerTests : FunSpec({
 
 			val text = StringWriter()
 			PrintWriter(text).use { JumpTrace.print(it) }
-			val lines = text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
+			val lines = text.toString().lines()
+				.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
+				.map { it.trim() }
+				.filter { it.isNotEmpty() }
+				.drop(2)
+				.map { it.substringAfter("  ") }
 			lines.take(2) shouldBe listOf(
 				"letter picked (jump 9)",
 				"next page on its way dropped, the jump asks for its items (10 items loaded)",

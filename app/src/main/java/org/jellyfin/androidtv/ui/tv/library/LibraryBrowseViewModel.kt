@@ -25,6 +25,8 @@ import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaType
 import timber.log.Timber
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
@@ -81,6 +83,28 @@ class LibraryJumpPreview(
 /** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
 const val SELECTION_DELAY_MS = 250L
 
+/**
+ * Time the focus has to rest on a title before the header asks for its media details: moving on quickly asks for none,
+ * and the answer still comes about as early as the info row it ends ([SELECTION_DELAY_MS]).
+ */
+const val MEDIA_DETAILS_DELAY_MS = 150L
+
+/** The media details of the titles shown last, kept so going back and forth asks the server only once. */
+private const val MEDIA_DETAILS_CACHE = 64
+
+/**
+ * The media details of title [itemId] for the header of the grid (resolution, range, sound, subtitles): its first media
+ * source, null when it has none. The pages of the grid come without them (LIBRARY_GRID_FIELDS).
+ */
+class LibraryMediaDetails(val itemId: UUID, val source: MediaSourceInfo?)
+
+/**
+ * Whether the header shows media details for this item, which the grid then asks for: a file (video or audio) with
+ * media sources, not a folder, series, collection, album or artist.
+ */
+fun BaseItemDto.hasLibraryMediaDetails(): Boolean =
+	isFolder != true && (mediaType == MediaType.VIDEO || mediaType == MediaType.AUDIO)
+
 /** Time after coming back before the focused card is loaded again, so it does not hold up the landing (leanback grid). */
 const val RESUME_REFRESH_DELAY_MS = 500L
 
@@ -122,6 +146,8 @@ class LibraryBrowseViewModel(
 	/** Where the cards and the letter index are built (Dispatchers.Default; tests pass their own). */
 	private val workContext: CoroutineContext = Dispatchers.Default,
 	pageSize: Int = LibraryPager.PAGE_SIZE,
+	/** The media details of the selected title for the header; none by default. */
+	private val mediaDetailsLoader: LibraryMediaDetailsLoader = LibraryMediaDetailsLoader { null },
 ) : ViewModel() {
 	/** Key of the display preferences; without one the item id (users have settings stored under it). */
 	val preferencesId: String = folder.displayPreferencesId ?: folder.id.toString()
@@ -178,6 +204,21 @@ class LibraryBrowseViewModel(
 	 * was dropped or the grid went there.
 	 */
 	val jumpPreview: StateFlow<LibraryJumpPreview?> = _jumpPreview.asStateFlow()
+
+	private val _mediaDetails = MutableStateFlow<LibraryMediaDetails?>(null)
+
+	/**
+	 * The media details of the selected title once they are there (or of the title selected before: the header checks
+	 * [LibraryMediaDetails.itemId]), see [requestMediaDetails].
+	 */
+	val mediaDetails: StateFlow<LibraryMediaDetails?> = _mediaDetails.asStateFlow()
+
+	// Least recently used first; only touched on the main thread
+	private val mediaDetailsCache = object : LinkedHashMap<UUID, LibraryMediaDetails>(MEDIA_DETAILS_CACHE, LOAD_FACTOR, true) {
+		override fun removeEldestEntry(eldest: MutableMap.MutableEntry<UUID, LibraryMediaDetails>?) = size > MEDIA_DETAILS_CACHE
+	}
+	private var mediaDetailsJob: Job? = null
+	private var mediaDetailsId: UUID? = null
 
 	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
 	private var storedUnwatched = false
@@ -530,11 +571,50 @@ class LibraryBrowseViewModel(
 		_focusedIndex.value = index
 		focusedKey = entry?.model?.key
 		_selection.value = LibrarySelection(index, entry, settled = false)
+		requestMediaDetails(index, entry)
 		selectionJob?.cancel()
 		selectionJob = viewModelScope.launch {
 			delay(SELECTION_DELAY_MS)
 			val settledIndex = _focusedIndex.value
 			_selection.value = LibrarySelection(settledIndex, page.value.entries.getOrNull(settledIndex), settled = true)
+		}
+	}
+
+	/*
+	 * The media details of the focused title for the header: known ones (a title loaded with them, the cache) at once,
+	 * else asked for once the focus rested [MEDIA_DETAILS_DELAY_MS] on it. Moving on cancels the request; the same title
+	 * again keeps it. A failure shows none and asks again next time.
+	 */
+	private fun requestMediaDetails(index: Int, entry: LibraryEntry?) {
+		val item = entry?.item
+		if (item != null && item.id == mediaDetailsId && mediaDetailsJob?.isActive == true) return
+		mediaDetailsJob?.cancel()
+		mediaDetailsId = item?.id
+		if (item == null || !item.hasLibraryMediaDetails()) return
+		val id = item.id
+		val known = item.mediaSources?.let { LibraryMediaDetails(id, it.firstOrNull()) } ?: mediaDetailsCache[id]
+		if (known != null) {
+			_mediaDetails.value = known
+			return
+		}
+		mediaDetailsJob = viewModelScope.launch {
+			delay(MEDIA_DETAILS_DELAY_MS)
+			val trace = JumpTrace.currentQuery()
+			JumpTrace.details(trace, JumpTrace.LoadEvent.DETAILS_START, index)
+			var result = JumpTrace.DetailsResult.CANCELLED
+			try {
+				val details = LibraryMediaDetails(id, mediaDetailsLoader.load(id))
+				mediaDetailsCache[id] = details
+				_mediaDetails.value = details
+				result = if (details.source != null) JumpTrace.DetailsResult.FOUND else JumpTrace.DetailsResult.NONE
+			} catch (error: CancellationException) {
+				throw error
+			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+				Timber.w(error, "Unable to load the media details of the selected title")
+				result = JumpTrace.DetailsResult.FAILED
+			} finally {
+				JumpTrace.details(trace, JumpTrace.LoadEvent.DETAILS_END, index, result.ordinal)
+			}
 		}
 	}
 
@@ -634,5 +714,6 @@ class LibraryBrowseViewModel(
 
 	private companion object {
 		const val HTTP_NOT_FOUND = 404
+		const val LOAD_FACTOR = 0.75f
 	}
 }

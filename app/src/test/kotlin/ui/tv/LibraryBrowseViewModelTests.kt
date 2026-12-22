@@ -6,7 +6,9 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -31,6 +33,10 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.library.LibraryLetterIndex
+import org.jellyfin.androidtv.ui.tv.library.LibraryMediaDetailsLoader
+import org.jellyfin.androidtv.ui.tv.library.MEDIA_DETAILS_DELAY_MS
+import org.jellyfin.androidtv.ui.tv.library.hasLibraryMediaDetails
+import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.androidtv.ui.tv.library.LETTER_INDEX_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
@@ -49,11 +55,16 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
+import java.io.PrintWriter
+import java.io.StringWriter
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 
 private fun movie(favorite: Boolean = false, played: Boolean = false) = BaseItemDto(
 	id = UUID.randomUUID(),
@@ -175,6 +186,30 @@ private class FakeLoader : LibraryItemLoader {
 	}
 }
 
+/** Media details of every title it is asked for, after [delayMs]; remembers the titles asked for and those cancelled. */
+private class FakeDetails : LibraryMediaDetailsLoader {
+	val loads = mutableListOf<UUID>()
+	val cancelled = mutableListOf<UUID>()
+	val sources = mutableMapOf<UUID, MediaSourceInfo>()
+	var delayMs = 0L
+	var fail = false
+
+	override suspend fun load(id: UUID): MediaSourceInfo? {
+		loads += id
+		try {
+			if (delayMs > 0) delay(delayMs)
+		} catch (error: CancellationException) {
+			cancelled += id
+			throw error
+		}
+		if (fail) error("Details failed")
+		return sources.getOrPut(id) { mockk(relaxed = true) }
+	}
+}
+
+/** Films that have media details (videos, not folders). */
+private fun videos(count: Int) = List(count) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, mediaType = MediaType.VIDEO) }
+
 private fun entries(version: String) = LibraryEntryFactory { item, key ->
 	LibraryEntry(item, BaseItemDtoBaseRowItem(item, staticHeight = true), CardModel(key, item.id, version, null, null, null, 0f, 0f, 0))
 }
@@ -186,6 +221,7 @@ private class Harness(
 	factory: LibraryEntryFactory? = entries("v1"),
 	pageSize: Int = 10,
 	workContext: CoroutineContext = EmptyCoroutineContext,
+	val details: FakeDetails = FakeDetails(),
 ) {
 	val folder = BaseItemDto(
 		id = UUID.randomUUID(),
@@ -207,6 +243,7 @@ private class Harness(
 		entryFactory = factory,
 		workContext = workContext,
 		pageSize = pageSize,
+		mediaDetailsLoader = details,
 	)
 
 	val items get() = sources.items
@@ -1420,4 +1457,121 @@ class LibraryBrowseViewModelTests : FunSpec({
 		libraryFocusAfterChange(emptyList(), "x", 0) shouldBe -1
 		libraryFocusAfterChange(listOf("a"), null, -1) shouldBe -1
 	}
+
+	test("the header asks for the media details of a title once the focus rested on it, moving on quickly asks for none") {
+		libraryTest {
+			val harness = open(Harness(items = videos(30)))
+			val vm = harness.viewModel
+
+			vm.onFocused(0)
+			advanceTimeBy(MEDIA_DETAILS_DELAY_MS - 50)
+			vm.onFocused(1)
+			advanceTimeBy(MEDIA_DETAILS_DELAY_MS - 50)
+			vm.onFocused(2)
+			runCurrent()
+			harness.details.loads.shouldBeEmpty()
+
+			advanceTimeBy(MEDIA_DETAILS_DELAY_MS + 1)
+			harness.details.loads shouldBe listOf(harness.items[2].id)
+			val details = vm.mediaDetails.value.shouldNotBeNull()
+			details.itemId shouldBe harness.items[2].id
+			details.source shouldBeSameInstanceAs harness.details.sources.getValue(harness.items[2].id)
+			// The same card again (back from the chips) asks for nothing more
+			vm.onFocused(2)
+			advanceUntilIdle()
+			harness.details.loads.size shouldBe 1
+			harness.close()
+		}
+	}
+
+	test("media details asked for once come at once the next time, from a small cache") {
+		libraryTest {
+			val harness = open(Harness(items = videos(30)))
+			val vm = harness.viewModel
+			vm.onFocused(1)
+			advanceUntilIdle()
+			vm.onFocused(2)
+			advanceUntilIdle()
+
+			vm.onFocused(1)
+			runCurrent()
+			vm.mediaDetails.value?.itemId shouldBe harness.items[1].id
+			advanceUntilIdle()
+			harness.details.loads shouldBe listOf(harness.items[1].id, harness.items[2].id)
+			harness.close()
+		}
+	}
+
+	test("moving on cancels the request on its way, its late answer never shows") {
+		libraryTest {
+			val harness = open(Harness(items = videos(30)))
+			harness.details.delayMs = 1_000
+			val vm = harness.viewModel
+
+			vm.onFocused(1)
+			advanceTimeBy(MEDIA_DETAILS_DELAY_MS + 500)
+			harness.details.loads shouldBe listOf(harness.items[1].id)
+			vm.onFocused(2)
+			runCurrent()
+			harness.details.cancelled shouldBe listOf(harness.items[1].id)
+
+			advanceUntilIdle()
+			harness.details.loads shouldBe listOf(harness.items[1].id, harness.items[2].id)
+			vm.mediaDetails.value?.itemId shouldBe harness.items[2].id
+			// The cancelled one was not kept: going back asks again
+			vm.onFocused(1)
+			advanceUntilIdle()
+			harness.details.loads.size shouldBe 3
+			harness.close()
+		}
+	}
+
+	test("folders, series and albums ask for no media details, a failure shows none and asks again next time") {
+		libraryTest {
+			val items = listOf(
+				BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.SERIES, isFolder = true, mediaType = MediaType.UNKNOWN),
+				BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_ALBUM, isFolder = true, mediaType = MediaType.UNKNOWN),
+			) + videos(10)
+			items[0].hasLibraryMediaDetails() shouldBe false
+			items[2].hasLibraryMediaDetails() shouldBe true
+			val harness = open(Harness(items = items))
+			val vm = harness.viewModel
+			vm.onFocused(0)
+			advanceUntilIdle()
+			vm.onFocused(1)
+			advanceUntilIdle()
+			harness.details.loads.shouldBeEmpty()
+
+			harness.details.fail = true
+			vm.onFocused(2)
+			advanceUntilIdle()
+			vm.mediaDetails.value.shouldBeNull()
+			harness.details.fail = false
+			vm.onFocused(3)
+			advanceUntilIdle()
+			vm.onFocused(2)
+			advanceUntilIdle()
+			harness.details.loads shouldBe listOf(items[2].id, items[3].id, items[2].id)
+			vm.mediaDetails.value?.itemId shouldBe items[2].id
+			harness.close()
+		}
+	}
+
+	test("the times of the header's media details show in the jump trace") {
+		libraryTest {
+			val harness = open(Harness(items = videos(30)))
+			harness.details.delayMs = 300
+			harness.viewModel.onFocused(4)
+			advanceTimeBy(MEDIA_DETAILS_DELAY_MS + 100)
+			harness.viewModel.onFocused(5)
+			advanceUntilIdle()
+
+			val text = StringWriter().also { writer -> PrintWriter(writer).use { JumpTrace.print(it) } }.toString()
+			text shouldContain "details of card 4 started"
+			text shouldContain "details of card 4 cancelled (focus moved on)"
+			text shouldContain "details of card 5 answered with media details ("
+			harness.close()
+		}
+	}
+
 })

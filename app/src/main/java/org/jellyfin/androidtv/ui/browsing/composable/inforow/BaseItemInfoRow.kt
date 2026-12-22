@@ -2,12 +2,18 @@ package org.jellyfin.androidtv.ui.browsing.composable.inforow
 
 import android.content.Context
 import android.util.AttributeSet
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -260,11 +266,35 @@ fun InfoRowMediaDetails(mediaSource: MediaSourceInfo) {
 	}
 }
 
+/** Time the media details take to fade in when they come after the rest of the row. */
+private const val MEDIA_DETAILS_FADE_MS = 200
+
+/**
+ * The media details at the end of the row. With [fadeIn] they appear gently: they came after the rest of the row (the
+ * library grid asks for them on their own), at its end, so nothing else moves.
+ */
+@Composable
+private fun InfoRowMediaDetailsOf(mediaSource: MediaSourceInfo?, fadeIn: Boolean) {
+	if (mediaSource == null) return
+	if (!fadeIn) return InfoRowMediaDetails(mediaSource)
+	val alpha = remember(mediaSource) { Animatable(0f) }
+	LaunchedEffect(alpha) { alpha.animateTo(1f, tween(MEDIA_DETAILS_FADE_MS)) }
+	Row(
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		modifier = Modifier.graphicsLayer { this.alpha = alpha.value },
+	) {
+		InfoRowMediaDetails(mediaSource)
+	}
+}
+
 @Composable
 fun BaseItemInfoRow(
 	item: BaseItemDto,
 	mediaSource: MediaSourceInfo?,
 	includeRuntime: Boolean,
+	/** Let the media details fade in (they came after the rest of the row). */
+	fadeInMediaDetails: Boolean = false,
 ) {
 	val userPreferences = koinInject<UserPreferences>()
 
@@ -281,7 +311,7 @@ fun BaseItemInfoRow(
 				InfoRowDate(item)
 				if (includeRuntime) item.runTimeTicks?.ticks?.let { BaseItemInfoRowRuntime(it) }
 				item.officialRating?.let { InfoRowParentalRating(it) }
-				mediaSource?.let { InfoRowMediaDetails(it) }
+				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 
 			BaseItemKind.BOX_SET -> {
@@ -299,7 +329,7 @@ fun BaseItemInfoRow(
 				val runtime = item.cumulativeRunTimeTicks ?: item.runTimeTicks
 				if (includeRuntime) runtime?.ticks?.let { BaseItemInfoRowRuntime(it) }
 				item.officialRating?.let { InfoRowParentalRating(it) }
-				mediaSource?.let { InfoRowMediaDetails(it) }
+				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 
 			BaseItemKind.SERIES -> {
@@ -307,7 +337,7 @@ fun BaseItemInfoRow(
 				if (includeRuntime) item.runTimeTicks?.ticks?.let { BaseItemInfoRowRuntime(it) }
 				InfoRowSeriesStatus(item)
 				item.officialRating?.let { InfoRowParentalRating(it) }
-				mediaSource?.let { InfoRowMediaDetails(it) }
+				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 
 			BaseItemKind.PROGRAM -> {
@@ -345,7 +375,7 @@ fun BaseItemInfoRow(
 
 				if (includeRuntime) item.runTimeTicks?.ticks?.let { BaseItemInfoRowRuntime(it) }
 				item.officialRating?.let { InfoRowParentalRating(it) }
-				mediaSource?.let { InfoRowMediaDetails(it) }
+				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 
 			BaseItemKind.MUSIC_ARTIST -> {
@@ -385,14 +415,14 @@ fun BaseItemInfoRow(
 				val runtime = item.cumulativeRunTimeTicks ?: item.runTimeTicks
 				if (includeRuntime) runtime?.ticks?.let { BaseItemInfoRowRuntime(it) }
 				item.officialRating?.let { InfoRowParentalRating(it) }
-				mediaSource?.let { InfoRowMediaDetails(it) }
+				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 
 			else -> {
 				InfoRowDate(item)
 				if (includeRuntime) item.runTimeTicks?.ticks?.let { BaseItemInfoRowRuntime(it) }
 				item.officialRating?.let { InfoRowParentalRating(it) }
-				mediaSource?.let { InfoRowMediaDetails(it) }
+				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 		}
 	}

@@ -8,9 +8,11 @@ import java.util.Locale
  *
  *   adb shell dumpsys activity dev.hiarni.ephyro/org.jellyfin.androidtv.ui.browsing.MainActivity ephyro-dev jumptrace
  *
- * Only a small ring buffer in memory, nothing is logged. Without a jump nothing is written but the time of the last OK
- * on the letter bar ([keyDown]) and the state of the letter index ([index]). All times use System.nanoTime, the same
- * monotonic clock as the uptime of key events.
+ * Only small ring buffers in memory, nothing is logged. Without a jump nothing is written to its buffer but the time of
+ * the last OK on the letter bar ([keyDown]) and the state of the letter index ([index]). Besides the jump it keeps how
+ * the open library loads ([load]: the first page, the background loading of the whole library) and the requests for
+ * the media details of the header ([details]), in milliseconds from the start of the query ([query]). All times use
+ * System.nanoTime, the same monotonic clock as the uptime of key events.
  */
 object JumpTrace {
 	/** What happened during a jump; [a] and [b] say more, by kind. */
@@ -62,12 +64,53 @@ object JumpTrace {
 
 		/** The jump ended without going there (failed, dropped or another query); a = jump id. */
 		DROPPED,
+
+		/** The jump uses a request of the background loading instead of asking itself; a = start, b = limit. */
+		BORROW,
+
+		/** That request answered; a = start, b = items, -1 when it failed and the jump asks itself. */
+		BORROW_DONE,
 	}
+
+	/** What happened while the open library loads, apart from a jump; [a] and [b] say more, by kind. */
+	enum class LoadEvent {
+		/** The first page of the query starts; a = limit. */
+		FIRST_PAGE_START,
+
+		/** It answered; a = items, -1 when it failed. */
+		FIRST_PAGE_END,
+
+		/** A request of the background loading starts; a = start, b = limit. */
+		BACKGROUND_START,
+
+		/** It answered; a = start, b = items, -1 when it failed. */
+		BACKGROUND_END,
+
+		/** Every title is there; a = titles. */
+		BACKGROUND_DONE,
+
+		/** The background loading stops at its limit; a = titles loaded, b = titles of the query. */
+		BACKGROUND_LIMIT,
+
+		/** The background loading gave up after a failed request (silently, the grid loads as before); a = titles loaded. */
+		BACKGROUND_FAILED,
+
+		/** The header asks for the media details of the selected title; a = its index in the grid. */
+		DETAILS_START,
+
+		/** That request ended; a = index, b = [DetailsResult]. */
+		DETAILS_END,
+	}
+
+	/** How a request for media details ended (b of [LoadEvent.DETAILS_END]). */
+	enum class DetailsResult { FOUND, NONE, FAILED, CANCELLED }
 
 	/** Where the place of a letter came from (b of [Event.TARGET]). */
 	enum class Source { START, LETTER_INDEX, COUNT }
 
 	private const val SIZE = 64
+	private const val LOAD_SIZE = 48
+	private const val DETAILS_SIZE = 24
 	private const val KEY_WINDOW_NS = 3_000_000_000L
 	private const val NS_PER_MS = 1_000_000L
 
@@ -83,6 +126,11 @@ object JumpTrace {
 	private var indexSize = -1
 	private var indexLoadedAt = 0L
 	private var indexDuration = 0L
+
+	private val loads = Ring(LOAD_SIZE)
+	private val details = Ring(DETAILS_SIZE)
+	private var queryId = 0
+	private var queryAt = 0L
 
 	/** OK went down on the letter bar at [uptimeMillis] (KeyEvent.eventTime): only the time is kept. */
 	@Synchronized
@@ -136,6 +184,34 @@ object JumpTrace {
 		indexSize = -1
 	}
 
+	/**
+	 * A new query of a library grid starts loading: its load and details buffers start anew. Returns its id, which what
+	 * belongs to it marks with ([load], [details]), so the late end of an older query stays out.
+	 */
+	@Synchronized
+	fun query(): Int {
+		loads.clear()
+		details.clear()
+		queryAt = System.nanoTime()
+		return ++queryId
+	}
+
+	/** Something happened while query [id] loads (the first page, the background loading), kept while it is the latest. */
+	@Synchronized
+	fun load(id: Int, event: LoadEvent, a: Int = 0, b: Int = 0) {
+		if (id == queryId && id != 0) loads.put(System.nanoTime(), event.ordinal, a, b)
+	}
+
+	/** A request for the media details of the header of query [id] started or ended ([LoadEvent.DETAILS_START], _END). */
+	@Synchronized
+	fun details(id: Int, event: LoadEvent, a: Int = 0, b: Int = 0) {
+		if (id == queryId && id != 0) details.put(System.nanoTime(), event.ordinal, a, b)
+	}
+
+	/** The id of the latest query ([query]), 0 before the first. */
+	@Synchronized
+	fun currentQuery(): Int = queryId
+
 	// The ring keeps the latest SIZE events of a jump; a jump has far fewer
 	private fun put(time: Long, event: Event, a: Int, b: Int) {
 		val slot = written % SIZE
@@ -161,16 +237,79 @@ object JumpTrace {
 		val letter = letter
 		if (letter == null || written == 0) {
 			writer.println("no jump yet")
+		} else {
+			val first = (written - SIZE).coerceAtLeast(0)
+			val origin = times[first % SIZE]
+			writer.println("jump to \"$letter\" (${written - first} events, ms from the first)")
+			for (index in first until written) {
+				val slot = index % SIZE
+				val millis = (times[slot] - origin) / NS_PER_MS.toDouble()
+				writer.println(String.format(Locale.ROOT, "%9.1f  %s", millis, describe(slot)))
+			}
+		}
+		if (queryId == 0) return
+		writer.println()
+		writer.println("$LOAD_TITLE (ms from the start of the query)")
+		printRing(writer, loads)
+		writer.println()
+		writer.println("$DETAILS_TITLE (ms from the start of the query)")
+		printRing(writer, details)
+	}
+
+	/** First line of the load section in [print], after the jump. */
+	const val LOAD_TITLE = "library loading"
+
+	/** First line of the details section in [print]. */
+	const val DETAILS_TITLE = "header details"
+
+	private fun printRing(writer: PrintWriter, ring: Ring) {
+		if (ring.size == 0) {
+			writer.println("     none")
 			return
 		}
-		val first = (written - SIZE).coerceAtLeast(0)
-		val origin = times[first % SIZE]
-		writer.println("jump to \"$letter\" (${written - first} events, ms from the first)")
-		for (index in first until written) {
-			val slot = index % SIZE
-			val millis = (times[slot] - origin) / NS_PER_MS.toDouble()
-			writer.println(String.format(Locale.ROOT, "%9.1f  %s", millis, describe(slot)))
+		for (index in ring.indices) {
+			val millis = (ring.time(index) - queryAt) / NS_PER_MS.toDouble()
+			writer.println(String.format(Locale.ROOT, "%9.1f  %s", millis, describeLoad(ring, index)))
 		}
+	}
+
+	private fun describeLoad(ring: Ring, index: Int): String {
+		val a = ring.a(index)
+		val b = ring.b(index)
+		return when (LoadEvent.entries[ring.kind(index)]) {
+			LoadEvent.FIRST_PAGE_START -> "first page 0+$a started"
+			LoadEvent.FIRST_PAGE_END ->
+				(if (a < 0) "first page failed" else "first page answered: $a items") +
+					took(ring, index, LoadEvent.FIRST_PAGE_START) { true }
+			LoadEvent.BACKGROUND_START -> "background request $a+$b started"
+			LoadEvent.BACKGROUND_END ->
+				(if (b < 0) "background request $a failed" else "background request $a answered: $b items") +
+					took(ring, index, LoadEvent.BACKGROUND_START) { it == a }
+			LoadEvent.BACKGROUND_DONE -> "background loading done, all $a titles there"
+			LoadEvent.BACKGROUND_LIMIT -> "background loading stops at its limit: $a of $b titles"
+			LoadEvent.BACKGROUND_FAILED -> "background loading gave up after a failed request ($a titles there)"
+			LoadEvent.DETAILS_START -> "details of card $a started"
+			LoadEvent.DETAILS_END -> {
+				val result = when (DetailsResult.entries.getOrNull(b)) {
+					DetailsResult.FOUND -> "answered with media details"
+					DetailsResult.NONE -> "answered without media details"
+					DetailsResult.FAILED -> "failed"
+					DetailsResult.CANCELLED -> "cancelled (focus moved on)"
+					null -> "?"
+				}
+				"details of card $a $result" + took(ring, index, LoadEvent.DETAILS_START) { it == a }
+			}
+		}
+	}
+
+	// " (N ms)": the time since the latest [start] event before [index] whose a fits
+	private fun took(ring: Ring, index: Int, start: LoadEvent, fits: (Int) -> Boolean): String {
+		for (before in index - 1 downTo ring.indices.first) {
+			if (ring.kind(before) == start.ordinal && fits(ring.a(before))) {
+				return " (${(ring.time(index) - ring.time(before)) / NS_PER_MS} ms)"
+			}
+		}
+		return ""
 	}
 
 	private fun describe(slot: Int): String {
@@ -192,6 +331,41 @@ object JumpTrace {
 			Event.TARGET_SET -> "target $a set, pages in the grid"
 			Event.FOCUS_SET -> if (b == 1) "focus set on $a" else "grid gave up on $a"
 			Event.DROPPED -> "jump $a dropped"
+			Event.BORROW -> "uses background request $a+$b"
+			Event.BORROW_DONE ->
+				if (b < 0) "background request $a failed, the jump asks itself" else "background request $a answered: $b items"
 		}
+	}
+
+	/** The latest events of one kind of log, oldest first. */
+	private class Ring(private val capacity: Int) {
+		private val times = LongArray(capacity)
+		private val kinds = IntArray(capacity)
+		private val firsts = IntArray(capacity)
+		private val seconds = IntArray(capacity)
+		private var written = 0
+
+		val size: Int get() = minOf(written, capacity)
+
+		/** Positions of the kept events, oldest first, for [time], [kind], [a] and [b]. */
+		val indices: IntRange get() = (written - size) until written
+
+		fun put(time: Long, kind: Int, a: Int, b: Int) {
+			val slot = written % capacity
+			times[slot] = time
+			kinds[slot] = kind
+			firsts[slot] = a
+			seconds[slot] = b
+			written++
+		}
+
+		fun clear() {
+			written = 0
+		}
+
+		fun time(index: Int) = times[index % capacity]
+		fun kind(index: Int) = kinds[index % capacity]
+		fun a(index: Int) = firsts[index % capacity]
+		fun b(index: Int) = seconds[index % capacity]
 	}
 }

@@ -120,6 +120,7 @@ import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import java.util.EnumMap
 import kotlin.math.roundToInt
 
@@ -192,6 +193,12 @@ class LibraryHeader(
 	val title: String,
 	/** Item for the info row, only after the selection rested for a moment. */
 	val detail: BaseItemDto?,
+	/**
+	 * The media details of [detail] for the end of the info row, null while they are not there (yet): the pages of the
+	 * grid come without them, the header asks for them on its own (LibraryBrowseViewModel.mediaDetails). Read while
+	 * composing, so the row follows once they come.
+	 */
+	val mediaSource: () -> MediaSourceInfo? = { detail?.mediaSources?.firstOrNull() },
 )
 
 data class LibraryChips(
@@ -496,7 +503,10 @@ private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int) {
 			contentAlignment = Alignment.CenterStart,
 		) {
 			current.detail?.let { item ->
-				BaseItemInfoRow(item = item, mediaSource = item.mediaSources?.firstOrNull(), includeRuntime = true)
+				val mediaSource = current.mediaSource()
+				// Media details that come after the rest of the row fade in at its end, where nothing moves for them
+				val late = remember(item) { mediaSource == null }
+				BaseItemInfoRow(item = item, mediaSource = mediaSource, includeRuntime = true, fadeInMediaDetails = late)
 			}
 		}
 	}

@@ -16,6 +16,7 @@ import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetArtistsRequest
@@ -167,13 +168,14 @@ fun interface LibraryItemLoader {
 
 /**
  * The fields every page of a library grid asks for, only what the grid shows: the card (image ratio, counts for the
- * subtitle and whether a folder can play), the info row of the header (counts, run time of series and albums, the
- * media details of the first source, whose streams come with it), the letter bar (the sort name: it marks and jumps by
- * the start letter as the server sorts, without articles such as "The") and opening a folder (its display preferences).
- * Details, playback and the card menu load the item again. Left out from the usual fields (ItemRepository.itemFields)
- * are those that cost the server work per item or make the answer big and that the grid never reads: chapters and
- * trickplay (a lookup per item), the media streams a second time (MediaStreams repeats those of the first source),
- * overview, taglines, genres, path, date added, channel info, delete right and the number of sources.
+ * subtitle and whether a folder can play), the info row of the header (counts, run time of series and albums), the
+ * letter bar (the sort name: it marks and jumps by the start letter as the server sorts, without articles such as "The")
+ * and opening a folder (its display preferences). The media details of the header (resolution, range, sound) come for
+ * the selected title alone ([LibraryMediaDetailsLoader]); details, playback and the card menu load the item again.
+ * Left out from the usual fields (ItemRepository.itemFields) are those that cost the server work per item or make the
+ * answer big and that the grid never reads: the media sources with all their streams (the biggest part of an answer by
+ * far), chapters and trickplay (a lookup per item), the media streams, overview, taglines, genres, path, date added,
+ * channel info, delete right and the number of sources.
  */
 val LIBRARY_GRID_FIELDS: Set<ItemFields> = setOf(
 	ItemFields.SORT_NAME,
@@ -181,7 +183,6 @@ val LIBRARY_GRID_FIELDS: Set<ItemFields> = setOf(
 	ItemFields.CHILD_COUNT,
 	ItemFields.ITEM_COUNTS,
 	ItemFields.CUMULATIVE_RUN_TIME_TICKS,
-	ItemFields.MEDIA_SOURCES,
 	ItemFields.DISPLAY_PREFERENCES_ID,
 )
 
@@ -341,6 +342,30 @@ fun createLibrarySource(api: ApiClient, folder: BaseItemDto, kind: LibraryQueryK
 /** Library sources on the server. */
 fun apiLibrarySourceFactory(api: ApiClient) = LibrarySourceFactory { folder, kind, query ->
 	createLibrarySource(api, folder, kind, query)
+}
+
+/**
+ * Loads the media details the header of a library grid shows for the selected title: its first media source with the
+ * streams (resolution, range, sound, subtitles); null when it has none.
+ */
+fun interface LibraryMediaDetailsLoader {
+	suspend fun load(id: UUID): MediaSourceInfo?
+}
+
+/** What the header asks for one title: only its media sources (with their streams), no images, user data or total. */
+fun libraryMediaDetailsRequest(id: UUID): GetItemsRequest = GetItemsRequest(
+	ids = listOf(id),
+	fields = setOf(ItemFields.MEDIA_SOURCES),
+	enableImages = false,
+	enableUserData = false,
+	enableTotalRecordCount = false,
+)
+
+/** Media details from the server on the IO dispatcher. */
+fun apiLibraryMediaDetailsLoader(api: ApiClient) = LibraryMediaDetailsLoader { id ->
+	withContext(Dispatchers.IO) {
+		api.itemsApi.getItems(libraryMediaDetailsRequest(id)).content.items.firstOrNull()?.mediaSources?.firstOrNull()
+	}
 }
 
 /** Loads single items from the server on the IO dispatcher. */

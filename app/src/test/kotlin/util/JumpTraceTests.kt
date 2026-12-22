@@ -14,6 +14,14 @@ private fun printed(): String {
 	return text.toString()
 }
 
+/** The steps of the latest jump, without the times of the library loading and the header details after them. */
+private fun jumpLines(): List<String> = printed().lines()
+	.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
+	.map { it.trim() }
+	.filter { it.isNotEmpty() }
+	.drop(2)
+	.map { it.substringAfter("  ") }
+
 class JumpTraceTests : FunSpec({
 	test("the latest jump prints its steps in order, a new one starts anew") {
 		JumpTrace.begin("M", 1)
@@ -30,8 +38,7 @@ class JumpTraceTests : FunSpec({
 		val text = printed()
 		text shouldContain "jump to \"S\""
 		text shouldNotContain "target 300"
-		val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
-		lines shouldBe listOf(
+		jumpLines() shouldBe listOf(
 			"letter picked (jump 2)",
 			"target 558 (letter_index)",
 			"request 534+60 started",
@@ -56,8 +63,7 @@ class JumpTraceTests : FunSpec({
 		JumpTrace.markFor(latest, JumpTrace.Event.WAIT_DONE, 600)
 		JumpTrace.markFor(latest, JumpTrace.Event.TARGET_SET, 558)
 
-		val lines = printed().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
-		lines shouldBe listOf(
+		jumpLines() shouldBe listOf(
 			"letter picked (jump 5)",
 			"waiting for a load that runs already (100 items loaded)",
 			"that load is over (600 items loaded)",
@@ -81,4 +87,40 @@ class JumpTraceTests : FunSpec({
 		JumpTrace.noIndex()
 		printed() shouldContain "letter index: none"
 	}
+
+	test("after the jump come the loading of the open query and the header details, a new query starts them anew") {
+		val old = JumpTrace.query()
+		JumpTrace.load(old, JumpTrace.LoadEvent.FIRST_PAGE_START, 100)
+		val id = JumpTrace.query()
+		JumpTrace.load(old, JumpTrace.LoadEvent.FIRST_PAGE_END, 100)
+		JumpTrace.load(id, JumpTrace.LoadEvent.FIRST_PAGE_START, 100)
+		JumpTrace.load(id, JumpTrace.LoadEvent.FIRST_PAGE_END, 100)
+		JumpTrace.load(id, JumpTrace.LoadEvent.BACKGROUND_START, 100, 305)
+		JumpTrace.load(id, JumpTrace.LoadEvent.BACKGROUND_START, 405, 304)
+		JumpTrace.load(id, JumpTrace.LoadEvent.BACKGROUND_END, 405, 304)
+		JumpTrace.load(id, JumpTrace.LoadEvent.BACKGROUND_END, 100, -1)
+		JumpTrace.load(id, JumpTrace.LoadEvent.BACKGROUND_FAILED, 100)
+		JumpTrace.details(id, JumpTrace.LoadEvent.DETAILS_START, 557)
+		JumpTrace.details(id, JumpTrace.LoadEvent.DETAILS_END, 557, JumpTrace.DetailsResult.FOUND.ordinal)
+
+		val lines = printed().lines().dropWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
+			.map { it.trim() }
+			.filter { it.isNotEmpty() }
+			.map { it.substringAfter("  ").substringBefore(" (") }
+		lines shouldBe listOf(
+			JumpTrace.LOAD_TITLE,
+			"first page 0+100 started",
+			"first page answered: 100 items",
+			"background request 100+305 started",
+			"background request 405+304 started",
+			"background request 405 answered: 304 items",
+			"background request 100 failed",
+			"background loading gave up after a failed request",
+			JumpTrace.DETAILS_TITLE,
+			"details of card 557 started",
+			"details of card 557 answered with media details",
+		)
+		printed() shouldContain "background request 405 answered: 304 items ("
+	}
+
 })

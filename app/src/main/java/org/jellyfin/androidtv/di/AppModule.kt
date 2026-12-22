@@ -64,6 +64,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.library.apiLibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.KeyProcessor
@@ -196,6 +197,7 @@ val appModule = module {
 			settingsAccess = get<LibrarySettingsRepositoryAccess>(),
 			refreshSignals = DataRefreshLibrarySignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
+			mediaDetailsLoader = apiLibraryMediaDetailsLoader(get()),
 		)
 	}
 

@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.ui.tv.library.libraryArtistsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryItemsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryLetterPlace
 import org.jellyfin.androidtv.ui.tv.library.libraryLetterRange
+import org.jellyfin.androidtv.ui.tv.library.libraryMediaDetailsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryNames
 import org.jellyfin.androidtv.ui.tv.library.libraryPart
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -75,6 +76,16 @@ class LibraryQueryTests : FunSpec({
 		request.limit.shouldBeNull()
 	}
 
+	test("the header asks for the media details of one title alone: its sources with their streams, nothing else") {
+		val id = UUID.randomUUID()
+		val request = libraryMediaDetailsRequest(id)
+		request.ids.orEmpty().toList() shouldBe listOf(id)
+		request.fields.orEmpty().toSet() shouldBe setOf(ItemFields.MEDIA_SOURCES)
+		request.enableImages shouldBe false
+		request.enableUserData shouldBe false
+		request.enableTotalRecordCount shouldBe false
+	}
+
 	test("every grid request asks only for what cards, header and letter bar show, nothing the server looks up per item") {
 		val query = LibraryQueryState(sort = byName)
 		val expected = setOf(
@@ -83,7 +94,6 @@ class LibraryQueryTests : FunSpec({
 			ItemFields.CHILD_COUNT,
 			ItemFields.ITEM_COUNTS,
 			ItemFields.CUMULATIVE_RUN_TIME_TICKS,
-			ItemFields.MEDIA_SOURCES,
 			ItemFields.DISPLAY_PREFERENCES_ID,
 		)
 		libraryItemsRequest(movies, query).fields.orEmpty().toSet() shouldBe expected
@@ -91,7 +101,14 @@ class LibraryQueryTests : FunSpec({
 		libraryAlbumArtistsRequest(music, query).fields.orEmpty().toSet() shouldBe expected
 		// Every field it keeps is one the grid asked for so far
 		(expected - ItemRepository.itemFields - ItemFields.SORT_NAME) shouldBe emptySet()
-		for (heavy in listOf(ItemFields.CHAPTERS, ItemFields.TRICKPLAY, ItemFields.MEDIA_STREAMS, ItemFields.OVERVIEW)) {
+		val heavyFields = listOf(
+			ItemFields.MEDIA_SOURCES,
+			ItemFields.CHAPTERS,
+			ItemFields.TRICKPLAY,
+			ItemFields.MEDIA_STREAMS,
+			ItemFields.OVERVIEW,
+		)
+		for (heavy in heavyFields) {
 			(heavy in expected) shouldBe false
 		}
 	}
