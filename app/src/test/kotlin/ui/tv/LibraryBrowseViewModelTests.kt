@@ -7,6 +7,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -51,6 +52,7 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import java.time.Instant
 import java.util.UUID
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
 private fun movie(favorite: Boolean = false, played: Boolean = false) = BaseItemDto(
@@ -153,6 +155,16 @@ private fun titles(): List<BaseItemDto> = ('A'..'F').flatMap { letter ->
 	List(10) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "$letter title $it") }
 }
 
+/** Runs its work on [dispatcher] and counts how often work came. */
+private class CountingDispatcher(private val dispatcher: CoroutineDispatcher) : CoroutineDispatcher() {
+	var dispatches = 0
+
+	override fun dispatch(context: CoroutineContext, block: Runnable) {
+		dispatches++
+		dispatcher.dispatch(context, block)
+	}
+}
+
 private class FakeLoader : LibraryItemLoader {
 	val results = mutableMapOf<UUID, () -> BaseItemDto>()
 	val loads = mutableListOf<UUID>()
@@ -173,6 +185,7 @@ private class Harness(
 	kind: LibraryQueryKind = LibraryQueryKind.ITEMS,
 	factory: LibraryEntryFactory? = entries("v1"),
 	pageSize: Int = 10,
+	workContext: CoroutineContext = EmptyCoroutineContext,
 ) {
 	val folder = BaseItemDto(
 		id = UUID.randomUUID(),
@@ -192,7 +205,7 @@ private class Harness(
 		refreshSignals = signals,
 		itemLoader = loader,
 		entryFactory = factory,
-		workContext = EmptyCoroutineContext,
+		workContext = workContext,
 		pageSize = pageSize,
 	)
 
@@ -616,6 +629,26 @@ class LibraryBrowseViewModelTests : FunSpec({
 			viewModel.jump.value?.index shouldBe 50
 			harness.sources.counts.shouldBeEmpty()
 			harness.sources.nameRequests shouldBe 1
+			harness.close()
+		}
+	}
+
+	test("the letter index is built off the main thread, where the cards are built") {
+		libraryTest {
+			val work = CountingDispatcher(StandardTestDispatcher(testScheduler))
+			val harness = Harness(items = titles(), workContext = work)
+			harness.sources.names = true
+			val viewModel = open(harness).viewModel
+			advanceTimeBy(LETTER_INDEX_DELAY_MS - 10)
+			viewModel.page.value.entries.size shouldBe 10
+			val beforeIndex = work.dispatches
+			harness.sources.nameRequests shouldBe 0
+
+			advanceUntilIdle()
+			harness.sources.nameRequests shouldBe 1
+			// No page came meanwhile: the only work is the index
+			viewModel.page.value.entries.size shouldBe 10
+			(work.dispatches > beforeIndex) shouldBe true
 			harness.close()
 		}
 	}

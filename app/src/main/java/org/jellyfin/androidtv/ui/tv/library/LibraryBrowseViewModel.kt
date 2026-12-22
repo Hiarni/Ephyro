@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.util.perf.JumpTrace
@@ -118,8 +119,8 @@ class LibraryBrowseViewModel(
 	private val refreshSignals: LibraryRefreshSignals,
 	private val itemLoader: LibraryItemLoader,
 	entryFactory: LibraryEntryFactory? = null,
-	/** Where the cards are built (Dispatchers.Default; tests pass their own). */
-	workContext: CoroutineContext = Dispatchers.Default,
+	/** Where the cards and the letter index are built (Dispatchers.Default; tests pass their own). */
+	private val workContext: CoroutineContext = Dispatchers.Default,
 	pageSize: Int = LibraryPager.PAGE_SIZE,
 ) : ViewModel() {
 	/** Key of the display preferences; without one the item id (users have settings stored under it). */
@@ -471,7 +472,8 @@ class LibraryBrowseViewModel(
 			Timber.w(error, "Unable to load the letter index")
 			null
 		} ?: return null
-		return LibraryLetterIndex(names).also { JumpTrace.index(it.size, started) }
+		// Thousands of names in lower case: not on the main thread, the grid has just opened and scrolls
+		return withContext(workContext) { LibraryLetterIndex(names) }.also { JumpTrace.index(it.size, started) }
 	}
 
 	// The number of titles in [range] (the place of a letter) counted by the server, null when it can not be counted
