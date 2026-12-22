@@ -13,7 +13,9 @@ import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometry
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometryCalculator
+import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.ui.tv.library.letterRailCell
+import org.jellyfin.androidtv.ui.tv.library.startPosition
 import org.jellyfin.androidtv.ui.tv.library.withRail
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.UiScale
@@ -336,6 +338,45 @@ class LibraryGridGeometryTests : FunSpec({
 			letterRailCell(27 * 8f) shouldBe 8f
 			letterRailCell(100f) shouldBe 8f
 			letterRailCell(-20f) shouldBe 8f
+		}
+	}
+	context("where a grid of a new shape starts (settings dialog)") {
+		// 3 rows, about 12 columns on screen: 36 cards, 11 full columns in view
+		val horizontal = LibraryGridGeometry(
+			vertical = false, lines = 3, cardHeightDp = 119, gapDp = 8, paddingStartPx = 0, paddingEndPx = 0,
+			paddingTopDp = 0, cardsPerScreen = 36,
+		)
+
+		test("the saved position stays while the remembered card is in view there") {
+			horizontal.startPosition(ScrollPosition(30, 12), anchorIndex = 40, sameShape = true) shouldBe ScrollPosition(30, 12)
+			horizontal.startPosition(ScrollPosition(30, 12), anchorIndex = 30, sameShape = true) shouldBe ScrollPosition(30, 12)
+		}
+
+		test("the offset of another shape is dropped") {
+			horizontal.startPosition(ScrollPosition(30, 12), anchorIndex = 40, sameShape = false) shouldBe ScrollPosition(30, 0)
+		}
+
+		test("an older position far from the remembered card: the card's line comes about into the middle") {
+			// 80 titles, scrolled to title 70 while the memory still holds the start (saved when the page came in)
+			horizontal.startPosition(ScrollPosition(0, 0), anchorIndex = 70, sameShape = false) shouldBe ScrollPosition(54, 0)
+			// Before the saved position
+			horizontal.startPosition(ScrollPosition(300, 5), anchorIndex = 70, sameShape = true) shouldBe ScrollPosition(54, 0)
+		}
+
+		test("near the start the grid starts at the start") {
+			horizontal.startPosition(ScrollPosition(90, 0), anchorIndex = 4, sameShape = true) shouldBe ScrollPosition(0, 0)
+		}
+
+		test("without a remembered card the saved position stays") {
+			horizontal.startPosition(ScrollPosition(90, 7), anchorIndex = -1, sameShape = true) shouldBe ScrollPosition(90, 7)
+		}
+
+		test("a vertical grid of 7 columns with 4 rows on screen") {
+			val vertical = horizontal.copy(vertical = true, lines = 7, cardsPerScreen = 28)
+			// 3 full rows in view: rows 2-4 from item 14 on
+			vertical.startPosition(ScrollPosition(14, 0), anchorIndex = 34, sameShape = true) shouldBe ScrollPosition(14, 0)
+			// Row 5 is not: it comes into the middle (rows 4-6)
+			vertical.startPosition(ScrollPosition(14, 0), anchorIndex = 35, sameShape = true) shouldBe ScrollPosition(28, 0)
 		}
 	}
 })

@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.library
 
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.PosterSize
+import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.util.ImageHelper
 import kotlin.math.ceil
 import kotlin.math.floor
@@ -97,6 +98,24 @@ fun LibraryGridGeometry.withRail(visible: Boolean, density: Float): LibraryGridG
 			columnSpacingExtraPx = extra,
 		)
 	}
+}
+
+/**
+ * Where a new grid state of this shape starts: at [saved] (the first visible item and its offset), as long as the card
+ * at [anchorIndex] (the remembered focus, -1 without one) is in view there; else with the anchor's line about in the
+ * middle, so that the card the counter names is on screen and down from the chips lands on it. Lines in view are
+ * reckoned from [LibraryGridGeometry.cardsPerScreen] less a line that may be cut off. [sameShape]: [saved] comes from
+ * a grid of this shape; the offset of another shape (other card size) is dropped.
+ */
+fun LibraryGridGeometry.startPosition(saved: ScrollPosition, anchorIndex: Int, sameShape: Boolean): ScrollPosition {
+	val lines = max(this.lines, 1)
+	val start = if (sameShape) saved else ScrollPosition(saved.index)
+	if (anchorIndex < 0) return start
+	val linesInView = max(cardsPerScreen / lines - 1, 1)
+	val firstLine = max(start.index, 0) / lines
+	val anchorLine = anchorIndex / lines
+	if (anchorLine >= firstLine && anchorLine < firstLine + linesInView) return start
+	return ScrollPosition(max(anchorLine - (linesInView - 1) / 2, 0) * lines)
 }
 
 object LibraryGridGeometryCalculator {

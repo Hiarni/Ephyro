@@ -8,6 +8,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,6 +50,7 @@ import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
+import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
@@ -142,6 +144,10 @@ class TvLibraryFragment : Fragment() {
 	private val settingsOpen = mutableStateOf(false)
 	private val chipFocus = mutableStateOf<ChipFocusRequest?>(null)
 	private var genreJob: Job? = null
+	// The state of the grid on screen, to save its real position before the grid takes a new shape
+	private var shownGrid: LazyGridState? = null
+	// The shape the grid state of the last layout change was made for: its position belongs to it
+	private var positionShape: LibraryGridGeometry? = null
 	private var imagePrefetcher: CardImagePrefetcher? = null
 	private var resumedBefore = false
 
@@ -238,10 +244,18 @@ class TvLibraryFragment : Fragment() {
 		// Every new view (details page and back) and every new shape starts its grid where the last one was; new card
 		// values alone keep the grid state
 		val gridState = remember(shown.geometry, shown.prefetch) {
-			val entries = viewModel.page.value.entries
-			val position = focusMemory.list.initialPosition(entries.anchorKeys { it.model.key })
+			val keys = viewModel.page.value.entries.anchorKeys { it.model.key }
+			val memory = focusMemory.list
+			// A new shape (settings dialog) starts where the remembered card is in view, not at an older position
+			val position = shown.geometry.startPosition(
+				saved = memory.initialPosition(keys),
+				anchorIndex = memory.focusedIndex(keys),
+				sameShape = positionShape == null || positionShape == shown.geometry,
+			)
+			positionShape = shown.geometry
 			LazyGridState(position.index, position.offset, shown.prefetch)
 		}
+		SideEffect { shownGrid = gridState }
 
 		TvLibraryScreen(
 			page = page,
@@ -434,6 +448,13 @@ class TvLibraryFragment : Fragment() {
 		if (current != null && current.geometry == geometry && current.cards == cards) return
 
 		if (current == null || current.cards != cards) viewModel.updateLayout(cardFactory(cards))
+		// The position the grid really has now: the memory holds the one from its last change of items, which may be far
+		// from the focused card (the old grid saves it only once it is gone, after the new one started)
+		if (current != null && current.geometry != geometry) shownGrid?.let { state ->
+			val keys = viewModel.page.value.entries.anchorKeys { it.model.key }
+			focusMemory.list.savePosition(ScrollPosition(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset), keys)
+			positionShape = current.geometry
+		}
 		// The other direction is another lazy grid: the old one and the lines it built ahead go away with the next
 		// composition, so they are only forgotten here (releasing them from the detached grid would throw)
 		if (current != null && current.geometry.vertical != geometry.vertical) current.prefetch.forgetDisposed()
