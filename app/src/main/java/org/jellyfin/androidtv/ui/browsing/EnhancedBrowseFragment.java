@@ -116,6 +116,7 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
         setupViews();
         setupQueries(this);
+        listenForItemChanges();
     }
 
     @Nullable
@@ -337,10 +338,13 @@ public class EnhancedBrowseFragment extends Fragment implements RowLoader, View.
 
         mRowsFragment.setOnItemViewSelectedListener(mSelectedListener);
         mSelectedListener.registerListener(new ItemViewSelectedListener());
+    }
 
+    // Once per fragment: the view is built anew on every return from a details page, the rows adapter is not
+    private void listenForItemChanges() {
         CoroutineUtils.readCustomMessagesOnLifecycle(getLifecycle(), customMessageRepository.getValue(), message -> {
             // The changed item, not the focused one: the focus may have moved on while the server took the change
-            if (message instanceof CustomMessage.RefreshCurrentItem && mRowsAdapter != null) {
+            if (message instanceof CustomMessage.RefreshCurrentItem) {
                 UUID itemId = ((CustomMessage.RefreshCurrentItem) message).getItemId();
                 ItemRowAdapterHelperKt.refreshItemInRows(mRowsAdapter, api.getValue(), this, itemId);
             }
