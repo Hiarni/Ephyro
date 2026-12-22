@@ -111,6 +111,19 @@ abstract class DisplayPreferencesStore(
 		return true
 	}
 
+	/**
+	 * Takes over the values [source] loaded, so everyone already holding this store sees them and it can save again.
+	 * Does nothing while [source] isn't loaded.
+	 */
+	internal fun takeLoadedValues(source: DisplayPreferencesStore) {
+		val dto = source.displayPreferencesDto ?: return
+		val values = source.cachedPreferences
+		cachedPreferences = Collections.synchronizedMap(synchronized(values) { values.toMutableMap() })
+		loadedSession = source.loadedSession
+		// Last: isLoaded turns true only once the values are in place
+		displayPreferencesDto = dto
+	}
+
 	override suspend fun update(): Boolean {
 		// Taken before the request: values that arrive after a user switch still count as the previous user's
 		val session = remote.session

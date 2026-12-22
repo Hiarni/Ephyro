@@ -37,6 +37,10 @@ class PreferencesRepository internal constructor(
 	// Only stores that were loaded successfully: a failed one is dropped, so the next use loads again
 	private val libraryPreferences = mutableMapOf<String, LibraryPreferences>()
 
+	// Per library the store with defaults handed out while loading fails: every caller shares it, so a change in the
+	// settings dialog of a grid shows up in that grid (locally only). A later successful load fills this very store.
+	private val fallbackStores = mutableMapOf<String, LibraryPreferences>()
+
 	// One request at a time (the server can't deal with parallel ones) and a consistent map across threads.
 	// Only ever held on IO, never on the main thread.
 	private val libraryMutex = Mutex()
@@ -64,28 +68,32 @@ class PreferencesRepository internal constructor(
 	 * The display preferences of a library, or null when they couldn't be loaded. A failed load is not kept, the
 	 * next call asks the server again.
 	 */
-	suspend fun loadLibraryPreferencesOrNull(preferencesId: String): LibraryPreferences? = withContext(ioDispatcher) {
+	suspend fun loadLibraryPreferencesOrNull(preferencesId: String): LibraryPreferences? = load(preferencesId, fallback = false)
+
+	/**
+	 * The display preferences of a library. When they couldn't be loaded this is a store with the default values that
+	 * never saves ([LibraryPreferences.isLoaded] is false), so the settings on the server stay as they are. Until a load
+	 * succeeds every call returns the same such store, and a later successful load fills it with the loaded values.
+	 */
+	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = requireNotNull(load(preferencesId, fallback = true))
+
+	private suspend fun load(preferencesId: String, fallback: Boolean): LibraryPreferences? = withContext(ioDispatcher) {
 		libraryMutex.withLock {
 			val cached = libraryPreferences[preferencesId]
 			if (cached != null && cached.isLoaded) return@withLock cached
 
+			// A fresh store, so a failed load never touches the values of the shared fallback store
 			val store = cached ?: createLibraryPreferences(preferencesId)
 			if (store.update()) {
-				libraryPreferences[preferencesId] = store
-				store
+				val shared = fallbackStores.remove(preferencesId)?.apply { takeLoadedValues(store) } ?: store
+				libraryPreferences[preferencesId] = shared
+				shared
 			} else {
 				libraryPreferences.remove(preferencesId)
-				null
+				if (fallback) fallbackStores.getOrPut(preferencesId) { createLibraryPreferences(preferencesId) } else null
 			}
 		}
 	}
-
-	/**
-	 * The display preferences of a library. When they couldn't be loaded this is a store with the default values that
-	 * never saves ([LibraryPreferences.isLoaded] is false), so the settings on the server stay as they are.
-	 */
-	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences =
-		loadLibraryPreferencesOrNull(preferencesId) ?: createLibraryPreferences(preferencesId)
 
 	/**
 	 * Loads the display preferences of the given libraries in the background, one after another, so
@@ -171,7 +179,10 @@ class PreferencesRepository internal constructor(
 		userSettingPreferences.update()
 
 		withContext(ioDispatcher) {
-			libraryMutex.withLock { libraryPreferences.clear() }
+			libraryMutex.withLock {
+				libraryPreferences.clear()
+				fallbackStores.clear()
+			}
 		}
 	}
 }

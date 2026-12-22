@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jellyfin.androidtv.constant.PosterSize
 
 class PreferencesRepositoryTests : FunSpec({
 	fun TestScope.repository(remote: FakeDisplayPreferencesRemote, created: MutableList<String> = mutableListOf()) =
@@ -84,6 +85,53 @@ class PreferencesRepositoryTests : FunSpec({
 
 			// Not kept either: the next use loads the real values
 			repository.loadLibraryPreferences("movies").isLoaded shouldBe true
+		}
+	}
+
+	test("while loading fails every caller shares one store with defaults, a later load fills that same store") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote(
+				document = displayPreferencesDto(mapOf("PosterScale" to "150", "SomeOtherKey" to "kept")),
+				failing = true,
+			)
+			val repository = repository(remote)
+
+			// The grid and its settings dialog
+			val grid = repository.loadLibraryPreferences("movies")
+			val dialog = repository.loadLibraryPreferences("movies")
+			dialog shouldBeSameInstanceAs grid
+			dialog[LibraryPreferences.posterSize] = PosterSize.LARGE
+			grid[LibraryPreferences.posterSize] shouldBe PosterSize.LARGE
+
+			// OrNull neither hands it out nor changes it when loading fails again
+			repository.loadLibraryPreferencesOrNull("movies").shouldBeNull()
+			grid[LibraryPreferences.posterSize] shouldBe PosterSize.LARGE
+			grid.isLoaded shouldBe false
+
+			remote.failing = false
+			repository.loadLibraryPreferencesOrNull("movies") shouldBeSameInstanceAs grid
+			grid.isLoaded shouldBe true
+			grid[LibraryPreferences.posterScale] shouldBe 150
+			repository.loadLibraryPreferences("movies") shouldBeSameInstanceAs grid
+
+			grid[LibraryPreferences.posterScale] = 120
+			repository.saveLibraryPreferences(grid) shouldBe true
+			remote.updates.single().second.customPrefs shouldBe mapOf("PosterScale" to "120", "SomeOtherKey" to "kept")
+		}
+	}
+
+	test("a session change forgets the store with defaults") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote(failing = true)
+			val repository = repository(remote)
+			val before = repository.loadLibraryPreferences("movies")
+
+			repository.onSessionChanged()
+
+			(repository.loadLibraryPreferences("movies") === before) shouldBe false
+			remote.failing = false
+			repository.loadLibraryPreferences("movies").isLoaded shouldBe true
+			before.isLoaded shouldBe false
 		}
 	}
 
