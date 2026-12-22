@@ -19,6 +19,8 @@ import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
+import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
+import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
 import org.jellyfin.playback.core.playbackManager
@@ -30,7 +32,6 @@ import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
-import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.scope.Scope
 import org.koin.dsl.module
@@ -74,20 +75,27 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	}
 
 	val userPreferences = get<UserPreferences>()
-	val bufferLength = userPreferences[UserPreferences.bufferLength]
-	val exoPlayerOptions = ExoPlayerOptions(
-		preferFfmpeg = userPreferences[UserPreferences.preferExoPlayerFfmpeg],
-		enableLibass = userPreferences[UserPreferences.assDirectPlay],
-		enableDebugLogging = userPreferences[UserPreferences.debuggingEnabled],
-		baseDataSourceFactory = get<HttpDataSource.Factory>(),
-		minBufferDuration = bufferLength.minBufferDuration,
-		maxBufferDuration = bufferLength.maxBufferDuration,
-		bufferForPlaybackDuration = bufferLength.bufferForPlaybackDuration,
-		bufferForPlaybackAfterRebufferDuration = bufferLength.bufferForPlaybackAfterRebufferDuration,
-		targetBufferBytes = bufferLength.targetBufferBytes(androidContext()),
-		tunneling = userPreferences[UserPreferences.tunnelingEnabled],
-	)
-	install(exoPlayerPlugin(get(), exoPlayerOptions))
+	val context = androidContext()
+	// One factory for every session: the player compares it by identity and would rebuild itself for a new instance
+	val httpDataSourceFactory = get<HttpDataSource.Factory>()
+	// Read again whenever a playback session starts, so changed settings apply from the next item on without an app restart
+	install(exoPlayerPlugin(context) {
+		val bufferLength = userPreferences[UserPreferences.bufferLength]
+		ExoPlayerOptions(
+			preferFfmpeg = userPreferences[UserPreferences.preferExoPlayerFfmpeg],
+			enableLibass = userPreferences[UserPreferences.assDirectPlay],
+			enableDebugLogging = userPreferences[UserPreferences.debuggingEnabled],
+			baseDataSourceFactory = httpDataSourceFactory,
+			minBufferDuration = bufferLength.minBufferDuration,
+			maxBufferDuration = bufferLength.maxBufferDuration,
+			bufferForPlaybackDuration = bufferLength.bufferForPlaybackDuration,
+			bufferForPlaybackAfterRebufferDuration = bufferLength.bufferForPlaybackAfterRebufferDuration,
+			targetBufferBytes = bufferLength.targetBufferBytes(context),
+			tunneling = userPreferences[UserPreferences.tunnelingEnabled],
+			// Applied to videos only by the player
+			audioNightMode = userPreferences[UserPreferences.audioNightMode],
+		)
+	})
 
 	val mediaSessionOptions = MediaSessionOptions(
 		channelId = notificationChannelId,
@@ -98,11 +106,17 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	install(media3SessionPlugin(get(), mediaSessionOptions))
 
 	val deviceProfileBuilder = { createDeviceProfile(androidContext(), userPreferences, get()) }
-	install(jellyfinPlugin(get(), deviceProfileBuilder, setOf(MediaSegmentType.INTRO), ProcessLifecycleOwner.get().lifecycle))
+	// Segment action per type from the settings (skip, ask or nothing), read again for each item
+	val mediaSegmentRepository = get<MediaSegmentRepository>()
+	val segmentActions = { mediaSegmentRepository.getPlayerSegmentActions() }
+	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle))
 
 	// Refresh markers for home rows, library grid and details page after playback
 	val dataRefreshService = get<DataRefreshService>()
 	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService)) })
+
+	// The shared sleep timer pauses the new player too, with the legacy player's toast
+	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context)) })
 
 	// Options
 	val userSettingPreferences = get<UserSettingPreferences>()
