@@ -14,16 +14,27 @@ import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import timber.log.Timber
 import java.util.UUID
+import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 
 /** One card of a library grid: the row item (for clicks, header and menu) and its finished card model. */
 class LibraryEntry(val item: BaseItemDto, val row: BaseItemDtoBaseRowItem, val model: CardModel) {
 	val id: UUID get() = item.id
+}
+
+/** Turns an item into a grid card with the lazy layout key [key]; runs off the main thread. */
+fun interface LibraryEntryFactory {
+	fun create(item: BaseItemDto, key: String): LibraryEntry
+}
+
+/** Grid cards from [factory] in [style] (static height, as the leanback grid). */
+fun cardLibraryEntryFactory(factory: CardModelFactory, style: CardListStyle) = LibraryEntryFactory { item, key ->
+	val row = BaseItemDtoBaseRowItem(item, staticHeight = true)
+	LibraryEntry(item, row, factory.create(row, style, key))
 }
 
 /** Whether [this] still belongs in a grid filtered to favorites and/or unwatched items (after it changed). */
@@ -45,46 +56,68 @@ data class LibraryPage(
 /**
  * Loads the items of a library grid page by page (100 at a time, like the leanback grid) and turns them into card
  * models off the main thread. Only one page loads at a time; the answer of an outdated query is dropped. Items the
- * server sends twice (the order changed between two pages) are left out, so keys stay unique.
+ * server sends twice (the order changed between two pages) are left out, so keys stay unique. A page that failed is
+ * tried again on the next step near the end, as the leanback adapter did.
  */
 class LibraryPager(
-	private val api: ApiClient,
-	private val factory: CardModelFactory,
-	private val style: CardListStyle,
+	private val entryFactory: LibraryEntryFactory,
 	private val scope: CoroutineScope,
 	private val pageSize: Int = PAGE_SIZE,
+	/** Where the cards are built (Dispatchers.Default; tests pass their own). */
+	private val workContext: CoroutineContext = Dispatchers.Default,
 ) {
+	/** Item grids straight from the server with cards from [factory] in [style] (the first compose grid). */
+	constructor(
+		api: ApiClient,
+		factory: CardModelFactory,
+		style: CardListStyle,
+		scope: CoroutineScope,
+		pageSize: Int = PAGE_SIZE,
+	) : this(cardLibraryEntryFactory(factory, style), scope, pageSize) {
+		this.api = api
+	}
+
+	private var api: ApiClient? = null
+
 	private val _state = MutableStateFlow(LibraryPage())
 	val state: StateFlow<LibraryPage> = _state.asStateFlow()
 
-	private var query: GetItemsRequest? = null
+	private var source: LibrarySource? = null
 	private var job: Job? = null
+	private var rebuildJob: Job? = null
 
 	/** Starts again with [request] (without startIndex and limit). */
-	fun load(request: GetItemsRequest) {
+	fun load(request: GetItemsRequest) = load(itemsLibrarySource(checkNotNull(api) { "No api to load items with" }, request))
+
+	/** Starts again with the pages of [source]. */
+	fun load(source: LibrarySource) {
 		job?.cancel()
-		query = request
+		rebuildJob?.cancel()
+		this.source = source
 		_state.update { LibraryPage(loading = true, generation = it.generation + 1) }
-		fetch(request, startIndex = 0)
+		fetch(source, startIndex = 0)
 	}
 
-	/** Loads the next page once [focusedIndex] comes within about 60 items of the end of what is loaded. */
+	/**
+	 * Loads the next page once [focusedIndex] comes within about 60 items of the end of what is loaded. After a failed
+	 * page this tries it again, so the next step goes on instead of stopping for good.
+	 */
 	fun loadMoreIfNeeded(focusedIndex: Int) {
 		val current = _state.value
-		if (current.loading || current.fullyLoaded || current.error != null) return
+		if (current.loading || current.fullyLoaded) return
 		if (focusedIndex < current.entries.size - (pageSize / LOAD_AHEAD_DIVISOR).toInt()) return
-		val request = query ?: return
-		_state.update { it.copy(loading = true) }
-		fetch(request, startIndex = current.entries.size)
+		val source = source ?: return
+		_state.update { it.copy(loading = true, error = null) }
+		fetch(source, startIndex = current.entries.size)
 	}
 
 	/** Loads the page that failed again. */
 	fun retry() {
-		val request = query ?: return
+		val source = source ?: return
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(request, startIndex = current.entries.size)
+		fetch(source, startIndex = current.entries.size)
 	}
 
 	/** Replaces one item (after it changed on the server), or removes it when [item] is null. */
@@ -98,34 +131,49 @@ class LibraryPager(
 			entries.removeAt(index)
 			_state.value = current.copy(entries = entries, total = (current.total - 1).coerceAtLeast(entries.size))
 		} else {
-			val row = BaseItemDtoBaseRowItem(item, old.row.preferParentThumb, old.row.staticHeight)
-			entries[index] = LibraryEntry(item, row, factory.create(row, style, old.model.key))
+			entries[index] = entryFactory.create(item, old.model.key)
 			_state.value = current.copy(entries = entries)
 		}
 	}
 
-	private fun fetch(request: GetItemsRequest, startIndex: Int) {
+	/**
+	 * Builds every card again from the loaded items, with the same keys and without a new query (the card style
+	 * changed). Cards that changed or arrived meanwhile were already built the new way and stay.
+	 */
+	fun rebuild() {
+		val snapshot = _state.value
+		if (snapshot.entries.isEmpty()) return
+		rebuildJob?.cancel()
+		rebuildJob = scope.launch {
+			val rebuilt = withContext(workContext) {
+				snapshot.entries.associate { entry -> entry.model.key to entryFactory.create(entry.item, entry.model.key) }
+			}
+			_state.update { current ->
+				if (current.generation != snapshot.generation) current
+				else current.copy(entries = current.entries.map { entry ->
+					rebuilt[entry.model.key]?.takeIf { it.item === entry.item } ?: entry
+				})
+			}
+		}
+	}
+
+	private fun fetch(source: LibrarySource, startIndex: Int) {
 		val generation = _state.value.generation
 		job = scope.launch {
 			try {
-				val response = withContext(Dispatchers.IO) {
-					api.itemsApi.getItems(request.copy(startIndex = startIndex, limit = pageSize)).content
-				}
+				val response = source.page(startIndex, pageSize)
 				val known = _state.value.entries.mapTo(HashSet()) { it.id }
-				val added = withContext(Dispatchers.Default) {
+				val added = withContext(workContext) {
 					response.items
 						.filter { known.add(it.id) }
-						.map { item ->
-							val row = BaseItemDtoBaseRowItem(item, staticHeight = true)
-							LibraryEntry(item, row, factory.create(row, style, item.id.toString()))
-						}
+						.map { item -> entryFactory.create(item, item.id.toString()) }
 				}
 				_state.update { current ->
 					if (current.generation != generation) current
 					else current.copy(
 						entries = current.entries + added,
 						// An empty page ends the list even if the server counted more (items removed meanwhile)
-						total = if (response.items.isEmpty()) current.entries.size else response.totalRecordCount,
+						total = if (response.items.isEmpty()) current.entries.size else response.total,
 						loading = false,
 						error = null,
 					)
