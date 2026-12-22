@@ -57,6 +57,7 @@ class TrackSelectionService(
 	val tracks: StateFlow<PlaybackTracks> = _tracks.asStateFlow()
 
 	private var currentStream: PlayableMediaStream? = null
+	private var lastEntry: QueueEntry? = null
 
 	override suspend fun onInitialize() {
 		manager.getService<MediaStreamService>()?.currentStream
@@ -66,6 +67,7 @@ class TrackSelectionService(
 
 	private fun onStreamChanged(stream: PlayableMediaStream?) {
 		currentStream = stream
+		if (stream != null) forgetStartOfLastEntry(stream.queueEntry)
 		val options = stream?.queueEntry?.streamOptions
 		if (stream == null || options == null || !stream.queueEntry.isVideoPlayback) {
 			_tracks.value = PlaybackTracks()
@@ -83,6 +85,14 @@ class TrackSelectionService(
 		)
 		// The stream starts only now: a resume position may not have reached the player yet
 		applySelection(stream, options, startPosition = state.positionInfo.active.takeIf { it > Duration.ZERO } ?: options.startTicks?.ticks)
+	}
+
+	/** The start position counts once: going back to an entry plays it from its beginning, also when it needs a new stream. */
+	private fun forgetStartOfLastEntry(entry: QueueEntry) {
+		val last = lastEntry
+		if (last === entry) return
+		last?.streamOptions?.let { options -> last.streamOptions = options.copy(startTicks = null) }
+		lastEntry = entry
 	}
 
 	/**

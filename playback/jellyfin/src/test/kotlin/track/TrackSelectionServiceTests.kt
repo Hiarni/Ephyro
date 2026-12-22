@@ -239,6 +239,23 @@ class TrackSelectionServiceTests : FunSpec({
 			StreamOptions(startTicks = 30.minutes.inWholeTicks, audioStreamIndex = 2, subtitleStreamIndex = 5)
 	}
 
+	test("going back to an item that needs a new stream starts it at its beginning, not where it was resumed") {
+		val setup = Setup().started()
+		setup.player.position = setup.player.position.copy(active = Duration.ZERO)
+		val first = videoEntry(options = StreamOptions(startTicks = 20.minutes.inWholeTicks))
+		val stream = setup.play(first, MediaConversionMethod.Transcode, audio = 1)
+		setup.play(videoEntry(), identifier = "second")
+		setup.service.selectAudio(2) shouldBe true
+
+		setup.player.play(stream)
+
+		setup.player.refreshes.single().let { refresh ->
+			refresh.entry shouldBe first
+			refresh.seekTo() shouldBe Duration.ZERO
+		}
+		first.streamOptions?.startTicks shouldBe 0
+	}
+
 	test("music has no track choice") {
 		val setup = Setup().started()
 		setup.play(videoEntry(options = null))
