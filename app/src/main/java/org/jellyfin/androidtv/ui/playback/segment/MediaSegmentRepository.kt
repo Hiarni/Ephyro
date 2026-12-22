@@ -4,12 +4,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.sdk.duration
+import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentDecision
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
 
 interface MediaSegmentRepository {
 	companion object {
@@ -27,12 +29,12 @@ interface MediaSegmentRepository {
 		/**
 		 * The minimum duration for a media segment to allow the [MediaSegmentAction.SKIP] action.
 		 */
-		val SkipMinDuration = 1.seconds
+		val SkipMinDuration = MediaSegmentDecision.SkipMinDuration
 
 		/**
 		 * The minimum duration for a media segment to allow the [MediaSegmentAction.ASK_TO_SKIP] action.
 		 */
-		val AskToSkipMinDuration = 3.seconds
+		val AskToSkipMinDuration = MediaSegmentDecision.AskToSkipMinDuration
 
 		/**
 		 * The duration to wait before automatically hiding the "ask to skip" UI.
@@ -45,11 +47,36 @@ interface MediaSegmentRepository {
 
 	suspend fun getSegmentsForItem(item: BaseItemDto): List<MediaSegmentDto>
 	fun getMediaSegmentAction(segment: MediaSegmentDto): MediaSegmentAction
+
+	/**
+	 * The action per supported type for the new player, which applies the minimum durations itself. Read it again for each item so
+	 * changed preferences apply.
+	 */
+	fun getPlayerSegmentActions(): Map<MediaSegmentType, PlayerMediaSegmentAction> =
+		MediaSegmentRepository.SupportedTypes.associateWith { type -> getDefaultSegmentTypeAction(type).toPlayerAction() }
 }
 
 fun Map<MediaSegmentType, MediaSegmentAction>.toMediaSegmentActionsString() =
 	map { "${it.key.serialName}=${it.value.name}" }
 		.joinToString(",")
+
+/**
+ * Read a string written by [toMediaSegmentActionsString]. Malformed entries and unknown types or actions are skipped.
+ */
+fun String.toMediaSegmentActions(): Map<MediaSegmentType, MediaSegmentAction> = split(",")
+	.mapNotNull {
+		runCatching {
+			val (type, action) = it.split('=', limit = 2)
+			MediaSegmentType.fromName(type) to MediaSegmentAction.valueOf(action)
+		}.getOrNull()
+	}
+	.toMap()
+
+fun MediaSegmentAction.toPlayerAction(): PlayerMediaSegmentAction = when (this) {
+	MediaSegmentAction.NOTHING -> PlayerMediaSegmentAction.NOTHING
+	MediaSegmentAction.SKIP -> PlayerMediaSegmentAction.SKIP
+	MediaSegmentAction.ASK_TO_SKIP -> PlayerMediaSegmentAction.ASK_TO_SKIP
+}
 
 class MediaSegmentRepositoryImpl(
 	private val userPreferences: UserPreferences,
@@ -62,14 +89,7 @@ class MediaSegmentRepositoryImpl(
 	}
 
 	private fun restoreMediaTypeActions() {
-		val restoredMediaTypeActions = userPreferences[UserPreferences.mediaSegmentActions]
-			.split(",")
-			.mapNotNull {
-				runCatching {
-					val (type, action) = it.split('=', limit = 2)
-					MediaSegmentType.fromName(type) to MediaSegmentAction.valueOf(action)
-				}.getOrNull()
-			}
+		val restoredMediaTypeActions = userPreferences[UserPreferences.mediaSegmentActions].toMediaSegmentActions()
 
 		mediaTypeActions.clear()
 		mediaTypeActions.putAll(restoredMediaTypeActions)

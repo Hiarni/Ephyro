@@ -1,0 +1,69 @@
+package org.jellyfin.playback.jellyfin.mediasegment
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import org.jellyfin.sdk.model.api.MediaSegmentDto
+import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.sdk.model.extensions.inWholeTicks
+import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
+
+class MediaSegmentDecisionTests : FunSpec({
+	fun decide(action: MediaSegmentAction?, duration: Duration, type: MediaSegmentType = MediaSegmentType.INTRO) =
+		MediaSegmentDecision.decide(type, duration, action)
+
+	fun segment(type: MediaSegmentType, start: Duration, end: Duration) = MediaSegmentDto(
+		id = UUID.randomUUID(),
+		itemId = UUID.randomUUID(),
+		type = type,
+		startTicks = start.inWholeTicks,
+		endTicks = end.inWholeTicks,
+	)
+
+	test("skip needs at least one second") {
+		decide(MediaSegmentAction.SKIP, 999.milliseconds) shouldBe MediaSegmentAction.NOTHING
+		decide(MediaSegmentAction.SKIP, 1.seconds) shouldBe MediaSegmentAction.SKIP
+		decide(MediaSegmentAction.SKIP, 90.seconds) shouldBe MediaSegmentAction.SKIP
+	}
+
+	test("ask to skip needs at least three seconds") {
+		decide(MediaSegmentAction.ASK_TO_SKIP, 2999.milliseconds) shouldBe MediaSegmentAction.NOTHING
+		decide(MediaSegmentAction.ASK_TO_SKIP, 3.seconds) shouldBe MediaSegmentAction.ASK_TO_SKIP
+		decide(MediaSegmentAction.ASK_TO_SKIP, 90.seconds) shouldBe MediaSegmentAction.ASK_TO_SKIP
+	}
+
+	test("nothing and no chosen action never act") {
+		decide(MediaSegmentAction.NOTHING, 90.seconds) shouldBe MediaSegmentAction.NOTHING
+		decide(null, 90.seconds) shouldBe MediaSegmentAction.NOTHING
+	}
+
+	test("an unknown type never acts") {
+		decide(MediaSegmentAction.SKIP, 90.seconds, MediaSegmentType.UNKNOWN) shouldBe MediaSegmentAction.NOTHING
+		decide(MediaSegmentAction.ASK_TO_SKIP, 90.seconds, MediaSegmentType.UNKNOWN) shouldBe MediaSegmentAction.NOTHING
+	}
+
+	test("each type uses its own action") {
+		val actions = mapOf(
+			MediaSegmentType.INTRO to MediaSegmentAction.ASK_TO_SKIP,
+			MediaSegmentType.OUTRO to MediaSegmentAction.SKIP,
+			MediaSegmentType.RECAP to MediaSegmentAction.NOTHING,
+		)
+
+		MediaSegmentDecision.decide(segment(MediaSegmentType.INTRO, 10.seconds, 70.seconds), actions) shouldBe
+			MediaSegmentAction.ASK_TO_SKIP
+		MediaSegmentDecision.decide(segment(MediaSegmentType.OUTRO, 10.seconds, 70.seconds), actions) shouldBe MediaSegmentAction.SKIP
+		MediaSegmentDecision.decide(segment(MediaSegmentType.RECAP, 10.seconds, 70.seconds), actions) shouldBe MediaSegmentAction.NOTHING
+		MediaSegmentDecision.decide(segment(MediaSegmentType.PREVIEW, 10.seconds, 70.seconds), actions) shouldBe
+			MediaSegmentAction.NOTHING
+	}
+
+	test("the segment duration is measured from start to end") {
+		val actions = mapOf(MediaSegmentType.INTRO to MediaSegmentAction.ASK_TO_SKIP)
+
+		MediaSegmentDecision.decide(segment(MediaSegmentType.INTRO, 60.seconds, 62.seconds), actions) shouldBe MediaSegmentAction.NOTHING
+		MediaSegmentDecision.decide(segment(MediaSegmentType.INTRO, 60.seconds, 63.seconds), actions) shouldBe
+			MediaSegmentAction.ASK_TO_SKIP
+	}
+})
