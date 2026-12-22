@@ -155,10 +155,12 @@ class TvHomeProbe(
 		},
 	)
 
+	/** The rows; [toolbarFocus] is on the toolbar above, it takes the focus when the last row goes away. */
 	@Composable
-	fun Rows(modifier: Modifier = Modifier) {
+	fun Rows(toolbarFocus: FocusRequester, modifier: Modifier = Modifier) {
 		val rows by columnRows.collectAsState()
 		val gap = remember { gap }
+		val fallbackFocus = remember(toolbarFocus) { { runCatching { toolbarFocus.requestFocus() }.getOrDefault(false) } }
 		ProvideCardEnvironment {
 			TvHomeRows(
 				rows = rows,
@@ -170,6 +172,7 @@ class TvHomeProbe(
 				rowMemories = focus.rows,
 				moved = moved,
 				menus = menus,
+				fallbackFocus = fallbackFocus,
 				modifier = modifier,
 			)
 		}

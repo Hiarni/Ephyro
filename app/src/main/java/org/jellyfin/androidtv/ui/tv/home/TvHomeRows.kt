@@ -91,6 +91,8 @@ class HomeRowActions(
  * row, so a row scrolled out of view and the whole screen back from a details page start where they were left.
  * [moved] turns true with the first key pressed in the rows: until then the first row is the start, as in leanback,
  * also when rows arrive above the one focused first (the recently added rows load after resume and next up).
+ * [fallbackFocus] moves the focus out of the rows when the last one goes away while it has the focus, and says whether
+ * it is there.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -104,6 +106,7 @@ fun TvHomeRows(
 	rowMemories: FocusMemories,
 	moved: MutableState<Boolean>,
 	menus: TvItemMenus,
+	fallbackFocus: () -> Boolean,
 	modifier: Modifier = Modifier,
 ) {
 	val scope = rememberCoroutineScope()
@@ -117,8 +120,9 @@ fun TvHomeRows(
 	}
 	val focus = rememberFocusAnchorHost(column, listState)
 	column.KeepScrollPosition(listState, rowKeys)
-	// The focused row went away (it has nothing left to show): the row now at its place takes the focus
-	focus.FollowFocusOnRemoval(rowKeys)
+	// The focused row went away (it has nothing left to show): the row now at its place takes the focus, or with no row
+	// left (the last notification dismissed on a server without sections) [fallbackFocus]
+	focus.FollowFocusOnRemoval(rowKeys, fallbackFocus)
 
 	BoxWithConstraints(modifier = modifier.itemMenuKeyGuard(menus)) {
 		val viewport = maxHeight

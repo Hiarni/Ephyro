@@ -122,15 +122,18 @@ class HomeFragment : Fragment() {
 				}
 		)
 
+		val toolbarFocusRequester = remember { FocusRequester() }
 		Column {
-			MainToolbar(
-				activeButton = MainToolbarActiveButton.Home,
-				onActiveButtonClicked = reloadRows,
-			)
+			Box(modifier = Modifier.focusRequester(toolbarFocusRequester)) {
+				MainToolbar(
+					activeButton = MainToolbarActiveButton.Home,
+					onActiveButtonClicked = reloadRows,
+				)
+			}
 
 			HomeHeroHost(heroItems)
 
-			if (probe != null) probe.Rows(modifier = Modifier.fillMaxSize())
+			if (probe != null) probe.Rows(toolbarFocus = toolbarFocusRequester, modifier = Modifier.fillMaxSize())
 			else HomeRowsHost(rowsFocusRequester) { rowsSupportFragment = it }
 		}
 	}
