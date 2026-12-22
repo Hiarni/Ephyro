@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
@@ -146,8 +147,11 @@ class BackgroundService(
 		loadBackgroundsJob = scope.launch {
 			val loaded = mutableListOf<ImageBitmap>()
 			for (url in backdropUrls) {
-				// Back on the main thread only while this job is still wanted (withContext checks on its return)
-				val bitmap = withContext(loadDispatcher) { loadBackdrop(url, width, blur) } ?: continue
+				// Back on the main thread only while this job is still wanted: withContext checks on its return when it
+				// switched threads, ensureActive also when it did not (a load that could not be cancelled any more)
+				val bitmap = withContext(loadDispatcher) { loadBackdrop(url, width, blur) }
+				ensureActive()
+				if (bitmap == null) continue
 				loaded += bitmap
 				_backgrounds = loaded.toList()
 

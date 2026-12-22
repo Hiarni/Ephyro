@@ -3,17 +3,20 @@ package org.jellyfin.androidtv.data.service
 import androidx.compose.ui.graphics.ImageBitmap
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class BackgroundServiceTests : FunSpec({
@@ -22,6 +25,7 @@ class BackgroundServiceTests : FunSpec({
 	val bitmaps = HashMap<String, ImageBitmap>()
 	val loadTimes = HashMap<String, Long>()
 	val finished = ArrayList<String>()
+	val uncancellable = HashSet<String>()
 
 	fun bitmap(url: String) = bitmaps.getOrPut(url) { mockk(name = url) }
 
@@ -33,17 +37,20 @@ class BackgroundServiceTests : FunSpec({
 
 	beforeTest {
 		scheduler = TestCoroutineScheduler()
-		val dispatcher = StandardTestDispatcher(scheduler)
-		Dispatchers.setMain(dispatcher)
+		Dispatchers.setMain(StandardTestDispatcher(scheduler))
 		bitmaps.clear()
 		loadTimes.clear()
 		finished.clear()
+		uncancellable.clear()
 		service = BackgroundService(mockk(), mockk(), mockk(), mockk(), mockk())
-		service.loadDispatcher = dispatcher
+		// A dispatcher of its own, like IO next to Main: withContext really switches, as in the app
+		service.loadDispatcher = StandardTestDispatcher(scheduler)
 		// Far from 0, so the first picture is not held back by the transition delay
 		service.clock = { 1_000_000L + scheduler.currentTime }
 		service.loadBackdrop = { url, _, _ ->
-			delay(loadTimes[url] ?: 0L)
+			// Decoding or blurring that already runs cannot be stopped: such a load ends even when cancelled
+			if (url in uncancellable) withContext(NonCancellable) { delay(loadTimes[url] ?: 0L) }
+			else delay(loadTimes[url] ?: 0L)
 			finished += url
 			bitmap(url)
 		}
@@ -69,6 +76,23 @@ class BackgroundServiceTests : FunSpec({
 		advance(2_000)
 		service.currentBackground.value shouldBeSameInstanceAs bitmap("fast")
 		finished shouldContainExactly listOf("fast")
+	}
+
+	test("a load that cannot be cancelled any more and ends after a newer item never shows its picture") {
+		loadTimes["slow"] = 500
+		loadTimes["fast"] = 100
+		uncancellable += "slow"
+		val shown = ArrayList<ImageBitmap?>()
+		service.loadBackgrounds(setOf("slow"), 320, blur = false)
+		advance(50)
+		service.loadBackgrounds(setOf("fast"), 320, blur = false)
+		repeat(40) {
+			advance(50)
+			shown += service.currentBackground.value
+		}
+		finished shouldContainExactly listOf("fast", "slow")
+		shown shouldNotContain bitmap("slow")
+		service.currentBackground.value shouldBeSameInstanceAs bitmap("fast")
 	}
 
 	test("holding a key through many items ends on the last one, never on one before") {
