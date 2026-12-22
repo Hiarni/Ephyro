@@ -211,6 +211,9 @@ fun TvLibraryScreen(
 	// Width of the header bar with its end padding, read only where the title is measured
 	val headerWidth = remember { mutableIntStateOf(0) }
 	val density = LocalDensity.current
+	// A vertical grid without the letter bar (not sorted by name) takes the bar's space too and shares it out between
+	// its columns, so both side margins stay equal; columns and card size stay as they are (leanback: marginEnd 0)
+	val shown = remember(geometry, chips.letters, density.density) { geometry.withRail(chips.letters, density.density) }
 
 	Box(
 		modifier = Modifier
@@ -230,7 +233,7 @@ fun TvLibraryScreen(
 			) {
 				LibraryGrid(
 					page = page,
-					geometry = geometry,
+					geometry = shown,
 					gridState = gridState,
 					prefetch = prefetch,
 					focusedIndex = focusedIndex,
@@ -242,10 +245,9 @@ fun TvLibraryScreen(
 						.weight(1f)
 						.fillMaxSize(),
 				)
-				// A vertical grid keeps the space of the letter bar when it is hidden, so the columns don't move
 				Box(
 					modifier = Modifier
-						.width(if (geometry.vertical || chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
+						.width(if (chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
 						.fillMaxHeight(),
 				) {
 					if (chips.letters) LetterRail(chips.activeLetter, actions.onLetter)
@@ -504,7 +506,7 @@ private fun LibraryGrid(
 				columns = GridCells.Fixed(geometry.lines),
 				state = gridState,
 				contentPadding = padding,
-				horizontalArrangement = Arrangement.spacedBy(gap),
+				horizontalArrangement = Arrangement.spacedBy(gap + with(density) { geometry.columnSpacingExtraPx.toDp() }),
 				verticalArrangement = Arrangement.spacedBy(gap),
 				modifier = gridModifier,
 			) {
