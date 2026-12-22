@@ -5,6 +5,7 @@ import androidx.compose.ui.focus.FocusDirection
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.ui.tv.library.PendingStep
+import org.jellyfin.androidtv.ui.tv.library.asksForMoreAtEnd
 import org.jellyfin.androidtv.ui.tv.library.chipsLeadToRail
 import org.jellyfin.androidtv.ui.tv.library.counterFontScale
 import org.jellyfin.androidtv.ui.tv.library.keepsRailSpace
@@ -235,6 +236,15 @@ class GridEdgeTests : FunSpec({
 			val step = PendingStep()
 			step.keep(generation = 1, index = 98, size = 100, keyCode = RIGHT)
 			step.take(generation = 1, size = 150) shouldBe FocusDirection.Right
+		}
+
+		test("a held key does not try a failed page again on every repeat, a fresh press does") {
+			// Fresh press: asks, also after a failure (the try again at the end)
+			asksForMoreAtEnd(repeatCount = 0, failed = false) shouldBe true
+			asksForMoreAtEnd(repeatCount = 0, failed = true) shouldBe true
+			// Held key: waits for a page on its way, but a failed one is not asked for again
+			asksForMoreAtEnd(repeatCount = 3, failed = false) shouldBe true
+			asksForMoreAtEnd(repeatCount = 3, failed = true) shouldBe false
 		}
 
 		test("a new query or another key drops it") {

@@ -670,7 +670,8 @@ private fun LibraryGrid(
 	// Leaving the grid: up to the chips, right to the letter bar (vertical grids); at the other edges the focus stays, as
 	// in leanback. Coming back in (or back from a details page) lands on the card that had the focus.
 	// A step towards the end from the last loaded line waits for the next page and is taken once it is there. It also
-	// asks for that page: after a failed page no card changes, so nothing else would try it again.
+	// asks for that page: after a failed page no card changes, so nothing else would try it again. A held key does not
+	// try a failed page again on every repeat ([asksForMoreAtEnd]).
 	val pending = remember { PendingStep() }
 	val scrollSpec = remember { LibraryScrollSpec() }
 	val moreComing = !page.fullyLoaded
@@ -684,7 +685,8 @@ private fun LibraryGrid(
 			val index = focusedIndex.intValue
 			val edge = gridEdge(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, rtl)
 			if (edge && pendingStep(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, moreComing, rtl)) {
-				if (actions.onMoreAtEnd()) pending.keep(page.generation, index, entries.size, native.keyCode) else pending.clear()
+				val asks = asksForMoreAtEnd(native.repeatCount, failed = page.error != null)
+				if (asks && actions.onMoreAtEnd()) pending.keep(page.generation, index, entries.size, native.keyCode) else pending.clear()
 			} else if (native.keyCode in arrowKeys) {
 				pending.clear()
 			}
@@ -1174,6 +1176,13 @@ internal fun pendingStep(
 	val towardsEnd = if (vertical) KeyEvent.KEYCODE_DPAD_DOWN else KeyEvent.KEYCODE_DPAD_RIGHT
 	return logicalKey(keyCode, rtl) == towardsEnd && !hasNextInLine(index, size, lines)
 }
+
+/**
+ * Whether a step that waits at the end ([pendingStep]) asks for the next page: a fresh press always, also again after a
+ * failed page; a held key ([repeatCount] above 0) only while no page [failed]. Otherwise holding the key without network
+ * fired one request per key repeat (about 20 a second) that failed at once, unseen by the user.
+ */
+internal fun asksForMoreAtEnd(repeatCount: Int, failed: Boolean): Boolean = repeatCount == 0 || !failed
 
 /**
  * The key as it would be pressed in a grid running left to right: in a right to left layout left goes towards the end
