@@ -12,17 +12,18 @@ import java.util.concurrent.ConcurrentHashMap
  * values on the server stay as they are.
  */
 class LibrarySettingsRepositoryAccess(private val repository: PreferencesRepository) : LibrarySettingsAccess {
-	// The stores loaded so far: saving writes into the very store the settings dialog of the grid uses as well
+	// Per library the store the last load handed out, the very store the settings dialog of the grid uses as well: the
+	// loaded one, or while loading fails the repository's shared store with defaults (which never saves)
 	private val stores = ConcurrentHashMap<String, LibraryPreferences>()
 
 	override suspend fun load(preferencesId: String): LibrarySettings? {
-		val store = repository.loadLibraryPreferencesOrNull(preferencesId) ?: return null
+		val store = repository.loadLibraryPreferences(preferencesId)
 		stores[preferencesId] = store
-		return store.toLibrarySettings()
+		return if (store.isLoaded) store.toLibrarySettings() else null
 	}
 
 	override fun saveFilters(preferencesId: String, favorites: Boolean, unwatched: Boolean, sortBy: ItemSortBy, sortOrder: SortOrder) {
-		val store = stores[preferencesId] ?: return
+		val store = stores[preferencesId]?.takeIf { it.isLoaded } ?: return
 		store[LibraryPreferences.filterFavoritesOnly] = favorites
 		store[LibraryPreferences.filterUnwatchedOnly] = unwatched
 		store[LibraryPreferences.sortBy] = sortBy
@@ -30,12 +31,11 @@ class LibrarySettingsRepositoryAccess(private val repository: PreferencesReposit
 		// In the background and one after another: a quick second change waits for the first and the last one wins
 		repository.commitLibraryPreferences(store)
 	}
-}
 
-/**
- * The part of the library preferences that shapes the grid (image type, size, direction) as it is now, also after the
- * settings dialog changed it. Locally changed values of a library whose preferences could not be loaded are kept in the
- * repository's shared store with defaults, so the grid shows them as well.
- */
-suspend fun PreferencesRepository.loadLibraryLayoutSettings(preferencesId: String): LibrarySettings =
-	loadLibraryPreferences(preferencesId).toLibrarySettings()
+	/**
+	 * The library preferences as they are now, read from memory without a request and without waiting for a save that
+	 * is still running: the settings dialog and the settings pages set their values in this store before saving it. Also
+	 * while the preferences can't be loaded, so grid and dialog show the same local values. Null when [load] never ran.
+	 */
+	fun current(preferencesId: String): LibrarySettings? = stores[preferencesId]?.toLibrarySettings()
+}

@@ -7,9 +7,11 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.ImageType
@@ -23,7 +25,6 @@ import org.jellyfin.androidtv.preference.libraryPreferences
 import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
-import org.jellyfin.androidtv.ui.tv.library.loadLibraryLayoutSettings
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import java.time.Instant
@@ -127,21 +128,68 @@ class LibrarySettingsRepositoryAccessTests : FunSpec({
 		}
 	}
 
-	test("the layout settings show a change of the settings dialog, also while the preferences can't be loaded") {
+	test("the current values show a change of the settings dialog, also while the preferences can't be loaded") {
 		runTest {
 			val remote = FakeDisplayPreferencesRemote(failing = true)
 			val repository = repository(remote)
+			val access = LibrarySettingsRepositoryAccess(repository)
+			access.load("movies").shouldBeNull()
 
 			// The dialog works on the shared store with defaults
 			val dialogStore = repository.loadLibraryPreferences("movies")
 			dialogStore[LibraryPreferences.gridDirection] = GridDirection.VERTICAL
 			dialogStore[LibraryPreferences.imageType] = ImageType.THUMB
 
-			val layout = repository.loadLibraryLayoutSettings("movies")
+			val layout = access.current("movies").shouldNotBeNull()
 			layout.gridDirection shouldBe GridDirection.VERTICAL
 			layout.imageType shouldBe ImageType.THUMB
 			layout.sortBy shouldBe LibrarySettings().sortBy
 		}
+	}
+
+	test("opened again while the preferences still can't be loaded, grid and dialog show the same values") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote(failing = true)
+			val repository = repository(remote)
+			val access = LibrarySettingsRepositoryAccess(repository)
+			access.load("movies").shouldBeNull()
+			repository.loadLibraryPreferences("movies")[LibraryPreferences.gridDirection] = GridDirection.VERTICAL
+
+			// Opened again: the load fails once more, the first layout comes from the store the dialog will show
+			access.load("movies").shouldBeNull()
+			val dialogStore = repository.loadLibraryPreferences("movies")
+			access.current("movies").shouldNotBeNull().gridDirection shouldBe dialogStore[LibraryPreferences.gridDirection]
+			remote.updates.shouldBeEmpty()
+		}
+	}
+
+	test("the current values are there at once while a save of the dialog still waits for the server") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote()
+			val repository = repository(remote)
+			val access = LibrarySettingsRepositoryAccess(repository)
+			access.load("movies").shouldNotBeNull()
+
+			val answer = CompletableDeferred<Unit>()
+			remote.onUpdate = { answer.await() }
+			val dialogStore = repository.loadLibraryPreferences("movies")
+			dialogStore[LibraryPreferences.gridDirection] = GridDirection.VERTICAL
+			repository.commitLibraryPreferences(dialogStore)
+			runCurrent()
+
+			// The save holds the repository's lock, reading the current values does not wait for it
+			access.current("movies").shouldNotBeNull().gridDirection shouldBe GridDirection.VERTICAL
+			remote.updates.shouldBeEmpty()
+
+			answer.complete(Unit)
+			advanceUntilIdle()
+			remote.updates shouldHaveSize 1
+		}
+	}
+
+	test("a library that was never loaded has no current values") {
+		val access = LibrarySettingsRepositoryAccess(mockk(relaxed = true))
+		access.current("shows").shouldBeNull()
 	}
 
 	test("refresh signals read the deleted item without and with taking it") {

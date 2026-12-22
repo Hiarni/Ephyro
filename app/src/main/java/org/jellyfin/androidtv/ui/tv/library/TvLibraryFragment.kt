@@ -38,7 +38,6 @@ import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -110,7 +109,7 @@ private class GridLayout(val geometry: LibraryGridGeometry, val prefetch: LinePr
 class TvLibraryFragment : Fragment() {
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
-	private val preferencesRepository by inject<PreferencesRepository>()
+	private val settingsAccess by inject<LibrarySettingsRepositoryAccess>()
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
@@ -130,10 +129,8 @@ class TvLibraryFragment : Fragment() {
 
 	private val layout = MutableStateFlow<GridLayout?>(null)
 
-	// The display preferences the layout was made from, and the revision of the library preferences they were read at
+	// The display preferences the layout was made from
 	private var layoutSettings: LibrarySettings? = null
-	private var layoutRevision = 0
-	private var layoutJob: Job? = null
 
 	private val focusedIndex = mutableIntStateOf(-1)
 	private val header = mutableStateOf(LibraryHeader("", null))
@@ -149,12 +146,14 @@ class TvLibraryFragment : Fragment() {
 		header.value = LibraryHeader(folder.name.orEmpty(), null)
 		imagePrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
 
-		// The grid's shape needs the preferences; the first layout starts the query (see LibraryBrowseViewModel)
+		// The grid's shape needs the preferences; the first layout starts the query (see LibraryBrowseViewModel). Its
+		// values come from the store the settings dialog changes, which may be newer than the loaded ones (the view model
+		// outlived an earlier fragment) or hold local changes while the preferences can't be loaded
 		lifecycleScope.launch {
 			val settings = viewModel.settings.filterNotNull().first()
-			layoutRevision = preferencesRepository.libraryPreferencesRevision.value
-			layoutSettings = settings
-			applyLayout(settings)
+			val current = settingsAccess.current(viewModel.preferencesId) ?: settings
+			layoutSettings = current
+			applyLayout(current)
 		}
 
 		// Preferences that could not be loaded: the defaults hold and nothing is saved, said once
@@ -199,7 +198,7 @@ class TvLibraryFragment : Fragment() {
 		super.onResume()
 		viewModel.onResumed(firstTime = !resumedBefore)
 		// Back from elsewhere: cover spacing, watched indicator or the library's display preferences may have changed
-		if (resumedBefore) refreshLayout(force = false)
+		if (resumedBefore) refreshLayout()
 		resumedBefore = true
 	}
 
@@ -289,7 +288,7 @@ class TvLibraryFragment : Fragment() {
 				onDismiss = {
 					settingsOpen.value = false
 					// Image type, size or direction may have changed: the grid takes its new shape without a new query
-					refreshLayout(force = true)
+					refreshLayout()
 					chipFocus.value = ChipFocusRequest(LibraryChipId.SETTINGS, dialog = true)
 				},
 			)
@@ -387,24 +386,16 @@ class TvLibraryFragment : Fragment() {
 	}
 
 	/**
-	 * Reads the layout's preferences again: after the settings dialog always ([force]), coming back only when a library
-	 * preference was changed meanwhile (on the settings pages, also "apply to all libraries"). The user preferences of
-	 * the cards are read every time.
+	 * Reads the layout's preferences again, after the settings dialog and coming back (the settings pages may have
+	 * changed them, also "apply to all libraries"), together with the user preferences of the cards. Read from memory
+	 * at once: the store holds a changed value before its save goes to the server, and a slow save never holds the
+	 * grid in its old shape. Nothing before the first layout.
 	 */
-	private fun refreshLayout(force: Boolean) {
-		val current = layoutSettings ?: return
-		val revision = preferencesRepository.libraryPreferencesRevision.value
-		if (!force && revision == layoutRevision) {
-			applyLayout(current)
-			return
-		}
-		layoutJob?.cancel()
-		layoutJob = lifecycleScope.launch {
-			val settings = preferencesRepository.loadLibraryLayoutSettings(viewModel.preferencesId)
-			layoutRevision = revision
-			layoutSettings = settings
-			applyLayout(settings)
-		}
+	private fun refreshLayout() {
+		val before = layoutSettings ?: return
+		val settings = settingsAccess.current(viewModel.preferencesId) ?: before
+		layoutSettings = settings
+		applyLayout(settings)
 	}
 
 	/**
