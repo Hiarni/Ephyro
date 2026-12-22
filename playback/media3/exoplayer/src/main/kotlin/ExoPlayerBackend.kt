@@ -313,6 +313,8 @@ class ExoPlayerBackend(
 
 	override fun stop() {
 		exoPlayer.stop()
+		// Start the next session with an empty playlist, so playItem never finds or seeks into an item of this one
+		exoPlayer.clearMediaItems()
 		currentStream = null
 		audioPipeline.stop()
 	}
