@@ -31,6 +31,7 @@ class NotificationsRepositoryImpl(
 	}
 
 	override fun dismissNotification(item: AppNotification) {
+		if (!item.dismissable) return
 		notifications.value = notifications.value.filter { it != item }
 		item.dismiss()
 	}
