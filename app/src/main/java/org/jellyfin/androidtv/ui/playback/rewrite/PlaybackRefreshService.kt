@@ -1,6 +1,9 @@
 package org.jellyfin.androidtv.ui.playback.rewrite
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.plus
@@ -97,6 +100,17 @@ fun DataRefreshService.applyChanges(changes: PlaybackRefreshChanges) {
 }
 
 /**
+ * Write the markers for every event in [scope]. On a dispatcher that does not post (Main.immediate on the main thread) they are set
+ * while the backend reports the event, e.g. still inside the stop in the player's onStop, before the screen below resumes and reads
+ * them (ItemListFragment checks lastPlayback right in onResume), like the old player did.
+ */
+internal fun Flow<PlayerBackendEvent>.launchRefreshMarkers(
+	scope: CoroutineScope,
+	tracker: PlaybackRefreshTracker,
+	dataRefreshService: DataRefreshService,
+): Job = onEach { event -> tracker.onEvent(event)?.let(dataRefreshService::applyChanges) }.launchIn(scope)
+
+/**
  * Writes the [DataRefreshService] markers for the new player, so home rows, the library grid and the details page refresh after
  * playback like they do after the old player (PlaybackController and ReportingHelper write them there).
  */
@@ -107,9 +121,7 @@ class PlaybackRefreshService(
 	private val tracker = PlaybackRefreshTracker(clock)
 
 	override suspend fun onInitialize() {
-		// The screens read the markers on the main thread
-		state.backendEvents
-			.onEach { event -> tracker.onEvent(event)?.let(dataRefreshService::applyChanges) }
-			.launchIn(coroutineScope + Dispatchers.Main)
+		// The screens read the markers on the main thread. Immediate, so they are set before the next screen resumes, not a message later
+		state.backendEvents.launchRefreshMarkers(coroutineScope + Dispatchers.Main.immediate, tracker, dataRefreshService)
 	}
 }

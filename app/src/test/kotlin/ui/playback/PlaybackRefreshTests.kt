@@ -4,10 +4,14 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshChanges
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshTracker
 import org.jellyfin.androidtv.ui.playback.rewrite.applyChanges
+import org.jellyfin.androidtv.ui.playback.rewrite.launchRefreshMarkers
 import org.jellyfin.androidtv.ui.playback.rewrite.playbackStoppedChanges
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
@@ -122,5 +126,18 @@ class PlaybackRefreshTests : FunSpec({
 		service.lastTvPlayback shouldBe now
 		service.lastMoviePlayback shouldBe earlier
 		service.lastPlayedItem shouldBeSameInstanceAs item
+	}
+
+	test("the markers are set while the backend reports the stop, not a message later") {
+		// Unconfined runs the collector inside tryEmit like Main.immediate does on the main thread
+		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = Int.MAX_VALUE)
+		val service = DataRefreshService()
+		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), PlaybackRefreshTracker(clock), service)
+
+		events.tryEmit(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, streamFor(BaseItemKind.EPISODE), 10.seconds))
+
+		service.lastPlayback shouldBe now
+		service.lastTvPlayback shouldBe now
+		job.cancel()
 	}
 })
