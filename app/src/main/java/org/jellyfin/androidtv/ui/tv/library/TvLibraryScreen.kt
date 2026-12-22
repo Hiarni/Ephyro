@@ -69,6 +69,7 @@ import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
 import org.jellyfin.androidtv.ui.tv.card.TvCard
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
+import org.jellyfin.androidtv.ui.tv.focus.RestoreFocusOnResume
 import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
@@ -433,6 +434,7 @@ private fun LibraryGrid(
 
 	focusMemory.KeepScrollPosition(gridState, keys)
 	focus.FollowFocusOnRemoval(keys, fallback)
+	focus.RestoreFocusOnResume(keys, fallback)
 
 	// The card menu; once it is closed the focus is back on the card it was opened on
 	val scope = rememberCoroutineScope()

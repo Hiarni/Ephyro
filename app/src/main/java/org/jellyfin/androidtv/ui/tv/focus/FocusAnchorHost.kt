@@ -7,6 +7,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -23,7 +25,9 @@ import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAct
 import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Longest time a restore waits for the list to be laid out and the item to be placed. */
@@ -357,6 +361,38 @@ fun FocusAnchorHost.FollowFocusOnRemoval(keys: AnchorKeys, fallback: (() -> Bool
 		restoreFocus(keys, fallback)
 		handover.pending = false
 	}
+}
+
+/**
+ * Puts the focus back on the remembered item when the screen is resumed with its views kept: a details page laid over
+ * it closes, and the view that had the focus leaves with that page, so the focus would be nowhere. Only if the list had
+ * the focus when the screen was paused: a focus in the toolbar or the chips stays there. The first resume is the
+ * screen's own start, its first focus comes from the screen.
+ */
+@Composable
+fun FocusAnchorHost.RestoreFocusOnResume(keys: AnchorKeys, fallback: (() -> Boolean)? = null) {
+	val currentKeys = rememberUpdatedState(keys)
+	val currentFallback = rememberUpdatedState(fallback)
+	val scope = rememberCoroutineScope()
+	val state = remember(this) { ResumeState() }
+	LifecycleResumeEffect(this) {
+		val job = if (state.started && state.hadFocus) {
+			scope.launch { restoreFocus(currentKeys.value, currentFallback.value) }
+		} else {
+			null
+		}
+		state.started = true
+		onPauseOrDispose {
+			job?.cancel()
+			state.hadFocus = hasFocus
+		}
+	}
+}
+
+/** What [RestoreFocusOnResume] knows from the last pause. Plain fields, only touched by its effect. */
+private class ResumeState {
+	var started = false
+	var hadFocus = false
 }
 
 /** Whether a focus handover of [FollowFocusOnRemoval] is under way. Plain field, only touched by its effect. */

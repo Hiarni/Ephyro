@@ -42,6 +42,7 @@ import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemories
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
+import org.jellyfin.androidtv.ui.tv.focus.RestoreFocusOnResume
 import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchor
@@ -125,6 +126,7 @@ fun TvHomeRows(
 	// left (the last notification dismissed on a server without sections) [fallbackFocus]
 	val handOut = remember(firstFocus, fallbackFocus) { { firstFocus.handOut(fallbackFocus) } }
 	focus.FollowFocusOnRemoval(rowKeys, handOut)
+	focus.RestoreFocusOnResume(rowKeys)
 
 	BoxWithConstraints(modifier = modifier.itemMenuKeyGuard(menus)) {
 		val viewport = maxHeight
