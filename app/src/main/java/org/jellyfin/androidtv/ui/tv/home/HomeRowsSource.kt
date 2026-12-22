@@ -50,7 +50,7 @@ class HomeRowUi(
 	val key: String,
 	val title: String?,
 	val entries: List<HomeEntry>,
-	/** The leanback row behind it: its adapter loads, refreshes and is what the item launcher plays from. */
+	/** The leanback row behind it: its adapter loads and refreshes the row and tells its query to the item launcher. */
 	val listRow: ListRow,
 	val backdropKey: String?,
 )

@@ -27,6 +27,7 @@ import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.constant.GridDirection
+import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.LibraryPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
@@ -36,7 +37,7 @@ import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
-import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
+import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
@@ -227,9 +228,10 @@ class TvLibraryFragment : Fragment() {
 		val current = setup.value ?: return
 		val entries = current.pager.state.value.entries
 		val entry = entries.getOrNull(index) ?: return
-		// The launcher plays music from the loaded items; it still expects a leanback adapter
-		val adapter = MutableObjectAdapter<Any>().apply { entries.forEach { add(it.row) } }
-		itemLauncher.launch(entry.row, adapter, requireContext())
+		// Music plays the loaded items from here on, photos follow the sort order of the grid
+		val sort = filters.value.sort ?: sortChoices().first()
+		val launchContext = LaunchContext(entries.map { it.row }, index, QueryType.Items, sort.sortBy, sort.order)
+		itemLauncher.launch(entry.row, launchContext, requireContext(), viewLifecycleOwner)
 	}
 
 	private fun key(keyCode: Int, index: Int): Boolean {

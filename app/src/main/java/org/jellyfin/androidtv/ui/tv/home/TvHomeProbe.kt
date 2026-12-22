@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.jellyfin.androidtv.auth.repository.UserRepository
-import org.jellyfin.androidtv.constant.LiveTvOption
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.PreferencesRepository
@@ -26,9 +25,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.itemhandling.ItemRowAdapter
-import org.jellyfin.androidtv.ui.navigation.Destinations
-import org.jellyfin.androidtv.ui.navigation.NavigationRepository
-import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
+import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.util.KeyProcessor
@@ -54,7 +51,6 @@ class TvHomeProbe(
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
-	private val navigationRepository by inject<NavigationRepository>()
 
 	private val source = HomeRowsSource(
 		context = activity,
@@ -105,18 +101,10 @@ class TvHomeProbe(
 		onClick = { row, index ->
 			val (homeRow, entry) = entry(row, index) ?: return@HomeRowActions
 			val item = entry?.row ?: return@HomeRowActions
-			if (item is GridButtonBaseRowItem) {
-				when (item.gridButton.id) {
-					LiveTvOption.LIVE_TV_GUIDE_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvGuide)
-					LiveTvOption.LIVE_TV_SCHEDULE_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvSchedule)
-					LiveTvOption.LIVE_TV_RECORDINGS_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvRecordings)
-					LiveTvOption.LIVE_TV_SERIES_OPTION_ID -> navigationRepository.navigate(Destinations.liveTvSeriesRecordings)
-				}
-				return@HomeRowActions
-			}
-			@Suppress("UNCHECKED_CAST")
-			val adapter = homeRow.listRow.adapter as? MutableObjectAdapter<Any> ?: return@HomeRowActions
-			itemLauncher.launch(item, adapter, activity)
+			// Music plays the row from the clicked track on, photos follow the query of the row
+			val query = homeRow.listRow.adapter as? ItemRowAdapter
+			val launchContext = LaunchContext(homeRow.entries.map { it.row }, index, query?.queryType, query?.sortBy, query?.sortOrder)
+			itemLauncher.launch(item, launchContext, activity)
 		},
 		onMenu = { row, index ->
 			entry(row, index)?.second?.row?.let { keyProcessor.handleKey(KeyEvent.KEYCODE_MENU, it, activity) }
