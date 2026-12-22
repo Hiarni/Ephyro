@@ -4,11 +4,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
@@ -51,17 +52,23 @@ data class LibraryJump(
 )
 
 /**
- * The page a jump of the letter bar goes to, as soon as it came and before the pages in front of it are there:
- * [entries] of that page, the jump's card at [offset] in it and at [index] in the grid. The screen loads the covers
- * of the lines it will show from here, so the grid does not land on empty cards.
+ * Where a jump of the letter bar goes ([index] in the grid) while the pages up to it still load, with the [pages] of the
+ * load built so far (LibraryPendingPages.pages). The screen loads the covers of the lines it will show from here and
+ * from the cards in the grid ([cardsIn]), so the grid does not land on empty cards. Comes anew with every page built.
  */
 class LibraryJumpPreview(
-	val entries: List<LibraryEntry>,
-	val offset: Int,
 	val index: Int,
-	/** The query generation the page belongs to (LibraryPage.generation). */
+	val pages: Map<Int, List<LibraryEntry>>,
+	/** The query generation the index belongs to (LibraryPage.generation). */
 	val generation: Int,
-)
+	/** The jump it belongs to (LibraryJump.id). */
+	val id: Int,
+) {
+	/** The cards at [indices] that are there already: in the grid ([loaded]) or on a page on its way. */
+	fun cardsIn(indices: IntRange, loaded: List<LibraryEntry>): List<LibraryEntry> = indices.mapNotNull { index ->
+		loaded.getOrNull(index) ?: pages.firstNotNullOfOrNull { (start, cards) -> cards.getOrNull(index - start) }
+	}
+}
 
 /** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
 const val SELECTION_DELAY_MS = 250L
@@ -248,8 +255,8 @@ class LibraryBrowseViewModel(
 	/**
 	 * The letter bar: goes to the first title starting with [letter] in the running query and sorting, without filtering
 	 * (only the A–Z chip filters, [setLetter]); every title stays. The place comes from the server (the number of titles
-	 * before the letter, [libraryLetterRange]), the pages up to it are loaded side by side, then [jump] names it; the
-	 * page with the title shows in [jumpPreview] as soon as it came, for its covers. [ALL_LETTERS] goes
+	 * before the letter, [libraryLetterRange]), the pages up to it are loaded side by side, then [jump] names it; meanwhile
+	 * [jumpPreview] shows the pages that came, for the covers, also those of a load the jump only waits for. [ALL_LETTERS] goes
 	 * to the first title with a digit or sign: the start, or descending the place after the lowest letter of the bar's
 	 * [alphabet]. Descending sorting counts from the end of the alphabet. Only when sorted by name: the old grid showed
 	 * the bar only then, and by another field a letter has no place, so nothing happens. A new pick or a new query
@@ -262,15 +269,23 @@ class LibraryBrowseViewModel(
 		val generation = page.value.generation
 		jumpJob?.cancel()
 		_jumpPreview.value = null
+		val id = ++jumpCount
 		jumpJob = viewModelScope.launch {
-			val self = coroutineContext.job
 			val target = countBefore(source, libraryLetterRange(letter, query.sort.order, alphabet)) ?: return@launch
-			val index = pager.loadThrough(target) { entries, offset ->
-				// The pages go on loading after a new pick or query: only the latest jump shows its page
-				if (jumpJob === self && self.isActive) _jumpPreview.value = LibraryJumpPreview(entries, offset, target, generation)
+			val index = coroutineScope {
+				// Every page built on the way, also of a load started by an earlier jump this one waits for
+				val watch = launch {
+					pager.pending.collect { pending ->
+						// The pages go on loading after a new pick or query: only the latest jump shows them
+						if (pending.generation == generation && jumpCount == id && isActive) {
+							_jumpPreview.value = LibraryJumpPreview(target, pending.pages, generation, id)
+						}
+					}
+				}
+				pager.loadThrough(target).also { watch.cancel() }
 			} ?: return@launch
 			if (page.value.generation != generation || _query.value != query) return@launch
-			_jump.value = LibraryJump(letter, index, generation, ++jumpCount)
+			_jump.value = LibraryJump(letter, index, generation, id)
 		}
 	}
 

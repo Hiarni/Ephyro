@@ -100,13 +100,17 @@ private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 	/** Time every page takes on the server, 0 for none. */
 	var pageDelay = 0L
 
+	/** Time single pages take by their start, instead of [pageDelay]. */
+	val pageDelays = mutableMapOf<Int, Long>()
+
 	override fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource {
 		queries += query
 		return object : LibrarySource {
 			override suspend fun page(start: Int, limit: Int): LibrarySourcePage {
 				starts += start
 				limits += limit
-				if (pageDelay > 0) delay(pageDelay)
+				val wait = pageDelays[start] ?: pageDelay
+				if (wait > 0) delay(wait)
 				if (failing.remove(start)) error("Page $start failed")
 				return LibrarySourcePage(items.drop(start).take(limit), items.size)
 			}
@@ -360,12 +364,14 @@ class LibraryBrowseViewModelTests : FunSpec({
 			jump.index shouldBe 30
 			jump.generation shouldBe viewModel.page.value.generation
 			harness.entries[30].item.name shouldBe "D title 0"
-			// The pages up to the title come side by side, the one with the title first; every title stays
-			harness.sources.starts shouldBe listOf(0, 30, 10, 20)
+			// The pages up to the title come side by side, the one with the title first, the one before it next; every
+			// title stays
+			harness.sources.starts shouldBe listOf(0, 30, 20, 10)
 			harness.sources.limits shouldBe listOf(10, 10, 10, 10)
 			val preview = viewModel.jumpPreview.value.shouldNotBeNull()
 			preview.index shouldBe 30
-			preview.entries[preview.offset].item.name shouldBe "D title 0"
+			preview.id shouldBe jump.id
+			preview.cardsIn(30..30, harness.entries).single().item.name shouldBe "D title 0"
 			harness.sources.queries.size shouldBe 1
 			viewModel.query.value.letter.shouldBeNull()
 			viewModel.chips.value.activeLetter.shouldBeNull()
@@ -500,17 +506,26 @@ class LibraryBrowseViewModelTests : FunSpec({
 			harness.sources.pageDelay = 100
 			val viewModel = open(harness).viewModel
 			advanceUntilIdle()
+			// The page with the B titles comes before the others of the round
+			harness.sources.pageDelays[10] = 80
 
 			viewModel.jumpToLetter("E")
 			advanceTimeBy(50)
 			viewModel.jumpToLetter("B")
-			advanceUntilIdle()
+			advanceTimeBy(40)
 
+			// The new pick only waits for the pages of the old one, it still gets their cards for its covers
+			harness.entries.size shouldBe 10
+			val waiting = viewModel.jumpPreview.value.shouldNotBeNull()
+			waiting.index shouldBe 10
+			waiting.cardsIn(10..10, harness.entries).single().item.name shouldBe "B title 0"
+
+			advanceUntilIdle()
 			val jump = viewModel.jump.value.shouldNotBeNull()
 			jump.letter shouldBe "B"
 			jump.index shouldBe 10
-			// The page of the dropped jump does not show up for its covers
-			viewModel.jumpPreview.value.shouldBeNull()
+			// Only the latest jump shows its cards
+			viewModel.jumpPreview.value.shouldNotBeNull().id shouldBe jump.id
 			harness.entries.size shouldBe 50
 			harness.close()
 		}

@@ -59,6 +59,15 @@ data class LibraryPage(
 }
 
 /**
+ * The pages of the running load that are built but not in the grid yet ([LibraryPager.pending]): their cards by the grid
+ * index of their first card, for the query [generation]. The load adds them all at once when the last one came.
+ */
+class LibraryPendingPages(
+	val generation: Int = 0,
+	val pages: Map<Int, List<LibraryEntry>> = emptyMap(),
+)
+
+/**
  * Loads the items of a library grid page by page (100 at a time, like the leanback grid) and turns them into card
  * models off the main thread. Only one load runs at a time: a page, or the pages up to a jump of the letter bar, which
  * are asked for side by side ([loadThrough]). The answer of an outdated query is dropped. Items the server sends twice
@@ -87,6 +96,14 @@ class LibraryPager(
 
 	private val _state = MutableStateFlow(LibraryPage())
 	val state: StateFlow<LibraryPage> = _state.asStateFlow()
+
+	private val _pending = MutableStateFlow(LibraryPendingPages())
+
+	/**
+	 * The pages of the running load built so far, before they go into the grid: a jump of the letter bar loads the
+	 * covers of where it lands from here, also when it only waits for a load that runs already.
+	 */
+	val pending: StateFlow<LibraryPendingPages> = _pending.asStateFlow()
 
 	private var source: LibrarySource? = null
 	private var job: Job? = null
@@ -135,14 +152,14 @@ class LibraryPager(
 
 	/**
 	 * Loads pages until the card at [index] is there (the letter bar jumps to it). The missing pages, up to [JUMP_PAGES]
-	 * of them per round, are asked for side by side, [JUMP_PARALLEL] at once, the page with the card first, and go into
-	 * the grid together and in order once all of them are there: one failed page leaves the grid as it was. Waits for a
-	 * load that is running already, unless the card is there. [onTarget] gets the cards of the page with [index] and the
-	 * place of that card in it as soon as that page is built, so its covers can load while the pages before it still
-	 * come. Returns the index to go to, at most the last card when the list ends before it, or null when the query
-	 * changed meanwhile, a page failed or nothing is there.
+	 * of them per round, are asked for side by side, [JUMP_PARALLEL] at once, the page with the card first, then the one
+	 * before it, and go into the grid together and in order once all of them are there: one failed page leaves the grid
+	 * as it was. Waits for a load that is running already, unless the card is there. Each page shows in [pending] as soon
+	 * as it is built, so the covers around the card can load while the pages before it still come. Returns the index to
+	 * go to, at most the last card when the list ends before it, or null when the query changed meanwhile, a page failed
+	 * or nothing is there.
 	 */
-	suspend fun loadThrough(index: Int, onTarget: ((page: List<LibraryEntry>, offset: Int) -> Unit)? = null): Int? {
+	suspend fun loadThrough(index: Int): Int? {
 		val generation = _state.value.generation
 		while (true) {
 			val current = _state.value
@@ -160,7 +177,7 @@ class LibraryPager(
 			// Not beyond the end the server counted (the first page always, it may hold more than counted)
 			val starts = List(pages) { start + it * pageSize }.filter { it == start || current.total < 0 || it < current.total }
 			_state.update { it.copy(loading = true, error = null) }
-			fetch(source, starts, target = index, onTarget = onTarget)
+			fetch(source, starts, target = index)
 			job?.join()
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
@@ -270,30 +287,34 @@ class LibraryPager(
 	}
 
 	/**
-	 * Loads the pages at [starts] side by side, at most [JUMP_PARALLEL] at once, the one holding [target] first, and adds
-	 * them in order once every one is there; a failed page adds none of them. Cards are built off the main thread as
-	 * each page comes.
+	 * Loads the pages at [starts] side by side, at most [JUMP_PARALLEL] at once, the one holding [target] first and the
+	 * one before it next, and adds them in order once every one is there; a failed page adds none of them. Cards are
+	 * built off the main thread as each page comes and show in [pending] until they go into the grid.
 	 */
-	private fun fetch(
-		source: LibrarySource,
-		starts: List<Int>,
-		target: Int = -1,
-		onTarget: ((page: List<LibraryEntry>, offset: Int) -> Unit)? = null,
-	) {
+	private fun fetch(source: LibrarySource, starts: List<Int>, target: Int = -1) {
 		val generation = _state.value.generation
+		_pending.value = LibraryPendingPages(generation)
 		job = scope.launch {
 			try {
 				val pages = coroutineScope {
 					val gate = Semaphore(JUMP_PARALLEL)
 					val loads = HashMap<Int, Deferred<Pair<LibrarySourcePage, List<LibraryEntry>>>>()
-					// The page with the target asks first: its covers can then load while the pages before it come
-					for (start in starts.sortedByDescending { target - it in 0 until pageSize }) {
+					// The page with the target asks first, the one before it next: the covers around the target can then load while
+					// the other pages come
+					val order = starts.sortedBy { start ->
+						when (target - start) {
+							in 0 until pageSize -> 0
+							in pageSize until 2 * pageSize -> 1
+							else -> 2
+						}
+					}
+					for (start in order) {
 						loads[start] = async {
 							val response = gate.withPermit { source.page(start, pageSize) }
 							val built = build(response.items)
-							val offset = target - start
-							if (onTarget != null && offset in built.indices && _state.value.generation == generation) {
-								onTarget(built, offset)
+							_pending.update { pending ->
+								if (pending.generation != generation || _state.value.generation != generation) pending
+								else LibraryPendingPages(generation, pending.pages + (start to built))
 							}
 							response to built
 						}
@@ -317,6 +338,7 @@ class LibraryPager(
 					}
 					current.copy(entries = current.entries + added, total = total, loading = false, error = null)
 				}
+				dropPending(generation)
 			} catch (error: CancellationException) {
 				throw error
 			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -325,8 +347,14 @@ class LibraryPager(
 					if (current.generation != generation) current
 					else current.copy(loading = false, error = error)
 				}
+				dropPending(generation)
 			}
 		}
+	}
+
+	// The pages of the load of [generation] went into the grid or failed: nothing of it is on its way any more
+	private fun dropPending(generation: Int) {
+		_pending.update { if (it.generation == generation && it.pages.isNotEmpty()) LibraryPendingPages(generation) else it }
 	}
 
 	/** Cards for [items] off the main thread; built again when a [rebuild] came meanwhile, so none keeps the old style. */

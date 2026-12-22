@@ -151,6 +151,8 @@ class TvLibraryFragment : Fragment() {
 	private var imagePrefetcher: CardImagePrefetcher? = null
 	// The covers where a jump of the letter bar lands: apart from the lines ahead, whose turns would cancel them
 	private var jumpPrefetcher: CardImagePrefetcher? = null
+	// The jump (LibraryJump.id) whose covers it loads: its next pages only add theirs, another jump starts anew
+	private var jumpPrefetchId = -1
 	private var resumedBefore = false
 	// A query changed from the chips: its first page leaves the focus on the chip
 	private var chipQueryPending = false
@@ -526,14 +528,22 @@ class TvLibraryFragment : Fragment() {
 	// From the start of the target's line one screen and one line more (the grid scrolls the target's line to the top)
 	private fun prefetchJump(preview: LibraryJumpPreview?) {
 		val prefetcher = jumpPrefetcher ?: return
-		prefetcher.cancel()
+		val page = viewModel.page.value
+		if (preview == null || preview.generation != page.generation) {
+			prefetcher.cancel()
+			jumpPrefetchId = -1
+			return
+		}
+		// Covers asked for already are not asked for again (CardImagePrefetcher), so a jump only cancels another one
+		if (preview.id != jumpPrefetchId) {
+			prefetcher.cancel()
+			jumpPrefetchId = preview.id
+		}
 		val geometry = layout.value?.geometry ?: return
-		if (preview == null || preview.generation != viewModel.page.value.generation) return
 		val lines = geometry.lines.coerceAtLeast(1)
-		val first = (preview.offset - preview.index % lines).coerceAtLeast(0)
-		val end = minOf(first + geometry.cardsPerScreen + lines, preview.entries.size)
-		if (first >= end) return
-		prefetcher.prefetch(preview.entries.subList(first, end).map { it.model }, preview.generation, forward = true)
+		val first = preview.index - preview.index % lines
+		val cards = preview.cardsIn(first until first + geometry.cardsPerScreen + lines, page.entries)
+		if (cards.isNotEmpty()) prefetcher.prefetch(cards.map { it.model }, preview.generation, forward = true)
 	}
 
 	private fun statusText(chips: LibraryChipState): String {
