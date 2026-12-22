@@ -5,19 +5,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.jellyfin.androidtv.constant.CustomMessage
 
+/**
+ * One push of a [message]. Every push is a new instance (identity equality), so a listener can tell a message pushed
+ * twice from the same push replayed to it when it resumes.
+ */
+class CustomMessageEvent(val message: CustomMessage)
+
 interface CustomMessageRepository {
-	val message: StateFlow<CustomMessage?>
+	/** The last push; it stays here so a screen that was paused meanwhile still gets it when it resumes. */
+	val message: StateFlow<CustomMessageEvent?>
 	fun pushMessage(message: CustomMessage)
 }
 
 class CustomMessageRepositoryImpl : CustomMessageRepository {
-	private val _message = MutableStateFlow<CustomMessage?>(null)
+	private val _message = MutableStateFlow<CustomMessageEvent?>(null)
 	override val message get() = _message.asStateFlow()
 
 	override fun pushMessage(message: CustomMessage) {
-		// Make sure to re-emit the same message if requested
-		if (_message.value == message) _message.value = null
-
-		_message.value = message
+		_message.value = CustomMessageEvent(message)
 	}
 }

@@ -12,7 +12,6 @@ import androidx.leanback.widget.Presenter
 import androidx.leanback.widget.Row
 import androidx.leanback.widget.RowPresenter
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.preference.PreferenceManager
@@ -62,6 +61,7 @@ import org.jellyfin.androidtv.ui.presentation.CardPresenter
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
 import org.jellyfin.androidtv.ui.presentation.PositionableListRowPresenter
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.sdk.api.client.ApiClient
@@ -220,8 +220,7 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 			registerListener(ItemViewSelectedListener())
 		}
 
-		customMessageRepository.message
-			.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+		customMessageRepository.newMessages(lifecycle)
 			.onEach { message ->
 				when (message) {
 					// The changed item, not the focused one: the focus may have moved on while the server took the change
