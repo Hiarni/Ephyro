@@ -15,7 +15,6 @@ import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import java.util.UUID
 
@@ -24,7 +23,7 @@ fun SettingsLibrariesDisplayGridScreen(itemId: UUID, displayPreferencesId: Strin
 	val router = LocalRouter.current
 	val item = rememberBaseItemDto(itemId)
 	val libraryPreferences = rememberLibraryPreferences(displayPreferencesId) ?: return
-	var gridDirection by rememberPreference(libraryPreferences, LibraryPreferences.gridDirection)
+	var gridDirection by rememberLibraryPreference(libraryPreferences, LibraryPreferences.gridDirection)
 
 	SettingsColumn {
 		item {
