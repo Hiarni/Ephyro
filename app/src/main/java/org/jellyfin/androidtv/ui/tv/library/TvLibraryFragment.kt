@@ -239,7 +239,7 @@ class TvLibraryFragment : Fragment() {
 		val entry = entries.getOrNull(index) ?: return
 		// Music plays the loaded items from here on, photos follow the sort order of the grid
 		val sort = filters.value.sort ?: sortChoices().first()
-		val launchContext = LaunchContext(entries.map { it.row }, index, QueryType.Items, sort.sortBy, sort.order)
+		val launchContext = LaunchContext(entries.map { it.row }, index, QueryType.Items, sort.value, sort.order)
 		itemLauncher.launch(entry.row, launchContext, requireContext(), viewLifecycleOwner)
 	}
 
