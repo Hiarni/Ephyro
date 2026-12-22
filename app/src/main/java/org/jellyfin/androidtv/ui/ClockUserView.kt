@@ -7,9 +7,9 @@ import android.widget.RelativeLayout
 import androidx.core.view.isVisible
 import org.jellyfin.androidtv.databinding.ClockUserBugBinding
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.tv.header.headerVisibility
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -40,15 +40,8 @@ class ClockUserView @JvmOverloads constructor(
 	}
 
 	private fun updateClockVisibility() {
-		val showClock = userPreferences[UserPreferences.clockBehavior]
-
-		binding.clock.isVisible = when (showClock) {
-			ClockBehavior.ALWAYS -> true
-			ClockBehavior.NEVER -> false
-			ClockBehavior.IN_VIDEO -> isVideoPlayer
-			ClockBehavior.IN_MENUS -> !isVideoPlayer
-		}
-
-		binding.home.isVisible = !isVideoPlayer
+		val visibility = headerVisibility(userPreferences[UserPreferences.clockBehavior], isVideoPlayer)
+		binding.clock.isVisible = visibility.clock
+		binding.home.isVisible = visibility.home
 	}
 }
