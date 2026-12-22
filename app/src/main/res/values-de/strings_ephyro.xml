@@ -130,4 +130,6 @@
 	<string name="settings_group_app">App</string>
 	<string name="pref_servers_accounts">Server und Konten</string>
 	<string name="update_toolbar">Update %1$s</string>
+	<string name="lbl_guide_filter_none">Alle Sendungen</string>
+	<string name="lbl_guide_filter_active">Gefiltert nach: %1$s</string>
 </resources>

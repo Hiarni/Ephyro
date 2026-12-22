@@ -618,8 +618,8 @@ public class LiveTvGuideFragment extends Fragment implements LiveTvGuide, View.O
                 mProgramRows.addView(new GuidePagingButton(requireContext(), LiveTvGuideFragment.this, mCurrentDisplayChannelEndNdx + 1, label));
             }
 
-            mChannelStatus.setText(displayedChannels+" of "+mAllChannels.size()+" channels");
-            mFilterStatus.setText(mFilters.toString() + " for "+getGuideHours()+" hours");
+            mChannelStatus.setText(getString(R.string.lbl_tv_channel_status, displayedChannels, mAllChannels.size()));
+            mFilterStatus.setText(mFilters.getStatusText(requireContext(), getGuideHours()));
             mFilterStatus.setTextColor(mFilters.any() ? Color.WHITE : Color.GRAY);
 
             mResetButton.setVisibility(mCurrentGuideStart.isAfter(LocalDateTime.now()) ? View.VISIBLE : View.GONE); // show reset button if paged ahead

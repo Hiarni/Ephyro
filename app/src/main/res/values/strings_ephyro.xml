@@ -130,4 +130,6 @@
 	<string name="settings_group_app">App</string>
 	<string name="pref_servers_accounts">Servers and accounts</string>
 	<string name="update_toolbar">Update %1$s</string>
+	<string name="lbl_guide_filter_none">Showing all programs</string>
+	<string name="lbl_guide_filter_active">Content filtered. Showing channels with %1$s</string>
 </resources>
