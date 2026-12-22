@@ -1,0 +1,141 @@
+package org.jellyfin.playback.jellyfin.mediastream
+
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
+import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.DeviceProfile
+import org.jellyfin.sdk.model.api.MediaSourceInfo
+import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+import java.net.URLDecoder
+
+/**
+ * A live TV channel: the server opens a live stream for it, and the transcode setting does not apply.
+ */
+val BaseItemDto.isLiveTvChannel: Boolean
+	get() = type == BaseItemKind.TV_CHANNEL
+
+/**
+ * The PlaybackInfo request for [item] with the [options] of its queue entry, like the legacy video player
+ * (ui/playback/PlaybackManager.kt and PlaybackController.buildExoPlayerOptions):
+ * - The transcode policy turns off direct play and direct stream (ALWAYS) or transcoding (NEVER), never for live TV.
+ * - Live TV without pref_live_direct is not played directly; it has no start position and no chosen media source.
+ * - A negative audio index is left out, so the server picks its default.
+ * - With options (an entry the app started as video) the server may open live streams for any source that needs it, like
+ *   the legacy player did on every item; without options (music) only for TV channels.
+ */
+fun createPlaybackInfoDto(
+	item: BaseItemDto,
+	options: StreamOptions?,
+	mediaSourceId: String?,
+	deviceProfile: DeviceProfile,
+): PlaybackInfoDto {
+	val live = item.isLiveTvChannel
+	val policy = if (live) TranscodePolicy.AUTO else options?.transcodePolicy ?: TranscodePolicy.AUTO
+
+	return PlaybackInfoDto(
+		mediaSourceId = mediaSourceId.takeUnless { live },
+		startTimeTicks = options?.startTicks?.takeIf { !live && it > 0 },
+		deviceProfile = deviceProfile,
+		maxStreamingBitrate = options?.maxStreamingBitrate,
+		enableDirectPlay = policy != TranscodePolicy.ALWAYS && !(live && options?.liveDirect == false),
+		enableDirectStream = policy != TranscodePolicy.ALWAYS,
+		enableTranscoding = policy != TranscodePolicy.NEVER,
+		audioStreamIndex = options?.audioStreamIndex?.takeIf { it >= 0 },
+		subtitleStreamIndex = options?.subtitleStreamIndex,
+		alwaysBurnInSubtitleWhenTranscoding = options?.burnInSubtitles,
+		allowVideoStreamCopy = true,
+		allowAudioStreamCopy = true,
+		autoOpenLiveStream = live || options != null,
+	)
+}
+
+/**
+ * The media source to play from a PlaybackInfo answer: the requested one, otherwise the first (like the legacy player). Any
+ * protocol counts: files, remote HTTP sources, .strm files and live streams.
+ */
+fun selectMediaSource(sources: List<MediaSourceInfo>, mediaSourceId: String?): MediaSourceInfo? =
+	sources.firstOrNull { mediaSourceId != null && it.id == mediaSourceId } ?: sources.firstOrNull()
+
+/**
+ * How to play [source]: the first of direct play, direct stream (remux) and transcode that both the server offers and
+ * [request] allows, or null when none is left.
+ */
+fun chooseConversionMethod(source: MediaSourceInfo, request: PlaybackInfoDto): MediaConversionMethod? = when {
+	request.enableDirectPlay != false && source.supportsDirectPlay -> MediaConversionMethod.None
+	request.enableDirectStream != false && source.supportsDirectStream && source.transcodingUrl != null -> MediaConversionMethod.Remux
+	request.enableTranscoding != false && source.supportsTranscoding && source.transcodingUrl != null -> MediaConversionMethod.Transcode
+	else -> null
+}
+
+/**
+ * The address a remote source (.strm file, HTTP stream) is played from directly: its own path, like the legacy player. Null for
+ * any other source, which plays through the server's stream url.
+ */
+val MediaSourceInfo.remoteDirectPlayUrl: String?
+	get() = path?.takeIf { isRemote && it.isNotBlank() }
+
+/**
+ * The server's TranscodeReasons from a transcoding url, e.g. "VideoCodecNotSupported,AudioCodecNotSupported" as two reasons.
+ * Same result as the app's transcodeReasonsFromUrl, without Android's Uri.
+ */
+fun transcodeReasonsFromUrl(url: String?): List<String> {
+	val query = url?.substringAfter('?', "")?.substringBefore('#').orEmpty()
+	val value = query.split('&').firstNotNullOfOrNull { parameter ->
+		if (decodeUrlPart(parameter.substringBefore('=')) == "TranscodeReasons") decodeUrlPart(parameter.substringAfter('=', ""))
+		else null
+	}
+
+	return value
+		?.split(',')
+		?.map { it.trim() }
+		?.filter { it.isNotEmpty() }
+		.orEmpty()
+}
+
+private fun decodeUrlPart(part: String): String = runCatching { URLDecoder.decode(part, "UTF-8") }.getOrDefault(part)
+
+/**
+ * The media source the legacy player asked for: the one with the item's own id, otherwise the first. Null for live TV (the
+ * server picks the opened live stream) and for items without sources.
+ */
+fun BaseItemDto.preferredMediaSource(): MediaSourceInfo? {
+	if (isLiveTvChannel) return null
+	val sources = mediaSources.orEmpty()
+	return sources.firstOrNull { it.id?.toUUIDOrNull() == id } ?: sources.firstOrNull()
+}
+
+/**
+ * Jellyfin index of the first audio stream of [source] in [language] (the language last chosen in the player), or null when
+ * there is no such stream or no language, so the server picks its default.
+ */
+fun audioStreamIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
+	if (source == null || language.isNullOrEmpty()) return null
+	return source.mediaStreams
+		?.firstOrNull { it.type == MediaStreamType.AUDIO && it.language == language }
+		?.index
+}
+
+/**
+ * Stream options for a video entry from the app's settings, like the legacy player's buildExoPlayerOptions: the start position
+ * ([startTicks], for the chosen entry), the audio stream in the last chosen [audioLanguage], burn-in, the transcode policy and
+ * live direct play. The bitrate cap stays in the device profile (rebuilt per request from pref_max_bitrate, as before) and the
+ * subtitle stream is left to the server's default until the player can switch tracks.
+ */
+fun videoStreamOptions(
+	item: BaseItemDto,
+	startTicks: Long?,
+	transcodePolicy: TranscodePolicy,
+	liveDirect: Boolean,
+	burnInSubtitles: Boolean,
+	audioLanguage: String?,
+): StreamOptions = StreamOptions(
+	startTicks = startTicks?.takeIf { it > 0 && !item.isLiveTvChannel },
+	audioStreamIndex = audioStreamIndexForLanguage(item.preferredMediaSource(), audioLanguage),
+	burnInSubtitles = burnInSubtitles,
+	transcodePolicy = transcodePolicy,
+	liveDirect = liveDirect,
+)

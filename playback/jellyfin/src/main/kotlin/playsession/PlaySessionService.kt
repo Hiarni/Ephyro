@@ -121,6 +121,8 @@ class PlaySessionService(
 					itemId = item.id,
 					playSessionId = stream.identifier,
 					playlistItemId = item.playlistItemId,
+					mediaSourceId = stream.mediaSourceId,
+					liveStreamId = stream.liveStreamId,
 					canSeek = true,
 					isMuted = state.volume.muted,
 					volumeLevel = (state.volume.volume * 100).roundToInt(),
@@ -150,6 +152,8 @@ class PlaySessionService(
 					itemId = item.id,
 					playSessionId = stream.identifier,
 					playlistItemId = item.playlistItemId,
+					mediaSourceId = stream.mediaSourceId,
+					liveStreamId = stream.liveStreamId,
 					canSeek = true,
 					isMuted = state.volume.muted,
 					volumeLevel = (state.volume.volume * 100).roundToInt(),
@@ -179,10 +183,13 @@ class PlaySessionService(
 		Timber.d("Reporting playback stop for ${item.id} at $position")
 		runCatching {
 			api.playStateApi.reportPlaybackStopped(
+				// The live stream id makes the server close the live stream, which frees the tuner (legacy ReportingHelper)
 				PlaybackStopInfo(
 					itemId = item.id,
 					playSessionId = stream.identifier,
 					playlistItemId = item.playlistItemId,
+					mediaSourceId = stream.mediaSourceId,
+					liveStreamId = stream.liveStreamId,
 					positionTicks = position.inWholeTicks,
 					failed = false,
 					nowPlayingQueue = getQueue(),

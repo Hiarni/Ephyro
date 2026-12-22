@@ -1,25 +1,69 @@
 package org.jellyfin.playback.jellyfin.mediastream
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamContainer
+import org.jellyfin.playback.core.mediastream.MediaStreamReleaseReason
+import org.jellyfin.playback.core.mediastream.MediaStreamReleaser
 import org.jellyfin.playback.core.mediastream.MediaStreamResolver
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.mediaSourceId
+import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.audioApi
+import org.jellyfin.sdk.api.client.extensions.hlsSegmentApi
 import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
+import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.DeviceProfile
-import org.jellyfin.sdk.model.api.MediaProtocol
+import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.PlaybackErrorCode
 import org.jellyfin.sdk.model.api.PlaybackInfoDto
+import org.jellyfin.sdk.model.api.PlaybackInfoResponse
+import org.jellyfin.sdk.model.api.PlaybackStopInfo
+import timber.log.Timber
+import java.util.UUID
 
-class JellyfinMediaStreamResolver(
+/**
+ * The server refused the PlaybackInfo request for [itemId] with [errorCode] (not allowed, no compatible stream, rate limit).
+ */
+class PlaybackInfoException(
+	val itemId: UUID,
+	val errorCode: PlaybackErrorCode,
+) : IllegalStateException("Failed to get media info for item $itemId: $errorCode")
+
+/**
+ * Resolves the stream of a Jellyfin item with the [org.jellyfin.playback.jellyfin.queue.StreamOptions] of its queue entry (see
+ * [createPlaybackInfoDto]), and frees what a stream holds on the server when it is dropped (open live stream, running transcode).
+ */
+class JellyfinMediaStreamResolver internal constructor(
 	private val api: ApiClient,
 	private val deviceProfileBuilder: () -> DeviceProfile,
-) : MediaStreamResolver {
+	// The server calls, replaceable so the resolver can run in JVM tests
+	private val requestPlaybackInfo: suspend (itemId: UUID, request: PlaybackInfoDto) -> PlaybackInfoResponse,
+	private val sendPlaybackStopped: suspend (info: PlaybackStopInfo) -> Unit,
+	private val stopEncodingProcess: suspend (playSessionId: String) -> Unit,
+	private val ioDispatcher: CoroutineDispatcher,
+) : MediaStreamResolver, MediaStreamReleaser {
+	constructor(
+		api: ApiClient,
+		deviceProfileBuilder: () -> DeviceProfile,
+	) : this(
+		api = api,
+		deviceProfileBuilder = deviceProfileBuilder,
+		requestPlaybackInfo = { itemId, request -> api.mediaInfoApi.getPostedPlaybackInfo(itemId, request).content },
+		sendPlaybackStopped = { info -> api.playStateApi.reportPlaybackStopped(info) },
+		stopEncodingProcess = { playSessionId -> api.hlsSegmentApi.stopEncodingProcess(api.deviceInfo.id, playSessionId) },
+		ioDispatcher = Dispatchers.IO,
+	)
+
 	companion object {
 		private val supportedMediaTypes = arrayOf(MediaType.VIDEO, MediaType.AUDIO)
 	}
@@ -28,93 +72,102 @@ class JellyfinMediaStreamResolver(
 		val baseItem = queueEntry.baseItem
 		if (baseItem == null || !supportedMediaTypes.contains(baseItem.mediaType)) return null
 
-		val mediaInfo = getPlaybackInfo(baseItem, queueEntry.mediaSourceId)
+		val request = createPlaybackInfoDto(baseItem, queueEntry.streamOptions, queueEntry.mediaSourceId, deviceProfileBuilder())
+		val response = requestPlaybackInfo(baseItem.id, request)
+		response.errorCode?.let { errorCode -> throw PlaybackInfoException(baseItem.id, errorCode) }
 
-		return when {
-			// Direct play video
-			mediaInfo.mediaSource.supportsDirectPlay && baseItem.mediaType == MediaType.VIDEO -> mediaInfo.toStream(
-				queueEntry = queueEntry,
-				conversionMethod = MediaConversionMethod.None,
-				url = api.videosApi.getVideoStreamUrl(
-					itemId = baseItem.id,
-					container = mediaInfo.mediaSource.container,
-					mediaSourceId = mediaInfo.mediaSource.id,
-					static = true,
-					tag = mediaInfo.mediaSource.eTag,
-					liveStreamId = mediaInfo.mediaSource.liveStreamId,
-				)
-			)
+		val mediaSource = requireNotNull(selectMediaSource(response.mediaSources, request.mediaSourceId)) {
+			"Failed to get media info for item ${baseItem.id} source ${request.mediaSourceId}: media source missing in response"
+		}
+		val mediaInfo = MediaInfo(playSessionId = response.playSessionId.orEmpty(), mediaSource = mediaSource)
 
-			// Direct play audio
-			mediaInfo.mediaSource.supportsDirectPlay && baseItem.mediaType == MediaType.AUDIO -> mediaInfo.toStream(
-				queueEntry = queueEntry,
-				conversionMethod = MediaConversionMethod.None,
-				url = api.audioApi.getAudioStreamUrl(
-					itemId = baseItem.id,
-					container = mediaInfo.mediaSource.container,
-					mediaSourceId = mediaInfo.mediaSource.id,
-					static = true,
-					tag = mediaInfo.mediaSource.eTag,
-					liveStreamId = mediaInfo.mediaSource.liveStreamId,
-				)
-			)
+		val conversionMethod = chooseConversionMethod(mediaSource, request)
+		if (conversionMethod == null) {
+			// No compatible stream: nothing will play it, so close a live stream the request opened
+			mediaSource.liveStreamId?.let { reportStopped(baseItem.id, mediaInfo.playSessionId, mediaSource) }
+			return null
+		}
 
-			// Remux (direct stream)
-			mediaInfo.mediaSource.supportsDirectStream && mediaInfo.mediaSource.transcodingUrl != null -> mediaInfo.toStream(
-				queueEntry = queueEntry,
-				conversionMethod = MediaConversionMethod.Remux,
-				url = api.createUrl(requireNotNull(mediaInfo.mediaSource.transcodingUrl), ignorePathParameters = true)
-			)
+		return mediaInfo.toStream(
+			queueEntry = queueEntry,
+			conversionMethod = conversionMethod,
+			url = when (conversionMethod) {
+				MediaConversionMethod.None -> mediaSource.remoteDirectPlayUrl ?: getDirectPlayUrl(baseItem, mediaSource)
+				// Remux (direct stream) and transcode
+				else -> api.createUrl(requireNotNull(mediaSource.transcodingUrl), ignorePathParameters = true)
+			},
+		)
+	}
 
-			// Transcode
-			mediaInfo.mediaSource.supportsTranscoding && mediaInfo.mediaSource.transcodingUrl != null -> mediaInfo.toStream(
-				queueEntry = queueEntry,
-				conversionMethod = MediaConversionMethod.Transcode,
-				url = api.createUrl(requireNotNull(mediaInfo.mediaSource.transcodingUrl), ignorePathParameters = true)
-			)
+	private fun getDirectPlayUrl(baseItem: BaseItemDto, mediaSource: MediaSourceInfo) = when (baseItem.mediaType) {
+		MediaType.AUDIO -> api.audioApi.getAudioStreamUrl(
+			itemId = baseItem.id,
+			container = mediaSource.container,
+			mediaSourceId = mediaSource.id,
+			static = true,
+			tag = mediaSource.eTag,
+			liveStreamId = mediaSource.liveStreamId,
+		)
 
-			// No compatible stream found
-			else -> null
+		else -> api.videosApi.getVideoStreamUrl(
+			itemId = baseItem.id,
+			container = mediaSource.container,
+			mediaSourceId = mediaSource.id,
+			static = true,
+			tag = mediaSource.eTag,
+			liveStreamId = mediaSource.liveStreamId,
+		)
+	}
+
+	override suspend fun releaseStream(stream: PlayableMediaStream, reason: MediaStreamReleaseReason) {
+		when (reason) {
+			// A late answer: a live stream it opened stays open until a stop is reported (legacy isStaleResponse)
+			MediaStreamReleaseReason.STALE -> if (stream.liveStreamId != null) {
+				val itemId = stream.queueEntry.baseItem?.id ?: return
+				reportStopped(itemId, stream.identifier, liveStreamId = stream.liveStreamId, mediaSourceId = stream.mediaSourceId)
+			}
+
+			// Resolved again: stop the old transcode first (legacy changeVideoStream). The server ends a forgotten one itself
+			MediaStreamReleaseReason.REFRESH -> if (stream.conversionMethod != MediaConversionMethod.None) {
+				stopEncoding(stream.identifier)
+			}
 		}
 	}
 
-	private suspend fun getPlaybackInfo(
-		item: BaseItemDto,
-		mediaSourceId: String? = null,
-	): MediaInfo {
-		val profile = deviceProfileBuilder()
-		val response by api.mediaInfoApi.getPostedPlaybackInfo(
-			itemId = item.id,
-			data = PlaybackInfoDto(
-				mediaSourceId = mediaSourceId,
-				deviceProfile = profile,
-				enableDirectPlay = true,
-				enableDirectStream = true,
-				enableTranscoding = true,
-				allowVideoStreamCopy = true,
-				allowAudioStreamCopy = true,
-				autoOpenLiveStream = false,
+	private suspend fun reportStopped(itemId: UUID, playSessionId: String, mediaSource: MediaSourceInfo) =
+		reportStopped(itemId, playSessionId, liveStreamId = mediaSource.liveStreamId, mediaSourceId = mediaSource.id)
+
+	private suspend fun reportStopped(itemId: UUID, playSessionId: String, liveStreamId: String?, mediaSourceId: String?) {
+		Timber.i("Closing live stream $liveStreamId of $itemId")
+		bestEffort("close live stream $liveStreamId") {
+			sendPlaybackStopped(
+				PlaybackStopInfo(
+					itemId = itemId,
+					playSessionId = playSessionId.ifEmpty { null },
+					liveStreamId = liveStreamId,
+					mediaSourceId = mediaSourceId,
+					positionTicks = 0,
+					failed = false,
+				)
 			)
-		)
-
-		if (response.errorCode != null) {
-			error("Failed to get media info for item ${item.id} source ${mediaSourceId}: ${response.errorCode}")
 		}
+	}
 
-		val mediaSource = response.mediaSources
-			// Filter out invalid streams (like strm files)
-			.filter { it.protocol == MediaProtocol.FILE && !it.isRemote }
-			// Select first media source
-			.firstOrNull { mediaSourceId == null || it.id == mediaSourceId }
-
-		requireNotNull(mediaSource) {
-			"Failed to get media info for item ${item.id} source ${mediaSourceId}: media source missing in response"
+	private suspend fun stopEncoding(playSessionId: String) {
+		if (playSessionId.isEmpty()) return
+		bestEffort("stop the transcode of $playSessionId") {
+			stopEncodingProcess(playSessionId)
 		}
+	}
 
-		return MediaInfo(
-			playSessionId = response.playSessionId.orEmpty(),
-			mediaSource = mediaSource
-		)
+	private suspend fun bestEffort(what: String, block: suspend () -> Unit) {
+		try {
+			withContext(ioDispatcher) { block() }
+		} catch (err: CancellationException) {
+			throw err
+		} catch (err: Exception) {
+			Timber.w(err, "Unable to $what")
+		}
 	}
 
 	private fun MediaInfo.toStream(
@@ -124,9 +177,16 @@ class JellyfinMediaStreamResolver(
 	) = PlayableMediaStream(
 		identifier = playSessionId,
 		conversionMethod = conversionMethod,
-		container = getMediaStreamContainer(),
-		tracks = getTracks(),
+		// Remote and live sources may lack a container or codecs: they still play, only the support report knows less
+		container = MediaStreamContainer(format = mediaSource.container ?: mediaSource.transcodingContainer.orEmpty()),
+		tracks = mediaSource.mediaStreams.orEmpty().mapNotNull { stream -> runCatching { stream.getMediaStreamTrack() }.getOrNull() },
 		queueEntry = queueEntry,
 		url = url,
+		transcodeReasons = when (conversionMethod) {
+			MediaConversionMethod.Transcode -> transcodeReasonsFromUrl(mediaSource.transcodingUrl)
+			else -> emptyList()
+		},
+		liveStreamId = mediaSource.liveStreamId,
+		mediaSourceId = mediaSource.id,
 	)
 }
