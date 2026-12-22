@@ -47,8 +47,8 @@ import org.jellyfin.androidtv.ui.base.ProvideTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.base.button.ProgressButton
-import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.composable.FixedMotionDurationScale
+import org.jellyfin.androidtv.ui.composable.RemoteImage
 import org.jellyfin.androidtv.ui.composable.modifier.overscan
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
@@ -102,7 +102,7 @@ fun StillWatchingScreen(
 
 		// Logo
 		item?.logo?.let { logo ->
-			AsyncImage(
+			RemoteImage(
 				modifier = Modifier
 					.align(Alignment.TopStart)
 					.overscan()
@@ -180,7 +180,7 @@ fun StillWatchingOverlay(
 			item.thumbnail?.let { thumbnail ->
 				Spacer(Modifier.height(16.dp))
 
-				AsyncImage(
+				RemoteImage(
 					modifier = Modifier
 						.height(145.dp)
 						.aspectRatio(thumbnail.aspectRatio ?: 1f)
