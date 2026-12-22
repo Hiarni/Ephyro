@@ -1,0 +1,180 @@
+package org.jellyfin.androidtv.ui.tv.library
+
+import org.jellyfin.androidtv.constant.ImageType
+import org.jellyfin.androidtv.constant.PosterSize
+import org.jellyfin.androidtv.util.ImageHelper
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** Space of the letter bar (24 dp) with its margin at the right edge of a vertical grid. */
+const val LETTER_RAIL_SPACE_DP = 40
+const val GRID_SIDE_MARGIN_DP = 48
+
+/** Fewest cards a single row of a horizontal grid shows. */
+private const val MIN_NUM_CARDS = 5
+
+/** Extra space above the first line of a vertical grid, for the focused card's title. */
+private const val VERTICAL_TOP_EXTRA_DP = 12
+
+/**
+ * Size of the cards of a library grid and the space around them, as the leanback library grid computed it: the poster
+ * size step gives the number of columns (vertical) or rows (horizontal) for a 100 % interface, the fine adjustment
+ * (50–200 %) the exact card size.
+ */
+data class LibraryGridGeometry(
+	val vertical: Boolean,
+	/** Columns of a vertical grid or rows of a horizontal one. */
+	val lines: Int,
+	/** Card height in dp (all cards of a grid have it, their width follows the aspect ratio). */
+	val cardHeightDp: Int,
+	val gapDp: Int,
+	/** Side padding of a vertical grid in px, so the columns fill the width exactly; 0 for horizontal grids. */
+	val paddingStartPx: Int,
+	val paddingEndPx: Int,
+	val paddingTopDp: Int,
+	/** Rough number of cards one screen shows, for prefetching. */
+	val cardsPerScreen: Int,
+)
+
+object LibraryGridGeometryCalculator {
+	/** Columns of a vertical grid per size step at 100 % interface size: poster, thumb, banner. */
+	fun defaultColumns(size: PosterSize, imageType: ImageType): Int = when (size) {
+		PosterSize.SMALLEST -> pick(imageType, 15, 11, 6)
+		PosterSize.SMALL -> pick(imageType, 13, 9, 5)
+		PosterSize.MED -> pick(imageType, 11, 7, 4)
+		PosterSize.LARGE -> pick(imageType, 7, 5, 3)
+		PosterSize.X_LARGE -> pick(imageType, 5, 3, 2)
+	}
+
+	/** Rows of a horizontal grid per size step at 100 % interface size: poster, thumb, banner. */
+	fun defaultRows(size: PosterSize, imageType: ImageType): Int = when (size) {
+		PosterSize.SMALLEST -> pick(imageType, 5, 7, 13)
+		PosterSize.SMALL -> pick(imageType, 4, 6, 11)
+		PosterSize.MED -> pick(imageType, 3, 5, 9)
+		PosterSize.LARGE -> pick(imageType, 2, 4, 7)
+		PosterSize.X_LARGE -> pick(imageType, 1, 2, 5)
+	}
+
+	private fun pick(imageType: ImageType, poster: Int, thumb: Int, banner: Int) = when (imageType) {
+		ImageType.POSTER -> poster
+		ImageType.THUMB -> thumb
+		ImageType.BANNER -> banner
+	}
+
+	/** Width to height of the cards a grid sizes itself by: posters 2:3 (square in music), thumbs 16:9, banners. */
+	fun aspectRatio(imageType: ImageType, squarePosters: Boolean): Double = when (imageType) {
+		ImageType.POSTER -> if (squarePosters) 1.0 else ImageHelper.ASPECT_RATIO_2_3
+		ImageType.THUMB -> ImageHelper.ASPECT_RATIO_16_9
+		ImageType.BANNER -> ImageHelper.ASPECT_RATIO_BANNER
+	}
+
+	/**
+	 * @param lines the step's count, already adapted to the interface size (UiScale.scaleCount)
+	 * @param posterScale fine adjustment in percent, 50–200
+	 * @param gridWidthDp width of the screen in dp, [gridHeightDp] the height left for the grid below the header
+	 * @param focusScale zoom of a focused card (1.15)
+	 */
+	@Suppress("LongParameterList")
+	fun calculate(
+		vertical: Boolean,
+		lines: Int,
+		posterScale: Int,
+		imageType: ImageType,
+		squarePosters: Boolean,
+		gapDp: Int,
+		focusScale: Double,
+		gridWidthDp: Int,
+		gridHeightDp: Int,
+		gridWidthPx: Int,
+		density: Float,
+	): LibraryGridGeometry {
+		val aspect = aspectRatio(imageType, squarePosters)
+		val growth = max(focusScale - 1.0, 0.0)
+		val gap = max(gapDp, 0)
+		val scale = posterScale.coerceIn(50, 200) / 100.0
+		val customSize = posterScale != 100
+
+		var rows = 0
+		var columns = 0
+		var fixedCardHeight = -1.0
+		var fixedCardWidth = -1.0
+
+		if (!vertical) {
+			rows = max(lines, 1)
+			if (customSize) {
+				val baseHeight = (gridHeightDp - (rows - 1) * gap) / (rows + growth)
+				val height = baseHeight * scale
+				rows = max(floor((gridHeightDp + gap - height * growth) / (height + gap)).toInt(), 1)
+				fixedCardHeight = min(height, (gridHeightDp - (rows - 1) * gap) / (rows + growth))
+			} else if (rows == 1) {
+				// A single row: smaller cards, so at least a few show side by side
+				rows = 0
+				columns = MIN_NUM_CARDS
+			}
+		} else {
+			columns = max(lines, 1)
+			if (customSize) {
+				val width = (gridWidthDp - LETTER_RAIL_SPACE_DP - 2 * GRID_SIDE_MARGIN_DP).toDouble()
+				val baseWidth = (width - (columns - 1) * gap) / (columns + growth)
+				val cardWidth = baseWidth * scale
+				columns = max(floor((width + gap - cardWidth * growth) / (cardWidth + gap)).toInt(), 1)
+				fixedCardWidth = min(cardWidth, (width - (columns - 1) * gap) / (columns + growth))
+			}
+		}
+
+		return if (rows > 0) {
+			val cardHeight = if (fixedCardHeight > 0) fixedCardHeight else (gridHeightDp - (rows - 1) * gap) / (rows + growth)
+			val cardHeightInt = floor(cardHeight).toInt()
+			val paddingTop = max((gridHeightDp - (cardHeightInt * rows + gap * (rows - 1))) / 2, 0)
+			val cardWidthInt = (cardHeightInt * aspect).toInt()
+			val cardsPerRow = (gridWidthDp.toDouble() / (cardWidthInt + gap) + 0.5).roundToInt()
+			LibraryGridGeometry(
+				vertical = false,
+				lines = rows,
+				cardHeightDp = cardHeightInt,
+				gapDp = gap,
+				paddingStartPx = 0,
+				paddingEndPx = 0,
+				paddingTopDp = paddingTop,
+				cardsPerScreen = rows * cardsPerRow,
+			)
+		} else {
+			columns = max(columns, 1)
+			// A horizontal grid with one row ends up here too: it stays one row, with the card size of [columns] columns
+			// and without letter bar
+			val rail = if (vertical) LETTER_RAIL_SPACE_DP else 0
+			val width = gridWidthDp - rail - 2 * GRID_SIDE_MARGIN_DP
+			val cardWidth = if (fixedCardWidth > 0) fixedCardWidth else (width - (columns - 1) * gap) / (columns + growth)
+			val cardHeightInt = floor(cardWidth / aspect).toInt()
+			// Rounding every card up to whole pixels must not make the row wider than the screen
+			val cardPx = ceil(cardHeightInt * aspect * density).toInt() + 1
+			val gapPx = (gap * density).roundToInt()
+			val railPx = (rail * density).roundToInt()
+			val freePx = max(gridWidthPx - railPx - (cardPx * columns + gapPx * (columns - 1)), 0)
+			val paddingStart = freePx / 2
+			val cardsPerColumn = (gridHeightDp.toDouble() / (cardHeightInt + gap) + 0.5).roundToInt()
+			if (vertical) LibraryGridGeometry(
+				vertical = true,
+				lines = columns,
+				cardHeightDp = cardHeightInt,
+				gapDp = gap,
+				paddingStartPx = paddingStart,
+				paddingEndPx = freePx - paddingStart,
+				paddingTopDp = (cardHeightInt * growth / 2.0).roundToInt() + VERTICAL_TOP_EXTRA_DP,
+				cardsPerScreen = columns * cardsPerColumn,
+			) else LibraryGridGeometry(
+				vertical = false,
+				lines = 1,
+				cardHeightDp = cardHeightInt,
+				gapDp = gap,
+				paddingStartPx = 0,
+				paddingEndPx = 0,
+				paddingTopDp = max((gridHeightDp - cardHeightInt) / 2, 0),
+				cardsPerScreen = columns + 1,
+			)
+		}
+	}
+}

@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.browsing
 
+import androidx.preference.PreferenceManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -19,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -50,6 +52,7 @@ class MainActivity : FragmentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
+	private val userPreferences by inject<UserPreferences>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
@@ -161,8 +164,27 @@ class MainActivity : FragmentActivity() {
 		onKeyEvent(keyCode, event) || super.onKeyUp(keyCode, event)
 
 	// Measuring scrolling on a real TV: adb shell dumpsys activity <this activity> ephyro-frames start|stop
+	// Switching rebuilt screens on and off there: ... ephyro-dev library on|off
 	override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
-		if (args?.firstOrNull() == "ephyro-frames") FrameRecorder.command(this, args.getOrNull(1), writer)
-		else super.dump(prefix, fd, writer, args)
+		when (args?.firstOrNull()) {
+			"ephyro-frames" -> FrameRecorder.command(this, args.getOrNull(1), writer)
+			"ephyro-dev" -> developerSwitch(args.getOrNull(1), args.getOrNull(2), writer)
+			else -> super.dump(prefix, fd, writer, args)
+		}
+	}
+
+	private fun developerSwitch(name: String?, value: String?, writer: PrintWriter) {
+		val preference = when (name) {
+			"library" -> UserPreferences.composeLibraryEnabled
+			"home" -> UserPreferences.composeHomeEnabled
+			else -> null
+		}
+		if (preference == null || (value != "on" && value != "off")) {
+			writer.println("usage: ephyro-dev library|home on|off")
+			return
+		}
+		// Written at once (commit): the measuring script restarts the app right after switching
+		PreferenceManager.getDefaultSharedPreferences(this).edit().putBoolean(preference.key, value == "on").commit()
+		writer.println("$name ${if (userPreferences[preference]) "on" else "off"}")
 	}
 }

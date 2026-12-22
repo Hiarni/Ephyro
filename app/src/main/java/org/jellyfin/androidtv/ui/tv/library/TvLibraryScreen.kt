@@ -1,0 +1,451 @@
+package org.jellyfin.androidtv.ui.tv.library
+
+import android.view.KeyEvent
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRestorer
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.ClockUserView
+import org.jellyfin.androidtv.ui.NowPlayingComposable
+import org.jellyfin.androidtv.ui.base.EphyroColors
+import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
+import org.jellyfin.androidtv.ui.tv.card.TvCard
+import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
+import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
+import org.jellyfin.sdk.model.api.BaseItemDto
+
+private val TitleStart = 50.dp
+private val ChipNormal = Color(0x26A78BFA)
+private val ChipText = Color(0xFFE4DDFF)
+private val RailText = Color(0xFF7A84AD)
+private val RailActive = Color(0x40F472B6)
+private val ChipShape = RoundedCornerShape(18.dp)
+private val LetterShape = RoundedCornerShape(7.dp)
+private const val HORIZONTAL_END_DP = 40
+private const val FOCUS_ATTEMPTS = 20
+
+/** What the library screen shows of the item that has the focus; set by [TvLibraryFragment]. */
+class LibraryHeader(
+	val title: String,
+	/** Item for the info row, only after the selection rested for a moment. */
+	val detail: BaseItemDto?,
+)
+
+data class LibraryChips(
+	val sortLabel: String,
+	val unwatched: Boolean?,
+	val favorites: Boolean,
+	val genre: String?,
+	val letters: Boolean,
+	val activeLetter: String?,
+)
+
+class LibraryActions(
+	val onClick: (Int) -> Unit,
+	val onMenu: (Int) -> Unit,
+	val onPlay: (Int) -> Boolean,
+	val onFocused: (Int) -> Unit,
+	val onSort: () -> Unit,
+	val onUnwatched: () -> Unit,
+	val onFavorites: () -> Unit,
+	val onGenre: () -> Unit,
+	val onJump: () -> Unit,
+	val onSettings: () -> Unit,
+	val onLetter: (String) -> Unit,
+)
+
+/**
+ * The library grid in Compose: header (title, info row, filter chips), the grid, the letter bar at the right, counter
+ * and status line. Everything that changes while the focus moves is read in the small composables that show it
+ * ([LibraryTitle], [LibraryCounter]), so moving the focus recomposes neither the grid nor the screen.
+ */
+@OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
+@Composable
+fun TvLibraryScreen(
+	page: LibraryPage,
+	geometry: LibraryGridGeometry,
+	gridState: LazyGridState,
+	focusedIndex: MutableIntState,
+	header: () -> LibraryHeader,
+	chips: LibraryChips,
+	status: String,
+	actions: LibraryActions,
+	initialFocus: FocusRequester,
+) {
+	// The card to focus: the one that had the focus when the screen comes back, the first after a new query
+	val restoreIndex = remember(page.generation) { focusedIndex.intValue.coerceAtLeast(0) }
+
+	Box(modifier = Modifier.fillMaxSize()) {
+		Column(modifier = Modifier.fillMaxSize()) {
+			LibraryTitle(header)
+			LibraryChipRow(chips, actions)
+
+			Row(
+				modifier = Modifier
+					.weight(1f)
+					.fillMaxWidth()
+					.padding(top = 16.dp),
+			) {
+				LibraryGrid(
+					page = page,
+					geometry = geometry,
+					gridState = gridState,
+					focusedIndex = focusedIndex,
+					actions = actions,
+					initialFocus = initialFocus,
+					restoreIndex = restoreIndex,
+					modifier = Modifier
+						.weight(1f)
+						.fillMaxSize(),
+				)
+				// A vertical grid keeps the space of the letter bar when it is hidden, so the columns don't move
+				Box(modifier = Modifier.width(if (geometry.vertical || chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)) {
+					if (chips.letters) LetterRail(chips.activeLetter, actions.onLetter)
+				}
+			}
+
+			Box(modifier = Modifier.height(31.dp))
+		}
+
+		Text(
+			text = status,
+			fontSize = 12.sp,
+			fontFamily = FontFamily.SansSerif,
+			fontWeight = FontWeight.Light,
+			color = EphyroColors.Text.copy(alpha = 0.6f),
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier
+				.align(Alignment.BottomStart)
+				.padding(start = TitleStart, bottom = 13.dp, end = 200.dp),
+		)
+		LibraryCounter(
+			focusedIndex = focusedIndex,
+			total = page.total,
+			modifier = Modifier
+				.align(Alignment.BottomEnd)
+				.padding(end = 60.dp, bottom = 13.dp),
+		)
+
+		Row(
+			modifier = Modifier
+				.align(Alignment.TopEnd)
+				.padding(top = 10.dp, end = 40.dp),
+			verticalAlignment = Alignment.Top,
+		) {
+			NowPlayingComposable(onFocusableChange = {}, modifier = Modifier.padding(top = 2.dp, end = 15.dp))
+			AndroidView(factory = { context -> ClockUserView(context) })
+		}
+	}
+}
+
+@Composable
+private fun LibraryTitle(header: () -> LibraryHeader) {
+	val current = header()
+	Column(modifier = Modifier.padding(start = TitleStart, top = 10.dp, end = 360.dp)) {
+		Text(
+			text = current.title,
+			fontSize = 32.sp,
+			fontFamily = FontFamily.SansSerif,
+			fontWeight = FontWeight.Light,
+			color = EphyroColors.Text,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+		)
+		Box(
+			modifier = Modifier
+				.padding(top = 5.dp)
+				.height(20.dp),
+			contentAlignment = Alignment.CenterStart,
+		) {
+			current.detail?.let { item ->
+				BaseItemInfoRow(item = item, mediaSource = item.mediaSources?.firstOrNull(), includeRuntime = true)
+			}
+		}
+	}
+}
+
+@Composable
+private fun LibraryChipRow(chips: LibraryChips, actions: LibraryActions) {
+	Row(
+		modifier = Modifier
+			.padding(start = TitleStart, top = 8.dp)
+			.focusGroup(),
+		horizontalArrangement = Arrangement.spacedBy(8.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, onClick = actions.onSort)
+		chips.unwatched?.let { LibraryChip(R.drawable.ic_unwatch, stringResource(R.string.lbl_unwatched), it, actions.onUnwatched) }
+		LibraryChip(R.drawable.ic_heart, stringResource(R.string.lbl_favorites), chips.favorites, actions.onFavorites)
+		LibraryChip(R.drawable.ic_masks, chips.genre ?: stringResource(R.string.lbl_genres), chips.genre != null, actions.onGenre)
+		if (chips.letters) LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, onClick = actions.onJump)
+		LibraryChip(R.drawable.ic_settings, null, active = false, onClick = actions.onSettings)
+	}
+}
+
+@Composable
+private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean, onClick: () -> Unit) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	val background = when {
+		focused -> EphyroColors.Text
+		active -> EphyroColors.Violet
+		else -> ChipNormal
+	}
+	val content = if (focused || active) EphyroColors.Background else ChipText
+
+	Row(
+		modifier = Modifier
+			.background(background, ChipShape)
+			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+			.padding(horizontal = if (label == null) 8.dp else 12.dp, vertical = 4.dp),
+		horizontalArrangement = Arrangement.spacedBy(6.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Icon(
+			imageVector = ImageVector.vectorResource(icon),
+			contentDescription = label,
+			tint = content,
+			modifier = Modifier.size(16.dp),
+		)
+		if (label != null) Text(text = label, fontSize = 13.sp, color = content, maxLines = 1)
+	}
+}
+
+@OptIn(ExperimentalComposeUiApi::class, ExperimentalFoundationApi::class)
+@Composable
+private fun LibraryGrid(
+	page: LibraryPage,
+	geometry: LibraryGridGeometry,
+	gridState: LazyGridState,
+	focusedIndex: MutableIntState,
+	actions: LibraryActions,
+	initialFocus: FocusRequester,
+	restoreIndex: Int,
+	modifier: Modifier,
+) {
+	val density = LocalDensity.current
+	val gap = geometry.gapDp.dp
+	val entries = page.entries
+
+	val padding = if (geometry.vertical) with(density) {
+		PaddingValues(
+			start = geometry.paddingStartPx.toDp(),
+			end = geometry.paddingEndPx.toDp(),
+			top = geometry.paddingTopDp.dp,
+			bottom = geometry.paddingTopDp.dp,
+		)
+	} else PaddingValues(start = TitleStart, end = HORIZONTAL_END_DP.dp)
+
+	// Leaving the grid: up to the chips, right to the letter bar; at the other edges the focus stays, as in leanback
+	val gridFocused = remember { mutableStateOf(false) }
+	val gridModifier = modifier
+		.onFocusChanged { gridFocused.value = it.hasFocus }
+		.focusRestorer(initialFocus)
+		.onPreviewKeyEvent { event ->
+			val native = event.nativeKeyEvent
+			native.action == KeyEvent.ACTION_DOWN &&
+				gridEdge(native.keyCode, focusedIndex.intValue, entries.size, geometry.lines, geometry.vertical)
+		}
+		.keyRepeatBrake(
+			layoutInfo = { gridState.layoutInfo },
+			focusedIndex = { focusedIndex.intValue },
+			vertical = geometry.vertical,
+		)
+
+	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
+		if (geometry.vertical) {
+			LazyVerticalGrid(
+				columns = GridCells.Fixed(geometry.lines),
+				state = gridState,
+				contentPadding = padding,
+				horizontalArrangement = Arrangement.spacedBy(gap),
+				verticalArrangement = Arrangement.spacedBy(gap),
+				modifier = gridModifier,
+			) {
+				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { _, _ -> 0 }) { index, entry ->
+					LibraryCard(index, entry, actions, if (index == restoreIndex) initialFocus else null)
+				}
+			}
+		} else {
+			LazyHorizontalGrid(
+				rows = remember(geometry) { ExactCells(geometry.lines, geometry.cardHeightDp.dp) },
+				state = gridState,
+				contentPadding = padding,
+				horizontalArrangement = Arrangement.spacedBy(gap),
+				verticalArrangement = Arrangement.spacedBy(gap, Alignment.CenterVertically),
+				modifier = gridModifier,
+			) {
+				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { _, _ -> 0 }) { index, entry ->
+					LibraryCard(index, entry, actions, if (index == restoreIndex) initialFocus else null)
+				}
+			}
+		}
+	}
+
+	// Focus the restored card (or the first one) once it is laid out
+	LaunchedEffect(page.generation, entries.isNotEmpty()) {
+		if (entries.isEmpty()) return@LaunchedEffect
+		val target = restoreIndex.coerceIn(0, entries.lastIndex)
+		if (gridState.layoutInfo.visibleItemsInfo.none { it.index == target }) gridState.scrollToItem(target)
+		// The screen may still be on its way in (fragment transaction, focus leaving the old screen): try for a few
+		// frames until the card really has the focus
+		repeat(FOCUS_ATTEMPTS) {
+			withFrameNanos { }
+			runCatching { initialFocus.requestFocus() }
+			withFrameNanos { }
+			if (gridFocused.value) return@LaunchedEffect
+		}
+	}
+}
+
+@Composable
+private fun LibraryCard(index: Int, entry: LibraryEntry, actions: LibraryActions, requester: FocusRequester?) {
+	TvCard(
+		model = entry.model,
+		onClick = { actions.onClick(index) },
+		onFocused = { actions.onFocused(index) },
+		onMenu = { actions.onMenu(index) },
+		onPlay = { actions.onPlay(index) },
+		modifier = if (requester != null) Modifier.focusRequester(requester) else Modifier,
+	)
+}
+
+@Composable
+private fun LibraryCounter(focusedIndex: MutableIntState, total: Int, modifier: Modifier) {
+	val index = focusedIndex.intValue
+	if (index < 0 || total < 0) return
+	Text(
+		text = "${index + 1} | $total",
+		fontSize = 18.sp,
+		fontFamily = FontFamily.SansSerif,
+		fontWeight = FontWeight.Light,
+		color = EphyroColors.Text,
+		modifier = modifier,
+	)
+}
+
+@Composable
+private fun LetterRail(active: String?, onLetter: (String) -> Unit) {
+	val alphabet = stringResource(R.string.byletter_letters)
+	val letters = remember(alphabet) { listOf("#") + alphabet.map { it.toString() } }
+	Column(
+		modifier = Modifier
+			.padding(top = 12.dp, end = 10.dp, start = 6.dp)
+			.width(24.dp)
+			.focusGroup(),
+		horizontalAlignment = Alignment.CenterHorizontally,
+	) {
+		letters.forEach { letter -> RailLetter(letter, letter == active, onLetter) }
+	}
+}
+
+@Composable
+private fun RailLetter(letter: String, active: Boolean, onLetter: (String) -> Unit) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	Box(
+		modifier = Modifier
+			.size(width = 22.dp, height = 14.dp)
+			.background(
+				when {
+					focused -> EphyroColors.Pink
+					active -> RailActive
+					else -> Color.Transparent
+				},
+				LetterShape,
+			)
+			.clickable(interactionSource = interactionSource, indication = null) { onLetter(letter) },
+		contentAlignment = Alignment.Center,
+	) {
+		Text(
+			text = letter,
+			fontSize = 10.sp,
+			color = when {
+				focused -> EphyroColors.Background
+				active -> EphyroColors.Pink
+				else -> RailText
+			},
+		)
+	}
+}
+
+/** Exactly [count] rows of [size] each; the arrangement centres them in the height of the grid. */
+private class ExactCells(private val count: Int, private val size: Dp) : GridCells {
+	override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): List<Int> =
+		List(count) { size.roundToPx() }
+
+	override fun equals(other: Any?) = other is ExactCells && other.count == count && other.size == size
+	override fun hashCode() = 31 * count + size.hashCode()
+}
+
+/**
+ * True when [keyCode] would leave the grid at an edge where the leanback grid kept the focus: left at the start, down
+ * at the bottom (horizontal grids) or below the last row (vertical grids).
+ */
+internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical: Boolean): Boolean {
+	if (index < 0 || size == 0) return false
+	val last = size - 1
+	return if (vertical) when (keyCode) {
+		KeyEvent.KEYCODE_DPAD_LEFT -> index % lines == 0
+		KeyEvent.KEYCODE_DPAD_DOWN -> index / lines == last / lines
+		else -> false
+	} else when (keyCode) {
+		KeyEvent.KEYCODE_DPAD_LEFT -> index < lines
+		KeyEvent.KEYCODE_DPAD_DOWN -> index % lines == lines - 1 || index == last
+		else -> false
+	}
+}
