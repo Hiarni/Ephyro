@@ -26,10 +26,13 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryPager
 import org.jellyfin.androidtv.ui.tv.library.LibrarySource
 import org.jellyfin.androidtv.ui.tv.library.LibrarySourcePage
 import org.jellyfin.androidtv.ui.tv.library.mergeLibraryFirstPage
+import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
+import java.io.PrintWriter
+import java.io.StringWriter
 import java.util.UUID
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -571,6 +574,33 @@ class LibraryPagerTests : FunSpec({
 			result.isCompleted shouldBe true
 			result.await() shouldBe 5
 			pager.state.value.loading shouldBe true
+		}
+	}
+
+	test("a jump that waits for the next page shows the wait in the trace, then its own requests") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadMore()
+			JumpTrace.begin("S", 9)
+
+			val result = async { pager.loadThrough(45) }
+			advanceUntilIdle()
+			result.await() shouldBe 45
+
+			val text = StringWriter()
+			PrintWriter(text).use { JumpTrace.print(it) }
+			val lines = text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
+			lines.take(3) shouldBe listOf(
+				"letter picked (jump 9)",
+				"waiting for a load that runs already (10 items loaded)",
+				"that load is over (20 items loaded)",
+			)
+			// Only the requests of the jump itself, not the untraced next page it waited for
+			lines.drop(3).all { it.startsWith("request ") } shouldBe true
+			lines.drop(3).first() shouldBe "request 40+10 started"
 		}
 	}
 

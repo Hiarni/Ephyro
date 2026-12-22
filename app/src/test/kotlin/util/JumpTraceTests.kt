@@ -42,6 +42,29 @@ class JumpTraceTests : FunSpec({
 		)
 	}
 
+	test("the late end of a replaced jump stays out of the newer one, the wait for its load shows") {
+		JumpTrace.begin("R", 4)
+		val old = JumpTrace.current()
+		JumpTrace.markFor(old, JumpTrace.Event.REQUEST_START, 400, 125)
+
+		JumpTrace.begin("S", 5)
+		val latest = JumpTrace.current()
+		latest shouldBe 5
+		JumpTrace.markFor(latest, JumpTrace.Event.WAIT_RUNNING, 100)
+		JumpTrace.markFor(old, JumpTrace.Event.REQUEST_END, 400, 125)
+		JumpTrace.markFor(old, JumpTrace.Event.DROPPED, old)
+		JumpTrace.markFor(latest, JumpTrace.Event.WAIT_DONE, 600)
+		JumpTrace.markFor(latest, JumpTrace.Event.TARGET_SET, 558)
+
+		val lines = printed().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
+		lines shouldBe listOf(
+			"letter picked (jump 5)",
+			"waiting for a load that runs already (100 items loaded)",
+			"that load is over (600 items loaded)",
+			"target 558 set, pages in the grid",
+		)
+	}
+
 	test("the ring keeps the latest events of a long jump") {
 		JumpTrace.begin("A", 3)
 		repeat(100) { JumpTrace.mark(JumpTrace.Event.REQUEST_START, it, 1) }

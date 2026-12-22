@@ -163,17 +163,21 @@ class LibraryPager(
 	 * Waits for a load that is running already, unless the card is there. Each request shows in [pending] as soon as it
 	 * is built, so the covers around the card can load while the items before it still come. Returns the index to go to,
 	 * at most the last card when the list ends before it, or null when the query changed meanwhile, a request failed or
-	 * nothing is there.
+	 * nothing is there. Its requests and the time it waits for a running load show in JumpTrace, for the latest jump.
 	 */
 	suspend fun loadThrough(index: Int, window: IntRange? = null): Int? {
 		val generation = _state.value.generation
+		val trace = JumpTrace.current()
 		while (true) {
 			val current = _state.value
 			if (current.generation != generation) return null
 			if (index < current.entries.size) return index
 			val running = job
 			if (current.loading && running != null && running.isActive) {
+				// Its requests are not this jump's (an untraced next page, or those of a jump this one replaced)
+				JumpTrace.markFor(trace, JumpTrace.Event.WAIT_RUNNING, current.entries.size)
 				running.join()
+				JumpTrace.markFor(trace, JumpTrace.Event.WAIT_DONE, _state.value.entries.size)
 				continue
 			}
 			if (current.fullyLoaded) return (current.entries.size - 1).takeIf { it >= 0 }
@@ -181,7 +185,7 @@ class LibraryPager(
 			val start = current.entries.size
 			val parts = window?.let { jumpParts(start, index, it, current.total) } ?: pageParts(start, index, current.total)
 			_state.update { it.copy(loading = true, error = null) }
-			fetch(source, parts, traced = true)
+			fetch(source, parts, trace)
 			job?.join()
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
@@ -332,9 +336,10 @@ class LibraryPager(
 	 * Loads the items of [parts] (index ranges that follow each other without a gap) side by side, at most
 	 * [JUMP_PARALLEL] at once, asked for in the order given, and adds them in order once every one is there; a failed
 	 * request adds none of them. Cards are built off the main thread as each request comes and show in [pending] until
-	 * they go into the grid. The requests of a jump of the letter bar ([traced]) show their times in JumpTrace.
+	 * they go into the grid. The requests of a jump of the letter bar (with its JumpTrace id [trace]) show their times
+	 * there while it is the latest jump.
 	 */
-	private fun fetch(source: LibrarySource, parts: List<IntRange>, traced: Boolean = false) {
+	private fun fetch(source: LibrarySource, parts: List<IntRange>, trace: Int? = null) {
 		val generation = _state.value.generation
 		_pending.value = LibraryPendingPages(generation)
 		job = scope.launch {
@@ -345,7 +350,7 @@ class LibraryPager(
 					for (part in parts) {
 						val start = part.first
 						loads[start] = async {
-							val response = gate.withPermit { page(source, start, part.last + 1 - start, traced) }
+							val response = gate.withPermit { page(source, start, part.last + 1 - start, trace) }
 							val built = build(response.items)
 							_pending.update { pending ->
 								if (pending.generation != generation || _state.value.generation != generation) pending
@@ -387,19 +392,19 @@ class LibraryPager(
 		}
 	}
 
-	// One request; those of a jump of the letter bar ([traced]) show their times in JumpTrace
-	private suspend fun page(source: LibrarySource, start: Int, limit: Int, traced: Boolean): LibrarySourcePage {
-		if (!traced) return source.page(start, limit)
-		JumpTrace.mark(JumpTrace.Event.REQUEST_START, start, limit)
+	// One request; those of a jump of the letter bar ([trace]) show their times in JumpTrace
+	private suspend fun page(source: LibrarySource, start: Int, limit: Int, trace: Int?): LibrarySourcePage {
+		if (trace == null) return source.page(start, limit)
+		JumpTrace.markFor(trace, JumpTrace.Event.REQUEST_START, start, limit)
 		val response = try {
 			source.page(start, limit)
 		} catch (error: CancellationException) {
 			throw error
 		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
-			JumpTrace.mark(JumpTrace.Event.REQUEST_END, start, -1)
+			JumpTrace.markFor(trace, JumpTrace.Event.REQUEST_END, start, -1)
 			throw error
 		}
-		JumpTrace.mark(JumpTrace.Event.REQUEST_END, start, response.items.size)
+		JumpTrace.markFor(trace, JumpTrace.Event.REQUEST_END, start, response.items.size)
 		return response
 	}
 

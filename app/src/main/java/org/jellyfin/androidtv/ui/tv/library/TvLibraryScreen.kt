@@ -778,7 +778,7 @@ private fun LibraryGrid(
 			scrollSpec.hold = false
 			focus.restoreFocus(keysNow, fallback, force = true)
 		}
-		JumpTrace.mark(JumpTrace.Event.FOCUS_SET, target.index, if (going) 1 else 0)
+		JumpTrace.markFor(target.id, JumpTrace.Event.FOCUS_SET, target.index, if (going) 1 else 0)
 		actions.onJumpHandled(target)
 	}
 

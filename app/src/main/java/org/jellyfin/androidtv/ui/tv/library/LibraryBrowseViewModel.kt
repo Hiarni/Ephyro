@@ -308,7 +308,7 @@ class LibraryBrowseViewModel(
 			try {
 				val range = libraryLetterRange(letter, query.sort.order, alphabet)
 				val (target, from) = placeOf(source, range) ?: return@launch
-				JumpTrace.mark(JumpTrace.Event.TARGET, target, from.ordinal)
+				JumpTrace.markFor(id, JumpTrace.Event.TARGET, target, from.ordinal)
 				val index = coroutineScope {
 					// Every page built on the way, also of a load started by an earlier jump this one waits for
 					val watch = launch {
@@ -323,14 +323,15 @@ class LibraryBrowseViewModel(
 				}?.let { loaded -> checkPlace(loaded, target, from, range, source, query, generation) } ?: return@launch
 				if (page.value.generation != generation || _query.value != query) return@launch
 				_jump.value = LibraryJump(letter, index, generation, id)
-				JumpTrace.mark(JumpTrace.Event.TARGET_SET, index)
+				JumpTrace.markFor(id, JumpTrace.Event.TARGET_SET, index)
 				jumped = true
 			} finally {
 				// A jump that does not come about (failed, dropped) leaves no covers to load; one that does keeps them until
 				// the grid went there (onJumpHandled)
 				if (!jumped) {
 					dropJumpPreview(id)
-					JumpTrace.mark(JumpTrace.Event.DROPPED, id)
+					// Runs after a newer jump began when this one was replaced: it only shows when nothing replaced it
+					JumpTrace.markFor(id, JumpTrace.Event.DROPPED, id)
 				}
 			}
 		}

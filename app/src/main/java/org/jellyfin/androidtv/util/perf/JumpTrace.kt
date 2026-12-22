@@ -39,6 +39,12 @@ object JumpTrace {
 		/** A request of the jump answered; a = start, b = items, -1 when it failed. */
 		REQUEST_END,
 
+		/** The jump waits for a load that runs already (the next page, or an earlier jump); a = items loaded. */
+		WAIT_RUNNING,
+
+		/** That load is over; a = items loaded now. */
+		WAIT_DONE,
+
 		/** The place in the loaded pages differed from the letter index; a = index before, b = index after. */
 		CORRECTED,
 
@@ -65,6 +71,7 @@ object JumpTrace {
 	private val seconds = IntArray(SIZE)
 	private var written = 0
 	private var letter: String? = null
+	private var jump = 0
 	private var keyDownAt = 0L
 
 	private var indexSize = -1
@@ -82,6 +89,7 @@ object JumpTrace {
 	fun begin(letter: String, id: Int) {
 		written = 0
 		this.letter = letter
+		jump = id
 		val now = System.nanoTime()
 		if (keyDownAt != 0L && now - keyDownAt in 0..KEY_WINDOW_NS) put(keyDownAt, Event.KEY, 0, 0)
 		put(now, Event.PICK, id, 0)
@@ -92,6 +100,19 @@ object JumpTrace {
 	fun mark(event: Event, a: Int = 0, b: Int = 0) {
 		if (letter == null) return
 		put(System.nanoTime(), event, a, b)
+	}
+
+	/** The id of the latest jump ([begin]), 0 before the first: what belongs to it marks with [markFor]. */
+	@Synchronized
+	fun current(): Int = jump
+
+	/**
+	 * Something happened in jump [id]: only kept while it is the latest, so the late end of a jump that a newer one
+	 * replaced (its requests, its drop) does not show among the steps of the newer one.
+	 */
+	@Synchronized
+	fun markFor(id: Int, event: Event, a: Int = 0, b: Int = 0) {
+		if (id == jump) mark(event, a, b)
 	}
 
 	/** The letter index of the open library: [size] titles, loaded from [startedAt] (System.nanoTime) until now. */
@@ -158,6 +179,8 @@ object JumpTrace {
 			Event.TARGET -> "target $a (${Source.entries.getOrNull(b)?.name?.lowercase() ?: "?"})"
 			Event.REQUEST_START -> "request $a+$b started"
 			Event.REQUEST_END -> if (b < 0) "request $a failed" else "request $a answered: $b items"
+			Event.WAIT_RUNNING -> "waiting for a load that runs already ($a items loaded)"
+			Event.WAIT_DONE -> "that load is over ($a items loaded)"
 			Event.CORRECTED -> "target corrected from $a to $b"
 			Event.TARGET_SET -> "target $a set, pages in the grid"
 			Event.FOCUS_SET -> if (b == 1) "focus set on $a" else "grid gave up on $a"
