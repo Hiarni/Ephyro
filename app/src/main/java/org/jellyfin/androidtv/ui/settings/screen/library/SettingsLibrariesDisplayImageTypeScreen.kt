@@ -15,6 +15,7 @@ import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
+import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import java.util.UUID
 
@@ -23,7 +24,7 @@ fun SettingsLibrariesDisplayImageTypeScreen(itemId: UUID, displayPreferencesId: 
 	val router = LocalRouter.current
 	val item = rememberBaseItemDto(itemId)
 	val libraryPreferences = rememberLibraryPreferences(displayPreferencesId) ?: return
-	var imageType by rememberLibraryPreference(libraryPreferences, LibraryPreferences.imageType)
+	var imageType by rememberPreference(libraryPreferences, LibraryPreferences.imageType)
 
 	SettingsColumn {
 		item {
