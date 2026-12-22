@@ -415,7 +415,9 @@ private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int) {
 			// The header bar grows with the now playing field, so the title ends before its measured width and not a fixed one
 			modifier = Modifier.endBeforeHeader(headerWidth, TitleGap),
 		)
-		// The info row ends at the header bar as well (before the clock, toStartOf), not at a fixed distance
+		// The info row ends at the header bar as well, not at a fixed distance. The old one ended at the clock corner only
+		// (toStartOf clock), so while the now playing field shows it ends earlier than there; matching it needs the width of
+		// the clock corner from TvHeaderBar
 		Box(
 			modifier = Modifier
 				.padding(top = with(density) { InfoTop.toDp() })
