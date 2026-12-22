@@ -23,6 +23,7 @@ val BaseItemDto.isLiveTvChannel: Boolean
  * (ui/playback/PlaybackManager.kt and PlaybackController.buildExoPlayerOptions):
  * - The transcode policy turns off direct play and direct stream (ALWAYS) or transcoding (NEVER), never for live TV.
  * - Live TV without pref_live_direct is not played directly; it has no start position and no chosen media source.
+ * - After player errors direct play and direct stream are left out one after the other, for live TV too.
  * - A negative audio index is left out, so the server picks its default.
  * - With options (an entry the app started as video) the server may open live streams for any source that needs it, like
  *   the legacy player did on every item; without options (music) only for TV channels.
@@ -41,8 +42,8 @@ fun createPlaybackInfoDto(
 		startTimeTicks = options?.startTicks?.takeIf { !live && it > 0 },
 		deviceProfile = deviceProfile,
 		maxStreamingBitrate = options?.maxStreamingBitrate,
-		enableDirectPlay = policy != TranscodePolicy.ALWAYS && !(live && options?.liveDirect == false),
-		enableDirectStream = policy != TranscodePolicy.ALWAYS,
+		enableDirectPlay = policy != TranscodePolicy.ALWAYS && options?.enableDirectPlay != false && !(live && options?.liveDirect == false),
+		enableDirectStream = policy != TranscodePolicy.ALWAYS && options?.enableDirectStream != false,
 		enableTranscoding = policy != TranscodePolicy.NEVER,
 		audioStreamIndex = options?.audioStreamIndex?.takeIf { it >= 0 },
 		subtitleStreamIndex = options?.subtitleStreamIndex,

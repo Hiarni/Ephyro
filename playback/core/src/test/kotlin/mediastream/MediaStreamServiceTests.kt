@@ -11,6 +11,7 @@ import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +51,11 @@ private class GatedResolver : MediaStreamResolver, MediaStreamReleaser {
 		pending(entry).removeFirst().complete(stream)
 	}
 
+	/** Let the oldest open request for [entry] fail. */
+	fun fail(entry: QueueEntry, error: Throwable) {
+		pending(entry).removeFirst().completeExceptionally(error)
+	}
+
 	/** Answer the newest open request for [entry]. */
 	fun answerNewest(entry: QueueEntry, stream: PlayableMediaStream?) {
 		pending(entry).removeLast().complete(stream)
@@ -74,7 +80,18 @@ private fun stream(
 	liveStreamId = liveStreamId,
 )
 
+/** Takes over the failures of [handled] and records them. */
+private class RecordingFailureHandler(private val handled: QueueEntry) : MediaStreamFailureHandler() {
+	val failures = mutableListOf<Pair<QueueEntry, Throwable?>>()
+
+	override fun handlesFailure(entry: QueueEntry) = entry === handled
+	override suspend fun onStreamFailure(entry: QueueEntry, error: Throwable?) {
+		failures += entry to error
+	}
+}
+
 private class Player(job: Job, preloadDuration: Duration = Duration.ZERO) {
+	var failureHandler: MediaStreamFailureHandler? = null
 	val entries = MutableStateFlow<QueueEntry?>(null)
 	var next: QueueEntry? = null
 	val backend = mockk<PlayerBackend>(relaxed = true)
@@ -86,6 +103,7 @@ private class Player(job: Job, preloadDuration: Duration = Duration.ZERO) {
 	val manager = mockk<PlaybackManager> {
 		every { backend } returns this@Player.backend
 		every { getService(QueueService::class) } returns queue
+		every { getService(MediaStreamFailureHandler::class) } answers { failureHandler }
 	}
 
 	// Unconfined runs the main thread work right away, so each step is done when the call that triggers it returns
@@ -267,6 +285,122 @@ class MediaStreamServiceTests : FunSpec({
 
 		verify(exactly = 0) { player.backend.playItem(any()) }
 		verify(exactly = 2) { player.backend.stop() }
+	}
+
+	test("a failure handler takes over: the backend stops, nothing is skipped, the error arrives") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val handler = RecordingFailureHandler(a)
+		player.failureHandler = handler
+		player.next = QueueEntry()
+		val error = IllegalStateException("no")
+
+		player.entries.value = a
+		player.resolver.fail(a, error)
+
+		handler.failures.map { it.first } shouldBe listOf(a)
+		handler.failures.single().second?.message shouldBe "no"
+		coVerify(exactly = 0) { player.queue.next(any(), any()) }
+		verify(exactly = 2) { player.backend.stop() }
+	}
+
+	test("entries the failure handler does not take are still skipped") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val handler = RecordingFailureHandler(QueueEntry())
+		player.failureHandler = handler
+		player.next = QueueEntry()
+		coEvery { player.queue.next(any(), any()) } returns null
+
+		player.entries.value = a
+		player.resolver.answer(a, null)
+
+		handler.failures.shouldBeEmpty()
+		coVerify(exactly = 1) { player.queue.next(usePlaybackOrder = true, useRepeatMode = false) }
+	}
+
+	test("a late failure of an entry that is no longer current is not reported") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		val handler = RecordingFailureHandler(a)
+		player.failureHandler = handler
+
+		player.entries.value = a
+		player.entries.value = b
+		player.resolver.fail(a, IllegalStateException("late"))
+
+		handler.failures.shouldBeEmpty()
+		verify(exactly = 1) { player.backend.stop() }
+	}
+
+	test("a failed refresh stops the backend and goes to the handler") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val handler = RecordingFailureHandler(a)
+		player.failureHandler = handler
+		a.mediaStream = stream(a)
+		player.entries.value = a
+
+		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) }
+		player.resolver.answer(a, null)
+
+		refresh.await() shouldBe false
+		handler.failures shouldBe listOf(a to null)
+		player.service.currentStream.value.shouldBeNull()
+	}
+
+	test("a refresh seeks to the position asked for when the new stream takes over") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+		var position = 10.seconds
+
+		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) { position } }
+		position = 20.seconds
+		player.resolver.answer(a, stream(a, method = MediaConversionMethod.Transcode))
+
+		refresh.await() shouldBe true
+		verifyOrder {
+			player.backend.playItem(a)
+			player.backend.seekTo(20.seconds)
+		}
+	}
+
+	test("of two refreshes only the newest plays, the first answer does not touch the played stream") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val old = stream(a)
+		a.mediaStream = old
+		player.entries.value = a
+
+		val scope = CoroutineScope(Dispatchers.Unconfined)
+		val first = scope.async { player.service.refreshStream(a) }
+		val second = scope.async { player.service.refreshStream(a) }
+		player.resolver.answer(a, stream(a, method = MediaConversionMethod.Remux))
+		first.await() shouldBe false
+		a.mediaStream shouldBeSameInstanceAs old
+
+		val newest = stream(a, method = MediaConversionMethod.Transcode)
+		player.resolver.answer(a, newest)
+		second.await() shouldBe true
+		a.mediaStream shouldBeSameInstanceAs newest
+		player.service.currentStream.value shouldBeSameInstanceAs newest
+	}
+
+	test("a refresh that comes too late does not drop the request of the current entry") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+		player.entries.value = b
+
+		player.service.refreshStream(a) shouldBe false
+		player.resolver.answer(b, stream(b))
+
+		verify(exactly = 1) { player.backend.playItem(b) }
 	}
 
 	test("refreshing releases the old stream first and plays the new one") {

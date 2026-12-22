@@ -4,6 +4,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -44,6 +47,9 @@ private var QueueEntry.spentStream by element(spentMediaStreamKey)
  * or a jump elsewhere clears the queue without a stop report for it). Preloading closes it again, playing opens a new one.
  * Nothing is preloaded while a live channel plays ([isLiveChannel]): it has no end to prepare for, and its duration, if any, is
  * only the window that can be sought in. The preload would open the next channel, and take a second tuner, again and again.
+ *
+ * When no stream can be resolved for the current entry the [MediaStreamFailureHandler] service is asked first; entries it does
+ * not handle are skipped.
  */
 class MediaStreamService internal constructor(
 	private val mediaStreamResolvers: Collection<MediaStreamResolver>,
@@ -60,6 +66,14 @@ class MediaStreamService internal constructor(
 	private var requestCounter = 0
 	private var currentEntry: QueueEntry? = null
 
+	private val _currentStream = MutableStateFlow<PlayableMediaStream?>(null)
+
+	/**
+	 * The stream last handed to the backend, null when playback stopped. While the next entry is still resolving this is the
+	 * stream of the entry before, like in the backend. Set in the main thread step that hands the stream over.
+	 */
+	val currentStream: StateFlow<PlayableMediaStream?> = _currentStream.asStateFlow()
+
 	override suspend fun onInitialize() {
 		manager.queue.entry.onEach { entry ->
 			Timber.d("Queue entry changed to $entry")
@@ -68,8 +82,7 @@ class MediaStreamService internal constructor(
 			val request = ++requestCounter
 
 			if (entry == null) {
-				val backend = requireNotNull(manager.backend)
-				backend.stop()
+				stopBackend()
 			} else {
 				// Undispatched: a stream that is already known goes to the backend in this step, like before
 				coroutineScope.launch(mainDispatcher, start = CoroutineStart.UNDISPATCHED) {
@@ -82,10 +95,18 @@ class MediaStreamService internal constructor(
 
 	/**
 	 * Resolve the stream of [entry] again, for example to play other tracks while transcoding, and play it when [entry] is still
-	 * the current entry. The old stream is released first (a running transcode is stopped, best effort). The caller seeks to the
-	 * position it wants afterwards. Returns true when the new stream was handed to the backend.
+	 * the current entry. The old stream is released first (a running transcode is stopped, best effort). [seekTo] is asked right
+	 * before the new stream is handed over, while the backend still knows the old position; the new stream continues there, null
+	 * leaves it at its start. Returns true when the new stream was handed to the backend. A failure goes to the
+	 * [MediaStreamFailureHandler]; without one the backend goes on with the old stream.
 	 */
-	suspend fun refreshStream(entry: QueueEntry): Boolean = withContext(mainDispatcher) {
+	suspend fun refreshStream(
+		entry: QueueEntry,
+		seekTo: () -> Duration? = { null },
+	): Boolean = withContext(mainDispatcher) {
+		// Too late: raising the counter now would drop the request of the entry that is current
+		if (currentEntry !== entry) return@withContext false
+
 		val request = ++requestCounter
 
 		// The old stream stays on the entry until the new one replaces it, the backend still plays it
@@ -95,28 +116,59 @@ class MediaStreamService internal constructor(
 			release(oldStream, MediaStreamReleaseReason.REFRESH)
 		}
 
-		val stream = resolve(entry)
+		val (stream, error) = resolve(entry)
 		if (isStale(request, entry)) {
 			if (stream != null) keepOrRelease(entry, stream)
 			return@withContext false
 		}
-		if (stream == null) return@withContext false
+		if (stream == null) {
+			handleFailure(entry, error)
+			return@withContext false
+		}
 
+		val position = seekTo()
 		entry.handOver(stream)
+		if (position != null) requireNotNull(manager.backend).seekTo(position)
 		true
 	}
 
 	private fun isStale(request: Int, entry: QueueEntry) = request != requestCounter || currentEntry !== entry
 
-	private suspend fun resolve(entry: QueueEntry): PlayableMediaStream? = mediaStreamResolvers.firstNotNullOfOrNull { resolver ->
-		runCatching {
-			withContext(ioDispatcher) {
-				resolver.getStream(entry)
+	private fun stopBackend() {
+		requireNotNull(manager.backend).stop()
+		_currentStream.value = null
+	}
+
+	/** Returns whether the failure handler took over, the backend is stopped then: nothing plays behind a message or a dialog. */
+	private suspend fun handleFailure(entry: QueueEntry, error: Throwable?): Boolean {
+		val handler = manager.getService<MediaStreamFailureHandler>()
+		if (handler == null || !handler.handlesFailure(entry)) return false
+
+		stopBackend()
+		handler.onStreamFailure(entry, error)
+		return true
+	}
+
+	private data class Resolution(val stream: PlayableMediaStream?, val error: Throwable? = null)
+
+	private suspend fun resolve(entry: QueueEntry): Resolution {
+		var error: Throwable? = null
+
+		for (resolver in mediaStreamResolvers) {
+			runCatching {
+				withContext(ioDispatcher) {
+					resolver.getStream(entry)
+				}
+			}.onSuccess { stream ->
+				if (stream != null) return Resolution(stream)
+			}.onFailure {
+				if (it is CancellationException) throw it
+				Timber.e(it, "Media stream resolver failed for $entry")
+				error = it
 			}
-		}.onFailure {
-			if (it is CancellationException) throw it
-			Timber.e(it, "Media stream resolver failed for $entry")
-		}.getOrNull()
+		}
+
+		return Resolution(null, error)
 	}
 
 	private suspend fun release(stream: PlayableMediaStream, reason: MediaStreamReleaseReason) {
@@ -133,12 +185,13 @@ class MediaStreamService internal constructor(
 
 	/**
 	 * A late answer for [entry]: a stream with an open live stream is closed again, any other is kept on the entry like a
-	 * preload, so playing the entry later needs no new request.
+	 * preload, so playing the entry later needs no new request. Not while a newer request for the same entry runs: the backend
+	 * still plays the stream on the entry, and this one was asked for with outdated options.
 	 */
 	private suspend fun keepOrRelease(entry: QueueEntry, stream: PlayableMediaStream) {
 		Timber.i("Dropping stream for $entry: no longer the current entry")
 		when {
-			stream.liveStreamId != null -> release(stream, MediaStreamReleaseReason.STALE)
+			stream.liveStreamId != null || entry === currentEntry -> release(stream, MediaStreamReleaseReason.STALE)
 			entry.playableStream == null -> entry.replaceStream(stream)
 		}
 	}
@@ -160,6 +213,7 @@ class MediaStreamService internal constructor(
 		// The stop report of a live stream closes it on the server: playing the entry again needs a new one
 		if (stream.liveStreamId != null) spentStream = stream
 		requireNotNull(manager.backend).playItem(this)
+		_currentStream.value = stream
 	}
 
 	private fun QueueEntry.ensurePreloadTimedEvent() {
@@ -179,9 +233,8 @@ class MediaStreamService internal constructor(
 	}
 
 	private suspend fun playEntry(entry: QueueEntry, request: Int) {
-		val backend = requireNotNull(manager.backend)
 		val knownStream = entry.playableStream
-		val stream = knownStream ?: resolve(entry)
+		val (stream, error) = if (knownStream != null) Resolution(knownStream) else resolve(entry)
 
 		if (isStale(request, entry)) {
 			if (stream != null && stream !== knownStream) keepOrRelease(entry, stream)
@@ -193,12 +246,13 @@ class MediaStreamService internal constructor(
 		} else {
 			Timber.e("Unable to resolve stream for entry $entry")
 
-			// TODO: Somehow notify the user that we skipped an unplayable entry
+			if (handleFailure(entry, error)) return
+
 			// A channel that fails (no free tuner) must not run through all the others
 			if (!entry.isLiveChannel && manager.queue.peekNext() != null) {
 				manager.queue.next(usePlaybackOrder = true, useRepeatMode = false)
 			} else {
-				backend.stop()
+				stopBackend()
 			}
 		}
 	}
@@ -214,7 +268,7 @@ class MediaStreamService internal constructor(
 		if (nextItem.playableStream == null) {
 			if (nextItem === currentEntry) return@launch
 			val request = requestCounter
-			val stream = resolve(nextItem) ?: return@launch
+			val stream = resolve(nextItem).stream ?: return@launch
 
 			when {
 				// Never preloaded, see the class comment

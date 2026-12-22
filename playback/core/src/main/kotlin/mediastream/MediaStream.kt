@@ -44,7 +44,12 @@ data class PlayableMediaStream(
 	val liveStreamId: String? = null,
 	/** Id of the media source (version) this stream plays, null when unknown. */
 	val mediaSourceId: String? = null,
-) : MediaStream
+) : MediaStream {
+	// Streams end up in log messages: the url carries the access token
+	override fun toString(): String =
+		"PlayableMediaStream(identifier=$identifier, conversionMethod=$conversionMethod, container=${container.format}, " +
+			"liveStreamId=$liveStreamId, mediaSourceId=$mediaSourceId)"
+}
 
 /**
  * Optional for a [MediaStreamResolver]: frees what a resolved stream holds on the server, best effort.

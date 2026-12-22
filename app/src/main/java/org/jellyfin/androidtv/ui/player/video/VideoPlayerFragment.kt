@@ -32,6 +32,8 @@ import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
 import org.jellyfin.playback.jellyfin.mediastream.videoStreamOptions
+import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEvent
+import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.queue.baseItem
@@ -54,6 +56,8 @@ class VideoPlayerFragment : Fragment() {
 	private val navigationRepository by inject<NavigationRepository>()
 
 	private var leaving = false
+	/** Playing a channel directly failed: this player asks for the next ones to be transcoded right away, like the legacy one. */
+	private var liveDirectFailed = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -68,6 +72,18 @@ class VideoPlayerFragment : Fragment() {
 			// The start position goes into the request of the chosen item only, so a transcode starts there
 			createStreamOptions(item, startTicks = startPosition?.takeIf { index == start.startIndex }?.inWholeTicks)
 		}
+
+		// Before the queue is filled: an entry can fail right away, and a message nobody collects would leave a black screen. Only
+		// while the queue is this one: a player that is still in the back stack must not react to the one above it
+		val eventHandler = VideoPlayerEventHandler(requireContext(), ::closePlayer)
+		lifecycleScope.launch {
+			playbackManager.getService<PlaybackEventService>()?.events?.collect { event ->
+				if (playbackManager.queue.getSuppliers().none { it === queueSupplier }) return@collect
+				if (event is PlaybackEvent.Retrying && event.liveDirectFailed) liveDirectFailed = true
+				eventHandler.onEvent(event)
+			}
+		}
+
 		Timber.i("Created a queue with ${queueSupplier.size} items, starting at ${start.startIndex}")
 
 		// Set position once the start entry is in the backend: seeking right away acted on the item that played before. Plain Main
@@ -169,10 +185,16 @@ class VideoPlayerFragment : Fragment() {
 			TranscodeBehavior.NEVER -> TranscodePolicy.NEVER
 			TranscodeBehavior.ALWAYS -> TranscodePolicy.ALWAYS
 		},
-		liveDirect = userPreferences[UserPreferences.liveTvDirectPlayEnabled],
+		liveDirect = userPreferences[UserPreferences.liveTvDirectPlayEnabled] && !liveDirectFailed,
 		burnInSubtitles = userPreferences[UserPreferences.subtitlesBurnDuringTranscode],
 		audioLanguage = videoQueueManager.getLastPlayedAudioLanguageIsoCode(),
 	)
+
+	/** Leave the player like the legacy one, to the screen below or home when there is none (started from outside the app). */
+	private fun closePlayer() {
+		if (navigationRepository.canGoBack) navigationRepository.goBack()
+		else navigationRepository.reset(Destinations.home)
+	}
 
 	override fun onCreateView(
 		inflater: LayoutInflater,

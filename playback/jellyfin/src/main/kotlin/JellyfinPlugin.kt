@@ -7,6 +7,8 @@ import org.jellyfin.playback.jellyfin.lyrics.LyricsPlayerService
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentService
 import org.jellyfin.playback.jellyfin.mediastream.JellyfinMediaStreamResolver
+import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
+import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionSocketService
 import org.jellyfin.sdk.api.client.ApiClient
@@ -58,6 +60,10 @@ private fun createJellyfinPlugin(
 	val playSessionService = PlaySessionService(api)
 	provide(playSessionService)
 	provide(PlaySessionSocketService(api, playSessionService, lifecycle))
+
+	val streamRestartService = StreamRestartService()
+	provide(streamRestartService)
+	provide(PlaybackEventService(streamRestartService))
 
 	provide(LyricsPlayerService(api))
 

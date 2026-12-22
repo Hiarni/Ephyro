@@ -4,6 +4,7 @@ import org.jellyfin.playback.core.element.ElementKey
 import org.jellyfin.playback.core.element.element
 import org.jellyfin.playback.core.element.elementFlow
 import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.sdk.model.api.MediaType
 
 /**
  * Which ways of playing a file the server may offer, from the app's transcode setting. Live TV ignores it: the server always
@@ -37,6 +38,10 @@ data class StreamOptions(
 	val transcodePolicy: TranscodePolicy = TranscodePolicy.AUTO,
 	/** Live TV may play directly (pref_live_direct); off, the server always streams the channel. */
 	val liveDirect: Boolean = true,
+	/** False after the player failed with direct play, see PlaybackErrorPolicy. */
+	val enableDirectPlay: Boolean = true,
+	/** False after the player failed with direct stream (remux) too. */
+	val enableDirectStream: Boolean = true,
 )
 
 private val streamOptionsKey = ElementKey<StreamOptions>("StreamOptions")
@@ -52,3 +57,10 @@ var QueueEntry.streamOptions by element(streamOptionsKey)
  * @see streamOptions
  */
 val QueueEntry.streamOptionsFlow by elementFlow(streamOptionsKey)
+
+/**
+ * Whether the video player started this entry: only it gives its entries [streamOptions]. Everything else (music, and videos a mixed
+ * music list brings along) keeps the plain behavior: no retries, no messages, no track choice.
+ */
+val QueueEntry.isVideoPlayback: Boolean
+	get() = streamOptions != null && baseItem?.mediaType != MediaType.AUDIO

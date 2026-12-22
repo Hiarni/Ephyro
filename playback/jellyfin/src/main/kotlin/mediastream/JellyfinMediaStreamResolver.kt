@@ -85,6 +85,8 @@ class JellyfinMediaStreamResolver internal constructor(
 		if (conversionMethod == null) {
 			// No compatible stream: nothing will play it, so close a live stream the request opened
 			mediaSource.liveStreamId?.let { reportStopped(baseItem.id, mediaInfo.playSessionId, mediaSource) }
+			// "Never transcode" and the device can't play the original: say so instead of a generic error
+			if (request.enableTranscoding == false) throw PlaybackInfoException(baseItem.id, PlaybackErrorCode.NO_COMPATIBLE_STREAM)
 			return null
 		}
 

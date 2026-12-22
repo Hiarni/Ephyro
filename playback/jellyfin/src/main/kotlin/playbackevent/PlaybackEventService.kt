@@ -1,0 +1,120 @@
+package org.jellyfin.playback.jellyfin.playbackevent
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.plus
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamFailureHandler
+import org.jellyfin.playback.core.mediastream.MediaStreamService
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.mediastream.mediaStream
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
+import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
+import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.queue.isVideoPlayback
+import org.jellyfin.playback.jellyfin.queue.streamOptions
+import timber.log.Timber
+import kotlin.time.Duration
+
+/**
+ * Reacts to what goes wrong while the video player plays, like the legacy player: a player error is retried with fewer ways of
+ * playing (see [PlaybackErrorPolicy]), and everything the user has to know goes out as a [PlaybackEvent] instead of a black screen
+ * or a silent jump to the next entry.
+ *
+ * Only entries of the video player are handled (see [isVideoPlayback]). The music path has no screen for the messages and keeps
+ * skipping what it cannot play.
+ */
+class PlaybackEventService(
+	private val streamRestartService: StreamRestartService,
+	private val errorPolicy: PlaybackErrorPolicy = PlaybackErrorPolicy(),
+	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+) : MediaStreamFailureHandler() {
+	private val _events = MutableSharedFlow<PlaybackEvent>(extraBufferCapacity = 16)
+
+	/** Nothing is replayed: collect before filling the queue, an entry can fail before the first frame of the screen. */
+	val events: SharedFlow<PlaybackEvent> = _events.asSharedFlow()
+
+	// Main thread only. The entry the transcode notice was shown for last, a retry must not repeat it
+	private var noticeEntry: QueueEntry? = null
+
+	override suspend fun onInitialize() {
+		// Posting, not immediate: the backend reports the error from inside its player callback, restarting there would nest
+		state.backendEvents
+			.filterIsInstance<PlayerBackendEvent.PlayStateChanged>()
+			.onEach { event ->
+				val stream = event.stream
+				if (event.state == PlayState.ERROR && stream != null) onPlayerError(stream, event.position)
+			}
+			.launchIn(coroutineScope + mainDispatcher)
+
+		manager.getService<MediaStreamService>()?.currentStream
+			?.onEach { stream -> onStreamChanged(stream) }
+			?.launchIn(coroutineScope + mainDispatcher)
+	}
+
+	private fun onPlayerError(stream: PlayableMediaStream, position: Duration?) {
+		val entry = stream.queueEntry
+		if (!entry.isVideoPlayback) return
+		// Stopped or moved on since, or already on the way to another stream (a restart ends the old transcode, which can fail then)
+		if (manager.queue.entry.value !== entry || entry.mediaStream !== stream || streamRestartService.isRestarting(entry)) return
+
+		val live = entry.baseItem?.isLiveTvChannel == true
+		val decision = errorPolicy.onError(entry, liveDirect = live && entry.streamOptions?.liveDirect == true)
+		Timber.w("Player error at $position: $decision")
+
+		when (decision) {
+			is PlaybackErrorDecision.Retry -> {
+				_events.tryEmit(PlaybackEvent.Retrying(entry, decision.liveDirectFailed))
+				streamRestartService.restart(entry, position) { options ->
+					options.copy(
+						enableDirectPlay = decision.enableDirectPlay,
+						enableDirectStream = decision.enableDirectStream,
+						liveDirect = options.liveDirect && !decision.liveDirectFailed,
+					)
+				}
+			}
+
+			PlaybackErrorDecision.GiveUp -> _events.tryEmit(PlaybackEvent.TooManyErrors(entry))
+		}
+	}
+
+	private fun onStreamChanged(stream: PlayableMediaStream?) {
+		if (stream == null) {
+			noticeEntry = null
+			errorPolicy.reset()
+			return
+		}
+
+		val entry = stream.queueEntry
+		if (!entry.isVideoPlayback || entry === noticeEntry) return
+		if (stream.conversionMethod != MediaConversionMethod.Transcode) return
+		// Live TV is always converted by the server: a notice on every channel switch would only annoy
+		if (entry.baseItem?.isLiveTvChannel == true) return
+
+		noticeEntry = entry
+		_events.tryEmit(
+			PlaybackEvent.TranscodeNotice(
+				entry = entry,
+				reasons = stream.transcodeReasons,
+				bySetting = entry.streamOptions?.transcodePolicy == TranscodePolicy.ALWAYS,
+			)
+		)
+	}
+
+	override fun handlesFailure(entry: QueueEntry): Boolean = entry.isVideoPlayback
+
+	override suspend fun onStreamFailure(entry: QueueEntry, error: Throwable?) {
+		_events.tryEmit(PlaybackEvent.StreamFailed(entry, StreamFailure.of(error)))
+	}
+}

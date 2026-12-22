@@ -181,6 +181,15 @@ class JellyfinMediaStreamResolverTests : FunSpec({
 		server.requests.single().autoOpenLiveStream shouldBe true
 	}
 
+	test("never transcode and nothing plays directly is reported as no compatible stream") {
+		val server = Server(response(source(directPlay = false, directStream = false, transcodingUrl = TRANSCODE_URL)))
+
+		val error = shouldThrow<PlaybackInfoException> {
+			server.resolver.getStream(entry(movie(), StreamOptions(transcodePolicy = TranscodePolicy.NEVER)))
+		}
+		error.errorCode shouldBe PlaybackErrorCode.NO_COMPATIBLE_STREAM
+	}
+
 	test("no compatible stream closes a live stream the request opened") {
 		val server = Server(response(source(directPlay = false, liveStreamId = "live-1")))
 

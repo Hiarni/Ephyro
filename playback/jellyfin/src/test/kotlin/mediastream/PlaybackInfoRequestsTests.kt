@@ -112,6 +112,13 @@ class PlaybackInfoRequestsTests : FunSpec({
 		request(movie(), StreamOptions(transcodePolicy = TranscodePolicy.NEVER)).flags() shouldBe Triple(true, true, false)
 	}
 
+	test("after player errors direct play and then direct stream are turned off, for live TV too") {
+		for (item in listOf(movie(), channel())) {
+			request(item, StreamOptions(enableDirectPlay = false)).flags() shouldBe Triple(false, true, true)
+			request(item, StreamOptions(enableDirectPlay = false, enableDirectStream = false)).flags() shouldBe Triple(false, false, true)
+		}
+	}
+
 	test("live TV ignores the transcode policy") {
 		for (policy in TranscodePolicy.entries) {
 			request(channel(), StreamOptions(transcodePolicy = policy)).flags() shouldBe Triple(true, true, true)
