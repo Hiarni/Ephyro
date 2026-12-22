@@ -8,6 +8,7 @@ import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.size.Precision
 import coil3.toBitmap
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -15,6 +16,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.BackdropBehavior
@@ -48,8 +50,14 @@ class BackgroundService(
 		private const val BLUR_RADIUS = 2
 	}
 
-	// Async
+	// Async. All fields below are only read and written on the main thread: the loading job runs on it and leaves it
+	// only to load and decode, so a job cancelled by a newer setBackground can never publish its stale picture.
 	private val scope = MainScope()
+
+	// Seams for tests: what loads one backdrop, where it runs and the clock of the transition delay
+	internal var loadBackdrop: suspend (url: String, width: Int, blur: Boolean) -> ImageBitmap? = ::decodeBackdrop
+	internal var loadDispatcher: CoroutineDispatcher = Dispatchers.IO
+	internal var clock: () -> Long = { Instant.now().toEpochMilli() }
 	private var loadBackgroundsJob: Job? = null
 	private var updateBackgroundTimerJob: Job? = null
 	private var lastBackgroundTimerUpdate = 0L
@@ -121,7 +129,7 @@ class BackgroundService(
 		return if (blur) screenWidth / BLUR_DOWNSCALE else screenWidth
 	}
 
-	private fun loadBackgrounds(backdropUrls: Set<String>, width: Int, blur: Boolean) {
+	internal fun loadBackgrounds(backdropUrls: Set<String>, width: Int, blur: Boolean) {
 		if (backdropUrls.isEmpty()) return clearBackgrounds()
 
 		// Re-enable backgrounds if disabled
@@ -133,32 +141,20 @@ class BackgroundService(
 		loadedUrls = backdropUrls
 		loadedBlur = blur
 
-		// Cancel current loading job
+		// Cancel current loading job: its pictures belong to the item before
 		loadBackgroundsJob?.cancel()
-		loadBackgroundsJob = scope.launch(Dispatchers.IO) {
-			// Without a size Coil decodes at the original resolution (often 4K, ~33 MB each)
-			val height = width * 9 / 16
+		loadBackgroundsJob = scope.launch {
 			val loaded = mutableListOf<ImageBitmap>()
 			for (url in backdropUrls) {
-				val bitmap = imageLoader.execute(
-					request = ImageRequest.Builder(context)
-						.data(url)
-						.size(width, height)
-						.precision(Precision.INEXACT)
-						.allowHardware(!blur)
-						.build()
-				).image?.toBitmap()
-					?.let { if (blur) it.boxBlurred(BLUR_RADIUS) else it }
-					?.asImageBitmap() ?: continue
+				// Back on the main thread only while this job is still wanted (withContext checks on its return)
+				val bitmap = withContext(loadDispatcher) { loadBackdrop(url, width, blur) } ?: continue
 				loaded += bitmap
+				_backgrounds = loaded.toList()
 
 				// Show the first backdrop right away, the others follow in the slideshow
 				if (loaded.size == 1) {
-					_backgrounds = loaded.toList()
 					_currentIndex = 0
 					update()
-				} else {
-					_backgrounds = loaded.toList()
 				}
 			}
 
@@ -171,6 +167,21 @@ class BackgroundService(
 				update()
 			}
 		}
+	}
+
+	private suspend fun decodeBackdrop(url: String, width: Int, blur: Boolean): ImageBitmap? {
+		// Without a size Coil decodes at the original resolution (often 4K, ~33 MB each)
+		val height = width * 9 / 16
+		return imageLoader.execute(
+			request = ImageRequest.Builder(context)
+				.data(url)
+				.size(width, height)
+				.precision(Precision.INEXACT)
+				.allowHardware(!blur)
+				.build()
+		).image?.toBitmap()
+			?.let { if (blur) it.boxBlurred(BLUR_RADIUS) else it }
+			?.asImageBitmap()
 	}
 
 	fun clearBackgrounds() {
@@ -194,7 +205,7 @@ class BackgroundService(
 	}
 
 	internal fun update() {
-		val now = Instant.now().toEpochMilli()
+		val now = clock()
 		if (lastBackgroundTimerUpdate > now - TRANSITION_DURATION.inWholeMilliseconds)
 			return setTimer((lastBackgroundTimerUpdate - now).milliseconds + TRANSITION_DURATION, false)
 
