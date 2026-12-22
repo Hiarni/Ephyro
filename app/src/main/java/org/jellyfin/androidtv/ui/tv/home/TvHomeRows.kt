@@ -171,6 +171,9 @@ fun TvHomeRows(
 
 	// The selected row moves to its place below the header
 	LaunchedEffect(listState) {
+		// The selected row outlives the view, but rows above it may have come or gone while a details page was open: its
+		// old index would scroll the column away from the restored position and back once the card has the focus again
+		focusedRow.intValue = column.focusedIndex(rowKeys)
 		snapshotFlow { focusedRow.intValue }
 			.filter { it >= 0 }
 			.distinctUntilChanged()

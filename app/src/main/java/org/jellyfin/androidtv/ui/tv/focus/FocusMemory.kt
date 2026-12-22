@@ -40,6 +40,16 @@ class FocusMemory {
 		if (shift == 0) return position
 		return ScrollPosition((position.index + shift).coerceIn(0, keys.size - 1), position.offset)
 	}
+
+	/**
+	 * Index of the remembered item in a new state of the list (where it is now, see [FocusAnchors.resolve]), or -1
+	 * without a remembered item or in an empty list. A selected index kept outside the memory may be out of date when
+	 * items came or went while the list's view was away.
+	 */
+	fun focusedIndex(keys: AnchorKeys): Int {
+		val anchor = anchor ?: return -1
+		return (FocusAnchors.resolve(anchor, keys) as? AnchorTarget.Item)?.index ?: -1
+	}
 }
 
 /** One [FocusMemory] per list, by the list's key: the rows of the home screen. */

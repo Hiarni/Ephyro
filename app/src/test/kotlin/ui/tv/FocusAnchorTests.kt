@@ -126,6 +126,22 @@ class FocusAnchorTests : FunSpec({
 		memory.initialPosition(keys("a", "b")) shouldBe ScrollPosition(5, 3)
 	}
 
+	test("the remembered item's index follows rows that came or went while the view was away") {
+		val memory = FocusMemory().apply { anchor = FocusAnchor("resume", 0) }
+		memory.focusedIndex(keys("resume", "next")) shouldBe 0
+		// Two recently added rows arrived on top while a details page was open
+		memory.focusedIndex(keys("latest-1", "latest-2", "resume", "next")) shouldBe 2
+		// A row above went away
+		FocusMemory().apply { anchor = FocusAnchor("next", 2) }.focusedIndex(keys("resume", "next")) shouldBe 1
+		// The row itself is gone: the one now at its place
+		FocusMemory().apply { anchor = FocusAnchor("gone", 1) }.focusedIndex(keys("resume", "next")) shouldBe 1
+	}
+
+	test("without a remembered item or in an empty list no index is selected") {
+		FocusMemory().focusedIndex(keys("a", "b")) shouldBe -1
+		FocusMemory().apply { anchor = FocusAnchor("a", 0) }.focusedIndex(AnchorKeys.Empty) shouldBe -1
+	}
+
 	test("each row has its own memory, the same one every time") {
 		val memories = FocusMemories()
 		val first = memories["row-0"]
