@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import org.jellyfin.androidtv.ui.composable.AsyncImage
+import org.jellyfin.androidtv.ui.composable.RemoteImage
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.sdk.api.client.ApiClient
@@ -31,7 +31,7 @@ fun PhotoPlayerContent(
 	) { item ->
 		val image = item?.itemImages[ImageType.PRIMARY]
 
-		AsyncImage(
+		RemoteImage(
 			url = image?.getUrl(
 				api = api,
 				maxWidth = resources.displayMetrics.widthPixels,
