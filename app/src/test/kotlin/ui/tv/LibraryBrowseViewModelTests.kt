@@ -1246,6 +1246,25 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("coming back loads a first page that failed again") {
+		libraryTest {
+			val harness = Harness()
+			harness.sources.failing += 0
+			open(harness)
+			harness.entries.shouldBeEmpty()
+
+			harness.viewModel.onPaused()
+			harness.viewModel.onResumed(firstTime = false)
+			advanceTimeBy(501)
+			runCurrent()
+
+			harness.sources.starts shouldBe listOf(0, 0)
+			harness.entries.size shouldBe 10
+			harness.viewModel.page.value.error.shouldBeNull()
+			harness.close()
+		}
+	}
+
 	test("coming back removes a deleted card at once and loads the first page again after 500 ms") {
 		libraryTest {
 			val harness = open()

@@ -659,7 +659,7 @@ class LibraryBrowseViewModel(
 	/** The focused entry, null without one. */
 	fun focusedEntry(): LibraryEntry? = page.value.entries.getOrNull(_focusedIndex.value)
 
-	/** Loads the page that failed again (the first page; later ones retry on the next step). */
+	/** Loads the page that failed again (the first page when coming back; later ones retry on the next step). */
 	fun retry() = pager.retry()
 
 	/**
@@ -714,6 +714,8 @@ class LibraryBrowseViewModel(
 		resumeJob = viewModelScope.launch {
 			delay(RESUME_REFRESH_DELAY_MS)
 			if (!visible.value) return@launch
+			// Nothing came the first time (server not reachable): ask again instead of leaving the grid empty
+			if (page.value.entries.isEmpty() && page.value.error != null) return@launch retry()
 			val refreshed = pager.refreshFirstPage()
 			if (refreshed != null) followFocus()
 			focusedEntry()?.takeUnless { refreshed?.contains(it.id) == true }?.let { onItemChanged(it.id) }
