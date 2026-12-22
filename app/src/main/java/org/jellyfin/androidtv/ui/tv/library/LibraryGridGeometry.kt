@@ -13,6 +13,23 @@ import kotlin.math.roundToInt
 const val LETTER_RAIL_SPACE_DP = 40
 const val GRID_SIDE_MARGIN_DP = 48
 
+/** Letters of the letter bar: "#" and A–Z. */
+const val LETTER_RAIL_COUNT = 27
+
+/** Height of one letter of the letter bar when all of them fit, and the least it shrinks to. */
+const val LETTER_RAIL_CELL_DP = 14f
+const val LETTER_RAIL_MIN_CELL_DP = 8f
+
+/** Space the letter bar keeps free below its last letter (above the counter), as fitLetterRail did. */
+const val LETTER_RAIL_BOTTOM_DP = 36f
+
+/**
+ * Height of one letter of the letter bar when [availableDp] are left for [count] letters, as the leanback grid's
+ * fitLetterRail: 14 dp while all fit, smaller with a larger interface, but never below 8 dp. The text shrinks with it.
+ */
+fun letterRailCell(availableDp: Float, count: Int = LETTER_RAIL_COUNT): Float =
+	(availableDp / count.coerceAtLeast(1)).coerceIn(LETTER_RAIL_MIN_CELL_DP, LETTER_RAIL_CELL_DP)
+
 /** Fewest cards a single row of a horizontal grid shows. */
 private const val MIN_NUM_CARDS = 5
 
@@ -31,13 +48,56 @@ data class LibraryGridGeometry(
 	/** Card height in dp (all cards of a grid have it, their width follows the aspect ratio). */
 	val cardHeightDp: Int,
 	val gapDp: Int,
-	/** Side padding of a vertical grid in px, so the columns fill the width exactly; 0 for horizontal grids. */
+	/**
+	 * Side padding of a vertical grid in px, so the columns fill the width exactly; 0 for horizontal grids, which start
+	 * below the title and end at the clock's margin (50 sp / 40 sp, set by the screen).
+	 */
 	val paddingStartPx: Int,
 	val paddingEndPx: Int,
 	val paddingTopDp: Int,
 	/** Rough number of cards one screen shows, for prefetching. */
 	val cardsPerScreen: Int,
+	/** Width to height of the cards (2:3 posters, square in music, 16:9 thumbs, banners). */
+	val aspectRatio: Double = ImageHelper.ASPECT_RATIO_2_3,
+	/**
+	 * Whether the letter bar shows right of a vertical grid. When it does, the grid ends before its space; when it
+	 * doesn't, the grid takes the whole width and that space is shared out between the columns (see [withRail]).
+	 */
+	val railVisible: Boolean = true,
+	/** Added to the gap between the columns of a vertical grid without letter bar, in px. */
+	val columnSpacingExtraPx: Int = 0,
 )
+
+/**
+ * The same grid with the letter bar shown or hidden. Columns and card size stay the same, as in the leanback grid: a
+ * vertical grid without the bar got the bar's space too (marginEnd 0), its columns became railPx / n wider and the
+ * cards sat in their middle, so both side margins stayed equal. Here the extra space goes into the gaps and half a
+ * share to each side, which puts every card where leanback had it. [density] is the screen's, as for [calculate].
+ */
+fun LibraryGridGeometry.withRail(visible: Boolean, density: Float): LibraryGridGeometry {
+	if (visible == railVisible) return this
+	if (!vertical) return copy(railVisible = visible)
+	val railPx = (LETTER_RAIL_SPACE_DP * density).roundToInt()
+	val columns = max(lines, 1)
+	return if (visible) {
+		// Back to the space the bar takes: the shares in the gaps and at the sides return to it
+		val extra = columnSpacingExtraPx
+		copy(
+			railVisible = true,
+			paddingStartPx = paddingStartPx - extra / 2,
+			paddingEndPx = paddingEndPx - railPx + (columns - 1) * extra + extra / 2,
+			columnSpacingExtraPx = 0,
+		)
+	} else {
+		val extra = railPx / columns
+		copy(
+			railVisible = false,
+			paddingStartPx = paddingStartPx + extra / 2,
+			paddingEndPx = paddingEndPx + railPx - (columns - 1) * extra - extra / 2,
+			columnSpacingExtraPx = extra,
+		)
+	}
+}
 
 object LibraryGridGeometryCalculator {
 	/** Columns of a vertical grid per size step at 100 % interface size: poster, thumb, banner. */
@@ -58,6 +118,15 @@ object LibraryGridGeometryCalculator {
 		PosterSize.X_LARGE -> pick(imageType, 1, 2, 5)
 	}
 
+	/**
+	 * A count of columns or rows chosen for 100 % at an interface size of [percent], as UiScale.scaleCount: a larger
+	 * interface shows fewer and larger cards, a smaller one more and smaller cards, always at least one.
+	 */
+	fun scaledCount(count: Int, percent: Int): Int =
+		max(1, (count * DEFAULT_INTERFACE_PERCENT.toDouble() / percent.coerceAtLeast(1)).roundToInt())
+
+	private const val DEFAULT_INTERFACE_PERCENT = 100
+
 	private fun pick(imageType: ImageType, poster: Int, thumb: Int, banner: Int) = when (imageType) {
 		ImageType.POSTER -> poster
 		ImageType.THUMB -> thumb
@@ -76,6 +145,8 @@ object LibraryGridGeometryCalculator {
 	 * @param posterScale fine adjustment in percent, 50–200
 	 * @param gridWidthDp width of the screen in dp, [gridHeightDp] the height left for the grid below the header
 	 * @param focusScale zoom of a focused card (1.15)
+	 * @param railVisible whether the letter bar shows (sorted by name); only a vertical grid changes with it, see
+	 * [withRail]. Columns and card size are the same either way.
 	 */
 	@Suppress("LongParameterList")
 	fun calculate(
@@ -90,6 +161,7 @@ object LibraryGridGeometryCalculator {
 		gridHeightDp: Int,
 		gridWidthPx: Int,
 		density: Float,
+		railVisible: Boolean = true,
 	): LibraryGridGeometry {
 		val aspect = aspectRatio(imageType, squarePosters)
 		val growth = max(focusScale - 1.0, 0.0)
@@ -140,6 +212,8 @@ object LibraryGridGeometryCalculator {
 				paddingEndPx = 0,
 				paddingTopDp = paddingTop,
 				cardsPerScreen = rows * cardsPerRow,
+				aspectRatio = aspect,
+				railVisible = railVisible,
 			)
 		} else {
 			columns = max(columns, 1)
@@ -165,7 +239,8 @@ object LibraryGridGeometryCalculator {
 				paddingEndPx = freePx - paddingStart,
 				paddingTopDp = (cardHeightInt * growth / 2.0).roundToInt() + VERTICAL_TOP_EXTRA_DP,
 				cardsPerScreen = columns * cardsPerColumn,
-			) else LibraryGridGeometry(
+				aspectRatio = aspect,
+			).withRail(railVisible, density) else LibraryGridGeometry(
 				vertical = false,
 				lines = 1,
 				cardHeightDp = cardHeightInt,
@@ -174,6 +249,8 @@ object LibraryGridGeometryCalculator {
 				paddingEndPx = 0,
 				paddingTopDp = max((gridHeightDp - cardHeightInt) / 2, 0),
 				cardsPerScreen = columns + 1,
+				aspectRatio = aspect,
+				railVisible = railVisible,
 			)
 		}
 	}
