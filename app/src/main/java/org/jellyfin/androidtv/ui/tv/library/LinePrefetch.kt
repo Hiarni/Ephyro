@@ -44,13 +44,22 @@ class LinePrefetch(
 	private var building = NONE
 	private var buildingHandles = emptyList<LazyLayoutPrefetchState.PrefetchHandle>()
 
+	/** Forgets everything built ahead and releases it: the grid shows other entries now (new filter, sort or letter). */
+	fun reset() = forget(release = true)
+
 	/**
-	 * Forgets everything built ahead: the grid shows other entries now (new filter, sort or letter) or its
-	 * composition is gone (the screen was left and comes back with a new one).
+	 * Forgets everything built ahead without releasing it: the grid's composition is gone (the screen was left). Its
+	 * built lines were disposed with it, and the grid is detached by then: releasing them would throw.
 	 */
-	fun reset() {
-		stopBuilding()
-		ready.values.forEach { handles -> handles.forEach { it.cancel() } }
+	fun forgetDisposed() = forget(release = false)
+
+	private fun forget(release: Boolean) {
+		if (release) {
+			stopBuilding()
+			ready.values.forEach { handles -> handles.forEach { it.cancel() } }
+		}
+		building = NONE
+		buildingHandles = emptyList()
 		ready.clear()
 		scope = null
 		wanted = emptyList()

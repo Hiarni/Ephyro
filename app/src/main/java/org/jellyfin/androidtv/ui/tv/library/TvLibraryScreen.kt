@@ -32,6 +32,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -416,9 +417,18 @@ private fun LibraryGrid(
 		}
 	}
 
-	// What was built ahead belongs to these entries and to this composition: forget it when either goes
-	DisposableEffect(prefetch, page.generation) {
-		onDispose { prefetch.reset() }
+	// What was built ahead belongs to these entries: release it when the grid shows others. Not from an onDispose: when
+	// the screen is left the grid is detached first, and releasing built lines then throws.
+	val generation = page.generation
+	val shown = remember { ShownLines() }
+	SideEffect {
+		val old = shown.prefetch
+		if (old != null && (old !== prefetch || shown.generation != generation)) old.reset()
+		shown.prefetch = prefetch
+		shown.generation = generation
+	}
+	DisposableEffect(Unit) {
+		onDispose { shown.prefetch?.forgetDisposed() }
 	}
 
 	focusMemory.KeepScrollPosition(gridState, keys)
@@ -533,4 +543,10 @@ internal fun gridEdge(keyCode: Int, index: Int, size: Int, lines: Int, vertical:
 		KeyEvent.KEYCODE_DPAD_DOWN -> index % lines == lines - 1 || index == last
 		else -> false
 	}
+}
+
+/** The prefetch and the entries the grid last showed, to release lines built for entries no longer shown. */
+private class ShownLines {
+	var prefetch: LinePrefetch? = null
+	var generation = 0
 }
