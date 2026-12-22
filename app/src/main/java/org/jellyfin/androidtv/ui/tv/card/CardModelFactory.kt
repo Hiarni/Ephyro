@@ -5,6 +5,8 @@ import android.widget.ImageView
 import androidx.compose.ui.unit.Density
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
 import org.jellyfin.androidtv.ui.decodeBlurHash
 import org.jellyfin.androidtv.ui.isLowRamDevice
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
@@ -14,12 +16,10 @@ import org.jellyfin.androidtv.ui.presentation.cardSize
 import org.jellyfin.androidtv.ui.presentation.getDisplayConfig
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.MediaType
 import kotlin.math.round
 
 private const val BLURHASH_RESOLUTION = 32
-private val progressMediaTypes = setOf(MediaType.VIDEO, MediaType.BOOK)
+private val NoBadges = CardBadgeData()
 
 /** How the cards of one list look: the settings that used to be read by every card. */
 data class CardListStyle(
@@ -61,16 +61,6 @@ class CardModelFactory(
 
 		val preview = config.overrideShowInfo ?: style.showInfo
 		val baseItem = item.baseItem
-		val userData = baseItem?.userData
-		val type = baseItem?.type
-
-		val showWatched = when (watchedIndicator) {
-			WatchedIndicatorBehavior.NEVER -> false
-			WatchedIndicatorBehavior.EPISODES_ONLY -> type == BaseItemKind.EPISODE
-			else -> true
-		}
-		val played = userData?.played == true
-		val isRecording = baseItem?.timerId != null && (type == BaseItemKind.LIVE_TV_PROGRAM || type == BaseItemKind.PROGRAM)
 
 		return CardModel(
 			key = key,
@@ -86,19 +76,7 @@ class CardModelFactory(
 			fit = config.scaleType == ImageView.ScaleType.FIT_CENTER,
 			preview = preview,
 			overlayTitle = !preview && item.showCardInfoOverlay,
-			favorite = baseItem != null && userData?.isFavorite == true,
-			recording = when {
-				!isRecording -> CardRecording.NONE
-				baseItem.seriesTimerId != null -> CardRecording.SERIES
-				else -> CardRecording.SINGLE
-			},
-			watched = baseItem != null && showWatched && played,
-			unplayedCount = if (baseItem != null && showWatched && !played && watchedIndicator != WatchedIndicatorBehavior.HIDE_UNWATCHED) {
-				userData?.unplayedItemCount?.coerceAtLeast(0) ?: 0
-			} else 0,
-			progress = if (baseItem?.mediaType in progressMediaTypes) {
-				userData?.playedPercentage?.toFloat()?.div(100f)?.coerceIn(0f, 1f)
-			} else null,
+			badges = baseItem?.cardBadgeData(watchedIndicator) ?: NoBadges,
 			liveProgress = baseItem != null,
 			playable = baseItem != null,
 		)

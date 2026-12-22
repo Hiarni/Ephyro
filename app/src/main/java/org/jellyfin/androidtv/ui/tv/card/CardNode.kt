@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.input.key.KeyInputModifierNode
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -57,7 +56,6 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.requestFocus
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -74,6 +72,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.jellyfin.androidtv.ui.base.badge.drawCardBadges
 import org.jellyfin.androidtv.ui.base.focus.drawFocusFrame
 import org.jellyfin.androidtv.ui.cachedBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
@@ -378,7 +377,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 
 		// Content first (icon of cards without an image, title of a focused grid card), badges and progress above it
 		drawContent()
-		environment.artwork?.let { drawOverlay(it, coverSize) }
+		environment.artwork?.let { drawOverlay(it, coverSize, radius) }
 
 		// Only the focused card reads the shared frame setting, so a new one redraws only that card
 		if (focused) drawFocusFrame(environment.focusFrame.value, coverSize, radius)
@@ -428,55 +427,28 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		}
 	}
 
-	private fun DrawScope.drawOverlay(art: CardArtwork, coverSize: Size) {
-		val space = art.space
-
-		// Top left: recording, then favourite
-		var y = space
-		val record = when (model.recording) {
-			CardRecording.NONE -> null
-			CardRecording.SINGLE -> art.recordSingle
-			CardRecording.SERIES -> art.recordSeries
-		}
-		if (record != null) {
-			drawImage(record, Offset(space, y))
-			y += art.iconSize + space
-		}
-		if (model.favorite) art.favorite?.let { drawImage(it, Offset(space, y)) }
-
-		// Top right: watched mark or number of unwatched episodes
-		val badge = art.badgeSize
-		if (model.watched) {
-			val center = Offset(coverSize.width - space - badge / 2, space + badge / 2)
-			drawCircle(art.badgeColor, radius = badge / 2, center = center)
-			art.watched?.let { drawImage(it, Offset(center.x - it.width / 2f, center.y - it.height / 2f)) }
-		} else if (model.unplayedCount > 0) {
-			val number = art.badgeNumber(model.unplayedCount)
-			val width = max(badge, number.size.width + space * 2)
-			val height = max(badge, number.size.height + space * 2)
-			val left = coverSize.width - space - width
-			drawRoundRect(art.badgeColor, Offset(left, space), Size(width, height), CornerRadius(height / 2))
-			drawText(
-				number,
-				topLeft = Offset(left + (width - number.size.width) / 2, space + (height - number.size.height) / 2),
-			)
-		}
-
-		// Bottom: saved or live progress, above the title of a focused grid card
+	/** Badges, recording and progress as the shared badge settings say; read while drawing, so a change redraws. */
+	private fun DrawScope.drawOverlay(art: CardArtwork, coverSize: Size, radius: Float) {
 		val nowPlaying = environment.nowPlaying
 		val playing = model.liveProgress && model.itemId != null && nowPlaying.playingId.value == model.itemId
-		val progress = if (playing) nowPlaying.progress.floatValue else model.progress ?: return
-		val titleHeight = overlayTitleHeight?.floatValue?.takeIf { focused && it > 0f }?.plus(space) ?: 0f
-		val barHeight = art.progressHeight
-		val barWidth = coverSize.width - space * 4
-		val top = coverSize.height - space * 2 - barHeight - titleHeight
-		translate(space * 2, top) {
-			val corner = CornerRadius(barHeight, barHeight)
-			drawRoundRect(art.progressBackground, size = Size(barWidth, barHeight), cornerRadius = corner)
-			if (progress > 0f) {
-				drawRoundRect(art.progressFill, size = Size(barWidth * progress.coerceAtMost(1f), barHeight), cornerRadius = corner)
-			}
+		val saved = model.badges.progress
+		val progress = when {
+			playing -> nowPlaying.progress.floatValue
+			saved != null -> saved
+			else -> Float.NaN
 		}
+		val title = overlayTitleHeight
+		val titleHeight = if (title != null && focused) title.floatValue.coerceAtLeast(0f) else 0f
+		drawCardBadges(
+			look = environment.badges.value,
+			art = art.badges,
+			coverSize = coverSize,
+			radius = radius,
+			data = model.badges,
+			progress = progress,
+			trackColor = art.progressBackground,
+			titleHeight = titleHeight,
+		)
 	}
 
 	// Keys: OK clicks, holding OK or MENU opens the menu, PLAY plays

@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.card
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import java.util.UUID
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 
 /**
  * Everything a Compose card shows, computed once off the main thread (see [CardModelFactory]). Only plain values, so a
@@ -28,14 +29,8 @@ data class CardModel(
 	val preview: Boolean = false,
 	/** Show the title on the card while it is focused (grids). */
 	val overlayTitle: Boolean = false,
-	val favorite: Boolean = false,
-	val recording: CardRecording = CardRecording.NONE,
-	/** Watched mark, already filtered by the watched indicator setting. */
-	val watched: Boolean = false,
-	/** Number of unwatched episodes, already filtered by the watched indicator setting; 0 shows nothing. */
-	val unplayedCount: Int = 0,
-	/** Saved progress 0..1 for videos and books. */
-	val progress: Float? = null,
+	/** Watched mark, number of unwatched episodes, favourite, saved progress and recording, drawn as the settings say. */
+	val badges: CardBadgeData = CardBadgeData(),
 	/** The card can show live progress while its item plays. */
 	val liveProgress: Boolean = false,
 	/** Accept PLAY to start (or open the play menu): items, channels, programs, recordings. */

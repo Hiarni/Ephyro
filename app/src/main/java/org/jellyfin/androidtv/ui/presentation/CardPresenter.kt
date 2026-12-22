@@ -37,7 +37,6 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.CardImage
 import org.jellyfin.androidtv.ui.composable.item.ItemCard
-import org.jellyfin.androidtv.ui.composable.item.ItemCardBaseItemOverlay
 import org.jellyfin.androidtv.ui.composable.item.ItemPreview
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
@@ -59,6 +58,19 @@ import android.content.Context
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.focus.focusFrame
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeValue
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeArt
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
+import org.jellyfin.androidtv.ui.base.badge.cardBadges
+import org.jellyfin.androidtv.ui.composable.rememberPlayerProgress
+import org.jellyfin.androidtv.ui.composable.rememberQueueEntry
+import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import java.util.UUID
 import androidx.compose.ui.draw.alpha
 
 class CardPresenter(
@@ -200,6 +212,11 @@ private fun CardViewHolderContent(
 	val coverShape = if (roundedCovers) JellyfinTheme.shapes.medium else PlainCoverShape
 	// The frame as chosen under Libraries, shared by all cards; only added to the focused card
 	val focusFrame = koinInject<FocusFrameSettings>().look
+	// Badges and progress bar as chosen under Libraries, drawn by one node per card like the Compose cards
+	val badgeLook = koinInject<CardBadgeSettings>().look
+	val badgeArt = cardBadgeArt(context, localDensity)
+	val trackColor = JellyfinTheme.colorScheme.rangeControlBackground
+	val watchedIndicator = remember { userPreferences[UserPreferences.watchedIndicatorBehavior] }
 
 	val card = @Composable {
 		ItemCard(
@@ -239,35 +256,40 @@ private fun CardViewHolderContent(
 			overlay = {
 				val showInfo = !usePreview && item.showCardInfoOverlay
 				item.baseItem?.let { baseItem ->
-					ItemCardBaseItemOverlay(
-						item = baseItem,
-						footer = {
-							// Calm grid: only the focused card shows its title
-							if (showInfo && focused && title != null) {
-								val focusModifier = if (focused) Modifier.basicMarquee(
-									iterations = Int.MAX_VALUE,
-									initialDelayMillis = 0,
-								) else Modifier
+					val badges = remember(baseItem, watchedIndicator) { baseItem.cardBadgeData(watchedIndicator) }
+					val progress = rememberCardProgress(baseItem.id, badges.progress)
+					val titleShown = showInfo && focused && title != null
+					val titleHeight = remember { mutableFloatStateOf(0f) }
+					val titleValue = remember(titleShown) { CardBadgeValue { if (titleShown) titleHeight.floatValue else 0f } }
 
-								Box(
+					Box(
+						modifier = Modifier
+							.fillMaxSize()
+							.cardBadges(coverShape, badgeLook, badgeArt, badges, trackColor, progress, titleValue)
+							.padding(Tokens.Space.spaceXs)
+					) {
+						// Calm grid: only the focused card shows its title
+						if (titleShown && title != null) {
+							Box(
+								modifier = Modifier
+									.align(Alignment.BottomCenter)
+									.fillMaxWidth()
+									.onSizeChanged { titleHeight.floatValue = it.height.toFloat() }
+									.background(Tokens.Color.colorBluegrey900.copy(alpha = 0.6f), JellyfinTheme.shapes.extraSmall),
+							) {
+								Text(
+									text = title,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+									textAlign = TextAlign.Center,
+									color = Tokens.Color.colorWhite,
 									modifier = Modifier
-										.fillMaxWidth()
-										.background(Tokens.Color.colorBluegrey900.copy(alpha = 0.6f), JellyfinTheme.shapes.extraSmall),
-								) {
-									Text(
-										text = title,
-										maxLines = 1,
-										overflow = TextOverflow.Ellipsis,
-										textAlign = TextAlign.Center,
-										color = Tokens.Color.colorWhite,
-										modifier = Modifier
-											.then(focusModifier)
-											.padding(Tokens.Space.spaceXs),
-									)
-								}
+										.basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 0)
+										.padding(Tokens.Space.spaceXs),
+								)
 							}
 						}
-					)
+					}
 				}
 			},
 			shape = coverShape,
@@ -317,3 +339,21 @@ private fun CardViewHolderContent(
 }
 
 private val PlainCoverShape = RoundedCornerShape(0.dp)
+
+/**
+ * The progress the card of [itemId] shows: live while its item plays, otherwise the [saved] one (NaN for none). Read
+ * while drawing, so the running progress only redraws the bar of that one card.
+ */
+@Composable
+private fun rememberCardProgress(itemId: UUID, saved: Float?): CardBadgeValue {
+	val playbackManager = koinInject<PlaybackManager>()
+	val playState by playbackManager.state.playState.collectAsState()
+	val currentQueueEntry by rememberQueueEntry(playbackManager)
+	val playing = playState == PlayState.PLAYING && currentQueueEntry?.baseItem?.id == itemId
+	val savedValue = saved ?: Float.NaN
+	if (playing) {
+		val live = rememberPlayerProgress(playbackManager)
+		return remember(live) { CardBadgeValue { live.value } }
+	}
+	return remember(savedValue) { CardBadgeValue { savedValue } }
+}

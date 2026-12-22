@@ -161,4 +161,51 @@
 	<string name="lbl_guide_filter_none">Showing all programs</string>
 	<string name="lbl_guide_filter_active">Content filtered. Showing channels with %1$s</string>
 	<string name="library_settings_unavailable">Library settings unavailable: using the defaults, nothing is saved</string>
+	<string name="pref_card_badges">Badges</string>
+	<string name="pref_card_badges_description">Number of unwatched episodes, watched mark, favorite heart and progress bar on the covers</string>
+	<string name="pref_card_badges_summary">%1$s · %2$s</string>
+	<string name="pref_card_badges_off">Off</string>
+	<string name="pref_card_badges_progress_only">Progress bar only</string>
+	<string name="pref_card_badges_kinds">Show</string>
+	<string name="pref_card_badges_count">Number of unwatched episodes</string>
+	<string name="pref_card_badges_watched">Watched mark</string>
+	<string name="pref_card_badges_favorite">Favorite heart</string>
+	<string name="pref_card_badges_progress">Progress bar</string>
+	<string name="pref_card_badges_look">Look</string>
+	<string name="pref_card_badges_shape">Shape</string>
+	<string name="pref_card_badges_shape_glass">Glass</string>
+	<string name="pref_card_badges_shape_glass_description">Dark and see-through with a fine edge in the badge color (default)</string>
+	<string name="pref_card_badges_shape_circle">Circle</string>
+	<string name="pref_card_badges_shape_circle_description">The filled circle of earlier versions</string>
+	<string name="pref_card_badges_shape_pill">Pill</string>
+	<string name="pref_card_badges_shape_pill_description">A filled capsule that grows with the number</string>
+	<string name="pref_card_badges_shape_square">Square</string>
+	<string name="pref_card_badges_shape_square_description">Filled, with slightly rounded corners</string>
+	<string name="pref_card_badges_shape_corner">Corner</string>
+	<string name="pref_card_badges_shape_corner_description">A triangle in the corner of the cover, the sign inside</string>
+	<string name="pref_card_badges_size">Size</string>
+	<string name="pref_card_badges_size_small">Small</string>
+	<string name="pref_card_badges_size_medium">Medium</string>
+	<string name="pref_card_badges_size_large">Large</string>
+	<string name="pref_card_badges_size_description">Very small and very large covers scale the badges a little</string>
+	<string name="pref_card_badges_position">Position</string>
+	<string name="pref_card_badges_position_description">At the bottom the badges stay above the progress bar and the title</string>
+	<string name="pref_card_badges_position_top_end">Top right</string>
+	<string name="pref_card_badges_position_top_start">Top left</string>
+	<string name="pref_card_badges_position_bottom_end">Bottom right</string>
+	<string name="pref_card_badges_position_bottom_start">Bottom left</string>
+	<string name="pref_card_badges_opacity">Opacity</string>
+	<string name="pref_card_badges_opacity_full" formatted="false">100 %</string>
+	<string name="pref_card_badges_opacity_high" formatted="false">85 %</string>
+	<string name="pref_card_badges_opacity_medium" formatted="false">70 %</string>
+	<string name="pref_card_badges_number">Number</string>
+	<string name="pref_card_badges_count_from">Show the number from</string>
+	<string name="pref_card_badges_count_from_one">1 episode</string>
+	<string name="pref_card_badges_count_from_two">2 episodes</string>
+	<string name="pref_card_badges_count_from_ten">10 episodes</string>
+	<string name="pref_card_badges_count_capped">Show 10 and more as 9+</string>
+	<string name="pref_card_badges_count_capped_description">Keeps the badge small on series with many episodes</string>
+	<string name="pref_card_badges_colors">Colors</string>
+	<string name="pref_card_badges_color_title">Color: %1$s</string>
+	<string name="pref_card_badges_color_violet">Violet</string>
 </resources>

@@ -8,6 +8,12 @@ import org.jellyfin.androidtv.preference.constant.AudioBehavior
 import org.jellyfin.androidtv.preference.constant.BackdropBehavior
 import org.jellyfin.androidtv.preference.constant.BitstreamAudioMode
 import org.jellyfin.androidtv.preference.constant.BufferLength
+import org.jellyfin.androidtv.preference.constant.CardBadgeColor
+import org.jellyfin.androidtv.preference.constant.CardBadgeCountFrom
+import org.jellyfin.androidtv.preference.constant.CardBadgeOpacity
+import org.jellyfin.androidtv.preference.constant.CardBadgePosition
+import org.jellyfin.androidtv.preference.constant.CardBadgeShape
+import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
 import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
@@ -402,6 +408,32 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var focusFrameStyle = enumPreference("focus_frame_style", FocusFrameStyle.MOONGLOW)
 		var focusFrameColor = enumPreference("focus_frame_color", FocusFrameColor.MOON_WHITE)
 		var focusFrameHue = intPreference("focus_frame_hue", 255)
+
+		/**
+		 * Badges on the covers: form, size, corner, opacity and when the number of unwatched episodes shows
+		 */
+		var cardBadgeShape = enumPreference("card_badge_shape", CardBadgeShape.GLASS)
+		var cardBadgeSize = enumPreference("card_badge_size", CardBadgeSize.MEDIUM)
+		var cardBadgePosition = enumPreference("card_badge_position", CardBadgePosition.TOP_END)
+		var cardBadgeOpacity = enumPreference("card_badge_opacity", CardBadgeOpacity.FULL)
+		var cardBadgeCountFrom = enumPreference("card_badge_count_from", CardBadgeCountFrom.ONE)
+		var cardBadgeCountCapped = booleanPreference("card_badge_count_capped", false)
+
+		/**
+		 * Each kind of badge and the progress bar on its own: shown or not, colour, hue of the custom colour (0–359)
+		 */
+		var cardBadgeCount = booleanPreference("card_badge_count", true)
+		var cardBadgeCountColor = enumPreference("card_badge_count_color", CardBadgeColor.VIOLET)
+		var cardBadgeCountHue = intPreference("card_badge_count_hue", 255)
+		var cardBadgeWatched = booleanPreference("card_badge_watched", true)
+		var cardBadgeWatchedColor = enumPreference("card_badge_watched_color", CardBadgeColor.VIOLET)
+		var cardBadgeWatchedHue = intPreference("card_badge_watched_hue", 255)
+		var cardBadgeFavorite = booleanPreference("card_badge_favorite", true)
+		var cardBadgeFavoriteColor = enumPreference("card_badge_favorite_color", CardBadgeColor.ROSE)
+		var cardBadgeFavoriteHue = intPreference("card_badge_favorite_hue", 330)
+		var cardProgress = booleanPreference("card_progress", true)
+		var cardProgressColor = enumPreference("card_progress_color", CardBadgeColor.VIOLET)
+		var cardProgressHue = intPreference("card_progress_hue", 255)
 
 		/**
 		 * Home rows that show no backdrop, keys from HomeBackdrop separated by commas
