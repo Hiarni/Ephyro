@@ -50,8 +50,8 @@ private val LetterShape = RoundedCornerShape(8.dp)
 fun letterPickerLetters(alphabet: String): List<String> = listOf(ALL_LETTERS) + alphabet.map(Char::toString)
 
 /**
- * The start letter a pick of [letter] filters the grid by: null (no filter) for [ALL_LETTERS]. Picking the active letter
- * again keeps it, unlike the letter rail, which lifts the filter then.
+ * The start letter a pick of [letter] filters the grid by: null (no filter) for [ALL_LETTERS]. It does not know the
+ * active filter, so keeping the active letter on a second pick is up to the caller (see [LetterPicker]).
  */
 fun letterFilterFor(letter: String): String? = letter.takeUnless { it == ALL_LETTERS }
 
@@ -60,7 +60,8 @@ fun letterFilterFor(letter: String): String? = letter.takeUnless { it == ALL_LET
  * [anchor], above the grid, centred in the window. The focus starts on the first entry, as on the old popup; left and
  * right move and stop at the ends. OK calls [onLetter] with the start letter to filter by (null for [ALL_LETTERS]) and
  * then [onClose]; back, MENU or a click beside it only [onClose]. Show it while it is open and hide it in [onClose]; a
- * chip row that is gone closes it at once.
+ * chip row that is gone closes it at once. [onLetter] must set the filter to the given letter and not toggle it: picking
+ * the active letter again keeps the filter, unlike the letter rail, where the same letter again lifts it.
  */
 @Composable
 fun LetterPicker(

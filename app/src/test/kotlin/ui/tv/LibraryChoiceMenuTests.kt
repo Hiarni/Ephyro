@@ -177,9 +177,8 @@ class LibraryChoiceMenuTests : FunSpec({
 		letterPickerLetters("ABCDEFGHIJKLMNOPQRSTUVWXYZ") shouldBe listOf("#") + ('A'..'Z').map { it.toString() }
 	}
 
-	test("# lifts the letter filter, a letter sets it, also when it is already set") {
+	test("# lifts the letter filter, a letter sets it") {
 		letterFilterFor("#") shouldBe null
-		letterFilterFor("A") shouldBe "A"
 		letterFilterFor("A") shouldBe "A"
 	}
 
