@@ -181,6 +181,28 @@ class QueueService internal constructor(
 		currentQueueIndicesPlayed.clear()
 	}
 
+	override suspend fun surroundEntry(entry: QueueEntry, supplier: QueueSupplier, index: Int): Boolean {
+		if (index !in 0 until supplier.size) return false
+
+		// Everything that may suspend comes first, the queue changes in one step afterwards
+		val previousEntries = (0 until index).map { supplier.getItem(it) ?: return false }
+		if (_entry.value !== entry) return false
+
+		suppliers.clear()
+		suppliers.add(supplier)
+		currentSupplierIndex = 0
+		currentSupplierEntryIndex = index + 1
+		fetchedEntries.clear()
+		fetchedEntries.addAll(previousEntries)
+		fetchedEntries.add(entry)
+		removedEntries = 0
+		currentQueueIndicesPlayed.clear()
+		_entries.value = fetchedEntries.toList()
+		// The entry itself stays the same, so nothing plays again
+		_entryIndex.value = index
+		return true
+	}
+
 	// Preloading
 
 	private fun getNextIndices(amount: Int, usePlaybackOrder: Boolean, useRepeatMode: Boolean): Collection<Int> {

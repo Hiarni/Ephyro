@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
+import org.jellyfin.androidtv.ui.playback.rewrite.LiveTvPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
@@ -35,6 +36,7 @@ import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
 import org.jellyfin.playback.media3.exoplayer.exoPlayerPlugin
 import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
+import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.koin.android.ext.koin.androidContext
@@ -134,6 +136,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			nextUpBehavior = { userPreferences[UserPreferences.nextUpBehavior] },
 			stillWatchingDue = { get<InteractionTrackerViewModel>().getShowStillWatching() },
 		))
+		provide(LiveTvPlayerService(get<ApiClient>()))
 	})
 
 	// Options

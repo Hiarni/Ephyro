@@ -42,6 +42,8 @@ private var QueueEntry.spentStream by element(spentMediaStreamKey)
  *
  * A live stream is never preloaded: it would stay open on the server, with its tuner, when the entry is never played (a stop
  * or a jump elsewhere clears the queue without a stop report for it). Preloading closes it again, playing opens a new one.
+ * Nothing is preloaded while a live channel plays ([isLiveChannel]): it has no end to prepare for, and its duration, if any, is
+ * only the window that can be sought in. The preload would open the next channel, and take a second tuner, again and again.
  */
 class MediaStreamService internal constructor(
 	private val mediaStreamResolvers: Collection<MediaStreamResolver>,
@@ -192,7 +194,8 @@ class MediaStreamService internal constructor(
 			Timber.e("Unable to resolve stream for entry $entry")
 
 			// TODO: Somehow notify the user that we skipped an unplayable entry
-			if (manager.queue.peekNext() != null) {
+			// A channel that fails (no free tuner) must not run through all the others
+			if (!entry.isLiveChannel && manager.queue.peekNext() != null) {
 				manager.queue.next(usePlaybackOrder = true, useRepeatMode = false)
 			} else {
 				backend.stop()
@@ -201,6 +204,9 @@ class MediaStreamService internal constructor(
 	}
 
 	private fun preloadNextEntry() = coroutineScope.launch(mainDispatcher) {
+		// Not from a live stream, see the class comment
+		if (currentEntry?.isLiveChannel == true) return@launch
+
 		// Peek into the next item to preload
 		val nextItem = manager.queue.peekNext() ?: return@launch
 

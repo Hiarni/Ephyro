@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.player.video
 
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
@@ -12,28 +13,28 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
 import org.jellyfin.androidtv.ui.base.BaseScreen
+import org.jellyfin.androidtv.ui.livetv.TvManager
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
+import org.jellyfin.androidtv.ui.playback.VideoQueueStart
 import org.jellyfin.androidtv.ui.playback.awaitStartStream
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemEvent
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
-import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
+import org.jellyfin.androidtv.ui.playback.rewrite.VideoQueueSupplier
+import org.jellyfin.androidtv.ui.playback.rewrite.liveTvQueueStart
 import org.jellyfin.androidtv.ui.playback.syncCurrentMediaPosition
 import org.jellyfin.androidtv.ui.playback.toVideoQueueStart
 import org.jellyfin.androidtv.util.coil.releaseImageMemory
 import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.mediastream.isLiveChannel
 import org.jellyfin.playback.core.model.PlaybackOrder
-import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
-import org.jellyfin.playback.core.queue.supplier.QueueSupplier
-import org.jellyfin.playback.jellyfin.mediastream.preferredMediaSource
+import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
 import org.jellyfin.playback.jellyfin.mediastream.videoStreamOptions
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.queue.baseItem
-import org.jellyfin.playback.jellyfin.queue.mediaSourceId
-import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.extensions.inWholeTicks
@@ -58,10 +59,12 @@ class VideoPlayerFragment : Fragment() {
 		super.onCreate(savedInstanceState)
 		releaseImageMemory()
 
-		// Create a queue from the items added to the legacy video queue, starting at the chosen item
-		val start = videoQueueManager.toVideoQueueStart()
+		// Create a queue from the items added to the legacy video queue, starting at the chosen item. A live channel gets the other
+		// channels around it
+		val launched = videoQueueManager.toVideoQueueStart()
+		val start = liveTvQueueStart(launched, TvManager.getAllChannels())
 		val startPosition = arguments?.getInt(EXTRA_POSITION)?.takeIf { it > 0 }?.milliseconds
-		val queueSupplier = StreamOptionsQueueSupplier(RewriteMediaManager.BaseItemQueueSupplier(api, start.items, false)) { index, item ->
+		val queueSupplier = VideoQueueSupplier(api, start.items) { index, item ->
 			// The start position goes into the request of the chosen item only, so a transcode starts there
 			createStreamOptions(item, startTicks = startPosition?.takeIf { index == start.startIndex }?.inWholeTicks)
 		}
@@ -85,22 +88,48 @@ class VideoPlayerFragment : Fragment() {
 		playbackManager.queue.clear()
 		playbackManager.queue.addSupplier(queueSupplier, start.startIndex)
 
-		// Keep the legacy queue position on the playing entry, as long as the queue is still this one
-		lifecycleScope.launch {
+		// Keep the legacy queue position on the playing entry, as long as the queue is still this one. The channels around a live
+		// channel are not part of the legacy queue
+		if (start === launched) lifecycleScope.launch {
 			playbackManager.queue.entryIndex.collect { index ->
 				if (playbackManager.queue.getSuppliers().any { it === queueSupplier }) {
-					videoQueueManager.syncCurrentMediaPosition(start.items, index)
+					videoQueueManager.syncCurrentMediaPosition(launched.items, index)
 				}
 			}
 		}
 
 		// Main.immediate runs this right away, so it listens before anything plays
 		lifecycleScope.launch {
-			playbackManager.getService<EndOfItemService>()?.events?.collect { event -> onEndOfItem(event, start.items) }
+			playbackManager.getService<EndOfItemService>()?.events?.collect { event -> onEndOfItem(event, launched.items) }
 		}
 
 		// Pause player until the initial resume
 		playbackManager.state.pause()
+	}
+
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+
+		// Opened from a row or the search the channel list may never have been loaded: play the channel, add the others when they are there
+		val launched = videoQueueManager.toVideoQueueStart()
+		val channel = launched.items.singleOrNull()?.takeIf { it.isLiveTvChannel } ?: return
+		if (TvManager.getAllChannelsIndex(channel.id) != -1) return
+
+		TvManager.loadAllChannels(this) {
+			viewLifecycleOwner.lifecycleScope.launch { surroundWithChannels(launched) }
+			null
+		}
+	}
+
+	private suspend fun surroundWithChannels(launched: VideoQueueStart) {
+		val start = liveTvQueueStart(launched, TvManager.getAllChannels())
+		if (start === launched) return
+
+		val entry = playbackManager.queue.entry.value ?: return
+		if (!entry.isLiveChannel || entry.baseItem?.id != launched.items.single().id) return
+
+		val supplier = VideoQueueSupplier(api, start.items) { _, item -> createStreamOptions(item, startTicks = null) }
+		playbackManager.queue.surroundEntry(entry, supplier, start.startIndex)
 	}
 
 	/**
@@ -171,22 +200,5 @@ class VideoPlayerFragment : Fragment() {
 		super.onStop()
 
 		playbackManager.state.stop()
-	}
-}
-
-/**
- * Gives every entry of [supplier] its stream options and media source (the one with the item's own id, like the legacy player),
- * when the queue loads it.
- */
-private class StreamOptionsQueueSupplier(
-	private val supplier: QueueSupplier,
-	private val optionsFor: (index: Int, item: BaseItemDto) -> StreamOptions,
-) : QueueSupplier {
-	override val size: Int get() = supplier.size
-
-	override suspend fun getItem(index: Int): QueueEntry? = supplier.getItem(index)?.also { entry ->
-		val item = entry.baseItem ?: return@also
-		entry.streamOptions = optionsFor(index, item)
-		entry.mediaSourceId = item.preferredMediaSource()?.id
 	}
 }

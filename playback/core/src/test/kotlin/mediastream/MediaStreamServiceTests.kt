@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.clearMocks
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -373,6 +374,30 @@ class MediaStreamServiceTests : FunSpec({
 		b.mediaStream.shouldBeNull()
 		player.resolver.released shouldBe listOf(liveB to MediaStreamReleaseReason.STALE)
 		verify(exactly = 0) { player.backend.prepareItem(any()) }
+	}
+
+	test("nothing is preloaded while a live channel plays") {
+		val player = Player(job, preloadDuration = 15.seconds).apply { started() }
+		val channel = QueueEntry().apply { isLiveChannel = true }
+		channel.mediaStream = stream(channel, liveStreamId = "live")
+		player.entries.value = channel
+
+		player.preloadFrom(channel, QueueEntry())
+
+		player.resolver.requested.shouldBeEmpty()
+		verify(exactly = 0) { player.backend.prepareItem(any()) }
+	}
+
+	test("a live channel without a stream does not skip to the next channel") {
+		val player = Player(job).apply { started() }
+		val channel = QueueEntry().apply { isLiveChannel = true }
+		player.next = QueueEntry()
+
+		player.entries.value = channel
+		player.resolver.answer(channel, null)
+
+		coVerify(exactly = 0) { player.queue.next(any(), any()) }
+		verify(exactly = 2) { player.backend.stop() }
 	}
 
 	test("a preload answer after the entry was handed over does not change its stream") {

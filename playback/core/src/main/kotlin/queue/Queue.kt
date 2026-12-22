@@ -46,6 +46,13 @@ interface Queue {
 	fun clear()
 
 	/**
+	 * Put the playing [entry] into a larger queue without interrupting it: [supplier] replaces the whole queue and [entry] takes the
+	 * place of its item at [index], for example a live channel once the list of all channels is known. The play history is cleared.
+	 * Returns false, and changes nothing, when [entry] is no longer the current entry or [index] lies outside the supplier.
+	 */
+	suspend fun surroundEntry(entry: QueueEntry, supplier: QueueSupplier, index: Int): Boolean
+
+	/**
 	 * Set the current entry to the previously played entry. Without play history (playback started in the middle of the queue) it
 	 * goes to the entry before the current one. Does nothing if there is no previous entry.
 	 */

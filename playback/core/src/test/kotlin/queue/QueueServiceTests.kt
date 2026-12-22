@@ -242,4 +242,30 @@ class QueueServiceTests : FunSpec({
 
 		player.queue.entry.value.shouldBeNull()
 	}
+
+	test("the playing entry can be put into a larger queue without playing it again") {
+		val queue = createQueue(job)
+		val playing = QueueEntry()
+		queue.addSupplier(ListQueueSupplier(listOf(playing)))
+
+		queue.surroundEntry(playing, ListQueueSupplier(entries), 2) shouldBe true
+
+		queue.entry.value shouldBeSameInstanceAs playing
+		queue.entryIndex.value shouldBe 2
+		queue.estimatedSize shouldBe 5
+		queue.peekPrevious() shouldBeSameInstanceAs entries[1]
+		queue.next() shouldBeSameInstanceAs entries[3]
+		queue.previous() shouldBeSameInstanceAs playing
+	}
+
+	test("surrounding fails for an entry that no longer plays or an index outside the queue") {
+		val queue = createQueue(job)
+		queue.addSupplier(ListQueueSupplier(entries), 1)
+
+		queue.surroundEntry(entries[0], ListQueueSupplier(List(3) { QueueEntry() }), 1) shouldBe false
+		queue.surroundEntry(entries[1], ListQueueSupplier(List(3) { QueueEntry() }), 3) shouldBe false
+
+		queue.entry.value shouldBeSameInstanceAs entries[1]
+		queue.estimatedSize shouldBe 5
+	}
 })
