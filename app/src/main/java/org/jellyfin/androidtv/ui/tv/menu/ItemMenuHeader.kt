@@ -34,7 +34,8 @@ object ItemMenuHeaders {
 		val parts = when (item.type) {
 			BaseItemKind.EPISODE -> listOf(item.seriesName, episodeNumber(item))
 			BaseItemKind.SEASON -> listOf(item.seriesName)
-			BaseItemKind.AUDIO, BaseItemKind.MUSIC_ALBUM -> listOf(artist(item))
+			BaseItemKind.AUDIO -> listOf(trackArtist(item))
+			BaseItemKind.MUSIC_ALBUM -> listOf(albumArtist(item))
 			BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST, BaseItemKind.TV_CHANNEL -> emptyList()
 			BaseItemKind.PROGRAM -> listOf(item.episodeTitle, item.channelName)
 			else -> listOf(item.productionYear?.toString(), minutes(item)?.let(runtime))
@@ -48,8 +49,13 @@ object ItemMenuHeaders {
 		return "S$season:E$episode"
 	}
 
-	private fun artist(item: BaseItemDto): String? =
-		item.albumArtist?.takeIf { it.isNotBlank() } ?: item.artists?.filter { it.isNotBlank() }?.joinToString(", ")
+	// A track names its own artists first, as its card does: on a sampler the album artist is only "Various Artists"
+	private fun trackArtist(item: BaseItemDto): String? =
+		names(item.artists) ?: names(item.albumArtists?.mapNotNull { it.name }) ?: item.albumArtist?.takeIf { it.isNotBlank() }
+
+	private fun albumArtist(item: BaseItemDto): String? = item.albumArtist?.takeIf { it.isNotBlank() } ?: names(item.artists)
+
+	private fun names(list: List<String>?): String? = list?.filter { it.isNotBlank() }?.joinToString(", ")?.ifEmpty { null }
 
 	private fun minutes(item: BaseItemDto): Int? = item.runTimeTicks?.let { (it / TICKS_PER_MINUTE).toInt() }?.takeIf { it > 0 }
 }

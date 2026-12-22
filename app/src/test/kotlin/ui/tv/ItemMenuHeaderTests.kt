@@ -8,6 +8,7 @@ import org.jellyfin.androidtv.ui.tv.menu.ItemMenuHeaders
 import org.jellyfin.androidtv.ui.tv.menu.icon
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.NameGuidPair
 import java.util.UUID
 
 class ItemMenuHeaderTests : FunSpec({
@@ -34,11 +35,19 @@ class ItemMenuHeaderTests : FunSpec({
 		ItemMenuHeaders.subtitle(item(BaseItemKind.SEASON).copy(seriesName = "Serie"), runtime) shouldBe "Serie"
 	}
 
-	test("music shows its artist") {
-		val track = item(BaseItemKind.AUDIO).copy(albumArtist = "Band", artists = listOf("Sänger"))
-		ItemMenuHeaders.subtitle(track, runtime) shouldBe "Band"
-		ItemMenuHeaders.subtitle(track.copy(albumArtist = null, artists = listOf("A", "B")), runtime) shouldBe "A, B"
-		ItemMenuHeaders.subtitle(item(BaseItemKind.MUSIC_ALBUM).copy(albumArtist = "Band"), runtime) shouldBe "Band"
+	test("a track shows its own artists as its card does, then the album artists") {
+		// A sampler: the album artist is no help
+		val track = item(BaseItemKind.AUDIO).copy(albumArtist = "Various Artists", artists = listOf("Sänger"))
+		ItemMenuHeaders.subtitle(track, runtime) shouldBe "Sänger"
+		ItemMenuHeaders.subtitle(track.copy(artists = listOf("A", "B")), runtime) shouldBe "A, B"
+		ItemMenuHeaders.subtitle(track.copy(artists = emptyList(), albumArtists = listOf(NameGuidPair("Band", UUID.randomUUID()))), runtime) shouldBe "Band"
+		ItemMenuHeaders.subtitle(track.copy(artists = null), runtime) shouldBe "Various Artists"
+	}
+
+	test("an album shows its album artist, then its artists") {
+		val album = item(BaseItemKind.MUSIC_ALBUM).copy(albumArtist = "Band", artists = listOf("Sänger"))
+		ItemMenuHeaders.subtitle(album, runtime) shouldBe "Band"
+		ItemMenuHeaders.subtitle(album.copy(albumArtist = null), runtime) shouldBe "Sänger"
 		ItemMenuHeaders.subtitle(item(BaseItemKind.MUSIC_ARTIST), runtime) shouldBe null
 	}
 
