@@ -301,13 +301,16 @@ class LibraryPager(
 
 /**
  * The loaded cards [entries] with the first page loaded again ([fresh], [pageSize] items asked for): the fresh page
- * first, then the loaded cards that are not on it and came after the last loaded card it holds. Cards before that one
- * which are missing on the fresh page left the query (changed, filtered out, deleted); cards after it were pushed on by
- * new items and stay. When the fresh page is not full the query ends with it and nothing else stays.
+ * first, then the loaded cards that are not on it and came after the boundary card. The boundary is the last card of the
+ * fresh page that was loaded before, i.e. where the first page ends now. Cards before it which are missing on the fresh
+ * page left the query (changed, filtered out, deleted); cards after it were pushed on by new items and stay. A card that
+ * moved up from a later page (played again under "last played") is only taken out at its old place, so the cards
+ * between the first page and that place stay in order. When the fresh page is not full the query ends with it.
  */
 fun mergeLibraryFirstPage(entries: List<LibraryEntry>, fresh: List<LibraryEntry>, pageSize: Int): List<LibraryEntry> {
 	if (fresh.size < pageSize) return fresh
 	val ids = fresh.mapTo(HashSet()) { it.id }
-	val lastKept = entries.indexOfLast { it.id in ids }
-	return fresh + entries.drop(lastKept + 1).filter { ids.add(it.id) }
+	val oldIndex = entries.withIndex().associate { (index, entry) -> entry.id to index }
+	val boundary = fresh.asReversed().firstNotNullOfOrNull { oldIndex[it.id] } ?: -1
+	return fresh + entries.drop(boundary + 1).filter { ids.add(it.id) }
 }

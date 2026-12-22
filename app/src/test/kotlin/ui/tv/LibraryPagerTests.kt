@@ -231,6 +231,20 @@ class LibraryPagerTests : FunSpec({
 		mergeLibraryFirstPage(loaded, short, 10).map { it.item } shouldBe items.take(4)
 	}
 
+	test("a card that moves up from a later page to the first is taken out at its old place only") {
+		val factory = pagerFactory("v1")
+		fun entries(items: List<BaseItemDto>) = items.map { factory.create(it, it.id.toString()) }
+		val items = pagerItems(700)
+		val loaded = entries(items.take(300))
+
+		// "Last played": item 250 was played and comes first, the first page now ends with item 98
+		val fresh = entries(listOf(items[250]) + items.take(99))
+		val merged = mergeLibraryFirstPage(loaded, fresh, 100).map { it.item }
+
+		merged shouldBe listOf(items[250]) + items.take(250) + items.slice(251..299)
+		merged.size shouldBe 300
+	}
+
 	test("the first page loaded again keeps unchanged entries, builds changed ones with their key and takes the total") {
 		runTest {
 			val pager = pager()
