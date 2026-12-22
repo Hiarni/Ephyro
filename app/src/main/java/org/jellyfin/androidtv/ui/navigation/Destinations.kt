@@ -45,10 +45,12 @@ object Destinations {
 	// Browsing
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun libraryBrowser(item: BaseItemDto, includeType: String? = null) =
-		// The Compose grid covers item grids; artist grids of music libraries stay on the leanback one for now
-		if (includeType == null && KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java)[UserPreferences.composeLibraryEnabled]) {
+		// Every library grid (also the artists of a music library) is the Compose one; the developer switch
+		// "ephyro-dev library off" leads to the leanback grid instead, for comparing until it is removed
+		if (KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java)[UserPreferences.composeLibraryEnabled]) {
 			fragmentDestination<TvLibraryFragment> {
 				putString(Extras.Folder, Json.encodeToString(item))
+				putString(Extras.IncludeType, includeType)
 			}
 		} else fragmentDestination<BrowseGridFragment> {
 			putString(Extras.Folder, Json.encodeToString(item))

@@ -212,9 +212,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var playbackRewriteVideoEnabled = booleanPreference("playback_new", false)
 
 		/**
-		 * Rebuild (developer switch): open libraries in the new Compose grid instead of the leanback one
+		 * Rebuild (developer switch): libraries open in the Compose grid, switched off in the leanback one (for comparing)
 		 */
-		var composeLibraryEnabled = booleanPreference("ephyro_compose_library", false)
+		var composeLibraryEnabled = booleanPreference("ephyro_compose_library", true)
 
 		/** Rebuild probe B: home rows in Compose instead of leanback (developer switch, adb only) */
 		var composeHomeEnabled = booleanPreference("ephyro_compose_home", false)
