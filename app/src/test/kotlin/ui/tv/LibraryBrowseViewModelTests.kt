@@ -215,6 +215,16 @@ private fun entries(version: String) = LibraryEntryFactory { item, key ->
 	LibraryEntry(item, BaseItemDtoBaseRowItem(item, staticHeight = true), CardModel(key, item.id, version, null, null, null, 0f, 0f, 0))
 }
 
+/** Counts the cards built for the screen and those built ahead of it, without their placeholder. */
+private class CountingEntries : LibraryEntryFactory {
+	private val cards = entries("counted")
+	var shown = 0
+	var ahead = 0
+
+	override fun create(item: BaseItemDto, key: String) = cards.create(item, key).also { shown++ }
+	override fun createAhead(item: BaseItemDto, key: String) = cards.create(item, key).also { ahead++ }
+}
+
 private class Harness(
 	settings: LibrarySettings? = LibrarySettings(),
 	items: List<BaseItemDto> = List(30) { movie() },
@@ -1619,6 +1629,26 @@ class LibraryBrowseViewModelTests : FunSpec({
 			currentTime shouldBe start
 			harness.sources.starts.size shouldBe 3
 			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("cards loaded in the background and built again for a new layout are built ahead, without their placeholders") {
+		libraryTest {
+			val cards = CountingEntries()
+			val harness = open(Harness(items = titles(), factory = cards, backgroundLimit = 3_000))
+			harness.viewModel.onResumed(firstTime = true)
+			advanceUntilIdle()
+
+			harness.entries.size shouldBe 60
+			cards.shown shouldBe 10
+			cards.ahead shouldBe 50
+
+			val rebuilt = CountingEntries()
+			harness.viewModel.updateLayout(rebuilt)
+			advanceUntilIdle()
+			rebuilt.shown shouldBe 0
+			rebuilt.ahead shouldBe 60
 			harness.close()
 		}
 	}

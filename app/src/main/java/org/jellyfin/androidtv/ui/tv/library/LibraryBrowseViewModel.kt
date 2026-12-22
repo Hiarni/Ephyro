@@ -170,7 +170,7 @@ class LibraryBrowseViewModel(
 	@Volatile
 	private var entryFactory: LibraryEntryFactory? = entryFactory
 	private val pager = LibraryPager(
-		entryFactory = { item, key -> checkNotNull(this.entryFactory).create(item, key) },
+		entryFactory = CurrentEntryFactory(),
 		scope = viewModelScope,
 		pageSize = pageSize,
 		workContext = workContext,
@@ -748,6 +748,13 @@ class LibraryBrowseViewModel(
 		if (index !in entries.indices) return null
 		val sort = _query.value.sort
 		return LaunchContext(entries.map { it.row }, index, kind.queryType, sort.value, sort.order)
+	}
+
+	/** The factory of the current layout. Both ways are handed on: createAhead alone would fall back to create. */
+	private inner class CurrentEntryFactory : LibraryEntryFactory {
+		override fun create(item: BaseItemDto, key: String) = checkNotNull(entryFactory).create(item, key)
+
+		override fun createAhead(item: BaseItemDto, key: String) = checkNotNull(entryFactory).createAhead(item, key)
 	}
 
 	private companion object {
