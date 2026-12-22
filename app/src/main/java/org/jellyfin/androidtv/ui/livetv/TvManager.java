@@ -54,8 +54,15 @@ public class TvManager {
 
     public static void setLastLiveTvChannel(UUID id) {
         SystemPreferences systemPreferences = KoinJavaComponent.<SystemPreferences>get(SystemPreferences.class);
-        systemPreferences.set(SystemPreferences.Companion.getLiveTvPrevChannel(), systemPreferences.get(SystemPreferences.Companion.getLiveTvLastChannel()));
-        systemPreferences.set(SystemPreferences.Companion.getLiveTvLastChannel(), id.toString());
+        LiveTvChannelHistory history = new LiveTvChannelHistory(
+                systemPreferences.get(SystemPreferences.Companion.getLiveTvLastChannel()),
+                systemPreferences.get(SystemPreferences.Companion.getLiveTvPrevChannel())
+        );
+        LiveTvChannelHistory watched = history.watch(id.toString());
+        if (!watched.equals(history)) {
+            systemPreferences.set(SystemPreferences.Companion.getLiveTvPrevChannel(), watched.getPrevious());
+            systemPreferences.set(SystemPreferences.Companion.getLiveTvLastChannel(), watched.getLast());
+        }
         updateLastPlayedDate(id);
         fillChannelIds();
     }

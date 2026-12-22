@@ -24,6 +24,8 @@ class PreviousLiveTvChannelAction(
 		context: Context,
 		view: View,
 	) {
-		videoPlayerAdapter.masterOverlayFragment.switchChannel(TvManager.getPrevLiveTvChannel())
+		// None yet when only one channel was ever watched
+		val previousChannel = TvManager.getPrevLiveTvChannel() ?: return
+		videoPlayerAdapter.masterOverlayFragment.switchChannel(previousChannel)
 	}
 }
