@@ -134,6 +134,4 @@
 	<string name="lbl_guide_filter_none">Alle Sendungen</string>
 	<string name="lbl_guide_filter_active">Gefiltert nach: %1$s</string>
 	<string name="library_settings_unavailable">Bibliotheks-Einstellungen nicht ladbar: Standardwerte, nichts wird gespeichert</string>
-	<string name="library_load_failed">Die Bibliothek konnte nicht geladen werden</string>
-	<string name="library_retry">Erneut versuchen</string>
 </resources>

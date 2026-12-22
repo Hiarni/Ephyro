@@ -235,8 +235,6 @@ class LibraryActions(
 	val onJump: () -> Unit,
 	val onSettings: () -> Unit,
 	val onLetter: (String) -> Unit,
-	/** The first page of the query could not be loaded: load it again. */
-	val onRetry: () -> Unit = {},
 )
 
 /**
@@ -279,13 +277,6 @@ fun TvLibraryScreen(
 	val contentFocused = remember { mutableStateOf(false) }
 	// Width of the header bar with its end padding, read only where the title is measured
 	val headerWidth = remember { mutableIntStateOf(0) }
-	// Width of the clock corner alone, where the info row ends
-	val cornerWidth = remember { mutableIntStateOf(0) }
-	// Whether a card has the focus; read while composing without observing it (see LibraryGrid's takeFocus)
-	val gridFocus = remember { GridFocus() }
-	// The first page could not be loaded: a note and a button to try again take the place of the cards
-	val failed = page.entries.isEmpty() && page.error != null && !page.loading
-	val retryFocus = remember { FocusRequester() }
 	val density = LocalDensity.current
 	// A vertical grid without the letter bar (not sorted by name) takes the bar's space too and shares it out between
 	// its columns, so both side margins stay equal; columns and card size stay as they are (leanback: marginEnd 0)
@@ -297,7 +288,7 @@ fun TvLibraryScreen(
 			.itemMenuKeyGuard(menus),
 	) {
 		Column(modifier = Modifier.fillMaxSize()) {
-			LibraryTitle(header, headerWidth = { headerWidth.intValue }, cornerWidth = { cornerWidth.intValue })
+			LibraryTitle(header, headerWidth = { headerWidth.intValue })
 			LibraryChipRow(
 				chips,
 				actions,
@@ -319,8 +310,7 @@ fun TvLibraryScreen(
 				Box(
 					modifier = Modifier
 						.weight(1f)
-						.fillMaxSize()
-						.onFocusChanged { gridFocus.focused = it.hasFocus },
+						.fillMaxSize(),
 				) {
 					LibraryGrid(
 						page = page,
@@ -331,29 +321,12 @@ fun TvLibraryScreen(
 						actions = actions,
 						menus = menus,
 						focusMemory = focusMemory,
-						fallback = {
-							(failed && runCatching { retryFocus.requestFocus() }.getOrDefault(false)) ||
-								chipsFocused.value ||
-								runCatching { chipsFocus.requestFocus() }.getOrDefault(false)
-						},
-						// A new direction replaces the grid and the focused card with it: the new grid takes the focus over
-						takeFocus = remember(shown.vertical) { gridFocus.focused },
+						fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
 						modifier = Modifier.fillMaxSize(),
 					)
 					// Until the first page of a query is there, quiet placeholders show where its cards will be
 					if (page.entries.isEmpty() && (page.loading || page.generation == 0)) {
 						LibraryPlaceholders(shown, Modifier.fillMaxSize())
-					}
-					if (failed) {
-						LibraryLoadFailed(
-							focusRequester = retryFocus,
-							onRetry = {
-								// The button leaves with the note: the chips hold the focus until the cards are there
-								runCatching { chipsFocus.requestFocus() }
-								actions.onRetry()
-							},
-							modifier = Modifier.padding(start = with(density) { TitleStart.toDp() }, top = 8.dp),
-						)
 					}
 				}
 				Box(
@@ -390,7 +363,6 @@ fun TvLibraryScreen(
 
 		LibraryHeaderBar(
 			headerWidth = headerWidth,
-			cornerWidth = cornerWidth,
 			focusRequester = headerFocus,
 			downFocus = chipReturn,
 			reachable = { !contentFocused.value },
@@ -408,11 +380,10 @@ fun TvLibraryScreen(
 @Composable
 fun TvLibraryLoading(title: String) {
 	val headerWidth = remember { mutableIntStateOf(0) }
-	val cornerWidth = remember { mutableIntStateOf(0) }
 	val header = remember(title) { LibraryHeader(title, null) }
 	Box(modifier = Modifier.fillMaxSize()) {
-		LibraryTitle({ header }, headerWidth = { headerWidth.intValue }, cornerWidth = { cornerWidth.intValue })
-		LibraryHeaderBar(headerWidth = headerWidth, cornerWidth = cornerWidth)
+		LibraryTitle({ header }, headerWidth = { headerWidth.intValue })
+		LibraryHeaderBar(headerWidth = headerWidth)
 	}
 }
 
@@ -420,7 +391,6 @@ fun TvLibraryLoading(title: String) {
 @Composable
 private fun BoxScope.LibraryHeaderBar(
 	headerWidth: MutableIntState,
-	cornerWidth: MutableIntState,
 	focusRequester: FocusRequester? = null,
 	downFocus: FocusRequester = FocusRequester.Default,
 	reachable: () -> Boolean = { true },
@@ -437,15 +407,13 @@ private fun BoxScope.LibraryHeaderBar(
 		focusRequester = focusRequester,
 		downFocus = downFocus,
 		reachable = reachable,
-		onCornerWidth = { cornerWidth.intValue = it },
 	)
 }
 
 @Composable
-private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int, cornerWidth: () -> Int) {
+private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int) {
 	val current = header()
 	val density = LocalDensity.current
-	val clockEnd = with(density) { ClockEnd.roundToPx() }
 	Column(modifier = Modifier.padding(start = with(density) { TitleStart.toDp() }, top = with(density) { TitleTop.toDp() })) {
 		Text(
 			text = current.title,
@@ -459,11 +427,13 @@ private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int, co
 			// The header bar grows with the now playing field, so the title ends before its measured width and not a fixed one
 			modifier = Modifier.endBeforeHeader(headerWidth, TitleGap),
 		)
-		// The info row ends at the clock corner (toStartOf clock), also while the now playing field shows left of it
+		// The info row ends at the header bar as well, not at a fixed distance. The old one ended at the clock corner only
+		// (toStartOf clock), so while the now playing field shows it ends earlier than there; matching it needs the width of
+		// the clock corner from TvHeaderBar
 		Box(
 			modifier = Modifier
 				.padding(top = with(density) { InfoTop.toDp() })
-				.endBeforeHeader({ cornerWidth() + clockEnd }, ClockGap)
+				.endBeforeHeader(headerWidth, ClockGap)
 				.height(with(density) { InfoHeight.toDp() }),
 			contentAlignment = Alignment.CenterStart,
 		) {
@@ -625,8 +595,6 @@ private fun LibraryGrid(
 	menus: TvItemMenus,
 	focusMemory: FocusMemory,
 	fallback: () -> Boolean,
-	/** A card had the focus when the grid changed its direction: the new grid puts it on the remembered card. */
-	takeFocus: Boolean,
 	modifier: Modifier,
 ) {
 	val density = LocalDensity.current
@@ -702,13 +670,9 @@ private fun LibraryGrid(
 	val shown = remember { ShownLines() }
 	SideEffect {
 		val old = shown.prefetch
-		if (old != null && (old !== prefetch || shown.generation != generation)) {
-			// A grid of the other direction is another lazy layout: the old one's lines were disposed with it
-			if (shown.vertical != geometry.vertical) old.forgetDisposed() else old.reset()
-		}
+		if (old != null && (old !== prefetch || shown.generation != generation)) old.reset()
 		shown.prefetch = prefetch
 		shown.generation = generation
-		shown.vertical = geometry.vertical
 	}
 	DisposableEffect(Unit) {
 		onDispose { shown.prefetch?.forgetDisposed() }
@@ -740,39 +704,6 @@ private fun LibraryGrid(
 	val ready = page.generation > 0 && (entries.isNotEmpty() || !page.loading)
 	LaunchedEffect(page.generation, ready) {
 		if (ready) focus.restoreFocus(keys, fallback)
-	}
-
-	// Another direction (settings dialog, or changed elsewhere meanwhile) is a new grid: the focused card was disposed
-	LaunchedEffect(geometry.vertical) {
-		if (takeFocus && ready) focus.restoreFocus(keys, fallback)
-	}
-}
-
-/** Whether the grid has the focus, kept outside of the snapshot state so that reading it while composing observes nothing. */
-private class GridFocus {
-	var focused = false
-}
-
-/** Instead of the cards when the first page of the query failed: a short note and a button that loads it again. */
-@Composable
-private fun LibraryLoadFailed(focusRequester: FocusRequester, onRetry: () -> Unit, modifier: Modifier) {
-	Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-		Text(
-			text = stringResource(R.string.library_load_failed),
-			fontSize = 16.sp,
-			fontFamily = FontFamily.SansSerif,
-			fontWeight = FontWeight.Light,
-			color = EphyroColors.Text.copy(alpha = 0.8f),
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-		)
-		LibraryChip(
-			icon = R.drawable.ic_loop,
-			label = stringResource(R.string.library_retry),
-			active = false,
-			modifier = Modifier.focusRequester(focusRequester),
-			onClick = onRetry,
-		)
 	}
 }
 
@@ -1058,5 +989,4 @@ internal class PendingStep {
 private class ShownLines {
 	var prefetch: LinePrefetch? = null
 	var generation = 0
-	var vertical = false
 }

@@ -20,7 +20,6 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
@@ -72,9 +71,6 @@ private val ClockShadow = Shadow(color = Color.Black, blurRadius = 4f)
  *
  * Nothing in here depends on the screen's content: the bar is skipped while the screen recomposes, and only the clock
  * itself recomposes once a minute.
- *
- * [onCornerWidth] gets the width in pixels of the clock corner alone (home button and clock with their end margin,
- * without the now playing field), for content that ends at the clock like the old screens' info rows did.
  */
 @Composable
 fun TvHeaderBar(
@@ -84,7 +80,6 @@ fun TvHeaderBar(
 	downFocus: FocusRequester = FocusRequester.Default,
 	reachable: () -> Boolean = { true },
 	videoPlayer: Boolean = false,
-	onCornerWidth: ((Int) -> Unit)? = null,
 ) {
 	val userPreferences = koinInject<UserPreferences>()
 	// Read once, like the old clock corner: the setting is changed on another screen
@@ -127,9 +122,7 @@ fun TvHeaderBar(
 			}
 
 			Row(
-				modifier = Modifier
-					.then(if (onCornerWidth != null) Modifier.onSizeChanged { onCornerWidth(it.width) } else Modifier)
-					.padding(top = CornerTop, end = CornerEnd),
+				modifier = Modifier.padding(top = CornerTop, end = CornerEnd),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				if (visibility.home) {

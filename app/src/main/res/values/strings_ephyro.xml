@@ -134,6 +134,4 @@
 	<string name="lbl_guide_filter_none">Showing all programs</string>
 	<string name="lbl_guide_filter_active">Content filtered. Showing channels with %1$s</string>
 	<string name="library_settings_unavailable">Library settings unavailable: using the defaults, nothing is saved</string>
-	<string name="library_load_failed">This library could not be loaded</string>
-	<string name="library_retry">Try again</string>
 </resources>

@@ -328,7 +328,6 @@ class TvLibraryFragment : Fragment() {
 		onSettings = { settingsOpen.value = true },
 		// The letter bar: "#" or the active letter again shows everything
 		onLetter = { letter -> changeQuery { viewModel.setLetter(letter) } },
-		onRetry = { viewModel.retry() },
 	)
 
 	private fun onFocused(index: Int) {
@@ -425,6 +424,9 @@ class TvLibraryFragment : Fragment() {
 		if (current != null && current.geometry == geometry && current.cards == cards) return
 
 		if (current == null || current.cards != cards) viewModel.updateLayout(cardFactory(cards))
+		// The other direction is another lazy grid: the old one and the lines it built ahead go away with the next
+		// composition, so they are only forgotten here (releasing them from the detached grid would throw)
+		if (current != null && current.geometry.vertical != geometry.vertical) current.prefetch.forgetDisposed()
 		val prefetch = if (current != null && current.geometry == geometry) current.prefetch else linePrefetch(geometry)
 		layout.value = GridLayout(geometry, prefetch, cards)
 	}
