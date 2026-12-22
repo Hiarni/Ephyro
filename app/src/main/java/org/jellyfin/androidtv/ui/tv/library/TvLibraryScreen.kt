@@ -145,6 +145,9 @@ fun TvLibraryScreen(
 	// Up from the chips into the header bar, down from there back to the chip the focus came from
 	val headerFocus = remember { FocusRequester() }
 	val chipReturn = remember { FocusRequester() }
+	// The bar is entered only from the chips: up from the top of the grid or the letter bar ends at the chips even where
+	// the bar lies closer, because down from the bar leads back to a chip and not to the card
+	val contentFocused = remember { mutableStateOf(false) }
 	// marginEnd 15dp of the field plus marginStart 8sp of the clock corner, which RelativeLayout added to it
 	val nowPlayingGap = 15.dp + with(LocalDensity.current) { 8.sp.toDp() }
 
@@ -161,7 +164,8 @@ fun TvLibraryScreen(
 				modifier = Modifier
 					.weight(1f)
 					.fillMaxWidth()
-					.padding(top = 16.dp),
+					.padding(top = 16.dp)
+					.onFocusChanged { contentFocused.value = it.hasFocus },
 			) {
 				LibraryGrid(
 					page = page,
@@ -213,6 +217,7 @@ fun TvLibraryScreen(
 			nowPlayingGap = nowPlayingGap,
 			focusRequester = headerFocus,
 			downFocus = chipReturn,
+			reachable = { !contentFocused.value },
 		)
 	}
 }

@@ -65,7 +65,9 @@ private val ClockShadow = Shadow(color = Color.Black, blurRadius = 4f)
  * The caller places the bar. [nowPlayingGap] is the space between the now playing field and the home button, which the old
  * screens didn't all have the same. [focusRequester] lets the screen send the focus up into the bar, which lands on the button
  * that had it last, the first time on home. Down from the bar goes to [downFocus]; left, right and up lead nowhere, so
- * the focus search can't jump from here to whatever lies far away in that direction.
+ * the focus search can't jump from here to whatever lies far away in that direction. While [reachable] is false the
+ * buttons are no focus targets, so the search from the screen's content below passes them by and stops at what lies
+ * between, instead of entering a bar that down would leave somewhere else.
  *
  * Nothing in here depends on the screen's content: the bar is skipped while the screen recomposes, and only the clock
  * itself recomposes once a minute.
@@ -76,6 +78,7 @@ fun TvHeaderBar(
 	nowPlayingGap: Dp = NowPlayingGapDefault,
 	focusRequester: FocusRequester? = null,
 	downFocus: FocusRequester = FocusRequester.Default,
+	reachable: () -> Boolean = { true },
 	videoPlayer: Boolean = false,
 ) {
 	val userPreferences = koinInject<UserPreferences>()
@@ -110,7 +113,10 @@ fun TvHeaderBar(
 						onFocusableChange = {},
 						modifier = Modifier
 							.padding(top = NowPlayingTop, end = nowPlayingGap)
-							.focusProperties { down = downFocus },
+							.focusProperties {
+								canFocus = reachable()
+								down = downFocus
+							},
 					)
 				}
 			}
@@ -123,7 +129,10 @@ fun TvHeaderBar(
 					HomeButton(
 						modifier = Modifier
 							.focusRequester(homeFocus)
-							.focusProperties { down = downFocus },
+							.focusProperties {
+								canFocus = reachable()
+								down = downFocus
+							},
 					)
 				}
 				if (visibility.clock) HeaderClock(modifier = Modifier.padding(start = ClockStart))
