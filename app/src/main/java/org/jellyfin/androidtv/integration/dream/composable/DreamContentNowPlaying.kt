@@ -47,6 +47,9 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.ImageType
 import org.koin.compose.koinInject
 
+/** How far cover, title and progress wander to the side. */
+private val NowPlayingDrift = 80.dp
+
 @Composable
 fun DreamContentNowPlaying(
 	content: DreamContent.NowPlaying,
@@ -100,7 +103,10 @@ fun DreamContentNowPlaying(
 		horizontalArrangement = Arrangement.spacedBy(20.dp),
 		modifier = Modifier
 			.align(Alignment.BottomStart)
-			.overscan(),
+			.overscan()
+			// The progress bar fills the row: room for the way to the side
+			.padding(end = NowPlayingDrift)
+			.burnInDrift(x = NowPlayingDrift, y = (-50).dp),
 	) {
 		if (primaryImage != null) {
 			RemoteImage(

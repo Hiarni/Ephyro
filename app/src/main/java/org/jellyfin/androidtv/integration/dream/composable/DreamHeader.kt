@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.composable.modifier.overscan
 import org.jellyfin.androidtv.ui.shared.toolbar.ToolbarClock
 
@@ -25,7 +26,8 @@ fun DreamHeader(
 		enter = fadeIn(),
 		exit = fadeOut(),
 		modifier = Modifier
-			.align(Alignment.TopEnd),
+			.align(Alignment.TopEnd)
+			.burnInDrift(x = (-160).dp, y = 50.dp),
 	) {
 		ToolbarClock()
 	}

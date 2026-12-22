@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 
 @Composable
@@ -19,6 +20,8 @@ fun ZoomBox(
 	targetValue: Float = 2f,
 	delayMillis: Int = 0,
 	durationMillis: Int = 1_000,
+	/** The place that stays where it is while the rest grows. */
+	origin: TransformOrigin = TransformOrigin.Center,
 	content: @Composable BoxScope.() -> Unit,
 ) {
 	val transition = rememberInfiniteTransition(
@@ -38,6 +41,7 @@ fun ZoomBox(
 		modifier = Modifier.graphicsLayer {
 			scaleX = scale
 			scaleY = scale
+			transformOrigin = origin
 		},
 		content = content,
 	)

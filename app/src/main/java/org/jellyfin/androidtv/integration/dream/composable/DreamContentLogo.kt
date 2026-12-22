@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -26,6 +27,9 @@ fun DreamContentLogo() = Box(
 		contentDescription = stringResource(R.string.app_name),
 		modifier = Modifier
 			.align(Alignment.Center)
+			// Around the center: half of the range to each side
+			.offset(x = (-60).dp, y = (-40).dp)
+			.burnInDrift(x = 120.dp, y = 80.dp)
 			.width(400.dp)
 			.fillMaxHeight()
 	)
