@@ -10,6 +10,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryCount
 import org.jellyfin.androidtv.ui.tv.library.libraryCount
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
 import org.jellyfin.androidtv.ui.tv.library.hasNextInLine
+import org.jellyfin.androidtv.ui.tv.library.holdsStart
 import org.jellyfin.androidtv.ui.tv.library.libraryStartLetter
 import org.jellyfin.androidtv.ui.tv.library.logicalKey
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
@@ -243,6 +244,20 @@ class GridEdgeTests : FunSpec({
 			step.keep(generation = 1, index = 99, size = 100, keyCode = DOWN)
 			step.clear()
 			step.take(generation = 1, size = 200) shouldBe null
+		}
+	}
+
+	context("the grid's own first focus at its start") {
+		test("a card of the first line of a grid at its start does not move the grid") {
+			holdsStart(firstVisibleIndex = 0, firstVisibleOffset = 0, targetIndex = 0, lines = 3) shouldBe true
+			holdsStart(firstVisibleIndex = 0, firstVisibleOffset = 0, targetIndex = 2, lines = 3) shouldBe true
+		}
+
+		test("a card further on, a scrolled grid or no card leaves the grid to follow the focus") {
+			holdsStart(firstVisibleIndex = 0, firstVisibleOffset = 0, targetIndex = 3, lines = 3) shouldBe false
+			holdsStart(firstVisibleIndex = 0, firstVisibleOffset = 40, targetIndex = 0, lines = 3) shouldBe false
+			holdsStart(firstVisibleIndex = 6, firstVisibleOffset = 0, targetIndex = 0, lines = 3) shouldBe false
+			holdsStart(firstVisibleIndex = 0, firstVisibleOffset = 0, targetIndex = -1, lines = 3) shouldBe false
 		}
 	}
 

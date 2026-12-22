@@ -3,11 +3,13 @@ package org.jellyfin.androidtv.ui.tv.library
 import android.view.KeyEvent
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -96,6 +98,7 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
 import org.jellyfin.androidtv.ui.tv.card.LocalCardEnvironment
 import org.jellyfin.androidtv.ui.tv.card.TvCard
+import org.jellyfin.androidtv.ui.tv.focus.AnchorTarget
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
@@ -664,12 +667,15 @@ private fun LibraryGrid(
 	// A step towards the end from the last loaded line waits for the next page and is taken once it is there. It also
 	// asks for that page: after a failed page no card changes, so nothing else would try it again.
 	val pending = remember { PendingStep() }
+	val scrollSpec = remember { LibraryScrollSpec() }
 	val moreComing = !page.fullyLoaded
 	val gridModifier = modifier
 		.focusAnchorHost(focus, keys)
 		.onPreviewKeyEvent { event ->
 			val native = event.nativeKeyEvent
 			if (native.action != KeyEvent.ACTION_DOWN) return@onPreviewKeyEvent false
+			// The user moves on: the grid follows the focus again
+			scrollSpec.hold = false
 			val index = focusedIndex.intValue
 			val edge = gridEdge(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, rtl)
 			if (edge && pendingStep(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, moreComing, rtl)) {
@@ -690,7 +696,7 @@ private fun LibraryGrid(
 	// One reuse pool per column (row of a horizontal grid): a pool keeps only a few cards, fewer than a line has, so
 	// with one shared pool most cards of every new line were built from scratch
 	val lines = geometry.lines
-	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
+	CompositionLocalProvider(LocalBringIntoViewSpec provides scrollSpec) {
 		if (geometry.vertical) {
 			LazyVerticalGrid(
 				columns = GridCells.Fixed(geometry.lines),
@@ -757,6 +763,7 @@ private fun LibraryGrid(
 		if (landed && target.generation == currentGeneration.value) {
 			val keysNow = currentKeys.value
 			focusMemory.anchor = FocusAnchor(keysNow.keyAt(target.index), target.index)
+			scrollSpec.hold = false
 			focus.restoreFocus(keysNow, fallback, force = true)
 		}
 		actions.onJumpHandled(target)
@@ -782,6 +789,14 @@ private fun LibraryGrid(
 			if (entries.isEmpty()) fallback()
 			return@LaunchedEffect
 		}
+		// The first card of a grid at its start is in view already: its focus must not move the grid. Without a key
+		// pressed since, the grid stays where the placeholders were (it moved about 90 px to the left on the TV)
+		scrollSpec.hold = holdsStart(
+			firstVisibleIndex = gridState.firstVisibleItemIndex,
+			firstVisibleOffset = gridState.firstVisibleItemScrollOffset,
+			targetIndex = (focus.target(keys) as? AnchorTarget.Item)?.index ?: -1,
+			lines = geometry.lines,
+		)
 		focus.restoreFocus(keys, fallback)
 	}
 }
@@ -796,6 +811,28 @@ private fun gridPadding(geometry: LibraryGridGeometry, density: Density) = with(
 	// Below the title and up to the clock's margin, as the leanback grid (createGrid)
 	else PaddingValues(start = TitleStart.toDp(), end = ClockEnd.toDp())
 }
+
+/**
+ * The scrolling of the library grid: the focused line moves to the middle ([CenterBringIntoViewSpec]), except while
+ * [hold] is set, when nothing scrolls. Set for the grid's own first focus at its start until a key is pressed.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class LibraryScrollSpec : BringIntoViewSpec {
+	var hold = false
+
+	@Suppress("DEPRECATION")
+	override val scrollAnimationSpec: AnimationSpec<Float> = CenterBringIntoViewSpec.scrollAnimationSpec
+
+	override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+		if (hold) 0f else CenterBringIntoViewSpec.calculateScrollDistance(offset, size, containerSize)
+}
+
+/**
+ * True when the grid gives the focus to [targetIndex] by itself while it shows its start (first visible item 0, not
+ * scrolled): a card of the first line is fully in view there, so nothing needs to scroll for it.
+ */
+internal fun holdsStart(firstVisibleIndex: Int, firstVisibleOffset: Int, targetIndex: Int, lines: Int): Boolean =
+	firstVisibleIndex == 0 && firstVisibleOffset == 0 && targetIndex in 0 until lines.coerceAtLeast(1)
 
 /** Gap between the columns of a vertical grid: the cover spacing, plus a share of the letter bar's space without it. */
 private fun columnGap(geometry: LibraryGridGeometry, density: Density) =
