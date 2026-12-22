@@ -15,6 +15,8 @@ import org.jellyfin.androidtv.ui.tv.library.genreAt
 import org.jellyfin.androidtv.ui.tv.library.genreMenuEntries
 import org.jellyfin.androidtv.ui.tv.library.genreNames
 import org.jellyfin.androidtv.ui.tv.library.initialChoiceIndex
+import org.jellyfin.androidtv.ui.tv.library.letterFilterFor
+import org.jellyfin.androidtv.ui.tv.library.letterPickerLetters
 import org.jellyfin.androidtv.ui.tv.library.libraryGenreOffer
 import org.jellyfin.androidtv.ui.tv.library.sortMenuEntries
 import org.jellyfin.androidtv.ui.tv.menu.ItemMenuKey
@@ -158,6 +160,16 @@ class LibraryChoiceMenuTests : FunSpec({
 		offer.entries.map { it.checked } shouldBe listOf(false, true, false)
 		offer.genreFor(0) shouldBe null
 		offer.genreFor(2) shouldBe "Drama"
+	}
+
+	test("the letter bar offers # and the letters A to Z") {
+		letterPickerLetters("ABCDEFGHIJKLMNOPQRSTUVWXYZ") shouldBe listOf("#") + ('A'..'Z').map { it.toString() }
+	}
+
+	test("# lifts the letter filter, a letter sets it, also when it is already set") {
+		letterFilterFor("#") shouldBe null
+		letterFilterFor("A") shouldBe "A"
+		letterFilterFor("A") shouldBe "A"
 	}
 
 	test("left and right move along the letter bar and stop at its ends, up and down do nothing") {
