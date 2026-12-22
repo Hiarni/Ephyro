@@ -19,8 +19,10 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
 import org.jellyfin.androidtv.ui.tv.library.LibraryPager
 import org.jellyfin.androidtv.ui.tv.library.LibrarySource
 import org.jellyfin.androidtv.ui.tv.library.LibrarySourcePage
+import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import java.util.UUID
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -254,10 +256,17 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
-	test("the first pager stays available for item requests") {
+	test("the first pager loads item requests with its api") {
 		runTest {
-			val pager = LibraryPager(mockk(), mockk(), CardListStyle(), this)
+			// The request itself runs in the background scope and ends with the test; it must start without an error
+			val pager = LibraryPager(mockk<ApiClient>(), mockk(), CardListStyle(), backgroundScope)
 			pager.state.value.generation shouldBe 0
+
+			pager.load(GetItemsRequest())
+
+			pager.state.value.generation shouldBe 1
+			pager.state.value.loading shouldBe true
+			pager.state.value.error.shouldBeNull()
 		}
 	}
 })
