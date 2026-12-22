@@ -182,21 +182,47 @@ class MediaStreamServiceTests : FunSpec({
 		player.resolver.requested.shouldBeEmpty()
 	}
 
-	test("leaving an entry forgets its live stream, a file stream stays") {
+	test("a left live stream stays on its entry until the backend stopped it, playing the entry again asks for a new one") {
 		val player = Player(job).apply { started() }
 		val channel = QueueEntry()
+		val next = QueueEntry()
+		val liveA = stream(channel, liveStreamId = "live-a")
+		channel.mediaStream = liveA
+
+		player.entries.value = channel
+		verify(exactly = 1) { player.backend.playItem(channel) }
+
+		// The next entry is still resolving, the backend plays the channel: its stop report needs the live stream
+		player.entries.value = next
+		channel.mediaStream shouldBeSameInstanceAs liveA
+		player.entries.value = null
+		channel.mediaStream shouldBeSameInstanceAs liveA
+
+		// That stop report closed the live stream on the server: playing the channel again asks for a new one
+		player.entries.value = channel
+		player.resolver.requested shouldBe listOf(next, channel)
+		channel.mediaStream shouldBeSameInstanceAs liveA
+		val liveB = stream(channel, liveStreamId = "live-b")
+		player.resolver.answer(channel, liveB)
+
+		verify(exactly = 2) { player.backend.playItem(channel) }
+		channel.mediaStream shouldBeSameInstanceAs liveB
+		player.resolver.released.shouldBeEmpty()
+	}
+
+	test("a file stream is played again without a new request") {
+		val player = Player(job).apply { started() }
 		val movie = QueueEntry()
 		val other = QueueEntry()
-		channel.mediaStream = stream(channel, liveStreamId = "live-1")
 		val movieStream = stream(movie)
 		movie.mediaStream = movieStream
 
-		player.entries.value = channel
 		player.entries.value = movie
 		player.entries.value = other
+		player.entries.value = movie
 
-		// The stop report closed the live stream on the server: playing the channel again asks for a new one
-		channel.mediaStream.shouldBeNull()
+		verify(exactly = 2) { player.backend.playItem(movie) }
+		player.resolver.requested shouldBe listOf(other)
 		movie.mediaStream shouldBeSameInstanceAs movieStream
 	}
 
@@ -220,7 +246,8 @@ class MediaStreamServiceTests : FunSpec({
 
 		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) }
 		player.resolver.released shouldBe listOf(old to MediaStreamReleaseReason.REFRESH)
-		a.mediaStream.shouldBeNull()
+		// The backend still plays it until the new one is handed over
+		a.mediaStream shouldBeSameInstanceAs old
 
 		val new = stream(a, method = MediaConversionMethod.Transcode)
 		player.resolver.answer(a, new)
@@ -245,5 +272,29 @@ class MediaStreamServiceTests : FunSpec({
 		refresh.await() shouldBe false
 		verify(exactly = 1) { player.backend.playItem(a) }
 		verify(exactly = 1) { player.backend.playItem(b) }
+	}
+
+	test("a stop while refreshing keeps the played stream on the entry, playing the entry again asks for a new one") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val old = stream(a, liveStreamId = "live-a", method = MediaConversionMethod.Transcode)
+		a.mediaStream = old
+		player.entries.value = a
+
+		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) }
+		player.entries.value = null
+		a.mediaStream shouldBeSameInstanceAs old
+
+		// A late live answer is closed, the old stream stays for the stop report
+		player.resolver.answer(a, stream(a, liveStreamId = "live-late"))
+		refresh.await() shouldBe false
+		a.mediaStream shouldBeSameInstanceAs old
+
+		player.entries.value = a
+		player.resolver.requested shouldBe listOf(a, a)
+		val new = stream(a, liveStreamId = "live-b")
+		player.resolver.answer(a, new)
+		verify(exactly = 2) { player.backend.playItem(a) }
+		a.mediaStream shouldBeSameInstanceAs new
 	}
 })

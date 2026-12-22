@@ -16,6 +16,8 @@ import org.jellyfin.playback.core.timedevent.TimedEvent
 import org.jellyfin.playback.core.timedevent.addTimedEvent
 import org.jellyfin.playback.core.timedevent.timedEvents
 import timber.log.Timber
+import java.util.Collections
+import java.util.IdentityHashMap
 import kotlin.time.Duration
 
 /**
@@ -25,6 +27,10 @@ import kotlin.time.Duration
  * newer request (quick next/previous or channel switching, or a stop while resolving) never starts playback: the newest
  * request wins, like the legacy player's stream request counter. A late answer that opened a live stream closes it again
  * through the [MediaStreamReleaser] resolvers, so no tuner stays busy.
+ *
+ * A stream that cannot be played again (a live stream once handed to the backend, a stream replaced by [refreshStream]) stays
+ * on its entry until a new one replaces it: the backend may still play it, and its stop report needs it to close the live
+ * stream on the server. Playing or preloading the entry again resolves a new stream instead.
  */
 class MediaStreamService internal constructor(
 	private val mediaStreamResolvers: Collection<MediaStreamResolver>,
@@ -41,16 +47,15 @@ class MediaStreamService internal constructor(
 	private var requestCounter = 0
 	private var currentEntry: QueueEntry? = null
 
+	// Main thread only: streams that must not be played again, by identity, see the class comment
+	private val spentStreams: MutableSet<PlayableMediaStream> = Collections.newSetFromMap(IdentityHashMap())
+
 	override suspend fun onInitialize() {
 		manager.queue.entry.onEach { entry ->
 			Timber.d("Queue entry changed to $entry")
 
-			val previousEntry = currentEntry
 			currentEntry = entry
 			val request = ++requestCounter
-
-			// Its stop report closes the live stream on the server: playing the entry again needs a new one
-			if (previousEntry != null && previousEntry !== entry) previousEntry.forgetLiveStream()
 
 			if (entry == null) {
 				val backend = requireNotNull(manager.backend)
@@ -73,9 +78,12 @@ class MediaStreamService internal constructor(
 	suspend fun refreshStream(entry: QueueEntry): Boolean = withContext(mainDispatcher) {
 		val request = ++requestCounter
 
+		// The old stream stays on the entry until the new one replaces it, the backend still plays it
 		val oldStream = entry.mediaStream
-		entry.mediaStream = null
-		if (oldStream != null) release(oldStream, MediaStreamReleaseReason.REFRESH)
+		if (oldStream != null) {
+			spentStreams += oldStream
+			release(oldStream, MediaStreamReleaseReason.REFRESH)
+		}
 
 		val stream = resolve(entry)
 		if (isStale(request, entry)) {
@@ -84,8 +92,7 @@ class MediaStreamService internal constructor(
 		}
 		if (stream == null) return@withContext false
 
-		entry.mediaStream = stream
-		requireNotNull(manager.backend).playItem(entry)
+		entry.handOver(stream)
 		true
 	}
 
@@ -122,12 +129,25 @@ class MediaStreamService internal constructor(
 		Timber.i("Dropping stream for $entry: no longer the current entry")
 		when {
 			stream.liveStreamId != null -> release(stream, MediaStreamReleaseReason.STALE)
-			entry.mediaStream == null -> entry.mediaStream = stream
+			entry.playableStream == null -> entry.replaceStream(stream)
 		}
 	}
 
-	private fun QueueEntry.forgetLiveStream() {
-		if (mediaStream?.liveStreamId != null) mediaStream = null
+	/** The stream of this entry when it can be played (again), null when a new one must be resolved. */
+	private val QueueEntry.playableStream: PlayableMediaStream?
+		get() = mediaStream?.takeUnless { it in spentStreams }
+
+	private fun QueueEntry.replaceStream(stream: PlayableMediaStream) {
+		mediaStream?.let(spentStreams::remove)
+		mediaStream = stream
+	}
+
+	/** Set [stream] on this entry and hand it to the backend in one main thread step, callers waiting for the stream rely on it. */
+	private fun QueueEntry.handOver(stream: PlayableMediaStream) {
+		if (mediaStream !== stream) replaceStream(stream)
+		// The stop report of a live stream closes it on the server: playing the entry again needs a new one
+		if (stream.liveStreamId != null) spentStreams += stream
+		requireNotNull(manager.backend).playItem(this)
 	}
 
 	private fun QueueEntry.ensurePreloadTimedEvent() {
@@ -148,7 +168,7 @@ class MediaStreamService internal constructor(
 
 	private suspend fun playEntry(entry: QueueEntry, request: Int) {
 		val backend = requireNotNull(manager.backend)
-		val knownStream = entry.mediaStream
+		val knownStream = entry.playableStream
 		val stream = knownStream ?: resolve(entry)
 
 		if (isStale(request, entry)) {
@@ -157,9 +177,7 @@ class MediaStreamService internal constructor(
 		}
 
 		if (stream != null) {
-			// Set and hand over in one main thread step, callers waiting for the stream rely on it
-			entry.mediaStream = stream
-			backend.playItem(entry)
+			entry.handOver(stream)
 		} else {
 			Timber.e("Unable to resolve stream for entry $entry")
 
@@ -176,10 +194,11 @@ class MediaStreamService internal constructor(
 		// Peek into the next item to preload
 		val nextItem = manager.queue.peekNext() ?: return@launch
 
-		// Preload media stream information
-		if (nextItem.mediaStream == null) {
+		// Preload media stream information, a spent stream is still played by the backend when the entry is the current one
+		if (nextItem.playableStream == null) {
+			if (nextItem === currentEntry) return@launch
 			val stream = resolve(nextItem) ?: return@launch
-			if (nextItem.mediaStream == null) nextItem.mediaStream = stream
+			if (nextItem.playableStream == null) nextItem.replaceStream(stream)
 		}
 
 		// Preload media in backend
