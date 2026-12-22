@@ -888,6 +888,37 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("a second jump right after the first does not wait for the next page the step onto the first one started") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+			val window = { index: Int, _: Int -> index - 5 until index + 5 }
+
+			viewModel.jumpToLetter("D", window = window)
+			advanceUntilIdle()
+			val first = viewModel.jump.value.shouldNotBeNull()
+			first.index shouldBe 30
+			harness.entries.size shouldBe 35
+			// Landing on the target near the end of the loaded cards starts the next page, a slow one
+			harness.sources.pageDelay = 1_000
+			viewModel.onJumpHandled(first)
+			viewModel.onFocused(first.index)
+			runCurrent()
+			viewModel.page.value.loading shouldBe true
+			harness.sources.pageDelay = 100
+
+			viewModel.jumpToLetter("F", window = window)
+			advanceTimeBy(110)
+
+			viewModel.jump.value?.index shouldBe 50
+			harness.entries[50].item.name shouldBe "F title 0"
+			harness.close()
+		}
+	}
+
 	test("the place of a letter: below it ascending, from the next letter on descending, # at the start or after the letters") {
 		libraryLetterRange("M", SortOrder.ASCENDING) shouldBe LibraryNameRange(lessThan = "m")
 		libraryLetterRange("M", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "n")

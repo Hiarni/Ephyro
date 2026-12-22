@@ -577,7 +577,7 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
-	test("a jump that waits for the next page shows the wait in the trace, then its own requests") {
+	test("a jump to a card on the next page waits for it and shows the wait in the trace") {
 		runTest {
 			val pager = pager()
 			val source = SlowSource(pagerItems(100))
@@ -586,21 +586,55 @@ class LibraryPagerTests : FunSpec({
 			pager.loadMore()
 			JumpTrace.begin("S", 9)
 
-			val result = async { pager.loadThrough(45) }
+			val result = async { pager.loadThrough(15) }
 			advanceUntilIdle()
-			result.await() shouldBe 45
+			result.await() shouldBe 15
+			source.starts shouldBe listOf(0, 10)
 
 			val text = StringWriter()
 			PrintWriter(text).use { JumpTrace.print(it) }
 			val lines = text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
-			lines.take(3) shouldBe listOf(
+			lines shouldBe listOf(
 				"letter picked (jump 9)",
 				"waiting for a load that runs already (10 items loaded)",
 				"that load is over (20 items loaded)",
 			)
-			// Only the requests of the jump itself, not the untraced next page it waited for
-			lines.drop(3).all { it.startsWith("request ") } shouldBe true
-			lines.drop(3).first() shouldBe "request 40+10 started"
+		}
+	}
+
+	test("a jump beyond the next page drops it and asks for its items at once, without waiting a round trip") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(100))
+			pager.load(source)
+			advanceUntilIdle()
+			// Only the next page is slow, the jump's own requests take the usual time
+			source.delays[10] = 1_000
+			pager.loadMore()
+			runCurrent()
+			source.delays.clear()
+			JumpTrace.begin("S", 9)
+			val start = currentTime
+
+			val result = async { pager.loadThrough(45, 40 until 50) }
+			advanceUntilIdle()
+			result.await() shouldBe 45
+			// One round trip of the jump's own requests, the next page never came back
+			(currentTime - start) shouldBe 100
+			source.finished shouldBe listOf(0, 40, 25, 10)
+			source.starts shouldBe listOf(0, 10, 40, 25, 10)
+			pager.state.value.entries.map { it.id } shouldBe source.items.take(50).map { it.id }
+			pager.state.value.loading shouldBe false
+
+			val text = StringWriter()
+			PrintWriter(text).use { JumpTrace.print(it) }
+			val lines = text.toString().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(2).map { it.substringAfter("  ") }
+			lines.take(2) shouldBe listOf(
+				"letter picked (jump 9)",
+				"next page on its way dropped, the jump asks for its items (10 items loaded)",
+			)
+			lines.drop(2).all { it.startsWith("request ") } shouldBe true
+			lines.drop(2).first() shouldBe "request 40+10 started"
 		}
 	}
 

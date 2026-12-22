@@ -45,6 +45,9 @@ object JumpTrace {
 		/** That load is over; a = items loaded now. */
 		WAIT_DONE,
 
+		/** The next page on its way ends before the target: dropped, the jump asks for its items; a = items loaded. */
+		DROP_RUNNING,
+
 		/**
 		 * The place in the loaded pages differed from the letter index; a = index before, b = index after, -1 when it lies
 		 * beyond them and the server counts it.
@@ -184,6 +187,7 @@ object JumpTrace {
 			Event.REQUEST_END -> if (b < 0) "request $a failed" else "request $a answered: $b items"
 			Event.WAIT_RUNNING -> "waiting for a load that runs already ($a items loaded)"
 			Event.WAIT_DONE -> "that load is over ($a items loaded)"
+			Event.DROP_RUNNING -> "next page on its way dropped, the jump asks for its items ($a items loaded)"
 			Event.CORRECTED -> if (b < 0) "target $a lies before the letter, counting" else "target corrected from $a to $b"
 			Event.TARGET_SET -> "target $a set, pages in the grid"
 			Event.FOCUS_SET -> if (b == 1) "focus set on $a" else "grid gave up on $a"

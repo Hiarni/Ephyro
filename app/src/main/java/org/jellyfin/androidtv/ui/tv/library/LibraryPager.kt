@@ -108,6 +108,9 @@ class LibraryPager(
 
 	private var source: LibrarySource? = null
 	private var job: Job? = null
+
+	/** Where the next page on its way ends ([loadMore], [retry]); -1 while the running load is another one, or none runs. */
+	private var nextPageEnd = -1
 	private var rebuildJob: Job? = null
 
 	/** Counts [rebuild] calls: a page whose cards were built across one is built again, so no card keeps the old style. */
@@ -147,7 +150,7 @@ class LibraryPager(
 		if (current.fullyLoaded) return false
 		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, listOf(current.entries.size until current.entries.size + pageSize))
+		fetch(source, listOf(current.entries.size until current.entries.size + pageSize), nextPage = true)
 		return true
 	}
 
@@ -160,7 +163,10 @@ class LibraryPager(
 	 * early, and for the items before them in the other requests; nothing after the window. Without a window the items
 	 * go up to whole pages in equal requests, the one with the card first, then the one before it. The grid can not show
 	 * the target before the items in front of it are there (it holds one list without gaps), so the jump waits for all.
-	 * Waits for a load that is running already, unless the card is there. Each request shows in [pending] as soon as it
+	 * Waits for a load that is running already, unless the card is there or the load is only the next page ([loadMore],
+	 * also from the step onto a landed jump) that ends before the card: that one is dropped and its items are asked for
+	 * with the jump's own, so a second jump right after the first does not wait a round trip for a page of 100 items
+	 * with every field. Each request shows in [pending] as soon as it
 	 * is built, so the covers around the card can load while the items before it still come. Returns the index to go to,
 	 * at most the last card when the list ends before it, or null when the query changed meanwhile, a request failed or
 	 * nothing is there. Its requests and the time it waits for a running load show in JumpTrace, for the latest jump.
@@ -174,6 +180,14 @@ class LibraryPager(
 			if (index < current.entries.size) return index
 			val running = job
 			if (current.loading && running != null && running.isActive) {
+				if (nextPageEnd in 1..index) {
+					JumpTrace.markFor(trace, JumpTrace.Event.DROP_RUNNING, current.entries.size)
+					// No suspension until the jump's own load starts: the dropped page can not add its items any more
+					running.cancel()
+					nextPageEnd = -1
+					_state.update { if (it.generation == generation) it.copy(loading = false) else it }
+					continue
+				}
 				// Its requests are not this jump's (an untraced next page, or those of a jump this one replaced)
 				JumpTrace.markFor(trace, JumpTrace.Event.WAIT_RUNNING, current.entries.size)
 				running.join()
@@ -200,7 +214,7 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, listOf(current.entries.size until current.entries.size + pageSize))
+		fetch(source, listOf(current.entries.size until current.entries.size + pageSize), nextPage = true)
 	}
 
 	/**
@@ -337,11 +351,12 @@ class LibraryPager(
 	 * [JUMP_PARALLEL] at once, asked for in the order given, and adds them in order once every one is there; a failed
 	 * request adds none of them. Cards are built off the main thread as each request comes and show in [pending] until
 	 * they go into the grid. The requests of a jump of the letter bar (with its JumpTrace id [trace]) show their times
-	 * there while it is the latest jump.
+	 * there while it is the latest jump. A [nextPage] may be dropped by a jump that needs more ([loadThrough]).
 	 */
-	private fun fetch(source: LibrarySource, parts: List<IntRange>, trace: Int? = null) {
+	private fun fetch(source: LibrarySource, parts: List<IntRange>, trace: Int? = null, nextPage: Boolean = false) {
 		val generation = _state.value.generation
 		_pending.value = LibraryPendingPages(generation)
+		nextPageEnd = if (nextPage) parts.last().last + 1 else -1
 		job = scope.launch {
 			try {
 				val pages = coroutineScope {
