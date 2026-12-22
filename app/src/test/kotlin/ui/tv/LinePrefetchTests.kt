@@ -65,7 +65,7 @@ class LinePrefetchTests : FunSpec({
 
 	test("each image line is reported once per direction") {
 		val reported = mutableListOf<Pair<IntRange, Boolean>>()
-		val reporter = ImageLineReporter { indices, forward -> reported += indices to forward }
+		val reporter = ImageLineReporter(listener = { indices, forward -> reported += indices to forward })
 		reporter.update(70..74, forward = true)
 		reporter.update(70..74, forward = true)
 		reporter.update(null, forward = true)
@@ -76,7 +76,7 @@ class LinePrefetchTests : FunSpec({
 
 	test("a growing last line is reported again") {
 		val reported = mutableListOf<IntRange>()
-		val reporter = ImageLineReporter { indices, _ -> reported += indices }
+		val reporter = ImageLineReporter(listener = { indices, _ -> reported += indices })
 		reporter.update(70..72, forward = true)
 		reporter.update(70..74, forward = true)
 		reported shouldContainExactly listOf(70..72, 70..74)
@@ -84,11 +84,29 @@ class LinePrefetchTests : FunSpec({
 
 	test("after a reset (new filter, sort or letter) the same line is reported again") {
 		val reported = mutableListOf<IntRange>()
-		val reporter = ImageLineReporter { indices, _ -> reported += indices }
+		val reporter = ImageLineReporter(listener = { indices, _ -> reported += indices })
 		reporter.update(70..74, forward = true)
 		reporter.reset()
 		reporter.update(70..74, forward = true)
 		reported shouldContainExactly listOf(70..74, 70..74)
+	}
+
+	test("a reset (new entries or screen left) is passed on, also when no next line ever comes") {
+		var resets = 0
+		val reporter = ImageLineReporter({ _, _ -> }, onReset = { resets++ })
+		reporter.update(70..74, forward = true)
+		reporter.reset()
+		// The new grid fits on the screen: no image line, the old covers were cancelled by the reset alone
+		reporter.update(null, forward = true)
+		resets shouldBe 1
+	}
+
+	test("leaving the screen or a new query resets the image line through the prefetch") {
+		var resets = 0
+		val prefetch = LinePrefetch(5, onImageLine = { _, _ -> }, onImageLineReset = { resets++ })
+		prefetch.reset()
+		prefetch.forgetDisposed()
+		resets shouldBe 2
 	}
 
 	test("without a listener nothing is reported") {

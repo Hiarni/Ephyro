@@ -27,6 +27,8 @@ import androidx.compose.foundation.lazy.layout.NestedPrefetchScope
  *
  * Beyond the built lines it reports one more line in the direction of travel to [onImageLine], whose covers are
  * only loaded into the disk cache (like the leanback grid's three lines ahead): no composition, so it costs no frame.
+ * When the grid shows other entries or is left, [onImageLineReset] is told, so covers still loading for the old
+ * entries are cancelled even if the new grid reports no line at all (it fits on the screen).
  */
 @OptIn(ExperimentalFoundationApi::class)
 class LinePrefetch(
@@ -38,8 +40,13 @@ class LinePrefetch(
 	 * (again after [reset]). Runs on the main thread inside the grid's layout: only hand the work on. Null: nothing.
 	 */
 	onImageLine: ((indices: IntRange, forward: Boolean) -> Unit)? = null,
+	/**
+	 * Called on [reset] and [forgetDisposed]: the reported lines belong to entries no longer shown. Hook up the
+	 * cancelling of their covers here (CardImagePrefetcher.cancel). Main thread. Null: nothing.
+	 */
+	onImageLineReset: (() -> Unit)? = null,
 ) : LazyGridPrefetchStrategy {
-	private val imageLine = ImageLineReporter(onImageLine)
+	private val imageLine = ImageLineReporter(onImageLine, onImageLineReset)
 	private var scope: LazyGridPrefetchScope? = null
 	private var wanted = emptyList<Int>()
 	private var visible = IntRange.EMPTY
@@ -237,7 +244,10 @@ class LinePrefetch(
  * Hands the image line to its listener once per line and direction: the prefetch updates on every scroll frame. A
  * line reported while only partly loaded is reported again once it holds more items.
  */
-internal class ImageLineReporter(private val listener: ((indices: IntRange, forward: Boolean) -> Unit)?) {
+internal class ImageLineReporter(
+	private val listener: ((indices: IntRange, forward: Boolean) -> Unit)?,
+	private val onReset: (() -> Unit)? = null,
+) {
 	private var last: IntRange? = null
 	private var lastForward = true
 
@@ -249,9 +259,13 @@ internal class ImageLineReporter(private val listener: ((indices: IntRange, forw
 		listener.invoke(indices, forward)
 	}
 
-	/** The grid shows other entries: report the next line again, even if its indices are the same. */
+	/**
+	 * The grid shows other entries or is gone: report the next line again, even if its indices are the same, and tell
+	 * the listener's owner, since the next report may never come (a grid that fits on the screen has no such line).
+	 */
 	fun reset() {
 		last = null
 		lastForward = true
+		onReset?.invoke()
 	}
 }

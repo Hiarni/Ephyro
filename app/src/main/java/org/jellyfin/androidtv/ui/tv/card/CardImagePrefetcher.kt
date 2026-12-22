@@ -32,7 +32,11 @@ class CardImagePrefetcher(
 		for (url in step.load) running += imageLoader.enqueue(request(url))
 	}
 
-	/** Cancels everything still loading and forgets what was asked for (the screen is left). */
+	/**
+	 * Cancels everything still loading and forgets what was asked for. Call it whenever the grid shows other entries
+	 * or the screen is left (LinePrefetch's onImageLineReset): a new [generation] alone only cancels once the next
+	 * line is reported, and a grid that fits on the screen reports none.
+	 */
 	fun cancel() {
 		disposeRunning()
 		plan.clear()
