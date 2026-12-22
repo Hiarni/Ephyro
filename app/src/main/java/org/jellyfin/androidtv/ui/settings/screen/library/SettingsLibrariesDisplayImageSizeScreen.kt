@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -38,15 +39,20 @@ import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.design.Tokens
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.koin.compose.koinInject
+import timber.log.Timber
 import java.util.UUID
 
 private const val SCALE_MIN = 50
 private const val SCALE_MAX = 200
 private const val SCALE_STEP = 5
+private const val SCALE_SAVE_DELAY_MS = 400L
+
+// A slider value that is set locally but not yet sent to the server
+private class PendingSave(var pending: Boolean = false)
 
 @Composable
 fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: String) {
@@ -55,16 +61,30 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 	val preferencesRepository = koinInject<PreferencesRepository>()
 	val userViewsRepository = koinInject<UserViewsRepository>()
 	val scope = rememberCoroutineScope()
-	var posterSize by rememberPreference(libraryPreferences, LibraryPreferences.posterSize)
-	var scale by remember { mutableIntStateOf(libraryPreferences[LibraryPreferences.posterScale].coerceIn(SCALE_MIN, SCALE_MAX)) }
+	var posterSize by rememberLibraryPreference(libraryPreferences, LibraryPreferences.posterSize)
+	var scale by remember(libraryPreferences) {
+		mutableIntStateOf(libraryPreferences[LibraryPreferences.posterScale].coerceIn(SCALE_MIN, SCALE_MAX))
+	}
 	var appliedTo by remember { mutableStateOf<Int?>(null) }
+	val scaleSave = remember(libraryPreferences) { PendingSave() }
 
-	// The slider moves in small steps, the server only gets the value once it rests for a moment
-	LaunchedEffect(scale) {
-		if (libraryPreferences[LibraryPreferences.posterScale] == scale) return@LaunchedEffect
-		delay(400)
-		libraryPreferences[LibraryPreferences.posterScale] = scale
-		libraryPreferences.commit()
+	// The slider moves in small steps: each step is set locally at once (so the other settings pages and the grid
+	// show it), the server only gets the value once it rests for a moment
+	LaunchedEffect(libraryPreferences, scale) {
+		if (!scaleSave.pending) return@LaunchedEffect
+		delay(SCALE_SAVE_DELAY_MS)
+		scaleSave.pending = false
+		preferencesRepository.commitLibraryPreferences(libraryPreferences)
+	}
+
+	// Leaving the page or closing the dialog within the delay still saves the last value
+	DisposableEffect(libraryPreferences) {
+		onDispose {
+			if (scaleSave.pending) {
+				scaleSave.pending = false
+				preferencesRepository.commitLibraryPreferences(libraryPreferences)
+			}
+		}
 	}
 
 	SettingsColumn {
@@ -109,7 +129,12 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 						value = scale.toFloat(),
 						markers = listOf(100f),
 						onValueChange = {
-							scale = it.toInt().coerceIn(SCALE_MIN, SCALE_MAX)
+							val value = it.toInt().coerceIn(SCALE_MIN, SCALE_MAX)
+							if (value != scale) {
+								scale = value
+								libraryPreferences[LibraryPreferences.posterScale] = value
+								scaleSave.pending = true
+							}
 							appliedTo = null
 						},
 					)
@@ -138,22 +163,37 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 				},
 				onClick = {
 					scope.launch {
-						var count = 0
-						val views = userViewsRepository.views.first()
-						for (view in views) {
-							val id = view.displayPreferencesId ?: continue
-							if (!userViewsRepository.allowGridView(view.collectionType)) continue
-							val preferences = preferencesRepository.loadLibraryPreferences(id)
-							preferences[LibraryPreferences.posterSize] = posterSize
-							preferences[LibraryPreferences.posterScale] = scale
-							preferences.commit()
-							count++
-						}
-						appliedTo = count
+						appliedTo = applyToAllLibraries(userViewsRepository, preferencesRepository, posterSize, scale)
 					}
 				},
 				modifier = Modifier.focusKey("poster_scale_apply_all")
 			)
 		}
 	}
+}
+
+/**
+ * Writes the cover size into every library with a grid and returns how many the server took. Libraries whose settings
+ * couldn't be loaded are skipped, so their other settings aren't overwritten with defaults.
+ */
+private suspend fun applyToAllLibraries(
+	userViewsRepository: UserViewsRepository,
+	preferencesRepository: PreferencesRepository,
+	posterSize: PosterSize,
+	scale: Int,
+): Int {
+	var count = 0
+	try {
+		for (view in userViewsRepository.views.first()) {
+			val id = view.displayPreferencesId ?: continue
+			if (!userViewsRepository.allowGridView(view.collectionType)) continue
+			val preferences = preferencesRepository.loadLibraryPreferencesOrNull(id) ?: continue
+			preferences[LibraryPreferences.posterSize] = posterSize
+			preferences[LibraryPreferences.posterScale] = scale
+			if (preferencesRepository.saveLibraryPreferences(preferences)) count++
+		}
+	} catch (err: ApiClientException) {
+		Timber.w(err, "Unable to apply the cover size to all libraries")
+	}
+	return count
 }
