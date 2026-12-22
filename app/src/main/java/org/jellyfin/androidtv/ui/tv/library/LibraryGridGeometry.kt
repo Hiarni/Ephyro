@@ -21,9 +21,6 @@ const val LETTER_RAIL_COUNT = 27
 const val LETTER_RAIL_CELL_DP = 14f
 const val LETTER_RAIL_MIN_CELL_DP = 8f
 
-/** Space the letter bar keeps free below its last letter (above the counter), as fitLetterRail did. */
-const val LETTER_RAIL_BOTTOM_DP = 36f
-
 /**
  * Height of one letter of the letter bar when [availableDp] are left for [count] letters, as the leanback grid's
  * fitLetterRail: 14 dp while all fit, smaller with a larger interface, but never below 8 dp. The text shrinks with it.

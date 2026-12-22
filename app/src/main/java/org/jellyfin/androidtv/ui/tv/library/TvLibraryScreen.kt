@@ -20,11 +20,13 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
@@ -112,6 +114,7 @@ import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.util.EnumMap
+import kotlin.math.roundToInt
 
 // Margins of the old layout (horizontal_grid_browse.xml), in sp like there
 private val TitleStart = 50.sp
@@ -124,8 +127,20 @@ private val InfoHeight = 20.sp
 private val ClockGap = 8.sp
 // marginEnd of the clock corner; a horizontal grid ends there too
 private val ClockEnd = 40.sp
-private val CounterEnd = 60.sp
 private val CounterBottom = 13.sp
+// The counter stands under the letter bar: position over a fine line over the total, centred on the bar's letters
+private val CounterPositionSize = 18.sp
+private val CounterPositionLine = 22.sp
+private val CounterTotalSize = 12.sp
+private val CounterTotalLine = 15.sp
+private val CounterRuleGap = 3.dp
+private val CounterRuleMinWidth = 20.dp
+// Centre of the letters from the screen's end: the bar's space minus its start padding and half its width (6 + 12 dp)
+private val CounterCentreFromEnd = (LETTER_RAIL_SPACE_DP - 18).dp
+// Least room between a wide count and the screen's edge
+private val CounterMinEnd = 8.dp
+// Room between the last letter and the counter
+private val RailCounterGap = 6.dp
 // The letter bar starts 16 + 12 = 28 dp below the chips (marginTop 28dp), the footer below the grid is 31 dp high
 private val RailTop = 12.dp
 private val FooterHeight = 31.dp
@@ -133,6 +148,7 @@ private val ChipNormal = Color(0x26A78BFA)
 private val ChipText = Color(0xFFE4DDFF)
 private val RailText = Color(0xFF7A84AD)
 private val RailActive = Color(0x40F472B6)
+private val CounterMuted = RailText
 // Tiles while the first page loads: the cards' surface, a little lighter than the ground
 private val PlaceholderColor = EphyroColors.Surface
 private val ChipRadius = 18.dp
@@ -390,7 +406,8 @@ fun TvLibraryScreen(
 			total = page.total,
 			modifier = Modifier
 				.align(Alignment.BottomEnd)
-				.padding(end = with(density) { CounterEnd.toDp() }, bottom = with(density) { CounterBottom.toDp() }),
+				.padding(bottom = with(density) { CounterBottom.toDp() })
+				.centredAtEnd(CounterCentreFromEnd, CounterMinEnd),
 		)
 
 		LibraryHeaderBar(
@@ -846,30 +863,78 @@ private fun LibraryCard(index: Int, entry: LibraryEntry, actions: LibraryActions
 	)
 }
 
+/**
+ * The counter at the bottom right, under the letter bar: the position of the focused card, a fine line and the total
+ * below it, smaller and muted. Stacked, it stays clear of the last column of covers; the same place in every library and
+ * both grid directions.
+ */
 @Composable
 private fun LibraryCounter(focusedIndex: MutableIntState, total: Int, modifier: Modifier) {
-	val text = counterText(focusedIndex.intValue, total) ?: return
-	Text(
-		text = text,
-		fontSize = 18.sp,
-		fontFamily = FontFamily.SansSerif,
-		fontWeight = FontWeight.Light,
-		color = EphyroColors.Text,
-		style = paddedTextStyle(),
-		modifier = modifier,
-	)
+	val count = libraryCount(focusedIndex.intValue, total) ?: return
+	// Fixed line heights without font padding: the space the letter bar keeps free below itself is reckoned from them
+	val lineStyle = LocalTextStyle.current.copy(platformStyle = PlatformTextStyle(includeFontPadding = false))
+	Column(
+		modifier = modifier.width(IntrinsicSize.Max),
+		horizontalAlignment = Alignment.CenterHorizontally,
+	) {
+		Text(
+			text = count.position.toString(),
+			fontSize = CounterPositionSize,
+			lineHeight = CounterPositionLine,
+			fontFamily = FontFamily.SansSerif,
+			fontWeight = FontWeight.Light,
+			color = EphyroColors.Text,
+			maxLines = 1,
+			style = lineStyle,
+		)
+		Box(
+			modifier = Modifier
+				.padding(vertical = CounterRuleGap)
+				.widthIn(min = CounterRuleMinWidth)
+				.fillMaxWidth()
+				.height(1.dp)
+				.background(CounterMuted),
+		)
+		Text(
+			text = count.total.toString(),
+			fontSize = CounterTotalSize,
+			lineHeight = CounterTotalLine,
+			fontFamily = FontFamily.SansSerif,
+			fontWeight = FontWeight.Light,
+			color = CounterMuted,
+			maxLines = 1,
+			style = lineStyle,
+		)
+	}
+}
+
+/** What the counter shows: the position of the focused card (from 1) over the [total]. */
+internal data class LibraryCount(val position: Int, val total: Int)
+
+/**
+ * The counter's values. Without a focused card (just loaded, nothing found, focus on the chips) it shows 1 over the
+ * total, or 0 over 0 for an empty result, as the leanback grid after loading; nothing while the total is unknown.
+ */
+internal fun libraryCount(focusedIndex: Int, total: Int): LibraryCount? = when {
+	total < 0 -> null
+	focusedIndex >= 0 -> LibraryCount(focusedIndex + 1, total)
+	total > 0 -> LibraryCount(1, total)
+	else -> LibraryCount(0, 0)
 }
 
 /**
- * "Position | total" of the counter. Without a focused card (just loaded, nothing found, focus on the chips) it shows
- * "1 | total", or "0 | 0" for an empty result, as the leanback grid after loading; nothing while the total is unknown.
+ * Places the content with its centre [centre] away from the end of a box aligned at the end, but at least [minEnd] away
+ * from that end (a wide count moves inwards instead of running off the screen).
  */
-internal fun counterText(focusedIndex: Int, total: Int): String? = when {
-	total < 0 -> null
-	focusedIndex >= 0 -> "${focusedIndex + 1} | $total"
-	total > 0 -> "1 | $total"
-	else -> "0 | 0"
+private fun Modifier.centredAtEnd(centre: Dp, minEnd: Dp) = layout { measurable, constraints ->
+	val placeable = measurable.measure(constraints.copy(minWidth = 0))
+	val end = maxOf((centre.toPx() - placeable.width / 2f).roundToInt(), minEnd.roundToPx())
+	layout(placeable.width + end, placeable.height) { placeable.placeRelative(0, 0) }
 }
+
+/** Space below the letter bar's last letter: the stacked counter with its margin, and a gap above it. */
+private fun Density.railBottomSpace(): Dp =
+	CounterBottom.toDp() + CounterPositionLine.toDp() + CounterTotalLine.toDp() + CounterRuleGap * 2 + 1.dp + RailCounterGap
 
 /**
  * The letter bar at the right: a letter goes to the first title with it ([LibraryActions.onLetter]). It marks [active]:
@@ -885,7 +950,7 @@ private fun LetterRail(active: () -> String?, onLetter: (String) -> Unit, entryF
 	// With a larger interface not all letters fit at 14 dp: they get smaller instead of being cut off (fitLetterRail,
 	// which reckoned from the screen's bottom: the footer below this box belongs to the space)
 	BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
-		val available = maxHeight + FooterHeight - RailTop - LETTER_RAIL_BOTTOM_DP.dp
+		val available = maxHeight + FooterHeight - RailTop - with(LocalDensity.current) { railBottomSpace() }
 		val cell = letterRailCell(available.value, letters.size)
 		val fontSize = RailFontSize * (cell / LETTER_RAIL_CELL_DP)
 		Column(
