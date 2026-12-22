@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.mockk.clearMocks
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -21,6 +22,7 @@ import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackend
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.QueueService
+import java.lang.ref.WeakReference
 import kotlin.time.Duration
 
 /** Resolves each entry only when the test says so, and records what it is asked to release. */
@@ -85,6 +87,18 @@ private class Player(job: Job) {
 		// The first (empty) entry stops the backend
 		verify(timeout = 5_000) { backend.stop() }
 	}
+}
+
+/** Play a live stream on a new entry and leave it, returns a weak reference to that stream. */
+private fun Player.playLiveAndLeave(): WeakReference<PlayableMediaStream> {
+	val channel = QueueEntry()
+	val live = stream(channel, liveStreamId = "live-a")
+	channel.mediaStream = live
+	entries.value = channel
+	// Handed over, so spent; matching on the entry itself would keep it in the mock
+	verify(exactly = 1) { backend.playItem(any()) }
+	entries.value = null
+	return WeakReference(live)
 }
 
 class MediaStreamServiceTests : FunSpec({
@@ -296,5 +310,20 @@ class MediaStreamServiceTests : FunSpec({
 		player.resolver.answer(a, new)
 		verify(exactly = 2) { player.backend.playItem(a) }
 		a.mediaStream shouldBeSameInstanceAs new
+	}
+
+	test("a stop with a cleared queue leaves no reference to its streams in the service") {
+		val player = Player(job).apply { started() }
+		val live = player.playLiveAndLeave()
+
+		// The mock records its calls with the entry, only the service may still hold it
+		clearMocks(player.backend, answers = false, recordedCalls = true, childMocks = false, exclusionRules = false)
+		repeat(50) {
+			if (live.get() == null) return@repeat
+			System.gc()
+			Thread.sleep(20)
+		}
+
+		live.get().shouldBeNull()
 	}
 })

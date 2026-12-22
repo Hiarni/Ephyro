@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
+import org.jellyfin.playback.core.element.ElementKey
+import org.jellyfin.playback.core.element.element
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
@@ -16,9 +18,15 @@ import org.jellyfin.playback.core.timedevent.TimedEvent
 import org.jellyfin.playback.core.timedevent.addTimedEvent
 import org.jellyfin.playback.core.timedevent.timedEvents
 import timber.log.Timber
-import java.util.Collections
-import java.util.IdentityHashMap
 import kotlin.time.Duration
+
+private val spentMediaStreamKey = ElementKey<PlayableMediaStream>("SpentMediaStream")
+
+/**
+ * The stream of this entry that must not be played again, see [MediaStreamService]. Kept on the entry, not in the long-lived
+ * service, so it goes away with the entry when the queue is cleared.
+ */
+private var QueueEntry.spentStream by element(spentMediaStreamKey)
 
 /**
  * Resolves the stream of the current queue entry and hands it to the backend, and preloads the next one.
@@ -46,9 +54,6 @@ class MediaStreamService internal constructor(
 	// Main thread only: the number of the newest stream request and the entry it is for
 	private var requestCounter = 0
 	private var currentEntry: QueueEntry? = null
-
-	// Main thread only: streams that must not be played again, by identity, see the class comment
-	private val spentStreams: MutableSet<PlayableMediaStream> = Collections.newSetFromMap(IdentityHashMap())
 
 	override suspend fun onInitialize() {
 		manager.queue.entry.onEach { entry ->
@@ -81,7 +86,7 @@ class MediaStreamService internal constructor(
 		// The old stream stays on the entry until the new one replaces it, the backend still plays it
 		val oldStream = entry.mediaStream
 		if (oldStream != null) {
-			spentStreams += oldStream
+			entry.spentStream = oldStream
 			release(oldStream, MediaStreamReleaseReason.REFRESH)
 		}
 
@@ -135,10 +140,10 @@ class MediaStreamService internal constructor(
 
 	/** The stream of this entry when it can be played (again), null when a new one must be resolved. */
 	private val QueueEntry.playableStream: PlayableMediaStream?
-		get() = mediaStream?.takeUnless { it in spentStreams }
+		get() = mediaStream?.takeUnless { it === spentStream }
 
 	private fun QueueEntry.replaceStream(stream: PlayableMediaStream) {
-		mediaStream?.let(spentStreams::remove)
+		spentStream = null
 		mediaStream = stream
 	}
 
@@ -146,7 +151,7 @@ class MediaStreamService internal constructor(
 	private fun QueueEntry.handOver(stream: PlayableMediaStream) {
 		if (mediaStream !== stream) replaceStream(stream)
 		// The stop report of a live stream closes it on the server: playing the entry again needs a new one
-		if (stream.liveStreamId != null) spentStreams += stream
+		if (stream.liveStreamId != null) spentStream = stream
 		requireNotNull(manager.backend).playItem(this)
 	}
 
