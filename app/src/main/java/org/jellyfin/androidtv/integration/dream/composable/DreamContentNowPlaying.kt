@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.integration.dream.composable
 
-import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,11 +28,11 @@ import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.integration.dream.model.DreamContent
 import org.jellyfin.androidtv.ui.base.SeekbarDefaults
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.composable.AsyncImage
 import org.jellyfin.androidtv.ui.composable.LyricsDtoBox
-import org.jellyfin.androidtv.ui.composable.blurHashPainter
+import org.jellyfin.androidtv.ui.composable.RemoteImage
 import org.jellyfin.androidtv.ui.composable.modifier.fadingEdges
 import org.jellyfin.androidtv.ui.composable.modifier.overscan
+import org.jellyfin.androidtv.ui.composable.rememberBlurHashPainter
 import org.jellyfin.androidtv.ui.composable.rememberPlayerPositionInfo
 import org.jellyfin.androidtv.ui.player.base.PlayerSeekbar
 import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
@@ -62,10 +61,11 @@ fun DreamContentNowPlaying(
 		?: content.item.albumPrimaryImage
 		?: content.item.parentImages[ImageType.PRIMARY]
 
-	// Background
-	if (primaryImage?.blurHash != null) {
+	// Background, none for a broken hash
+	val background = rememberBlurHashPainter(primaryImage?.blurHash, IntSize(32, 32))
+	if (background != null) {
 		Image(
-			painter = blurHashPainter(primaryImage.blurHash, IntSize(32, 32)),
+			painter = background,
 			contentDescription = null,
 			alignment = Alignment.Center,
 			contentScale = ContentScale.Crop,
@@ -103,10 +103,10 @@ fun DreamContentNowPlaying(
 			.overscan(),
 	) {
 		if (primaryImage != null) {
-			AsyncImage(
+			RemoteImage(
 				url = primaryImage.getUrl(api),
 				blurHash = primaryImage.blurHash,
-				scaleType = ImageView.ScaleType.CENTER_CROP,
+				contentScale = ContentScale.Crop,
 				modifier = Modifier
 					.size(128.dp)
 					.clip(RoundedCornerShape(5.dp))

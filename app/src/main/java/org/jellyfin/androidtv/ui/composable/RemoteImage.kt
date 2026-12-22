@@ -102,6 +102,15 @@ fun RemoteImage(
 	)
 }
 
+/**
+ * A BlurHash on its own as a painter, decoded through the cache shared by all images. Null for a missing or broken hash,
+ * so the caller draws nothing instead of crashing.
+ */
+@Composable
+fun rememberBlurHashPainter(blurHash: String?, size: IntSize): Painter? = remember(blurHash, size) {
+	blurHash?.let { decodeBlurHash(it, size.width, size.height) }?.let { BitmapPainter(it.asImageBitmap()) }
+}
+
 private class RemoteImageLoad(
 	val request: ImageRequest,
 	val blurHash: Painter?,
