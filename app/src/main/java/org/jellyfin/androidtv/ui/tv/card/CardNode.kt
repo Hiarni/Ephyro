@@ -76,6 +76,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.cachedBlurHash
+import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -155,7 +156,8 @@ internal data class TvCardElement(
 }
 
 internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifierNode,
-	KeyInputModifierNode, SemanticsModifierNode, PointerInputModifierNode, CompositionLocalConsumerModifierNode {
+	KeyInputModifierNode, SemanticsModifierNode, PointerInputModifierNode, CompositionLocalConsumerModifierNode,
+	FocusAnchorItem {
 	private var model = element.model
 	private var environment = element.environment
 	private var focusScale = element.focusScale
@@ -253,6 +255,11 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	}
 
 	// Focus
+
+	// Found by key when a list restores its focus, so no card needs a FocusRequester of its own
+	override val anchorKey: Any get() = model.key
+	override val anchorHasFocus: Boolean get() = focused
+	override fun requestAnchorFocus() = focusTarget.requestFocus()
 
 	private fun onFocusChanged(isFocused: Boolean) {
 		if (isFocused == focused) return
