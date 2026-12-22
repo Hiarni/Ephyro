@@ -143,9 +143,19 @@ fun TvHomeRows(
 	}
 
 	// The rows arrive after the screen (or are there at once when it comes back): focus the remembered card, the first
-	// one of the first row the first time, unless something already has the focus
-	LaunchedEffect(rows.isNotEmpty()) {
-		if (rows.isNotEmpty()) focus.restoreFocus(rowKeys)
+	// one of the first row the first time, unless something already has the focus. A row arriving on top before the
+	// focus landed starts over, so the focus lands in the row that is first now.
+	val firstFocus = remember { FirstFocus() }
+	LaunchedEffect(rows.firstOrNull()?.key) {
+		if (rows.isEmpty()) {
+			firstFocus.pending = true
+			return@LaunchedEffect
+		}
+		if (!firstFocus.pending) return@LaunchedEffect
+		// The column holds on to the row that came first: the start is the top
+		if (column.anchor == null && listState.firstVisibleItemIndex != 0) listState.scrollToItem(0)
+		focus.restoreFocus(rowKeys)
+		firstFocus.pending = false
 	}
 
 	// Rows arrived above the focused one before anything was pressed: back to the top
@@ -166,6 +176,11 @@ fun TvHomeRows(
 			.distinctUntilChanged()
 			.collect { row -> scope.launch { listState.animateScrollToItem(row) } }
 	}
+}
+
+/** Whether the focus still has to be put into the rows after they arrived. Plain field, only read by effects. */
+private class FirstFocus {
+	var pending = true
 }
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
