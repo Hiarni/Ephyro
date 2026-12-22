@@ -8,6 +8,7 @@ import org.jellyfin.sdk.model.extensions.inWholeTicks
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 class MediaSegmentDecisionTests : FunSpec({
@@ -65,5 +66,43 @@ class MediaSegmentDecisionTests : FunSpec({
 		MediaSegmentDecision.decide(segment(MediaSegmentType.INTRO, 60.seconds, 62.seconds), actions) shouldBe MediaSegmentAction.NOTHING
 		MediaSegmentDecision.decide(segment(MediaSegmentType.INTRO, 60.seconds, 63.seconds), actions) shouldBe
 			MediaSegmentAction.ASK_TO_SKIP
+	}
+
+	test("an item change withdraws the offer that is still showing") {
+		val tracker = MediaSegmentAskTracker()
+		val outro = segment(MediaSegmentType.OUTRO, 40.minutes, 42.minutes)
+
+		tracker.show(outro) shouldBe MediaSegmentAskEvent.Show(outro)
+		tracker.withdraw() shouldBe MediaSegmentAskEvent.Hide(outro)
+		tracker.withdraw() shouldBe null
+	}
+
+	test("an item change withdraws nothing after the segment was left") {
+		val tracker = MediaSegmentAskTracker()
+		val intro = segment(MediaSegmentType.INTRO, 10.seconds, 70.seconds)
+
+		tracker.withdraw() shouldBe null
+		tracker.show(intro)
+		tracker.hide(intro) shouldBe MediaSegmentAskEvent.Hide(intro)
+		tracker.withdraw() shouldBe null
+	}
+
+	test("leaving an older segment keeps the offer of the newer one") {
+		val tracker = MediaSegmentAskTracker()
+		val intro = segment(MediaSegmentType.INTRO, 10.seconds, 70.seconds)
+		val recap = segment(MediaSegmentType.RECAP, 60.seconds, 90.seconds)
+
+		tracker.show(intro)
+		tracker.show(recap)
+		tracker.hide(intro)
+		tracker.withdraw() shouldBe MediaSegmentAskEvent.Hide(recap)
+	}
+
+	test("a segment is only skipped while its own item plays") {
+		val outro = segment(MediaSegmentType.OUTRO, 40.minutes, 42.minutes)
+
+		MediaSegmentAskTracker.belongsTo(outro, outro.itemId) shouldBe true
+		MediaSegmentAskTracker.belongsTo(outro, UUID.randomUUID()) shouldBe false
+		MediaSegmentAskTracker.belongsTo(outro, null) shouldBe false
 	}
 })

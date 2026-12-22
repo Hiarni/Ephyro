@@ -68,7 +68,7 @@ sealed interface MediaSegmentAskEvent {
 	data class Show(override val segment: MediaSegmentDto) : MediaSegmentAskEvent
 
 	/**
-	 * Playback left [segment] (it ended or the user seeked out of it): the offer no longer applies.
+	 * Playback left [segment] (it ended, the user seeked out of it or the playing item changed): the offer no longer applies.
 	 */
 	data class Hide(override val segment: MediaSegmentDto) : MediaSegmentAskEvent
 }

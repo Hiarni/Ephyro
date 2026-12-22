@@ -22,6 +22,8 @@ import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
+import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Loads the media segments of the playing item and acts on them per segment type: skip, ask to skip (see [askToSkip]) or nothing.
@@ -55,11 +57,16 @@ class MediaSegmentService(
 	 */
 	val askToSkip: SharedFlow<MediaSegmentAskEvent> = _askToSkip.asSharedFlow()
 
+	private val askTracker = MediaSegmentAskTracker()
+
 	override suspend fun onInitialize() {
 		// Load media segments for an item as soon as it becomes the currently playing item
 		manager.queue.entry
 			.filterNotNull()
 			.onEach { entry ->
+				// The player drops the blocks of the previous item without deactivating them, so withdraw its offer here
+				askTracker.withdraw()?.let(_askToSkip::tryEmit)
+
 				val actions = segmentActions()
 				fetchMediaSegments(entry, actions)
 				createTimedEvents(entry, actions)
@@ -68,10 +75,13 @@ class MediaSegmentService(
 	}
 
 	/**
-	 * Skip [segment] now, e.g. after the user accepted a [MediaSegmentAskEvent.Show].
+	 * Skip [segment] now, e.g. after the user accepted a [MediaSegmentAskEvent.Show]. Does nothing when [segment] belongs to another
+	 * item than the playing one, e.g. an offer accepted just after the next item started.
 	 */
 	fun skip(segment: MediaSegmentDto) {
 		coroutineScope.launch(Dispatchers.Main) {
+			val playingItemId = manager.queue.entry.value?.baseItem?.id
+			if (!MediaSegmentAskTracker.belongsTo(segment, playingItemId)) return@launch
 			manager.state.seek(segment.endTicks.ticks)
 		}
 	}
@@ -132,11 +142,41 @@ class MediaSegmentService(
 			start = startTicks.ticks,
 			end = endTicks.ticks,
 			onActivate = { metadata ->
-				if (metadata is BlockActivation.Natural) _askToSkip.tryEmit(MediaSegmentAskEvent.Show(this))
+				if (metadata is BlockActivation.Natural) _askToSkip.tryEmit(askTracker.show(this))
 			},
 			onDeactivate = {
-				_askToSkip.tryEmit(MediaSegmentAskEvent.Hide(this))
+				_askToSkip.tryEmit(askTracker.hide(this))
 			}
 		)
 	}
+}
+
+/**
+ * Remembers the segment whose skip offer is showing. The player calls the block callbacks on its own thread while item changes arrive
+ * on the service scope, hence the atomic reference.
+ */
+internal class MediaSegmentAskTracker {
+	companion object {
+		/**
+		 * Whether [segment] may be skipped while the item with [playingItemId] plays.
+		 */
+		fun belongsTo(segment: MediaSegmentDto, playingItemId: UUID?): Boolean = segment.itemId == playingItemId
+	}
+
+	private val shown = AtomicReference<MediaSegmentDto?>(null)
+
+	fun show(segment: MediaSegmentDto): MediaSegmentAskEvent.Show {
+		shown.set(segment)
+		return MediaSegmentAskEvent.Show(segment)
+	}
+
+	fun hide(segment: MediaSegmentDto): MediaSegmentAskEvent.Hide {
+		shown.compareAndSet(segment, null)
+		return MediaSegmentAskEvent.Hide(segment)
+	}
+
+	/**
+	 * The playing item changed: returns the [MediaSegmentAskEvent.Hide] for an offer that is still showing, or null when none is.
+	 */
+	fun withdraw(): MediaSegmentAskEvent.Hide? = shown.getAndSet(null)?.let { MediaSegmentAskEvent.Hide(it) }
 }
