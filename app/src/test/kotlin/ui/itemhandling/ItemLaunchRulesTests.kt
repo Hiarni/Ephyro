@@ -91,10 +91,47 @@ class ItemLaunchRulesTests : FunSpec({
 		decide(rows[2], LaunchContext(rows, 2, QueryType.Items)) shouldBe ItemLaunchAction.PlayTracks(tracks, 2)
 	}
 
-	test("cards without an item are left out of the tracks, the position stays the row position") {
+	test("cards without an item are left out of the tracks, the position counts only the tracks before") {
 		val tracks = List(2) { track() }
 		val rows = listOf(GridButtonBaseRowItem(GridButton(1, "x")), row(tracks[0]), row(tracks[1]))
-		decide(rows[2], LaunchContext(rows, 2)) shouldBe ItemLaunchAction.PlayTracks(tracks, 2)
+		decide(rows[2], LaunchContext(rows, 2)) shouldBe ItemLaunchAction.PlayTracks(tracks, 1)
+	}
+
+	test("a track in a mixed folder plays only the tracks, from the clicked one") {
+		val tracks = List(3) { track() }
+		val rows = listOf(
+			row(folder(BaseItemKind.FOLDER)),
+			row(tracks[0]),
+			row(item(BaseItemKind.VIDEO)),
+			row(item(BaseItemKind.PHOTO)),
+			row(tracks[1]),
+			row(folder(BaseItemKind.MUSIC_ALBUM)),
+			row(tracks[2]),
+		)
+		decide(rows[4], LaunchContext(rows, 4, QueryType.Items)) shouldBe ItemLaunchAction.PlayTracks(tracks, 1)
+		decide(rows[1], LaunchContext(rows, 1, QueryType.Items)) shouldBe ItemLaunchAction.PlayTracks(tracks, 0)
+		decide(rows[6], LaunchContext(rows, 6, QueryType.Items)) shouldBe ItemLaunchAction.PlayTracks(tracks, 2)
+	}
+
+	test("a pure track list plays unchanged from the clicked one") {
+		val tracks = List(5) { track() }
+		val rows = tracks.map { row(it) }
+		tracks.indices.forEach { index ->
+			decide(rows[index], LaunchContext(rows, index, QueryType.Items)) shouldBe ItemLaunchAction.PlayTracks(tracks, index)
+		}
+	}
+
+	test("a context position that points to another card is corrected by the clicked item") {
+		val tracks = List(3) { track() }
+		val rows = tracks.map { row(it) }
+		// A leanback adapter position that also counted a card without an item
+		decide(rows[1], LaunchContext(rows, 2)) shouldBe ItemLaunchAction.PlayTracks(tracks, 1)
+		decide(rows[1], LaunchContext(rows, -1)) shouldBe ItemLaunchAction.PlayTracks(tracks, 1)
+	}
+
+	test("a track that is not part of its context plays alone") {
+		val song = track()
+		decide(row(song)) shouldBe ItemLaunchAction.PlayTrack(song)
 	}
 
 	test("a track in the search results plays alone") {

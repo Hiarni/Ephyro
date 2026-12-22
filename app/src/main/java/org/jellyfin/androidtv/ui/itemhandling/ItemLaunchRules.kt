@@ -100,8 +100,29 @@ object ItemLaunchRules {
 			queue != null && audio.hasQueueItems && item.id == audio.currentItem?.id -> ItemLaunchAction.NowPlaying
 			queue != null && audio.hasQueueItems && queue.index < audio.queueSize -> ItemLaunchAction.PlayFromQueue(queue.entry)
 			context.queryType == QueryType.Search -> ItemLaunchAction.PlayTrack(item)
-			else -> ItemLaunchAction.PlayTracks(context.items.mapNotNull { it.baseItem }, context.index)
+			else -> playTracks(item, context)
 		}
+	}
+
+	/**
+	 * The tracks of the row from the clicked one. Only tracks: in a folder that mixes songs with sub folders, videos or
+	 * photos the queue would otherwise try to play those too. The start position counts the tracks before the click.
+	 */
+	private fun playTracks(item: BaseItemDto, context: LaunchContext): ItemLaunchAction {
+		// The context position, unless it points elsewhere (a leanback adapter position counts cards without an item)
+		val clicked = context.index.takeIf { context.items.getOrNull(it)?.baseItem?.id == item.id }
+			?: context.items.indexOfFirst { it.baseItem?.id == item.id }
+		// Not part of the row: it is all there is to play
+		if (clicked < 0) return ItemLaunchAction.PlayTrack(item)
+
+		val tracks = ArrayList<BaseItemDto>(context.items.size)
+		var index = 0
+		context.items.forEachIndexed { position, rowItem ->
+			val track = rowItem.baseItem?.takeIf { it.type == BaseItemKind.AUDIO } ?: return@forEachIndexed
+			if (position < clicked) index++
+			tracks += track
+		}
+		return ItemLaunchAction.PlayTracks(tracks, index)
 	}
 
 	private fun chapter(rowItem: BaseRowItem): ItemLaunchAction {
