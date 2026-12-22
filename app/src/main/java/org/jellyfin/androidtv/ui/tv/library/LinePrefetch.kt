@@ -24,13 +24,22 @@ import androidx.compose.foundation.lazy.layout.NestedPrefetchScope
  * It also tells a held key when the next step can be shown without building a line inside a frame ([readyToMove]):
  * holding then moves as fast as lines get ready, with every frame on time, instead of faster with every step a
  * frame of 100 ms and more (umbau/messwerte.md, Probe A Runde 2).
+ *
+ * Beyond the built lines it reports one more line in the direction of travel to [onImageLine], whose covers are
+ * only loaded into the disk cache (like the leanback grid's three lines ahead): no composition, so it costs no frame.
  */
 @OptIn(ExperimentalFoundationApi::class)
 class LinePrefetch(
 	private val lines: Int,
 	private val ahead: Int = LINES_AHEAD,
 	private val behind: Int = LINES_BEHIND,
+	/**
+	 * Called with the item indices of the line after the built ones and the direction of travel, once per new line
+	 * (again after [reset]). Runs on the main thread inside the grid's layout: only hand the work on. Null: nothing.
+	 */
+	onImageLine: ((indices: IntRange, forward: Boolean) -> Unit)? = null,
 ) : LazyGridPrefetchStrategy {
+	private val imageLine = ImageLineReporter(onImageLine)
 	private var scope: LazyGridPrefetchScope? = null
 	private var wanted = emptyList<Int>()
 	private var visible = IntRange.EMPTY
@@ -68,6 +77,7 @@ class LinePrefetch(
 		lastFirstLine = -1
 		forward = true
 		waitingSince = 0L
+		imageLine.reset()
 	}
 
 	/**
@@ -108,6 +118,10 @@ class LinePrefetch(
 		lastFirstLine = visible.first
 		lastLineOfGrid = (layoutInfo.totalItemsCount - 1) / lines.coerceAtLeast(1)
 		wanted = wantedLines(visible.first, visible.last, forward, ahead, behind, lastLineOfGrid)
+		imageLine.update(
+			imageLineItems(visible.first, visible.last, forward, ahead, lastLineOfGrid, lines, layoutInfo.totalItemsCount),
+			forward,
+		)
 
 		// Built lines that left the window: release them (on screen they are in use, nothing to release)
 		val iterator = ready.entries.iterator()
@@ -195,5 +209,49 @@ class LinePrefetch(
 			if (front.isEmpty()) return back
 			return front + back.take(behind)
 		}
+
+		/**
+		 * The item indices of the line after the [ahead] built ones in the direction of travel, whose covers are loaded
+		 * ahead into the disk cache; null at an end of the grid. A line holds [lines] items, the last one maybe fewer.
+		 */
+		fun imageLineItems(
+			firstLine: Int,
+			lastLine: Int,
+			forward: Boolean,
+			ahead: Int,
+			lastLineOfGrid: Int,
+			lines: Int,
+			totalItems: Int,
+		): IntRange? {
+			val line = if (forward) lastLine + ahead + 1 else firstLine - ahead - 1
+			if (line < 0 || line > lastLineOfGrid) return null
+			val perLine = lines.coerceAtLeast(1)
+			val first = line * perLine
+			val last = minOf(first + perLine, totalItems) - 1
+			return if (first <= last) first..last else null
+		}
+	}
+}
+
+/**
+ * Hands the image line to its listener once per line and direction: the prefetch updates on every scroll frame. A
+ * line reported while only partly loaded is reported again once it holds more items.
+ */
+internal class ImageLineReporter(private val listener: ((indices: IntRange, forward: Boolean) -> Unit)?) {
+	private var last: IntRange? = null
+	private var lastForward = true
+
+	fun update(indices: IntRange?, forward: Boolean) {
+		if (listener == null || indices == null) return
+		if (indices == last && forward == lastForward) return
+		last = indices
+		lastForward = forward
+		listener.invoke(indices, forward)
+	}
+
+	/** The grid shows other entries: report the next line again, even if its indices are the same. */
+	fun reset() {
+		last = null
+		lastForward = true
 	}
 }
