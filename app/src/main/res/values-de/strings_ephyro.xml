@@ -121,6 +121,7 @@
 	<string name="pref_interface">Oberfläche</string>
 	<string name="pref_interface_caption">Design, Größe, Uhr, Gesehen-Anzeige</string>
 	<string name="pref_home_caption">Reihen, Weiterschauen, TV-Kanäle</string>
+	<string name="home_notification_dismiss_hint">OK zum Ausblenden</string>
 	<string name="pref_libraries_caption">Cover, Abstand, Größe je Bibliothek</string>
 	<string name="pref_backdrops">Hintergründe</string>
 	<string name="pref_backdrops_caption">An oder aus, je Reihe und Bibliothek</string>
