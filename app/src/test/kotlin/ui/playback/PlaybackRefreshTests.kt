@@ -55,8 +55,8 @@ class PlaybackRefreshTests : FunSpec({
 		playbackStoppedChanges(BaseItemKind.EPISODE, clock) shouldBe PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
 	}
 
-	test("music and other kinds only set the last playback") {
-		for (kind in listOf(BaseItemKind.AUDIO, BaseItemKind.VIDEO, BaseItemKind.TRAILER, null)) {
+	test("other kinds only set the last playback") {
+		for (kind in listOf(BaseItemKind.VIDEO, BaseItemKind.TRAILER, BaseItemKind.MUSIC_VIDEO, null)) {
 			playbackStoppedChanges(kind, clock) shouldBe PlaybackRefreshChanges(lastPlayback = now)
 		}
 	}
@@ -118,11 +118,59 @@ class PlaybackRefreshTests : FunSpec({
 			PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
 	}
 
-	test("music that stops before it played only sets the last playback") {
-		val stream = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
+	test("music sets no marker when it starts, ends, is replaced, stops or fails") {
+		val events = listOf<(PlayableMediaStream) -> PlayerBackendEvent>(
+			{ playing(it) },
+			{ PlayerBackendEvent.MediaStreamEnded(it, 10.seconds) },
+			{ PlayerBackendEvent.MediaStreamReplaced(it, 10.seconds) },
+			{ PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, it, 10.seconds) },
+			{ PlayerBackendEvent.PlayStateChanged(PlayState.ERROR, it, 0.seconds) },
+		)
 
-		PlaybackRefreshTracker(clock).onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, stream, 0.seconds)) shouldBe
-			PlaybackRefreshChanges(lastPlayback = now)
+		for (kind in listOf(BaseItemKind.AUDIO, BaseItemKind.AUDIO_BOOK)) {
+			val tracker = PlaybackRefreshTracker(clock)
+			val stream = streamFor(kind, MediaType.AUDIO)
+			for (event in events) tracker.onEvent(event(stream)).shouldBeNull()
+		}
+	}
+
+	test("a track change leaves the markers of the episode watched before untouched") {
+		// Episode A watched in the old player, then an album plays on: the details page of another episode must not load A
+		val earlier = now.minusSeconds(3600)
+		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE)
+		val service = DataRefreshService().apply {
+			lastPlayback = earlier
+			lastTvPlayback = earlier
+			lastPlayedItem = episode
+		}
+		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = Int.MAX_VALUE)
+		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), PlaybackRefreshTracker(clock), service)
+
+		val first = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
+		val second = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
+		events.tryEmit(playing(first))
+		events.tryEmit(PlayerBackendEvent.MediaStreamReplaced(first, 200.seconds))
+		events.tryEmit(playing(second))
+		events.tryEmit(PlayerBackendEvent.MediaStreamEnded(second, 180.seconds))
+		events.tryEmit(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, second, 180.seconds))
+
+		service.lastPlayback shouldBe earlier
+		service.lastTvPlayback shouldBe earlier
+		service.lastMoviePlayback.shouldBeNull()
+		service.lastPlayedItem shouldBeSameInstanceAs episode
+		job.cancel()
+	}
+
+	test("an episode after music still sets its markers") {
+		val tracker = PlaybackRefreshTracker(clock)
+		val track = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
+		tracker.onEvent(playing(track))
+		tracker.onEvent(PlayerBackendEvent.MediaStreamReplaced(track, 10.seconds))
+
+		val episode = streamFor(BaseItemKind.EPISODE)
+		tracker.onEvent(playing(episode))?.lastPlayedItem shouldBeSameInstanceAs episode.queueEntry.baseItem
+		tracker.onEvent(PlayerBackendEvent.MediaStreamEnded(episode, 10.seconds)) shouldBe
+			PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
 	}
 
 	test("pausing and video size changes set nothing") {
@@ -153,12 +201,6 @@ class PlaybackRefreshTests : FunSpec({
 		tracker.onEvent(PlayerBackendEvent.MediaStreamEnded(stream, 10.seconds))
 
 		tracker.onEvent(playing(stream))?.lastPlayedItem shouldBeSameInstanceAs stream.queueEntry.baseItem
-	}
-
-	test("music does not replace the last played item") {
-		val tracker = PlaybackRefreshTracker(clock)
-
-		tracker.onEvent(playing(streamFor(BaseItemKind.AUDIO, MediaType.AUDIO))).shouldBeNull()
 	}
 
 	test("changes only overwrite the markers they carry") {
