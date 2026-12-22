@@ -40,6 +40,7 @@ import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +59,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -95,9 +99,11 @@ import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 import org.jellyfin.sdk.model.api.BaseItemDto
+import java.util.EnumMap
 
 // Margins of the old layout (horizontal_grid_browse.xml), in sp like there
 private val TitleStart = 50.sp
@@ -167,6 +173,55 @@ data class LibraryChips(
 	val showSettings: Boolean = true,
 )
 
+/** The chips of the library screen, see [LibraryOverlayAnchors]. */
+enum class LibraryChipId { SORT, UNWATCHED, FAVORITES, GENRE, LETTERS, SETTINGS }
+
+/**
+ * Where the chips of the library screen are, for what the screen shows above itself (its overlay): the sort and genre
+ * choices open beside their chip, the settings dialog over the grid. Bounds are measured only when a source is asked.
+ * Once such a popover or dialog is closed, [restoreChipFocus] gives the focus back to the chip that opened it.
+ */
+@Stable
+class LibraryOverlayAnchors internal constructor() {
+	private val placed = EnumMap<LibraryChipId, LayoutCoordinates>(LibraryChipId::class.java)
+	private val requesters = LibraryChipId.entries.associateWith { FocusRequester() }
+	private var row: LayoutCoordinates? = null
+
+	/** The whole chip row (the old popup menus opened at it). */
+	val chipRow: TvMenuAnchorSource = TvMenuAnchorSource { anchorOf(row) }
+	val sortChip: TvMenuAnchorSource = chip(LibraryChipId.SORT)
+	val genreChip: TvMenuAnchorSource = chip(LibraryChipId.GENRE)
+
+	/** The bounds of [id], null while that chip is not shown. */
+	fun chip(id: LibraryChipId): TvMenuAnchorSource = TvMenuAnchorSource { anchorOf(placed[id]) }
+
+	/**
+	 * Focuses [chip], or the sort chip if [chip] is not shown (any more); call it once the popover or dialog is gone.
+	 * Returns whether a chip took the focus.
+	 */
+	fun restoreChipFocus(chip: LibraryChipId): Boolean {
+		val target = if (placed[chip]?.isAttached == true) chip else LibraryChipId.SORT
+		return runCatching { requesters.getValue(target).requestFocus() }.getOrDefault(false)
+	}
+
+	internal fun requester(id: LibraryChipId): FocusRequester = requesters.getValue(id)
+
+	internal fun place(id: LibraryChipId, coordinates: LayoutCoordinates) {
+		placed[id] = coordinates
+	}
+
+	internal fun placeRow(coordinates: LayoutCoordinates) {
+		row = coordinates
+	}
+
+	private fun anchorOf(coordinates: LayoutCoordinates?): TvMenuAnchor? {
+		if (coordinates == null || !coordinates.isAttached) return null
+		val bounds = coordinates.boundsInWindow()
+		// Chips don't zoom when focused
+		return TvMenuAnchor(bounds.left, bounds.top, bounds.right, bounds.bottom, zoom = 1f)
+	}
+}
+
 class LibraryActions(
 	val onClick: (Int) -> Unit,
 	val onMenu: (Int, TvMenuAnchorSource) -> Unit,
@@ -201,7 +256,13 @@ fun TvLibraryScreen(
 	status: String,
 	actions: LibraryActions,
 	menus: TvItemMenus,
+	/**
+	 * What the screen shows above everything else (sort and genre choices, the settings dialog), drawn last in the
+	 * screen's box; [LibraryOverlayAnchors] tells where the chips are and gives the focus back to them.
+	 */
+	overlay: @Composable BoxScope.(LibraryOverlayAnchors) -> Unit = {},
 ) {
+	val anchors = remember { LibraryOverlayAnchors() }
 	// The chips take the focus when the grid has nothing to show
 	val chipsFocus = remember { FocusRequester() }
 	val chipsFocused = remember { mutableStateOf(false) }
@@ -225,7 +286,7 @@ fun TvLibraryScreen(
 	) {
 		Column(modifier = Modifier.fillMaxSize()) {
 			LibraryTitle(header, headerWidth = { headerWidth.intValue })
-			LibraryChipRow(chips, actions, chipsFocus, chipsFocused, headerFocus, chipReturn)
+			LibraryChipRow(chips, actions, chipsFocus, chipsFocused, headerFocus, chipReturn, anchors)
 
 			Row(
 				modifier = Modifier
@@ -294,6 +355,8 @@ fun TvLibraryScreen(
 			downFocus = chipReturn,
 			reachable = { !contentFocused.value },
 		)
+
+		overlay(anchors)
 	}
 }
 
@@ -375,16 +438,19 @@ private fun LibraryChipRow(
 	focused: MutableState<Boolean>,
 	headerFocus: FocusRequester,
 	returnFocus: FocusRequester,
+	anchors: LibraryOverlayAnchors,
 ) {
 	// The chip that had the focus last takes it back when the focus comes down from the header bar
 	val lastChip = remember { mutableIntStateOf(0) }
 	val count = 3 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0) + (if (chips.showSettings) 1 else 0)
 	val returnIndex = lastChip.intValue.takeIf { it < count } ?: 0
 	var index = 0
-	fun chipModifier(gap: Boolean = true): Modifier {
+	fun chipModifier(id: LibraryChipId, gap: Boolean = true): Modifier {
 		val chip = index++
 		return Modifier
 			.then(if (chip > 0 && gap) Modifier.padding(start = ChipGap) else Modifier)
+			.onPlaced { anchors.place(id, it) }
+			.focusRequester(anchors.requester(id))
 			.onFocusChanged { if (it.isFocused) lastChip.intValue = chip }
 			.then(if (chip == returnIndex) Modifier.focusRequester(returnFocus) else Modifier)
 			.focusProperties { up = headerFocus }
@@ -393,25 +459,40 @@ private fun LibraryChipRow(
 	Row(
 		modifier = Modifier
 			.padding(start = with(LocalDensity.current) { TitleStart.toDp() }, top = 8.dp)
+			.onPlaced { anchors.placeRow(it) }
 			.onFocusChanged { focused.value = it.hasFocus }
 			.focusRequester(focusRequester)
 			.focusGroup(),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, chipModifier(), onClick = actions.onSort)
+		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, chipModifier(LibraryChipId.SORT), onClick = actions.onSort)
 		chips.unwatched?.let {
-			LibraryChip(R.drawable.ic_unwatch, stringResource(R.string.lbl_unwatched), it, chipModifier(), actions.onUnwatched)
+			LibraryChip(
+				R.drawable.ic_unwatch,
+				stringResource(R.string.lbl_unwatched),
+				it,
+				chipModifier(LibraryChipId.UNWATCHED),
+				actions.onUnwatched,
+			)
 		}
-		LibraryChip(R.drawable.ic_heart, stringResource(R.string.lbl_favorites), chips.favorites, chipModifier(), actions.onFavorites)
+		LibraryChip(
+			R.drawable.ic_heart,
+			stringResource(R.string.lbl_favorites),
+			chips.favorites,
+			chipModifier(LibraryChipId.FAVORITES),
+			actions.onFavorites,
+		)
 		LibraryChip(
 			R.drawable.ic_masks,
 			chips.genre ?: stringResource(R.string.lbl_genres),
 			chips.genre != null,
-			chipModifier(),
+			chipModifier(LibraryChipId.GENRE),
 			actions.onGenre,
 		)
-		if (chips.letters) LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, chipModifier(), onClick = actions.onJump)
-		if (chips.showSettings) LibrarySettingsButton(chipModifier(gap = false), onClick = actions.onSettings)
+		if (chips.letters) {
+			LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, chipModifier(LibraryChipId.LETTERS), onClick = actions.onJump)
+		}
+		if (chips.showSettings) LibrarySettingsButton(chipModifier(LibraryChipId.SETTINGS, gap = false), onClick = actions.onSettings)
 	}
 }
 
