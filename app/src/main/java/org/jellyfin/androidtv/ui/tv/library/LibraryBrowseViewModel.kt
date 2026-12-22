@@ -20,6 +20,9 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
+import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
+import org.jellyfin.androidtv.ui.tv.focus.FocusAnchors
+import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -118,8 +121,15 @@ const val LETTER_INDEX_DELAY_MS = 500L
  * Where the focus goes after the entries changed: the focused card by its [key] where it is now, else (it left) the card
  * that took its place at [index], or -1 when the grid is empty.
  */
-fun libraryFocusAfterChange(keys: List<String>, key: String?, index: Int): Int {
-	val found = if (key == null) -1 else keys.indexOf(key)
+fun libraryFocusAfterChange(keys: List<String>, key: String?, index: Int): Int =
+	libraryFocusAfterChange(keys.anchorKeys { it }, key, index)
+
+/**
+ * [libraryFocusAfterChange] over the keys of the grid read one by one: the card is searched outward from [index], where
+ * it usually still is, without a list of all keys (up to the whole library after the background loading).
+ */
+fun libraryFocusAfterChange(keys: AnchorKeys, key: String?, index: Int): Int {
+	val found = if (key == null) -1 else FocusAnchors.indexOf(keys, key, index)
 	return when {
 		found >= 0 -> found
 		index < 0 -> index
@@ -724,7 +734,7 @@ class LibraryBrowseViewModel(
 	private fun followFocus() {
 		val entries = page.value.entries
 		val key = focusedKey ?: return
-		val index = libraryFocusAfterChange(entries.map { it.model.key }, key, _focusedIndex.value)
+		val index = libraryFocusAfterChange(entries.anchorKeys { it.model.key }, key, _focusedIndex.value)
 		val entry = entries.getOrNull(index)
 		if (entry?.model?.key != key) return select(index)
 		_focusedIndex.value = index

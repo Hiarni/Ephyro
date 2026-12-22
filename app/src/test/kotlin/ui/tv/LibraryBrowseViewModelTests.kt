@@ -28,6 +28,7 @@ import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.tv.card.CardModel
+import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
@@ -1459,6 +1460,19 @@ class LibraryBrowseViewModelTests : FunSpec({
 		libraryFocusAfterChange(listOf("a", "b"), "x", 2) shouldBe 1
 		libraryFocusAfterChange(emptyList(), "x", 0) shouldBe -1
 		libraryFocusAfterChange(listOf("a"), null, -1) shouldBe -1
+	}
+
+	test("the focus searches its card from its place, without reading every key of a big grid") {
+		val keys = List(3_000) { "k$it" }
+		var read = 0
+		val counted = object : AnchorKeys {
+			override val size = keys.size
+			override fun keyAt(index: Int): Any = keys[index].also { read++ }
+		}
+		// A card before it left: the focused card moved up by one
+		libraryFocusAfterChange(counted, "k1500", 1501) shouldBe 1500
+		read shouldBe 3
+		libraryFocusAfterChange(counted, "gone", 2_999) shouldBe 2_999
 	}
 
 	test("the header asks for the media details of a title once the focus rested on it, moving on quickly asks for none") {

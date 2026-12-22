@@ -313,6 +313,49 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("a first page loaded again is merged off the main thread and made again when the grid changed meanwhile") {
+		runTest {
+			val items = pagerItems(30)
+			var served = items
+			val added = pagerItems(2)
+			lateinit var pager: LibraryPager
+			// Removes a card of the second page while a new card of the fresh first page is built (off the main thread),
+			// as an item change on the main thread would meanwhile
+			var removals = ArrayDeque<UUID>()
+			val factory = LibraryEntryFactory { item, key ->
+				if (item in added) removals.removeFirstOrNull()?.let { pager.replace(it, null) }
+				pagerFactory("v1").create(item, key)
+			}
+			pager = LibraryPager(factory, this, 10, EmptyCoroutineContext)
+			pager.load(LibrarySource { start, limit -> LibrarySourcePage(served.drop(start).take(limit), served.size) })
+			advanceUntilIdle()
+			pager.loadMore()
+			advanceUntilIdle()
+
+			// One change while it is made: the merge is made again from the grid with the card removed
+			served = listOf(added[0]) + items
+			removals = ArrayDeque(listOf(items[15].id))
+			var refreshed: Set<UUID>? = null
+			launch { refreshed = pager.refreshFirstPage() }
+			advanceUntilIdle()
+			var page = pager.state.value
+			page.entries.map { it.item } shouldBe listOf(added[0]) + items.take(15) + items.slice(16..19)
+			page.total shouldBe 31
+			refreshed.shouldNotBeNull().size shouldBe 10
+
+			// The grid keeps changing: after a few tries it is merged where it is, nothing gets lost
+			served = added.asReversed() + items
+			removals = ArrayDeque(listOf(items[16].id, items[17].id, items[18].id))
+			refreshed = null
+			launch { refreshed = pager.refreshFirstPage() }
+			advanceUntilIdle()
+			refreshed.shouldNotBeNull()
+			page = pager.state.value
+			page.entries.map { it.item } shouldBe added.asReversed() + items.take(15) + items[19]
+			page.total shouldBe 32
+		}
+	}
+
 	test("a full first page loaded again with an item sent twice keeps the later pages") {
 		runTest {
 			val pager = pager()

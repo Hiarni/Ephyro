@@ -287,34 +287,56 @@ class LibraryPager(
 		val items = response.items.filter { seen.add(it.id) }
 		// What the server sent decides the end, not what is left of it: an item sent twice does not make the page short
 		val ended = response.items.size < pageSize
+		val total = response.total.coerceAtLeast(items.size)
+		// Up to the whole library (background loading): the merged list is made off the main thread from what the grid
+		// holds, and the grid only gets it while nothing changed meanwhile; otherwise it is made again from the new state
+		repeat(REFRESH_MERGE_TRIES) {
+			val layout = layoutVersion
+			val current = _state.value
+			if (current.generation != snapshot.generation) return null
+			val next = withContext(workContext) { current.withFirstPage(items, ended, total) }
+			if (layout != layoutVersion) return@repeat
+			var merged = false
+			_state.update { now -> if (now === current) next.also { merged = true } else now }
+			if (merged) return seen
+		}
+		// The grid kept changing under it: merged where it is, the cards of the first page built once more off the main thread
 		var fresh: List<LibraryEntry>
 		do {
 			val layout = layoutVersion
 			val loaded = _state.value.entries
-			fresh = withContext(workContext) {
-				// Up to the whole library (background loading): not on the main thread
-				val known = loaded.associateBy { it.id }
-				items.map { item ->
-					val old = known[item.id]
-					when {
-						old == null -> entryFactory.create(item, item.id.toString())
-						old.item == item -> old
-						else -> entryFactory.create(item, old.model.key)
-					}
-				}
-			}
+			fresh = withContext(workContext) { freshFirstPage(loaded, items) }
 		} while (layout != layoutVersion)
 		var merged = false
 		_state.update { current ->
 			if (current.generation != snapshot.generation) return@update current
 			merged = true
 			val entries = mergeLibraryFirstPage(current.entries, fresh, ended)
-			current.copy(
-				entries = entries,
-				total = if (ended) entries.size else response.total.coerceAtLeast(items.size),
-			)
+			current.copy(entries = entries, total = if (ended) entries.size else total)
 		}
 		return if (merged) seen else null
+	}
+
+	// [this] with the first page loaded again ([items], [ended] the query with it, the server counts [total])
+	private fun LibraryPage.withFirstPage(items: List<BaseItemDto>, ended: Boolean, total: Int): LibraryPage {
+		val merged = mergeLibraryFirstPage(entries, freshFirstPage(entries, items), ended)
+		return copy(entries = merged, total = if (ended) merged.size else total)
+	}
+
+	/*
+	 * The cards of the first page loaded again: a card of [loaded] whose item did not change stays as it is, a changed
+	 * one is built anew with its key, a new item gets a card of its own.
+	 */
+	private fun freshFirstPage(loaded: List<LibraryEntry>, items: List<BaseItemDto>): List<LibraryEntry> {
+		val known = loaded.associateBy { it.id }
+		return items.map { item ->
+			val old = known[item.id]
+			when {
+				old == null -> entryFactory.create(item, item.id.toString())
+				old.item == item -> old
+				else -> entryFactory.create(item, old.model.key)
+			}
+		}
 	}
 
 	/** Replaces one item (after it changed on the server), or removes it when [item] is null. */
@@ -678,6 +700,9 @@ class LibraryPager(
 
 		// Tries to add a background round while the grid changes under it, before it leaves it to the next round
 		private const val BACKGROUND_ADD_TRIES = 3
+
+		// Tries to merge a first page loaded again off the main thread while the grid changes, before it merges on it
+		private const val REFRESH_MERGE_TRIES = 3
 	}
 }
 
