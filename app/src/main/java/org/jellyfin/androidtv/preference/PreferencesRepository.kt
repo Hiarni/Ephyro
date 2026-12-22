@@ -1,53 +1,97 @@
 package org.jellyfin.androidtv.preference
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.sdk.api.client.ApiClient
+import timber.log.Timber
 
 /**
  * Repository to access special preference stores.
  */
-class PreferencesRepository(
-	private val api: ApiClient,
+class PreferencesRepository internal constructor(
 	private val liveTvPreferences: LiveTvPreferences,
 	private val userSettingPreferences: UserSettingPreferences,
+	private val ioDispatcher: CoroutineDispatcher,
+	private val createLibraryPreferences: (preferencesId: String) -> LibraryPreferences,
 ) {
+	constructor(
+		api: ApiClient,
+		liveTvPreferences: LiveTvPreferences,
+		userSettingPreferences: UserSettingPreferences,
+	) : this(liveTvPreferences, userSettingPreferences, Dispatchers.IO, { LibraryPreferences(it, api) })
+
+	// Only stores that were loaded successfully: a failed one is dropped, so the next use loads again
 	private val libraryPreferences = mutableMapOf<String, LibraryPreferences>()
 
-	// One request at a time (the server can't deal with parallel ones) and a consistent map across threads
+	// One request at a time (the server can't deal with parallel ones) and a consistent map across threads.
+	// Only ever held on IO, never on the main thread.
 	private val libraryMutex = Mutex()
 
-	// Prefetching runs on IO only: the blocking getter below waits on the mutex on the main thread, a
-	// prefetch resuming on the main thread while holding it would never get there
-	private val prefetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+	private val prefetchScope = CoroutineScope(SupervisorJob() + ioDispatcher)
 	private var prefetchJob: Job? = null
 
+	// Saving outlives the screen that changed a value; a session change cancels what is still pending
+	private val commitScope = CoroutineScope(SupervisorJob() + ioDispatcher)
+
+	// Per store: a commit is running, and whether another one has to follow with the newer values
+	private class CommitState(var again: Boolean = false)
+
+	private val commitStates = mutableMapOf<LibraryPreferences, CommitState>()
+
+	private val _libraryPreferencesRevision = MutableStateFlow(0)
+
+	/**
+	 * Counts local changes saved through [commitLibraryPreferences] and [saveLibraryPreferences], so screens can
+	 * read library preferences again when another screen changed them.
+	 */
+	val libraryPreferencesRevision: StateFlow<Int> = _libraryPreferencesRevision.asStateFlow()
+
 	// FIXME: Remove the blocking API when the remaining callers support suspension.
-	// Cheap when the library was prefetched: then no request is made on the calling (main) thread.
 	fun getLibraryPreferences(preferencesId: String): LibraryPreferences = runBlocking {
 		loadLibraryPreferences(preferencesId)
 	}
 
-	// The mutex is only ever held on IO: a holder resuming on the main thread would wait forever while
-	// the blocking getter above keeps the main thread waiting for the same mutex
-	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences = loadLibraryPreferences(preferencesId, keepOnFailure = true)
-
-	// keepOnFailure = false drops a store that couldn't be loaded, so opening the library retries instead of
-	// working with empty defaults (which the next commit would write over the settings on the server)
-	private suspend fun loadLibraryPreferences(preferencesId: String, keepOnFailure: Boolean): LibraryPreferences = withContext(Dispatchers.IO) {
+	/**
+	 * The display preferences of a library, or null when they couldn't be loaded. A failed load is not kept, the
+	 * next call asks the server again.
+	 */
+	suspend fun loadLibraryPreferencesOrNull(preferencesId: String): LibraryPreferences? = withContext(ioDispatcher) {
 		libraryMutex.withLock {
-			val store = libraryPreferences.getOrPut(preferencesId) { LibraryPreferences(preferencesId, api) }
-			if (store.shouldUpdate && !store.update() && !keepOnFailure) libraryPreferences.remove(preferencesId)
-			store
+			val cached = libraryPreferences[preferencesId]
+			if (cached != null && cached.isLoaded) return@withLock cached
+
+			val store = cached ?: createLibraryPreferences(preferencesId)
+			if (store.update()) {
+				libraryPreferences[preferencesId] = store
+				store
+			} else {
+				libraryPreferences.remove(preferencesId)
+				null
+			}
 		}
 	}
+
+	/**
+	 * The display preferences of a library. When they couldn't be loaded this is a store with the default values that
+	 * never saves ([LibraryPreferences.isLoaded] is false), so the settings on the server stay as they are.
+	 */
+	suspend fun loadLibraryPreferences(preferencesId: String): LibraryPreferences =
+		loadLibraryPreferencesOrNull(preferencesId) ?: createLibraryPreferences(preferencesId)
 
 	/**
 	 * Loads the display preferences of the given libraries in the background, one after another, so
@@ -57,18 +101,83 @@ class PreferencesRepository(
 		if (preferencesIds.isEmpty()) return
 		prefetchJob?.cancel()
 		prefetchJob = prefetchScope.launch {
-			for (id in preferencesIds.distinct()) loadLibraryPreferences(id, keepOnFailure = false)
+			for (id in preferencesIds.distinct()) loadLibraryPreferencesOrNull(id)
+		}
+	}
+
+	/**
+	 * Saves the current values of [preferences] in the background, independent of the calling screen. While a save
+	 * of the same store runs, further calls are combined into exactly one more save with the newest values.
+	 */
+	fun commitLibraryPreferences(preferences: LibraryPreferences) {
+		_libraryPreferencesRevision.update { it + 1 }
+
+		val state = synchronized(commitStates) {
+			commitStates[preferences]?.let { running ->
+				running.again = true
+				return
+			}
+			CommitState().also { commitStates[preferences] = it }
+		}
+
+		commitScope.launch {
+			try {
+				do {
+					commitNow(preferences)
+				} while (repeatCommit(preferences, state))
+			} finally {
+				synchronized(commitStates) { if (commitStates[preferences] === state) commitStates.remove(preferences) }
+			}
+		}
+	}
+
+	// Decides under the same lock that new calls take, so a change arriving now is either picked up or starts anew
+	private fun repeatCommit(preferences: LibraryPreferences, state: CommitState): Boolean = synchronized(commitStates) {
+		if (state.again) {
+			state.again = false
+			true
+		} else {
+			if (commitStates[preferences] === state) commitStates.remove(preferences)
+			false
+		}
+	}
+
+	/**
+	 * Saves the current values of [preferences] now and returns whether the server took them. The save itself
+	 * continues when the caller is cancelled.
+	 */
+	suspend fun saveLibraryPreferences(preferences: LibraryPreferences): Boolean {
+		_libraryPreferencesRevision.update { it + 1 }
+		return commitScope.async { commitNow(preferences) }.await()
+	}
+
+	@Suppress("TooGenericExceptionCaught")
+	private suspend fun commitNow(preferences: LibraryPreferences): Boolean = withContext(ioDispatcher) {
+		libraryMutex.withLock {
+			try {
+				preferences.commit()
+			} catch (err: CancellationException) {
+				throw err
+			} catch (err: Exception) {
+				Timber.e(err, "Unable to save library preferences")
+				false
+			}
 		}
 	}
 
 	suspend fun onSessionChanged() {
 		prefetchJob?.cancel()
+		// Values of the previous user must not end up in the account of the next one
+		commitScope.coroutineContext.cancelChildren()
+		synchronized(commitStates) { commitStates.clear() }
 
 		// Note: Do not run parallel as the server can't deal with that
 		// Relevant server issue: https://github.com/jellyfin/jellyfin/issues/5261
 		liveTvPreferences.update()
 		userSettingPreferences.update()
 
-		libraryMutex.withLock { libraryPreferences.clear() }
+		withContext(ioDispatcher) {
+			libraryMutex.withLock { libraryPreferences.clear() }
+		}
 	}
 }
