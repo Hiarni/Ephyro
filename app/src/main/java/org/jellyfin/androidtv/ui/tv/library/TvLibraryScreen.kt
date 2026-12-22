@@ -33,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -40,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -55,11 +57,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.ui.ClockUserView
-import org.jellyfin.androidtv.ui.NowPlayingComposable
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
@@ -71,6 +70,7 @@ import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
 import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
+import org.jellyfin.androidtv.ui.tv.header.TvHeaderBar
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
@@ -142,6 +142,9 @@ fun TvLibraryScreen(
 	// The chips take the focus when the grid has nothing to show
 	val chipsFocus = remember { FocusRequester() }
 	val chipsFocused = remember { mutableStateOf(false) }
+	// Up from the chips into the header bar, down from there back to the chip the focus came from
+	val headerFocus = remember { FocusRequester() }
+	val chipReturn = remember { FocusRequester() }
 
 	Box(
 		modifier = Modifier
@@ -150,7 +153,7 @@ fun TvLibraryScreen(
 	) {
 		Column(modifier = Modifier.fillMaxSize()) {
 			LibraryTitle(header)
-			LibraryChipRow(chips, actions, chipsFocus, chipsFocused)
+			LibraryChipRow(chips, actions, chipsFocus, chipsFocused, headerFocus, chipReturn)
 
 			Row(
 				modifier = Modifier
@@ -201,15 +204,13 @@ fun TvLibraryScreen(
 				.padding(end = 60.dp, bottom = 13.dp),
 		)
 
-		Row(
+		TvHeaderBar(
 			modifier = Modifier
 				.align(Alignment.TopEnd)
 				.padding(top = 10.dp, end = 40.dp),
-			verticalAlignment = Alignment.Top,
-		) {
-			NowPlayingComposable(onFocusableChange = {}, modifier = Modifier.padding(top = 2.dp, end = 15.dp))
-			AndroidView(factory = { context -> ClockUserView(context) })
-		}
+			focusRequester = headerFocus,
+			downFocus = chipReturn,
+		)
 	}
 }
 
@@ -245,7 +246,22 @@ private fun LibraryChipRow(
 	actions: LibraryActions,
 	focusRequester: FocusRequester,
 	focused: MutableState<Boolean>,
+	headerFocus: FocusRequester,
+	returnFocus: FocusRequester,
 ) {
+	// The chip that had the focus last takes it back when the focus comes down from the header bar
+	val lastChip = remember { mutableIntStateOf(0) }
+	val count = 4 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0)
+	val returnIndex = lastChip.intValue.takeIf { it < count } ?: 0
+	var index = 0
+	fun chipModifier(): Modifier {
+		val chip = index++
+		return Modifier
+			.onFocusChanged { if (it.isFocused) lastChip.intValue = chip }
+			.then(if (chip == returnIndex) Modifier.focusRequester(returnFocus) else Modifier)
+			.focusProperties { up = headerFocus }
+	}
+
 	Row(
 		modifier = Modifier
 			.padding(start = TitleStart, top = 8.dp)
@@ -255,17 +271,25 @@ private fun LibraryChipRow(
 		horizontalArrangement = Arrangement.spacedBy(8.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, onClick = actions.onSort)
-		chips.unwatched?.let { LibraryChip(R.drawable.ic_unwatch, stringResource(R.string.lbl_unwatched), it, actions.onUnwatched) }
-		LibraryChip(R.drawable.ic_heart, stringResource(R.string.lbl_favorites), chips.favorites, actions.onFavorites)
-		LibraryChip(R.drawable.ic_masks, chips.genre ?: stringResource(R.string.lbl_genres), chips.genre != null, actions.onGenre)
-		if (chips.letters) LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, onClick = actions.onJump)
-		LibraryChip(R.drawable.ic_settings, null, active = false, onClick = actions.onSettings)
+		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, chipModifier(), onClick = actions.onSort)
+		chips.unwatched?.let {
+			LibraryChip(R.drawable.ic_unwatch, stringResource(R.string.lbl_unwatched), it, chipModifier(), actions.onUnwatched)
+		}
+		LibraryChip(R.drawable.ic_heart, stringResource(R.string.lbl_favorites), chips.favorites, chipModifier(), actions.onFavorites)
+		LibraryChip(
+			R.drawable.ic_masks,
+			chips.genre ?: stringResource(R.string.lbl_genres),
+			chips.genre != null,
+			chipModifier(),
+			actions.onGenre,
+		)
+		if (chips.letters) LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, chipModifier(), onClick = actions.onJump)
+		LibraryChip(R.drawable.ic_settings, null, active = false, chipModifier(), onClick = actions.onSettings)
 	}
 }
 
 @Composable
-private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean, onClick: () -> Unit) {
+private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
 	val background = when {
@@ -276,7 +300,7 @@ private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean,
 	val content = if (focused || active) EphyroColors.Background else ChipText
 
 	Row(
-		modifier = Modifier
+		modifier = modifier
 			.background(background, ChipShape)
 			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
 			.padding(horizontal = if (label == null) 8.dp else 12.dp, vertical = 4.dp),
