@@ -46,6 +46,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -80,6 +82,8 @@ import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 import org.jellyfin.sdk.model.api.BaseItemDto
 
 private val TitleStart = 50.dp
+// marginEnd of the old title, which ended there before the now playing field or the clock corner
+private val TitleGap = 10.sp
 private val ChipNormal = Color(0x26A78BFA)
 private val ChipText = Color(0xFFE4DDFF)
 private val RailText = Color(0xFF7A84AD)
@@ -150,6 +154,8 @@ fun TvLibraryScreen(
 	val contentFocused = remember { mutableStateOf(false) }
 	// marginEnd 15dp of the field plus marginStart 8sp of the clock corner, which RelativeLayout added to it
 	val nowPlayingGap = 15.dp + with(LocalDensity.current) { 8.sp.toDp() }
+	// Width of the header bar with its end padding, read only where the title is measured
+	val headerWidth = remember { mutableIntStateOf(0) }
 
 	Box(
 		modifier = Modifier
@@ -157,7 +163,7 @@ fun TvLibraryScreen(
 			.itemMenuKeyGuard(menus),
 	) {
 		Column(modifier = Modifier.fillMaxSize()) {
-			LibraryTitle(header)
+			LibraryTitle(header, headerWidth = { headerWidth.intValue })
 			LibraryChipRow(chips, actions, chipsFocus, chipsFocused, headerFocus, chipReturn)
 
 			Row(
@@ -213,6 +219,7 @@ fun TvLibraryScreen(
 		TvHeaderBar(
 			modifier = Modifier
 				.align(Alignment.TopEnd)
+				.onSizeChanged { headerWidth.intValue = it.width }
 				.padding(top = 10.dp, end = 40.dp),
 			nowPlayingGap = nowPlayingGap,
 			focusRequester = headerFocus,
@@ -223,9 +230,9 @@ fun TvLibraryScreen(
 }
 
 @Composable
-private fun LibraryTitle(header: () -> LibraryHeader) {
+private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int) {
 	val current = header()
-	Column(modifier = Modifier.padding(start = TitleStart, top = 10.dp, end = 360.dp)) {
+	Column(modifier = Modifier.padding(start = TitleStart, top = 10.dp)) {
 		Text(
 			text = current.title,
 			fontSize = 32.sp,
@@ -234,10 +241,16 @@ private fun LibraryTitle(header: () -> LibraryHeader) {
 			color = EphyroColors.Text,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
+			// The header bar grows with the now playing field, so the title ends before its measured width and not a fixed one
+			modifier = Modifier.layout { measurable, constraints ->
+				val end = headerWidth() + TitleGap.roundToPx()
+				val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - end).coerceAtLeast(0)))
+				layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+			},
 		)
 		Box(
 			modifier = Modifier
-				.padding(top = 5.dp)
+				.padding(top = 5.dp, end = 360.dp)
 				.height(20.dp),
 			contentAlignment = Alignment.CenterStart,
 		) {
