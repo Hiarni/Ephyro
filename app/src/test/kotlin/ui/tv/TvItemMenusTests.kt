@@ -18,11 +18,13 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems
 import org.jellyfin.androidtv.ui.tv.menu.ItemMenuHeader
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.sdk.model.api.BaseItemKind
 
 class TvItemMenusTests : FunSpec({
 	val anchor = TvMenuAnchor(100f, 200f, 300f, 500f, 1.15f)
+	val card = TvMenuAnchorSource { anchor }
 	val header = ItemMenuHeader("Film", "1999")
 	val entries = listOf(
 		ItemMenuEntry(ItemMenuAction.Play, R.string.lbl_play),
@@ -37,13 +39,28 @@ class TvItemMenusTests : FunSpec({
 		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(entries)
 		val menus = menus(keys)
 
-		menus.onMenu(row, anchor)
+		menus.onMenu(row, card)
 
 		val open = menus.open.shouldNotBeNull()
 		open.rowItem shouldBeSameInstanceAs row
 		open.entries shouldBe entries
 		open.header shouldBe header
 		open.anchor shouldBe anchor
+		open.source shouldBeSameInstanceAs card
+	}
+
+	test("a card that is gone by the time its menu would open opens nothing, PLAY on it still played") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val keys = mockk<KeyProcessor>()
+		every { keys.onKey(any(), row, any()) } returns ItemKeyResult.Menu(entries)
+		val menus = menus(keys)
+
+		menus.onMenu(row) { null }
+		menus.open.shouldBeNull()
+
+		every { keys.onKey(KeyEvent.KEYCODE_MEDIA_PLAY, row, any()) } returns ItemKeyResult.Play(row.baseItem!!.id)
+		menus.onPlay(row) { null }
+		verify(exactly = 1) { keys.onKey(KeyEvent.KEYCODE_MEDIA_PLAY, row, any()) }
 	}
 
 	test("a card without a menu, an empty menu or no card opens nothing") {
@@ -52,14 +69,14 @@ class TvItemMenusTests : FunSpec({
 		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Consumed
 		val menus = menus(keys)
 
-		menus.onMenu(row, anchor)
+		menus.onMenu(row, card)
 		menus.open.shouldBeNull()
 
 		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(emptyList())
-		menus.onMenu(row, anchor)
+		menus.onMenu(row, card)
 		menus.open.shouldBeNull()
 
-		menus.onMenu(null, anchor)
+		menus.onMenu(null, card)
 		menus.open.shouldBeNull()
 	}
 
@@ -71,10 +88,10 @@ class TvItemMenusTests : FunSpec({
 		every { keys.onKey(KeyEvent.KEYCODE_MEDIA_PLAY, film, any()) } returns ItemKeyResult.Play(film.baseItem!!.id)
 		val menus = menus(keys)
 
-		menus.onPlay(film, anchor)
+		menus.onPlay(film, card)
 		menus.open.shouldBeNull()
 
-		menus.onPlay(series, anchor)
+		menus.onPlay(series, card)
 		menus.open.shouldNotBeNull().rowItem shouldBeSameInstanceAs series
 	}
 
@@ -102,7 +119,7 @@ class TvItemMenusTests : FunSpec({
 			true
 		}
 
-		menus.onMenu(row, anchor)
+		menus.onMenu(row, card)
 		menus.pick(entries[1])
 
 		verify(exactly = 1) { keys.perform(entries[1], row, activity) }
@@ -119,7 +136,7 @@ class TvItemMenusTests : FunSpec({
 		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(entries)
 		val menus = menus(keys)
 
-		menus.onMenu(row, anchor)
+		menus.onMenu(row, card)
 		menus.dismiss()
 
 		menus.open.shouldBeNull()

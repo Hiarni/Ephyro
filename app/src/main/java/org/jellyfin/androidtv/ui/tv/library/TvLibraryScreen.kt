@@ -75,7 +75,7 @@ import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
-import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.sdk.model.api.BaseItemDto
 
 private val TitleStart = 50.dp
@@ -105,8 +105,8 @@ data class LibraryChips(
 
 class LibraryActions(
 	val onClick: (Int) -> Unit,
-	val onMenu: (Int, TvMenuAnchor) -> Unit,
-	val onPlay: (Int, TvMenuAnchor) -> Unit,
+	val onMenu: (Int, TvMenuAnchorSource) -> Unit,
+	val onPlay: (Int, TvMenuAnchorSource) -> Unit,
 	val takesPlay: (Int) -> Boolean,
 	val onFocused: (Int) -> Unit,
 	val onSort: () -> Unit,

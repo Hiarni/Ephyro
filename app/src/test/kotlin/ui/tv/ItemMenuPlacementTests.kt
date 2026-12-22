@@ -5,6 +5,7 @@ import androidx.compose.ui.unit.IntSize
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.floats.plusOrMinus
 import io.kotest.matchers.shouldBe
+import org.jellyfin.androidtv.ui.tv.menu.ItemMenuFollow
 import org.jellyfin.androidtv.ui.tv.menu.ItemMenuPlacement
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 
@@ -63,5 +64,32 @@ class ItemMenuPlacementTests : FunSpec({
 		anchor.right shouldBe (400f plusOrMinus 0.01f)
 		anchor.bottom shouldBe (600f plusOrMinus 0.01f)
 		anchor.zoom shouldBe 1.15f
+	}
+
+	test("an open menu follows its card while a list still scrolls it, then stops once it stood still") {
+		val start = card(200f, 600f)
+		val follow = ItemMenuFollow(start, stillFrames = 3, maxFrames = 100)
+		// The column moves the row up below the header
+		follow.onFrame(card(200f, 450f)) shouldBe true
+		follow.anchor shouldBe card(200f, 450f)
+		follow.onFrame(card(200f, 300f)) shouldBe true
+		follow.anchor shouldBe card(200f, 300f)
+		// Less than half a pixel is no move
+		follow.onFrame(card(200.2f, 300f)) shouldBe true
+		follow.onFrame(card(200f, 300.3f)) shouldBe true
+		follow.onFrame(card(200f, 300f)) shouldBe false
+		follow.anchor shouldBe card(200f, 300f)
+	}
+
+	test("following ends when the card is gone, keeping its last place, and after the most frames") {
+		val follow = ItemMenuFollow(card(200f, 300f))
+		follow.onFrame(card(250f, 300f)) shouldBe true
+		follow.onFrame(null) shouldBe false
+		follow.anchor shouldBe card(250f, 300f)
+
+		val moving = ItemMenuFollow(card(0f, 300f), stillFrames = 3, maxFrames = 4)
+		(1..3).forEach { step -> moving.onFrame(card(step * 10f, 300f)) shouldBe true }
+		moving.onFrame(card(40f, 300f)) shouldBe false
+		moving.anchor shouldBe card(40f, 300f)
 	}
 })

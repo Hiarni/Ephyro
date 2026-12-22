@@ -79,6 +79,7 @@ import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.cachedBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -90,8 +91,8 @@ private val FocusFrameColor = EphyroColors.Text.copy(alpha = 0.45f)
 internal class CardCallbacks(
 	val onClick: () -> Unit,
 	val onFocused: () -> Unit,
-	val onMenu: (TvMenuAnchor) -> Unit,
-	val onPlay: (TvMenuAnchor) -> Unit,
+	val onMenu: (TvMenuAnchorSource) -> Unit,
+	val onPlay: (TvMenuAnchorSource) -> Unit,
 	val takesPlay: () -> Boolean,
 )
 
@@ -532,7 +533,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 				KeyEvent.ACTION_UP -> {
 					val pressed = playPressed
 					playPressed = false
-					if (pressed) menuAnchor()?.let(callbacks.onPlay)
+					if (pressed) callbacks.onPlay(anchorSource)
 					pressed
 				}
 
@@ -546,10 +547,15 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	override fun onPreKeyEvent(event: androidx.compose.ui.input.key.KeyEvent) = false
 
 	private fun openMenu() {
-		menuAnchor()?.let(callbacks.onMenu)
+		callbacks.onMenu(anchorSource)
 	}
 
-	/** Where the card is right now, for a menu beside it; measured only when asked, no card pays for it otherwise. */
+	private val anchorSource = TvMenuAnchorSource(::menuAnchor)
+
+	/**
+	 * Where the card is right now, for a menu beside it; measured only when a menu opens and while it follows the card,
+	 * no card pays for it otherwise.
+	 */
 	private fun menuAnchor(): TvMenuAnchor? {
 		if (!isAttached) return null
 		// Inside the zoom layer: the corners come out zoomed by the current scale, which the anchor takes back out

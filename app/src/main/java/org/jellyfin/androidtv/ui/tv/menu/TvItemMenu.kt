@@ -14,8 +14,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,10 +66,19 @@ fun TvItemMenu(menus: TvItemMenus, onClosed: () -> Unit = {}) {
 
 	val menu = menus.open ?: return
 	key(menu) {
+		var anchor by remember { mutableStateOf(menu.anchor) }
+		// MENU right after the focus moved: the list may still scroll the card into place, the menu goes along with it
+		LaunchedEffect(Unit) {
+			val follow = ItemMenuFollow(menu.anchor)
+			while (follow.onFrame(withFrameNanos { menu.source.measure() })) anchor = follow.anchor
+			anchor = follow.anchor
+		}
+
 		val density = LocalDensity.current
-		val positionProvider = remember(density) {
+		// A new provider places the popup again
+		val positionProvider = remember(density, anchor) {
 			ItemMenuPositionProvider(
-				anchor = menu.anchor,
+				anchor = anchor,
 				gap = with(density) { MenuGap.roundToPx() },
 				margin = with(density) { MenuMargin.roundToPx() },
 			)

@@ -51,7 +51,7 @@ import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrakeList
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
-import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 
 /** Zoom of the focused card in home rows: leanback's medium zoom (114 %). */
 private const val HOME_FOCUS_SCALE = 1.14f
@@ -74,8 +74,8 @@ private val NoBringIntoViewSpec = object : BringIntoViewSpec {
 class HomeRowActions(
 	val onFocused: (row: Int, index: Int) -> Unit,
 	val onClick: (row: Int, index: Int) -> Unit,
-	val onMenu: (row: Int, index: Int, anchor: TvMenuAnchor) -> Unit,
-	val onPlay: (row: Int, index: Int, anchor: TvMenuAnchor) -> Unit,
+	val onMenu: (row: Int, index: Int, anchor: TvMenuAnchorSource) -> Unit,
+	val onPlay: (row: Int, index: Int, anchor: TvMenuAnchorSource) -> Unit,
 	val takesPlay: (row: Int, index: Int) -> Boolean,
 )
 

@@ -14,13 +14,14 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemKeyResult
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
 import org.jellyfin.androidtv.util.KeyProcessor
 
-/** The card menu that is open: for which card, what it shows and where. */
+/** The card menu that is open: for which card, what it shows and where ([anchor] when it opened, [source] to follow). */
 @Immutable
 class OpenItemMenu(
 	val rowItem: BaseRowItem,
 	val header: ItemMenuHeader,
 	val entries: List<ItemMenuEntry>,
 	val anchor: TvMenuAnchor,
+	val source: TvMenuAnchorSource,
 )
 
 /**
@@ -36,13 +37,13 @@ class TvItemMenus(
 	var open by mutableStateOf<OpenItemMenu?>(null)
 		private set
 
-	/** MENU, Y or a long press of OK on the card of [rowItem]: its item menu, if it has one. */
-	fun onMenu(rowItem: BaseRowItem?, anchor: TvMenuAnchor) {
+	/** MENU, Y or a long press of OK on the card of [rowItem]: its item menu, if it has one, beside the card [anchor]. */
+	fun onMenu(rowItem: BaseRowItem?, anchor: TvMenuAnchorSource) {
 		if (rowItem != null) handle(KeyEvent.KEYCODE_MENU, rowItem, anchor)
 	}
 
 	/** PLAY released on the card of [rowItem]: plays it, or opens the play menu of a series, album or playlist. */
-	fun onPlay(rowItem: BaseRowItem?, anchor: TvMenuAnchor) {
+	fun onPlay(rowItem: BaseRowItem?, anchor: TvMenuAnchorSource) {
 		if (rowItem != null) handle(KeyEvent.KEYCODE_MEDIA_PLAY, rowItem, anchor)
 	}
 
@@ -61,11 +62,12 @@ class TvItemMenus(
 		open = null
 	}
 
-	private fun handle(keyCode: Int, rowItem: BaseRowItem, anchor: TvMenuAnchor) {
+	private fun handle(keyCode: Int, rowItem: BaseRowItem, source: TvMenuAnchorSource) {
 		val result = keyProcessor.onKey(keyCode, rowItem, activity)
 		// Cards without a menu consume MENU all the same, so it reaches nothing else
 		if (result !is ItemKeyResult.Menu || result.entries.isEmpty()) return
-		open = OpenItemMenu(rowItem, header(rowItem), result.entries, anchor)
+		val anchor = source.measure() ?: return
+		open = OpenItemMenu(rowItem, header(rowItem), result.entries, anchor, source)
 	}
 
 	private companion object {

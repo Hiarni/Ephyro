@@ -30,7 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
-import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.design.Tokens
 
 /** Zoom of the focused card, as `card_scale_focus` (115 %) in the leanback rows. */
@@ -47,8 +47,8 @@ private val OverlayTitleStyle = TextStyle(color = Tokens.Color.colorWhite, textA
  * and for the rare card without an image URL. The text space below row cards is always reserved, so rows keep their
  * height, but unfocused cards compose no text.
  *
- * [onMenu] (MENU, Y, holding OK) and [onPlay] (PLAY released) get where the card is, for a menu beside it
- * (TvItemMenu); [takesPlay] is asked when PLAY goes down whether the card keeps the key or lets it travel on.
+ * [onMenu] (MENU, Y, holding OK) and [onPlay] (PLAY released) get a way to measure where the card is, for a menu
+ * beside it that follows the card while a list still scrolls it into place (TvItemMenu); [takesPlay] is asked when PLAY goes down whether the card keeps the key or lets it travel on.
  */
 @Composable
 fun TvCard(
@@ -56,8 +56,8 @@ fun TvCard(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	onFocused: () -> Unit = {},
-	onMenu: (TvMenuAnchor) -> Unit = {},
-	onPlay: (TvMenuAnchor) -> Unit = {},
+	onMenu: (TvMenuAnchorSource) -> Unit = {},
+	onPlay: (TvMenuAnchorSource) -> Unit = {},
 	takesPlay: () -> Boolean = { false },
 	focusScale: Float = CARD_FOCUS_SCALE,
 ) {

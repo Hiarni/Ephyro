@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.menu
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -31,6 +32,52 @@ data class TvMenuAnchor(
 			val halfHeight = (bottom - top) / scale / 2
 			return TvMenuAnchor(centerX - halfWidth, centerY - halfHeight, centerX + halfWidth, centerY + halfHeight, zoom)
 		}
+	}
+}
+
+/** Measures where a card is, for its menu: once when it opens, then while the menu follows it ([ItemMenuFollow]). */
+fun interface TvMenuAnchorSource {
+	/** The card's anchor now, null once the card is gone. */
+	fun measure(): TvMenuAnchor?
+}
+
+/**
+ * Follows the card of an open menu, frame by frame: a list may still scroll the card into place when MENU comes right
+ * after the focus moved, and the menu has to end up beside the card, not where it was mid-way. Stops once the card stood
+ * still for [stillFrames] frames, is gone, or after [maxFrames], so an open menu costs nothing after that.
+ */
+class ItemMenuFollow(
+	anchor: TvMenuAnchor,
+	private val stillFrames: Int = 6,
+	private val maxFrames: Int = 120,
+) {
+	/** Where the menu belongs now. */
+	var anchor = anchor
+		private set
+
+	private var still = 0
+	private var frames = 0
+
+	/** Takes the anchor [measured] in a frame; whether to measure again in the next one. */
+	fun onFrame(measured: TvMenuAnchor?): Boolean {
+		if (measured == null) return false
+		frames++
+		if (measured.closeTo(anchor)) {
+			still++
+		} else {
+			anchor = measured
+			still = 0
+		}
+		return still < stillFrames && frames < maxFrames
+	}
+
+	private fun TvMenuAnchor.closeTo(other: TvMenuAnchor) =
+		abs(left - other.left) < MOVE_PX && abs(top - other.top) < MOVE_PX &&
+			abs(right - other.right) < MOVE_PX && abs(bottom - other.bottom) < MOVE_PX && zoom == other.zoom
+
+	private companion object {
+		/** Less than half a pixel puts the menu at the same place. */
+		const val MOVE_PX = 0.5f
 	}
 }
 
