@@ -11,11 +11,14 @@ import io.mockk.mockk
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
+import org.jellyfin.androidtv.ui.base.focus.focusFrameReachDp
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometry
 import org.jellyfin.androidtv.ui.tv.library.LibraryGridGeometryCalculator
 import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.ui.tv.library.letterRailCell
 import org.jellyfin.androidtv.ui.tv.library.startPosition
+import org.jellyfin.androidtv.ui.tv.library.verticalGlowRoomDp
 import org.jellyfin.androidtv.ui.tv.library.withRail
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.UiScale
@@ -63,6 +66,34 @@ class LibraryGridGeometryTests : FunSpec({
 		geometry.paddingTopDp shouldBe 19
 		geometry.railVisible shouldBe true
 		geometry.columnSpacingExtraPx shouldBe 0
+	}
+
+	context("glow room") {
+		val widest = FocusFrameStyle.entries.maxOf { focusFrameReachDp(it) }
+
+		test("the widest glow is the halo's 16 dp, 18.4 dp at 115 %: 7 dp beyond the 12 dp above the first line") {
+			widest shouldBe 16f
+			verticalGlowRoomDp(1.15) shouldBe 7
+			verticalGlowRoomDp(1.0) shouldBe 5
+		}
+
+		test("above the first and below the last line there is room for the zoom and the widest glow") {
+			for (lines in listOf(3, 5, 7, 11, 15)) for (imageType in ImageType.entries) for (scale in listOf(50, 100, 200)) {
+				val geometry = calculate(vertical = true, lines = lines, imageType = imageType, scale = scale)
+				// The zoom's overhang, with the growth as the calculation has it (1.15 - 1.0, just below 0.15)
+				val overhang = geometry.cardHeightDp * (1.15 - 1.0) / 2
+				val room = geometry.paddingTopDp + geometry.glowRoomDp
+				(room >= overhang + widest * 1.15) shouldBe true
+				// The padding itself stays as it was, the cards don't move
+				geometry.paddingTopDp shouldBe overhang.roundToInt() + 12
+			}
+		}
+
+		test("the letter bar keeps the room, horizontal grids need none") {
+			calculate(vertical = true, lines = 11, railVisible = false).glowRoomDp shouldBe 7
+			calculate(vertical = false, lines = 3).glowRoomDp shouldBe 0
+			calculate(vertical = false, lines = 1).glowRoomDp shouldBe 0
+		}
 	}
 
 	test("a larger fine adjustment fits fewer, larger columns") {

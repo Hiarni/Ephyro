@@ -676,6 +676,7 @@ private fun LibraryGrid(
 	val scrollSpec = remember { LibraryScrollSpec() }
 	val moreComing = !page.fullyLoaded
 	val gridModifier = modifier
+		.glowRoom(geometry)
 		.focusAnchorHost(focus, keys)
 		.onPreviewKeyEvent { event ->
 			val native = event.nativeKeyEvent
@@ -809,14 +810,34 @@ private fun LibraryGrid(
 }
 
 private fun gridPadding(geometry: LibraryGridGeometry, density: Density) = with(density) {
-	if (geometry.vertical) PaddingValues(
-		start = geometry.paddingStartPx.toDp(),
-		end = geometry.paddingEndPx.toDp(),
-		top = geometry.paddingTopDp.dp,
-		bottom = geometry.paddingTopDp.dp,
-	)
+	if (geometry.vertical) {
+		// The grid reaches out by the glow room ([glowRoom]); as much more padding keeps every card where it was
+		val vertical = (geometry.paddingTopDp.dp.roundToPx() + geometry.glowRoomDp.dp.roundToPx()).toDp()
+		PaddingValues(start = geometry.paddingStartPx.toDp(), end = geometry.paddingEndPx.toDp(), top = vertical, bottom = vertical)
+	}
 	// Below the title and up to the clock's margin, as the leanback grid (createGrid)
 	else PaddingValues(start = TitleStart.toDp(), end = ClockEnd.toDp())
+}
+
+/**
+ * Lets a vertical grid reach [LibraryGridGeometry.glowRoomDp] above and below the place it is given, without moving it:
+ * a lazy grid clips at its own edges in the scroll direction, and its padding alone left too little room there for the
+ * glow of a focused card in the first or last line. [gridPadding] adds the same room to the padding. Lines scrolled
+ * partly out of view show that much more before the grid's edge cuts them.
+ */
+private fun Modifier.glowRoom(geometry: LibraryGridGeometry): Modifier {
+	if (!geometry.vertical || geometry.glowRoomDp <= 0) return this
+	return layout { measurable, constraints ->
+		val room = geometry.glowRoomDp.dp.roundToPx()
+		if (!constraints.hasBoundedHeight) {
+			val placeable = measurable.measure(constraints)
+			return@layout layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+		}
+		val placeable = measurable.measure(
+			constraints.copy(minHeight = constraints.minHeight + 2 * room, maxHeight = constraints.maxHeight + 2 * room),
+		)
+		layout(placeable.width, (placeable.height - 2 * room).coerceAtLeast(0)) { placeable.place(0, -room) }
+	}
 }
 
 /**
@@ -876,7 +897,7 @@ private fun LibraryPlaceholders(geometry: LibraryGridGeometry, modifier: Modifie
 			horizontalArrangement = Arrangement.spacedBy(columnGap(geometry, density)),
 			verticalArrangement = Arrangement.spacedBy(gap),
 			userScrollEnabled = false,
-			modifier = modifier,
+			modifier = modifier.glowRoom(geometry),
 		) {
 			items(count) { placeholder() }
 		}

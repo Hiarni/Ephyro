@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.tv.library
 
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.PosterSize
+import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
+import org.jellyfin.androidtv.ui.base.focus.focusFrameReachDp
 import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.util.ImageHelper
 import kotlin.math.ceil
@@ -35,6 +37,16 @@ private const val MIN_NUM_CARDS = 5
 private const val VERTICAL_TOP_EXTRA_DP = 12
 
 /**
+ * Room a vertical grid needs beyond its padding, above the first and below the last line, so the glow of the widest
+ * focus frame ([focusFrameReachDp], zoomed with the card by [focusScale]) ends before the grid's own clip. Half a dp
+ * more for the padding, which is the zoom's overhang rounded to whole dp.
+ */
+fun verticalGlowRoomDp(focusScale: Double): Int {
+	val reach = FocusFrameStyle.entries.maxOf { focusFrameReachDp(it) } * max(focusScale, 1.0)
+	return max(ceil(reach + 0.5).toInt() - VERTICAL_TOP_EXTRA_DP, 0)
+}
+
+/**
  * Size of the cards of a library grid and the space around them, as the leanback library grid computed it: the poster
  * size step gives the number of columns (vertical) or rows (horizontal) for a 100 % interface, the fine adjustment
  * (50–200 %) the exact card size.
@@ -64,6 +76,11 @@ data class LibraryGridGeometry(
 	val railVisible: Boolean = true,
 	/** Added to the gap between the columns of a vertical grid without letter bar, in px. */
 	val columnSpacingExtraPx: Int = 0,
+	/**
+	 * Room in dp by which a vertical grid reaches above and below its place, with as much more padding, so its cards stay
+	 * where they are while the focus frame's glow at the first and last line is not cut off ([verticalGlowRoomDp]).
+	 */
+	val glowRoomDp: Int = 0,
 )
 
 /**
@@ -247,6 +264,7 @@ object LibraryGridGeometryCalculator {
 				paddingTopDp = (cardHeightInt * growth / 2.0).roundToInt() + VERTICAL_TOP_EXTRA_DP,
 				cardsPerScreen = columns * cardsPerColumn,
 				aspectRatio = aspect,
+				glowRoomDp = verticalGlowRoomDp(focusScale),
 			).withRail(railVisible, density) else LibraryGridGeometry(
 				vertical = false,
 				lines = 1,
