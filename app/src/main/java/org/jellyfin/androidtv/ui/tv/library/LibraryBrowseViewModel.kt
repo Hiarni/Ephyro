@@ -2,16 +2,21 @@ package org.jellyfin.androidtv.ui.tv.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.selects.select
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.util.perf.JumpTrace
@@ -77,6 +82,12 @@ const val SELECTION_DELAY_MS = 250L
 
 /** Time after coming back before the focused card is loaded again, so it does not hold up the landing (leanback grid). */
 const val RESUME_REFRESH_DELAY_MS = 500L
+
+/**
+ * Time the letter index waits after the first page of a library came, so the covers of the first screen get the
+ * connections first; a jump before it is there is counted on the server.
+ */
+const val LETTER_INDEX_DELAY_MS = 500L
 
 /**
  * Where the focus goes after the entries changed: the focused card by its [key] where it is now, else (it left) the card
@@ -177,6 +188,10 @@ class LibraryBrowseViewModel(
 	private var jumpJob: Job? = null
 	private var jumpCount = 0
 
+	/** The letter index of the running query: on its way, there (null when it could not be made), or null without one. */
+	private var letterIndex: Deferred<LibraryLetterIndex?>? = null
+	private var letterIndexJob: Job? = null
+
 	/** The source of the running query (the letter bar counts with it). */
 	private var source: LibrarySource? = null
 
@@ -220,6 +235,7 @@ class LibraryBrowseViewModel(
 				val source = sources.create(folder, kind, query)
 				this@LibraryBrowseViewModel.source = source
 				pager.load(source)
+				loadLetterIndex(source, query, page.value.generation, LETTER_INDEX_DELAY_MS)
 			}
 		}
 	}
@@ -259,8 +275,10 @@ class LibraryBrowseViewModel(
 
 	/**
 	 * The letter bar: goes to the first title starting with [letter] in the running query and sorting, without filtering
-	 * (only the A–Z chip filters, [setLetter]); every title stays. The place comes from the server (the number of titles
-	 * before the letter, [libraryLetterRange]), the pages up to it are loaded side by side, then [jump] names it; meanwhile
+	 * (only the A–Z chip filters, [setLetter]); every title stays. The place is the number of titles before the letter
+	 * ([libraryLetterRange]): from the letter index of the query when it is there ([LibraryLetterIndex]), else counted
+	 * by the server (while the index still loads, whichever answers first). The pages up to it are loaded side by side,
+	 * a place from the index is checked against them ([libraryLetterPlace]), then [jump] names it; meanwhile
 	 * [jumpPreview] shows the pages that came, for the covers, also those of a load the jump only waits for. [ALL_LETTERS] goes
 	 * to the first title with a digit or sign: the start, or descending the place after the lowest letter of the bar's
 	 * [alphabet]. Descending sorting counts from the end of the alphabet. Only when sorted by name: the old grid showed
@@ -280,8 +298,7 @@ class LibraryBrowseViewModel(
 			var jumped = false
 			try {
 				val range = libraryLetterRange(letter, query.sort.order, alphabet)
-				val target = countBefore(source, range) ?: return@launch
-				val from = if (range == null) JumpTrace.Source.START else JumpTrace.Source.COUNT
+				val (target, from) = placeOf(source, range) ?: return@launch
 				JumpTrace.mark(JumpTrace.Event.TARGET, target, from.ordinal)
 				val index = coroutineScope {
 					// Every page built on the way, also of a load started by an earlier jump this one waits for
@@ -294,7 +311,7 @@ class LibraryBrowseViewModel(
 						}
 					}
 					pager.loadThrough(target).also { watch.cancel() }
-				} ?: return@launch
+				}?.let { loaded -> checkPlace(loaded, target, from, range, source, query, generation) } ?: return@launch
 				if (page.value.generation != generation || _query.value != query) return@launch
 				_jump.value = LibraryJump(letter, index, generation, id)
 				JumpTrace.mark(JumpTrace.Event.TARGET_SET, index)
@@ -315,9 +332,108 @@ class LibraryBrowseViewModel(
 		_jumpPreview.update { preview -> preview?.takeUnless { it.id == id } }
 	}
 
-	// The number of titles in [range] (the place of a letter), 0 without one (the start), null when it can not be counted
-	private suspend fun countBefore(source: LibrarySource, range: LibraryNameRange?): Int? {
-		if (range == null) return 0
+	/*
+	 * The place of a letter: the number of titles in [range], 0 without one (the start). From the letter index when it is
+	 * there; while it still loads a count on the server races it; without one (failed, too many titles, another sorting)
+	 * the server counts. Null when neither can tell.
+	 */
+	private suspend fun placeOf(source: LibrarySource, range: LibraryNameRange?): Pair<Int, JumpTrace.Source>? {
+		if (range == null) return 0 to JumpTrace.Source.START
+		val pending = letterIndex
+		if (pending == null || (pending.isCompleted && pending.await() == null)) {
+			return countBefore(source, range)?.let { it to JumpTrace.Source.COUNT }
+		}
+		if (pending.isCompleted) return pending.await()?.let { it.count(range) to JumpTrace.Source.LETTER_INDEX }
+		JumpTrace.mark(JumpTrace.Event.INDEX_WAIT)
+		return coroutineScope {
+			val count = async { countBefore(source, range) }
+			select {
+				pending.onAwait { index ->
+					if (index != null) {
+						count.cancel()
+						index.count(range) to JumpTrace.Source.LETTER_INDEX
+					} else {
+						count.await()?.let { it to JumpTrace.Source.COUNT }
+					}
+				}
+				count.onAwait { counted ->
+					// The index goes on loading for the next jump
+					if (counted != null) {
+						counted to JumpTrace.Source.COUNT
+					} else {
+						pending.await()?.let { it.count(range) to JumpTrace.Source.LETTER_INDEX }
+					}
+				}
+			}
+		}
+	}
+
+	/*
+	 * A place from the letter index, checked against the pages now loaded up to it: when the titles there do not fit the
+	 * letter (the library changed since the index was made), the jump goes where they do and the index is made anew.
+	 */
+	@Suppress("LongParameterList")
+	private fun checkPlace(
+		loaded: Int,
+		target: Int,
+		from: JumpTrace.Source,
+		range: LibraryNameRange?,
+		source: LibrarySource,
+		query: LibraryQueryState,
+		generation: Int,
+	): Int {
+		if (from != JumpTrace.Source.LETTER_INDEX || range == null || loaded != target) return loaded
+		val place = libraryLetterPlace(loaded, page.value.entries, range)
+		if (place != loaded && page.value.generation == generation && _query.value == query) {
+			JumpTrace.mark(JumpTrace.Event.CORRECTED, loaded, place)
+			loadLetterIndex(source, query, generation, delayMs = 0)
+		}
+		return place
+	}
+
+	/*
+	 * The letter index of the query of [generation] (only sorted by name, where the letter bar is), made once its first
+	 * page is there and after [delayMs] more, so the covers of the first screen go first: from the loaded cards when that
+	 * page holds every title, else with one light request for all of them, unless the library is too big for that. A new
+	 * query drops it, a failure leaves the jumps to the count on the server.
+	 */
+	private fun loadLetterIndex(source: LibrarySource, query: LibraryQueryState, generation: Int, delayMs: Long) {
+		letterIndexJob?.cancel()
+		letterIndex = null
+		JumpTrace.noIndex()
+		if (query.sort.value != ItemSortBy.SORT_NAME) return
+		// Never cancelled itself: a jump waiting for it gets null (and counts) when the load is dropped
+		val result = CompletableDeferred<LibraryLetterIndex?>()
+		letterIndex = result
+		letterIndexJob = viewModelScope.launch {
+			try {
+				result.complete(makeLetterIndex(source, generation, delayMs))
+			} finally {
+				result.complete(null)
+			}
+		}
+	}
+
+	private suspend fun makeLetterIndex(source: LibrarySource, generation: Int, delayMs: Long): LibraryLetterIndex? {
+		val first = page.first { it.generation != generation || (!it.loading && it.total >= 0) || it.error != null }
+		if (first.generation != generation || first.error != null) return null
+		if (first.fullyLoaded) return LibraryLetterIndex.of(first.entries).also { JumpTrace.index(it.size, System.nanoTime()) }
+		if (first.total > LibraryLetterIndex.MAX_TITLES) return null
+		delay(delayMs)
+		val started = System.nanoTime()
+		val names = try {
+			source.sortNames()
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			Timber.w(error, "Unable to load the letter index")
+			null
+		} ?: return null
+		return LibraryLetterIndex(names).also { JumpTrace.index(it.size, started) }
+	}
+
+	// The number of titles in [range] (the place of a letter) counted by the server, null when it can not be counted
+	private suspend fun countBefore(source: LibrarySource, range: LibraryNameRange): Int? {
 		JumpTrace.mark(JumpTrace.Event.COUNT_START)
 		return try {
 			source.count(range)

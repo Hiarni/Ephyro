@@ -147,6 +147,12 @@ fun interface LibrarySource {
 
 	/** Number of items of the query whose sort name lies in [range]; null when this source can not count. */
 	suspend fun count(range: LibraryNameRange): Int? = null
+
+	/**
+	 * The sort name (else the name) of every item of the query in its order, asked for with as little as the server
+	 * can send (the letter index, [LibraryLetterIndex]); null when this source can not.
+	 */
+	suspend fun sortNames(): List<String>? = null
 }
 
 /** Makes the source for a query of [folder]; a new query gets a new source. */
@@ -220,15 +226,54 @@ fun libraryAlbumArtistsRequest(folder: BaseItemDto, query: LibraryQueryState): G
 
 /**
  * A source on the server: [query] asks for one part of the query (start, limit, and a name range to count in or null),
- * on the IO dispatcher. A count asks for one item and reads the total, which the server counts before paging.
+ * [names] for the light list of every item, on the IO dispatcher. A count asks for one item and reads the total, which
+ * the server counts before paging.
  */
-private fun serverLibrarySource(query: suspend (start: Int, limit: Int, range: LibraryNameRange?) -> BaseItemDtoQueryResult) =
-	object : LibrarySource {
-		override suspend fun page(start: Int, limit: Int) = withContext(Dispatchers.IO) { query(start, limit, null).toPage() }
+private fun serverLibrarySource(
+	names: suspend () -> BaseItemDtoQueryResult,
+	query: suspend (start: Int, limit: Int, range: LibraryNameRange?) -> BaseItemDtoQueryResult,
+) = object : LibrarySource {
+	override suspend fun page(start: Int, limit: Int) = withContext(Dispatchers.IO) { query(start, limit, null).toPage() }
 
-		override suspend fun count(range: LibraryNameRange): Int =
-			withContext(Dispatchers.IO) { query(0, 1, range).totalRecordCount }
-	}
+	override suspend fun count(range: LibraryNameRange): Int =
+		withContext(Dispatchers.IO) { query(0, 1, range).totalRecordCount }
+
+	override suspend fun sortNames(): List<String> =
+		withContext(Dispatchers.IO) { names().items.map { libraryIndexName(it.sortName, it.name) } }
+}
+
+/** What the letter index asks for: every item, only the sort name besides what the server always sends. */
+private val LETTER_INDEX_FIELDS = setOf(ItemFields.SORT_NAME)
+
+/** The letter index of [this] request: every item in its order, without images, user data, other fields or a total. */
+fun GetItemsRequest.libraryNames(): GetItemsRequest = copy(
+	startIndex = null,
+	limit = null,
+	fields = LETTER_INDEX_FIELDS,
+	enableImages = false,
+	enableUserData = false,
+	enableTotalRecordCount = false,
+)
+
+/** The letter index of [this] request: every item in its order, without images, user data, other fields or a total. */
+fun GetArtistsRequest.libraryNames(): GetArtistsRequest = copy(
+	startIndex = null,
+	limit = null,
+	fields = LETTER_INDEX_FIELDS,
+	enableImages = false,
+	enableUserData = false,
+	enableTotalRecordCount = false,
+)
+
+/** The letter index of [this] request: every item in its order, without images, user data, other fields or a total. */
+fun GetAlbumArtistsRequest.libraryNames(): GetAlbumArtistsRequest = copy(
+	startIndex = null,
+	limit = null,
+	fields = LETTER_INDEX_FIELDS,
+	enableImages = false,
+	enableUserData = false,
+	enableTotalRecordCount = false,
+)
 
 /** One part of [this] request: a page, or with [range] a count of the names in it (one item, no images). */
 fun GetItemsRequest.libraryPart(start: Int, limit: Int, range: LibraryNameRange?): GetItemsRequest =
@@ -267,7 +312,9 @@ fun GetAlbumArtistsRequest.libraryPart(start: Int, limit: Int, range: LibraryNam
 	)
 
 /** Pages of a plain item request (without startIndex and limit), loaded on the IO dispatcher. */
-fun itemsLibrarySource(api: ApiClient, request: GetItemsRequest): LibrarySource = serverLibrarySource { start, limit, range ->
+fun itemsLibrarySource(api: ApiClient, request: GetItemsRequest): LibrarySource = serverLibrarySource(
+	names = { api.itemsApi.getItems(request.libraryNames()).content },
+) { start, limit, range ->
 	api.itemsApi.getItems(request.libraryPart(start, limit, range)).content
 }
 
@@ -278,12 +325,14 @@ fun createLibrarySource(api: ApiClient, folder: BaseItemDto, kind: LibraryQueryK
 
 		LibraryQueryKind.ARTISTS -> {
 			val request = libraryArtistsRequest(folder, query)
-			serverLibrarySource { start, limit, range -> api.artistsApi.getArtists(request.libraryPart(start, limit, range)).content }
+			serverLibrarySource(names = { api.artistsApi.getArtists(request.libraryNames()).content }) { start, limit, range ->
+				api.artistsApi.getArtists(request.libraryPart(start, limit, range)).content
+			}
 		}
 
 		LibraryQueryKind.ALBUM_ARTISTS -> {
 			val request = libraryAlbumArtistsRequest(folder, query)
-			serverLibrarySource { start, limit, range ->
+			serverLibrarySource(names = { api.artistsApi.getAlbumArtists(request.libraryNames()).content }) { start, limit, range ->
 				api.artistsApi.getAlbumArtists(request.libraryPart(start, limit, range)).content
 			}
 		}

@@ -29,6 +29,8 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.library.LibraryLetterIndex
+import org.jellyfin.androidtv.ui.tv.library.LETTER_INDEX_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
@@ -103,6 +105,15 @@ private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 	/** Time single pages take by their start, instead of [pageDelay]. */
 	val pageDelays = mutableMapOf<Int, Long>()
 
+	/** Time a count takes on the server. */
+	var countDelay = 0L
+
+	/** Whether the source serves the letter index ([LibrarySource.sortNames]), how long it takes and whether it fails. */
+	var names = false
+	var namesDelay = 0L
+	var namesFail = false
+	var nameRequests = 0
+
 	override fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource {
 		queries += query
 		return object : LibrarySource {
@@ -117,12 +128,21 @@ private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 
 			override suspend fun count(range: LibraryNameRange): Int {
 				counts += range
+				if (countDelay > 0) delay(countDelay)
 				if (countFails) error("Count failed")
 				return items.count { item ->
 					val name = item.name.orEmpty().lowercase()
 					(range.lessThan == null || name < range.lessThan) &&
 						(range.startsWithOrGreater == null || name >= range.startsWithOrGreater)
 				}
+			}
+
+			override suspend fun sortNames(): List<String>? {
+				if (!names) return null
+				nameRequests++
+				if (namesDelay > 0) delay(namesDelay)
+				if (namesFail) error("Names failed")
+				return items.map { it.sortName ?: it.name.orEmpty() }
 			}
 		}
 	}
@@ -562,6 +582,173 @@ class LibraryBrowseViewModelTests : FunSpec({
 			(currentTime - start) shouldBe 100
 			harness.sources.starts shouldBe listOf(0, 49, 36, 10, 23)
 			harness.sources.limits shouldBe listOf(10, 13, 13, 13, 13)
+			harness.close()
+		}
+	}
+
+	test("the letter index is made once after the first page and replaces the count: a jump asks the server for nothing") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			harness.sources.namesDelay = 100
+			harness.sources.pageDelay = 100
+			val viewModel = open(harness).viewModel
+			// Not before the first page, and only after the covers of the first screen had their head start
+			advanceTimeBy(100 + LETTER_INDEX_DELAY_MS - 10)
+			harness.sources.nameRequests shouldBe 0
+			advanceUntilIdle()
+			harness.sources.nameRequests shouldBe 1
+			val start = currentTime
+
+			viewModel.jumpToLetter("D")
+			advanceUntilIdle()
+
+			harness.sources.counts.shouldBeEmpty()
+			val jump = viewModel.jump.value.shouldNotBeNull()
+			jump.index shouldBe 30
+			harness.entries[30].item.name shouldBe "D title 0"
+			// One wave of pages, no count before it
+			(currentTime - start) shouldBe 100
+
+			viewModel.onJumpHandled(jump)
+			viewModel.jumpToLetter("F")
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 50
+			harness.sources.counts.shouldBeEmpty()
+			harness.sources.nameRequests shouldBe 1
+			harness.close()
+		}
+	}
+
+	test("while the letter index still loads a count races it and the first answer wins") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			harness.sources.namesDelay = 1_000
+			harness.sources.countDelay = 50
+			val viewModel = open(harness).viewModel
+			advanceTimeBy(LETTER_INDEX_DELAY_MS + 100)
+
+			// The count is faster
+			viewModel.jumpToLetter("C")
+			advanceTimeBy(60)
+			viewModel.jump.value?.index shouldBe 20
+			harness.sources.counts shouldBe listOf(LibraryNameRange(lessThan = "c"))
+
+			// The index comes before the count: the count is dropped
+			harness.sources.countDelay = 2_000
+			viewModel.jumpToLetter("E")
+			advanceTimeBy(1_000)
+			viewModel.jump.value?.index shouldBe 40
+			harness.sources.counts.size shouldBe 2
+			harness.sources.nameRequests shouldBe 1
+			harness.close()
+		}
+	}
+
+	test("without a letter index (it failed, or another sorting) the server counts as before") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			harness.sources.namesFail = true
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+
+			viewModel.jumpToLetter("B")
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 10
+			harness.sources.counts shouldBe listOf(LibraryNameRange(lessThan = "b"))
+
+			val other = Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED), items = titles())
+			other.sources.names = true
+			open(other)
+			advanceUntilIdle()
+			other.sources.nameRequests shouldBe 0
+			harness.close()
+			other.close()
+		}
+	}
+
+	test("a new query drops the letter index on its way and makes its own, descending and with #") {
+		libraryTest {
+			val digits = List(5) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "$it title") }
+			val harness = Harness(items = digits + titles())
+			harness.sources.names = true
+			harness.sources.namesDelay = 1_000
+			val viewModel = open(harness).viewModel
+			advanceTimeBy(LETTER_INDEX_DELAY_MS + 100)
+			harness.sources.nameRequests shouldBe 1
+
+			// The server sorts the other way now
+			harness.sources.items = titles().reversed() + digits.reversed()
+			viewModel.setSort(SortOption(0, ItemSortBy.SORT_NAME, SortOrder.DESCENDING))
+			advanceUntilIdle()
+			harness.sources.nameRequests shouldBe 2
+
+			viewModel.jumpToLetter("E")
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 10
+			harness.entries[10].item.name shouldBe "E title 9"
+
+			viewModel.jumpToLetter("#")
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 60
+			harness.entries[60].item.name shouldBe "4 title"
+			harness.sources.counts.shouldBeEmpty()
+			harness.close()
+		}
+	}
+
+	test("a library that fits on the first page makes the letter index from its cards, a huge one keeps counting") {
+		libraryTest {
+			val harness = Harness(items = titles(), pageSize = 100)
+			harness.sources.names = true
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+
+			viewModel.jumpToLetter("C")
+			runCurrent()
+			viewModel.jump.value?.index shouldBe 20
+			harness.sources.nameRequests shouldBe 0
+			harness.sources.counts.shouldBeEmpty()
+
+			val many = List(LibraryLetterIndex.MAX_TITLES + 1) { movie() }
+			val huge = Harness(items = many)
+			huge.sources.names = true
+			open(huge)
+			advanceUntilIdle()
+			huge.sources.nameRequests shouldBe 0
+			harness.close()
+			huge.close()
+		}
+	}
+
+	test("when the pages no longer match the letter index the jump goes to the letter and the index is made anew") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+
+			// Two C titles came on the server after the index was made
+			val added = List(2) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "C title new $it") }
+			val before = harness.items
+			harness.sources.items = before.take(30) + added + before.drop(30)
+			viewModel.jumpToLetter("D")
+			advanceUntilIdle()
+
+			val jump = viewModel.jump.value.shouldNotBeNull()
+			jump.index shouldBe 32
+			harness.entries[32].item.name shouldBe "D title 0"
+			harness.sources.counts.shouldBeEmpty()
+			harness.sources.nameRequests shouldBe 2
+
+			// The new index knows the added titles
+			viewModel.onJumpHandled(jump)
+			viewModel.jumpToLetter("E")
+			advanceUntilIdle()
+			viewModel.jump.value?.index shouldBe 42
+			harness.entries[42].item.name shouldBe "E title 0"
 			harness.close()
 		}
 	}

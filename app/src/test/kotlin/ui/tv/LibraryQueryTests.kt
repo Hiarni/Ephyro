@@ -6,6 +6,10 @@ import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.browsing.SortOption
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.tv.card.CardModel
+import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
+import org.jellyfin.androidtv.ui.tv.library.LibraryLetterIndex
 import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
@@ -14,6 +18,9 @@ import org.jellyfin.androidtv.ui.tv.library.chips
 import org.jellyfin.androidtv.ui.tv.library.libraryAlbumArtistsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryArtistsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryItemsRequest
+import org.jellyfin.androidtv.ui.tv.library.libraryLetterPlace
+import org.jellyfin.androidtv.ui.tv.library.libraryLetterRange
+import org.jellyfin.androidtv.ui.tv.library.libraryNames
 import org.jellyfin.androidtv.ui.tv.library.libraryPart
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -173,5 +180,58 @@ class LibraryQueryTests : FunSpec({
 		val albumArtists = libraryAlbumArtistsRequest(music, query).libraryPart(0, 1, LibraryNameRange(lessThan = "b"))
 		albumArtists.nameLessThan shouldBe "b"
 		albumArtists.enableTotalRecordCount shouldBe true
+	}
+
+	test("the letter index keeps the query and its order but asks for every item with nothing but the sort name") {
+		val query = LibraryQueryState(sort = byName.copy(order = SortOrder.DESCENDING), favorites = true, genre = "Drama")
+		val request = libraryItemsRequest(movies, query)
+		val names = request.libraryNames()
+
+		names shouldBe request.copy(
+			fields = setOf(ItemFields.SORT_NAME),
+			enableImages = false,
+			enableUserData = false,
+			enableTotalRecordCount = false,
+		)
+		names.startIndex.shouldBeNull()
+		names.limit.shouldBeNull()
+		names.sortOrder shouldBe setOf(SortOrder.DESCENDING)
+
+		val artists = libraryArtistsRequest(music, query).libraryNames()
+		artists.fields shouldBe setOf(ItemFields.SORT_NAME)
+		artists.enableImages shouldBe false
+		artists.filters shouldBe setOf(ItemFilter.IS_FAVORITE)
+		val albumArtists = libraryAlbumArtistsRequest(music, query).libraryNames()
+		albumArtists.enableUserData shouldBe false
+		albumArtists.genres shouldBe setOf("Drama")
+	}
+
+	test("the letter index counts like the server: lower case sort names in code point order, ascending, descending and #") {
+		val index = LibraryLetterIndex(listOf("1984", "Alien", "alien 2", "Brazil", "casablanca", "Zodiac"))
+
+		index.count(libraryLetterRange("A", SortOrder.ASCENDING)!!) shouldBe 1
+		index.count(libraryLetterRange("C", SortOrder.ASCENDING)!!) shouldBe 4
+		index.count(libraryLetterRange("D", SortOrder.ASCENDING)!!) shouldBe 5
+		// Descending everything from the next letter on comes first, digits and signs after every letter
+		index.count(libraryLetterRange("B", SortOrder.DESCENDING)!!) shouldBe 2
+		index.count(libraryLetterRange("#", SortOrder.DESCENDING)!!) shouldBe 5
+		index.count(libraryLetterRange("Z", SortOrder.DESCENDING)!!) shouldBe 0
+		index.size shouldBe 6
+	}
+
+	test("a place from the letter index that does not fit the loaded titles moves to the nearest one that does") {
+		fun entry(name: String) = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = name, sortName = name.lowercase())
+			.let { LibraryEntry(it, BaseItemDtoBaseRowItem(it), CardModel(it.id.toString(), it.id, name, null, null, null, 0f, 0f, 0)) }
+		val entries = listOf("Alien", "Brazil", "Brother", "Casablanca", "Cube").map(::entry)
+		val range = libraryLetterRange("C", SortOrder.ASCENDING)!!
+
+		libraryLetterPlace(3, entries, range) shouldBe 3
+		// A title came before the letter since the index was made, or one left
+		libraryLetterPlace(2, entries, range) shouldBe 3
+		libraryLetterPlace(4, entries, range) shouldBe 3
+		// Beyond the loaded titles nothing can be checked
+		libraryLetterPlace(5, entries, range) shouldBe 5
+		// No place fits (no title with the letter or after it): it stays
+		libraryLetterPlace(2, entries.take(3), range) shouldBe 2
 	}
 })
