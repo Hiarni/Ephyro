@@ -38,4 +38,14 @@ class TvManagerTests : FunSpec({
 		TvManager.getChannel(1) shouldBe null
 		TvManager.getChannel(Int.MAX_VALUE) shouldBe null
 	}
+
+	test("another user does not get the channels of the one before") {
+		val channel = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.TV_CHANNEL)
+		channelsField.set(null, listOf(channel))
+
+		TvManager.onSessionChanged()
+
+		TvManager.getAllChannels() shouldBe emptyList()
+		TvManager.getAllChannelsIndex(channel.id) shouldBe -1
+	}
 })

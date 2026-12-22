@@ -75,6 +75,15 @@ public class TvManager {
         return allChannels == null ? Collections.emptyList() : allChannels;
     }
 
+    /**
+     * Forgets the channels and programs of the previous user: another one may see other channels.
+     */
+    public static void onSessionChanged() {
+        allChannels = null;
+        channelIds = new UUID[0];
+        mProgramsDict = new HashMap<>();
+    }
+
     public static void forceReload() {
         forceReload = true;
     }
