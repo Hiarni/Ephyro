@@ -11,9 +11,11 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -32,6 +34,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,17 +59,20 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
 import org.jellyfin.androidtv.ui.tv.card.TvCard
@@ -86,16 +92,45 @@ import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 import org.jellyfin.sdk.model.api.BaseItemDto
 
-private val TitleStart = 50.dp
+// Margins of the old layout (horizontal_grid_browse.xml), in sp like there
+private val TitleStart = 50.sp
+private val TitleTop = 10.sp
 // marginEnd of the old title, which ended there before the now playing field or the clock corner
 private val TitleGap = 10.sp
+private val InfoTop = 5.sp
+private val InfoHeight = 20.sp
+// marginStart of the clock corner: RelativeLayout added it to the info row, which ended before the clock (toStartOf)
+private val ClockGap = 8.sp
+// marginEnd of the clock corner; a horizontal grid ends there too
+private val ClockEnd = 40.sp
+private val CounterEnd = 60.sp
+private val CounterBottom = 13.sp
+// The letter bar starts 16 + 12 = 28 dp below the chips (marginTop 28dp), the footer below the grid is 31 dp high
+private val RailTop = 12.dp
+private val FooterHeight = 31.dp
 private val ChipNormal = Color(0x26A78BFA)
 private val ChipText = Color(0xFFE4DDFF)
 private val RailText = Color(0xFF7A84AD)
 private val RailActive = Color(0x40F472B6)
 private val ChipShape = RoundedCornerShape(18.dp)
 private val LetterShape = RoundedCornerShape(7.dp)
-private const val HORIZONTAL_END_DP = 40
+
+/**
+ * TextView measured a line from the font's top to its bottom (includeFontPadding), Compose only from ascent to descent:
+ * with the font padding titles, chips and counter are as high as the old ones and everything below stays in place.
+ */
+private val FontPadding = PlatformTextStyle(includeFontPadding = true)
+
+@Composable
+@ReadOnlyComposable
+private fun paddedTextStyle() = LocalTextStyle.current.copy(platformStyle = FontPadding)
+
+/** Measures the content at most so wide that it ends [gap] before the header bar, whose width [headerWidth] gives. */
+private fun Modifier.endBeforeHeader(headerWidth: () -> Int, gap: TextUnit) = layout { measurable, constraints ->
+	val end = headerWidth() + gap.roundToPx()
+	val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - end).coerceAtLeast(0)))
+	layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
 
 /** What the library screen shows of the item that has the focus; set by [TvLibraryFragment]. */
 class LibraryHeader(
@@ -161,6 +196,7 @@ fun TvLibraryScreen(
 	val nowPlayingGap = 15.dp + with(LocalDensity.current) { 8.sp.toDp() }
 	// Width of the header bar with its end padding, read only where the title is measured
 	val headerWidth = remember { mutableIntStateOf(0) }
+	val density = LocalDensity.current
 
 	Box(
 		modifier = Modifier
@@ -193,12 +229,16 @@ fun TvLibraryScreen(
 						.fillMaxSize(),
 				)
 				// A vertical grid keeps the space of the letter bar when it is hidden, so the columns don't move
-				Box(modifier = Modifier.width(if (geometry.vertical || chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)) {
+				Box(
+					modifier = Modifier
+						.width(if (geometry.vertical || chips.letters) LETTER_RAIL_SPACE_DP.dp else 0.dp)
+						.fillMaxHeight(),
+				) {
 					if (chips.letters) LetterRail(chips.activeLetter, actions.onLetter)
 				}
 			}
 
-			Box(modifier = Modifier.height(31.dp))
+			Box(modifier = Modifier.height(FooterHeight))
 		}
 
 		Text(
@@ -211,21 +251,22 @@ fun TvLibraryScreen(
 			overflow = TextOverflow.Ellipsis,
 			modifier = Modifier
 				.align(Alignment.BottomStart)
-				.padding(start = TitleStart, bottom = 13.dp, end = 200.dp),
+				.padding(start = with(density) { TitleStart.toDp() }, bottom = 13.dp, end = 200.dp),
 		)
 		LibraryCounter(
 			focusedIndex = focusedIndex,
 			total = page.total,
 			modifier = Modifier
 				.align(Alignment.BottomEnd)
-				.padding(end = 60.dp, bottom = 13.dp),
+				.padding(end = with(density) { CounterEnd.toDp() }, bottom = with(density) { CounterBottom.toDp() }),
 		)
 
 		TvHeaderBar(
 			modifier = Modifier
 				.align(Alignment.TopEnd)
 				.onSizeChanged { headerWidth.intValue = it.width }
-				.padding(top = 10.dp, end = 40.dp),
+				// The clock corner lined up with the top of the title
+				.padding(top = with(density) { TitleTop.toDp() }, end = with(density) { ClockEnd.toDp() }),
 			nowPlayingGap = nowPlayingGap,
 			focusRequester = headerFocus,
 			downFocus = chipReturn,
@@ -237,7 +278,8 @@ fun TvLibraryScreen(
 @Composable
 private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int) {
 	val current = header()
-	Column(modifier = Modifier.padding(start = TitleStart, top = 10.dp)) {
+	val density = LocalDensity.current
+	Column(modifier = Modifier.padding(start = with(density) { TitleStart.toDp() }, top = with(density) { TitleTop.toDp() })) {
 		Text(
 			text = current.title,
 			fontSize = 32.sp,
@@ -246,17 +288,16 @@ private fun LibraryTitle(header: () -> LibraryHeader, headerWidth: () -> Int) {
 			color = EphyroColors.Text,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
+			style = paddedTextStyle(),
 			// The header bar grows with the now playing field, so the title ends before its measured width and not a fixed one
-			modifier = Modifier.layout { measurable, constraints ->
-				val end = headerWidth() + TitleGap.roundToPx()
-				val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - end).coerceAtLeast(0)))
-				layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-			},
+			modifier = Modifier.endBeforeHeader(headerWidth, TitleGap),
 		)
+		// The info row ends at the header bar as well (before the clock, toStartOf), not at a fixed distance
 		Box(
 			modifier = Modifier
-				.padding(top = 5.dp, end = 360.dp)
-				.height(20.dp),
+				.padding(top = with(density) { InfoTop.toDp() })
+				.endBeforeHeader(headerWidth, ClockGap)
+				.height(with(density) { InfoHeight.toDp() }),
 			contentAlignment = Alignment.CenterStart,
 		) {
 			current.detail?.let { item ->
@@ -290,7 +331,7 @@ private fun LibraryChipRow(
 
 	Row(
 		modifier = Modifier
-			.padding(start = TitleStart, top = 8.dp)
+			.padding(start = with(LocalDensity.current) { TitleStart.toDp() }, top = 8.dp)
 			.onFocusChanged { focused.value = it.hasFocus }
 			.focusRequester(focusRequester)
 			.focusGroup(),
@@ -339,7 +380,7 @@ private fun LibraryChip(@DrawableRes icon: Int, label: String?, active: Boolean,
 			tint = content,
 			modifier = Modifier.size(16.dp),
 		)
-		if (label != null) Text(text = label, fontSize = 13.sp, color = content, maxLines = 1)
+		if (label != null) Text(text = label, fontSize = 13.sp, color = content, maxLines = 1, style = paddedTextStyle())
 	}
 }
 
@@ -370,7 +411,10 @@ private fun LibraryGrid(
 			top = geometry.paddingTopDp.dp,
 			bottom = geometry.paddingTopDp.dp,
 		)
-	} else PaddingValues(start = TitleStart, end = HORIZONTAL_END_DP.dp)
+	} else with(density) {
+		// Below the title and up to the clock's margin, as the leanback grid (createGrid)
+		PaddingValues(start = TitleStart.toDp(), end = ClockEnd.toDp())
+	}
 
 	// Leaving the grid: up to the chips, right to the letter bar (vertical grids); at the other edges the focus stays, as
 	// in leanback. Coming back in (or back from a details page) lands on the card that had the focus.
@@ -486,40 +530,60 @@ private fun LibraryCard(index: Int, entry: LibraryEntry, actions: LibraryActions
 
 @Composable
 private fun LibraryCounter(focusedIndex: MutableIntState, total: Int, modifier: Modifier) {
-	val index = focusedIndex.intValue
-	if (index < 0 || total < 0) return
+	val text = counterText(focusedIndex.intValue, total) ?: return
 	Text(
-		text = "${index + 1} | $total",
+		text = text,
 		fontSize = 18.sp,
 		fontFamily = FontFamily.SansSerif,
 		fontWeight = FontWeight.Light,
 		color = EphyroColors.Text,
+		style = paddedTextStyle(),
 		modifier = modifier,
 	)
+}
+
+/**
+ * "Position | total" of the counter. Without a focused card (just loaded, nothing found, focus on the chips) it shows
+ * "1 | total", or "0 | 0" for an empty result, as the leanback grid after loading; nothing while the total is unknown.
+ */
+internal fun counterText(focusedIndex: Int, total: Int): String? = when {
+	total < 0 -> null
+	focusedIndex >= 0 -> "${focusedIndex + 1} | $total"
+	total > 0 -> "1 | $total"
+	else -> "0 | 0"
 }
 
 @Composable
 private fun LetterRail(active: String?, onLetter: (String) -> Unit) {
 	val alphabet = stringResource(R.string.byletter_letters)
 	val letters = remember(alphabet) { listOf("#") + alphabet.map { it.toString() } }
-	Column(
-		modifier = Modifier
-			.padding(top = 12.dp, end = 10.dp, start = 6.dp)
-			.width(24.dp)
-			.focusGroup(),
-		horizontalAlignment = Alignment.CenterHorizontally,
-	) {
-		letters.forEach { letter -> RailLetter(letter, letter == active, onLetter) }
+	// With a larger interface not all letters fit at 14 dp: they get smaller instead of being cut off (fitLetterRail,
+	// which reckoned from the screen's bottom: the footer below this box belongs to the space)
+	BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
+		val available = maxHeight + FooterHeight - RailTop - LETTER_RAIL_BOTTOM_DP.dp
+		val cell = letterRailCell(available.value, letters.size)
+		val fontSize = RailFontSize * (cell / LETTER_RAIL_CELL_DP)
+		Column(
+			modifier = Modifier
+				.padding(top = RailTop, end = 10.dp, start = 6.dp)
+				.width(24.dp)
+				.focusGroup(),
+			horizontalAlignment = Alignment.CenterHorizontally,
+		) {
+			letters.forEach { letter -> RailLetter(letter, letter == active, cell.dp, fontSize, onLetter) }
+		}
 	}
 }
 
+private val RailFontSize = 10.sp
+
 @Composable
-private fun RailLetter(letter: String, active: Boolean, onLetter: (String) -> Unit) {
+private fun RailLetter(letter: String, active: Boolean, height: Dp, fontSize: TextUnit, onLetter: (String) -> Unit) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
 	Box(
 		modifier = Modifier
-			.size(width = 22.dp, height = 14.dp)
+			.size(width = 22.dp, height = height)
 			.background(
 				when {
 					focused -> EphyroColors.Pink
@@ -533,7 +597,7 @@ private fun RailLetter(letter: String, active: Boolean, onLetter: (String) -> Un
 	) {
 		Text(
 			text = letter,
-			fontSize = 10.sp,
+			fontSize = fontSize,
 			color = when {
 				focused -> EphyroColors.Background
 				active -> EphyroColors.Pink

@@ -5,6 +5,7 @@ import androidx.compose.ui.focus.FocusDirection
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.ui.tv.library.PendingStep
+import org.jellyfin.androidtv.ui.tv.library.counterText
 import org.jellyfin.androidtv.ui.tv.library.gridEdge
 import org.jellyfin.androidtv.ui.tv.library.pendingStep
 
@@ -141,6 +142,23 @@ class GridEdgeTests : FunSpec({
 			step.keep(generation = 1, index = 99, size = 100, keyCode = DOWN)
 			step.clear()
 			step.take(generation = 1, size = 200) shouldBe null
+		}
+	}
+
+	context("counter at the bottom right") {
+		test("counts the focused card") {
+			counterText(focusedIndex = 0, total = 703) shouldBe "1 | 703"
+			counterText(focusedIndex = 41, total = 703) shouldBe "42 | 703"
+		}
+
+		test("without a focused card it shows the first one, or 0 | 0 when nothing was found") {
+			counterText(focusedIndex = -1, total = 703) shouldBe "1 | 703"
+			counterText(focusedIndex = -1, total = 0) shouldBe "0 | 0"
+		}
+
+		test("nothing while the total is unknown (first page loading)") {
+			counterText(focusedIndex = -1, total = -1) shouldBe null
+			counterText(focusedIndex = 3, total = -1) shouldBe null
 		}
 	}
 })
