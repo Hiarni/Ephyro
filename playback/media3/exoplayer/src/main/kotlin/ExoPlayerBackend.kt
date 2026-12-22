@@ -220,10 +220,13 @@ class ExoPlayerBackend(
 		when (rebuildDecision(oldOptions, newOptions)) {
 			RebuildDecision.REBUILD -> {
 				Timber.i("Player options changed, building a new player")
+				// The new player takes over the speed and a seek made before the first item (the resume point)
 				val speed = current.player.playbackParameters.speed
+				val pendingSeek = pendingSeekPosition(current.player.currentTimeline.isEmpty, current.player.currentPosition)
 				releaseInstance(current)
 				val rebuilt = buildInstance(newOptions)
 				if (speed != 1f) rebuilt.player.setPlaybackSpeed(speed)
+				pendingSeek?.let(rebuilt.player::seekTo)
 			}
 
 			RebuildDecision.PARAMETERS -> {
@@ -476,3 +479,10 @@ class ExoPlayerBackend(
 		listener?.onPlayStateChange(state, stream, position)
 	}
 }
+
+/**
+ * Position of a seek made on a player without items (ExoPlayer keeps it for the first item that is added), or null
+ * when there is none to carry over to a rebuilt player.
+ */
+internal fun pendingSeekPosition(timelineEmpty: Boolean, positionMs: Long): Long? =
+	positionMs.takeIf { timelineEmpty && it > 0 }

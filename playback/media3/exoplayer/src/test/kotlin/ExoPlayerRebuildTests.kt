@@ -52,4 +52,13 @@ class ExoPlayerRebuildTests : FunSpec({
 			rebuildDecision(changed, base) shouldBe expected
 		}
 	}
+
+	test("a seek made before the first item goes to the rebuilt player") {
+		pendingSeekPosition(timelineEmpty = true, positionMs = 2_400_000) shouldBe 2_400_000
+	}
+
+	test("nothing to carry over without a pending seek or with items in the player") {
+		pendingSeekPosition(timelineEmpty = true, positionMs = 0) shouldBe null
+		pendingSeekPosition(timelineEmpty = false, positionMs = 2_400_000) shouldBe null
+	}
 })
