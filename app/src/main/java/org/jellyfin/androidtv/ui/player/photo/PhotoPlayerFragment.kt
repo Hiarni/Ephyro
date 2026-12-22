@@ -19,6 +19,12 @@ class PhotoPlayerFragment : Fragment() {
 		const val ARGUMENT_ALBUM_SORT_BY = "album_sort_by"
 		const val ARGUMENT_ALBUM_SORT_ORDER = "album_sort_order"
 		const val ARGUMENT_AUTO_PLAY = "auto_play"
+
+		/**
+		 * The sort fields of the album: [sortBy], then the name like the grids (field plus name), so photos with an equal
+		 * value (same date, same rating) follow each other in the order the grid shows them.
+		 */
+		fun albumSortFields(sortBy: ItemSortBy): Set<ItemSortBy> = linkedSetOf(sortBy, ItemSortBy.SORT_NAME)
 	}
 
 	private val viewModel by viewModel<PhotoPlayerViewModel>()
@@ -35,7 +41,7 @@ class PhotoPlayerFragment : Fragment() {
 			val albumSortOrder = arguments?.getString(ARGUMENT_ALBUM_SORT_ORDER)?.let {
 				SortOrder.Companion.fromNameOrNull(it)
 			} ?: SortOrder.ASCENDING
-			viewModel.loadItem(itemId, setOf(albumSortBy), albumSortOrder)
+			viewModel.loadItem(itemId, albumSortFields(albumSortBy), albumSortOrder)
 
 			val autoPlay = arguments?.getBoolean(ARGUMENT_AUTO_PLAY) == true
 			if (autoPlay) viewModel.startPresentation()

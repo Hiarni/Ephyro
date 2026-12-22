@@ -129,6 +129,10 @@ object Destinations {
 	// Playback
 	val nowPlaying = fragmentDestination<AudioNowPlayingFragment>()
 
+	/**
+	 * The photo player for [item], its album sorted by [albumSortBy] (name if null) in [albumSortOrder]. The player adds
+	 * the name as second field like the grids (PhotoPlayerFragment.albumSortFields), so only the first field is passed.
+	 */
 	fun photoPlayer(
 		item: UUID,
 		autoPlay: Boolean,
