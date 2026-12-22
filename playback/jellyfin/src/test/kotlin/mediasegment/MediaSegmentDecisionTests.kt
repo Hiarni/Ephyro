@@ -2,6 +2,8 @@ package org.jellyfin.playback.jellyfin.mediasegment
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.extensions.inWholeTicks
@@ -96,6 +98,35 @@ class MediaSegmentDecisionTests : FunSpec({
 		tracker.show(recap)
 		tracker.hide(intro)
 		tracker.withdraw() shouldBe MediaSegmentAskEvent.Hide(recap)
+	}
+
+	test("the end of playback withdraws the offer that is still showing") {
+		val tracker = MediaSegmentAskTracker()
+		val outro = segment(MediaSegmentType.OUTRO, 40.minutes, 42.minutes)
+		val events = mutableListOf<MediaSegmentAskEvent.Hide>()
+		val entries = flow {
+			emit("episode 1")
+			tracker.show(outro)
+			emit(null)
+		}
+
+		entries.withdrawOfferOnChange(tracker, events::add).toList() shouldBe listOf("episode 1")
+		events shouldBe listOf(MediaSegmentAskEvent.Hide(outro))
+		tracker.withdraw() shouldBe null
+	}
+
+	test("the next item after the end of playback withdraws nothing again") {
+		val tracker = MediaSegmentAskTracker()
+		val outro = segment(MediaSegmentType.OUTRO, 40.minutes, 42.minutes)
+		val events = mutableListOf<MediaSegmentAskEvent.Hide>()
+		val entries = flow {
+			tracker.show(outro)
+			emit(null)
+			emit("episode 2")
+		}
+
+		entries.withdrawOfferOnChange(tracker, events::add).toList() shouldBe listOf("episode 2")
+		events shouldBe listOf(MediaSegmentAskEvent.Hide(outro))
 	}
 
 	test("a segment is only skipped while its own item plays") {

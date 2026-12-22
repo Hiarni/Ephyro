@@ -1,6 +1,7 @@
 package org.jellyfin.playback.jellyfin.mediasegment
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -62,11 +63,9 @@ class MediaSegmentService(
 	override suspend fun onInitialize() {
 		// Load media segments for an item as soon as it becomes the currently playing item
 		manager.queue.entry
-			.filterNotNull()
+			// The player drops the blocks of the previous item without deactivating them, so withdraw its offer here
+			.withdrawOfferOnChange(askTracker) { event -> _askToSkip.tryEmit(event) }
 			.onEach { entry ->
-				// The player drops the blocks of the previous item without deactivating them, so withdraw its offer here
-				askTracker.withdraw()?.let(_askToSkip::tryEmit)
-
 				val actions = segmentActions()
 				fetchMediaSegments(entry, actions)
 				createTimedEvents(entry, actions)
@@ -152,6 +151,15 @@ class MediaSegmentService(
 }
 
 /**
+ * Withdraws the offer [tracker] still shows on every change of the playing item, including the end of playback (null, e.g. after stop
+ * or the last item), where the player may not deactivate the block either. Passes on the new item when there is one.
+ */
+internal fun <T : Any> Flow<T?>.withdrawOfferOnChange(
+	tracker: MediaSegmentAskTracker,
+	emit: (MediaSegmentAskEvent.Hide) -> Unit,
+): Flow<T> = onEach { tracker.withdraw()?.let(emit) }.filterNotNull()
+
+/**
  * Remembers the segment whose skip offer is showing. The player calls the block callbacks on its own thread while item changes arrive
  * on the service scope, hence the atomic reference.
  */
@@ -176,7 +184,7 @@ internal class MediaSegmentAskTracker {
 	}
 
 	/**
-	 * The playing item changed: returns the [MediaSegmentAskEvent.Hide] for an offer that is still showing, or null when none is.
+	 * The playing item changed or playback ended: returns the [MediaSegmentAskEvent.Hide] for an offer that is still showing, or null when none is.
 	 */
 	fun withdraw(): MediaSegmentAskEvent.Hide? = shown.getAndSet(null)?.let { MediaSegmentAskEvent.Hide(it) }
 }
