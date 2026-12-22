@@ -383,8 +383,13 @@ class TvLibraryFragment : Fragment() {
 		onGenre = { openGenres() },
 		onJump = { overlay.value = LibraryOverlay.Letters },
 		onSettings = { settingsOpen.value = true },
-		// The letter bar goes to the first title with the letter and filters nothing (the A–Z chip filters)
-		onLetter = { letter -> viewModel.jumpToLetter(letter, getString(R.string.byletter_letters)) },
+		// The letter bar goes to the first title with the letter and filters nothing (the A–Z chip filters); the cards the
+		// grid will show around it are asked for first
+		onLetter = { letter ->
+			viewModel.jumpToLetter(letter, getString(R.string.byletter_letters)) { index, total ->
+				layout.value?.geometry?.jumpWindow(index, total)
+			}
+		},
 		onJumpHandled = { jump -> viewModel.onJumpHandled(jump) },
 	)
 

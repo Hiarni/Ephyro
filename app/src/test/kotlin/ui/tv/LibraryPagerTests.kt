@@ -68,12 +68,14 @@ private class SlowSource(
 	val delays = mutableMapOf<Int, Long>()
 	val failing = mutableSetOf<Int>()
 	val starts = mutableListOf<Int>()
+	val limits = mutableListOf<Int>()
 	val finished = mutableListOf<Int>()
 	private var running = 0
 	var mostRunning = 0
 
 	override suspend fun page(start: Int, limit: Int): LibrarySourcePage {
 		starts += start
+		limits += limit
 		running++
 		mostRunning = maxOf(mostRunning, running)
 		try {
@@ -487,6 +489,71 @@ class LibraryPagerTests : FunSpec({
 			targetCards.shouldNotBeNull()[10].id shouldBe source.items[65].id
 			// In the grid now, nothing is on its way any more
 			pager.pending.value.pages shouldBe emptyMap()
+		}
+	}
+
+	test("with the grid's window the cards around the target come first in a small request, the items before in three") {
+		runTest {
+			val pager = pager(pageSize = 100)
+			val source = SlowSource(pagerItems(709))
+			pager.load(source)
+			advanceUntilIdle()
+			// The server takes longer the more items a request holds
+			source.delays[534] = 40
+			for (start in listOf(100, 244, 389)) source.delays[start] = 120
+			val begin = currentTime
+			val builtAt = mutableMapOf<Int, Long>()
+			backgroundScope.launch {
+				pager.pending.collect { pending -> for (start in pending.pages.keys) builtAt.getOrPut(start) { currentTime - begin } }
+			}
+
+			val result = async { pager.loadThrough(558, 534..593) }
+			advanceUntilIdle()
+
+			result.await() shouldBe 558
+			// Exactly the window first, then the rest before it in three equal requests, the nearest first; all at once
+			source.starts shouldBe listOf(0, 534, 389, 244, 100)
+			source.limits shouldBe listOf(100, 60, 145, 145, 144)
+			source.mostRunning shouldBe 4
+			// The cards around the target are there long before the rest, the grid takes all in order, nothing after the window
+			builtAt[534] shouldBe 40
+			(currentTime - begin) shouldBe 120
+			pager.state.value.entries.map { it.id } shouldBe source.items.take(594).map { it.id }
+			pager.state.value.total shouldBe 709
+		}
+	}
+
+	test("a window right after the loaded cards is one request, one at the end stops where the server counted") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(60))
+			pager.load(source)
+			advanceUntilIdle()
+
+			pager.loadThrough(12, 5..24) shouldBe 12
+			// From the loaded end, not from the window's start: no item twice
+			source.starts shouldBe listOf(0, 10)
+			source.limits shouldBe listOf(10, 15)
+
+			pager.loadThrough(55, 40..69) shouldBe 55
+			source.starts shouldBe listOf(0, 10, 40, 25)
+			source.limits shouldBe listOf(10, 15, 20, 15)
+			pager.state.value.fullyLoaded shouldBe true
+		}
+	}
+
+	test("a window further away than eight pages comes after whole pages that close the distance") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			pager.load(source)
+			advanceUntilIdle()
+
+			pager.loadThrough(150, 140..159) shouldBe 150
+			// First a round of eight pages in four requests, then the window and the items before it
+			source.starts shouldBe listOf(0, 10, 30, 50, 70, 140, 115, 90)
+			source.limits shouldBe listOf(10, 20, 20, 20, 20, 20, 25, 25)
+			pager.state.value.entries.map { it.id } shouldBe source.items.take(160).map { it.id }
 		}
 	}
 

@@ -753,6 +753,30 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("a jump with the grid's window asks for the cards around the title first and for nothing after them") {
+		libraryTest {
+			val harness = Harness(items = titles())
+			harness.sources.names = true
+			val viewModel = open(harness).viewModel
+			advanceUntilIdle()
+			val totals = mutableListOf<Int>()
+
+			viewModel.jumpToLetter("E") { index, total ->
+				totals += total
+				index - 5 until index + 5
+			}
+			advanceUntilIdle()
+
+			viewModel.jump.value?.index shouldBe 40
+			totals shouldBe listOf(60)
+			harness.sources.starts shouldBe listOf(0, 35, 10)
+			harness.sources.limits shouldBe listOf(10, 10, 25)
+			harness.entries.size shouldBe 45
+			harness.entries[40].item.name shouldBe "E title 0"
+			harness.close()
+		}
+	}
+
 	test("the place of a letter: below it ascending, from the next letter on descending, # at the start or after the letters") {
 		libraryLetterRange("M", SortOrder.ASCENDING) shouldBe LibraryNameRange(lessThan = "m")
 		libraryLetterRange("M", SortOrder.DESCENDING) shouldBe LibraryNameRange(startsWithOrGreater = "n")

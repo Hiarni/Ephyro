@@ -283,9 +283,15 @@ class LibraryBrowseViewModel(
 	 * to the first title with a digit or sign: the start, or descending the place after the lowest letter of the bar's
 	 * [alphabet]. Descending sorting counts from the end of the alphabet. Only when sorted by name: the old grid showed
 	 * the bar only then, and by another field a letter has no place, so nothing happens. A new pick or a new query
-	 * drops a jump still on its way; a failed count or page leaves the grid where it is.
+	 * drops a jump still on its way; a failed count or page leaves the grid where it is. [window] names the cards the grid
+	 * will show around a place (with the number of titles, -1 while unknown): they are asked for first and on their own
+	 * (LibraryPager.loadThrough); null loads whole pages.
 	 */
-	fun jumpToLetter(letter: String, alphabet: String = LIBRARY_LETTERS) {
+	fun jumpToLetter(
+		letter: String,
+		alphabet: String = LIBRARY_LETTERS,
+		window: ((index: Int, total: Int) -> IntRange?)? = null,
+	) {
 		val query = _query.value
 		if (query.sort.value != ItemSortBy.SORT_NAME) return
 		val source = source ?: return
@@ -310,7 +316,7 @@ class LibraryBrowseViewModel(
 							}
 						}
 					}
-					pager.loadThrough(target).also { watch.cancel() }
+					pager.loadThrough(target, window?.invoke(target, page.value.total)).also { watch.cancel() }
 				}?.let { loaded -> checkPlace(loaded, target, from, range, source, query, generation) } ?: return@launch
 				if (page.value.generation != generation || _query.value != query) return@launch
 				_jump.value = LibraryJump(letter, index, generation, id)

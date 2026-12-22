@@ -122,7 +122,7 @@ class LibraryPager(
 		rebuildJob?.cancel()
 		this.source = source
 		_state.update { LibraryPage(loading = true, generation = it.generation + 1) }
-		fetch(source, listOf(0))
+		fetch(source, listOf(0 until pageSize))
 	}
 
 	/**
@@ -147,20 +147,25 @@ class LibraryPager(
 		if (current.fullyLoaded) return false
 		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, listOf(current.entries.size))
+		fetch(source, listOf(current.entries.size until current.entries.size + pageSize))
 		return true
 	}
 
 	/**
 	 * Loads pages until the card at [index] is there (the letter bar jumps to it). The missing items, up to [JUMP_PAGES]
 	 * pages of them per round, are split into at most [JUMP_PARALLEL] requests that all go out at once (no second wave
-	 * waits for a free slot), the one with the card first, then the one before it, and go into the grid together and in
-	 * order once all of them are there: one failed request leaves the grid as it was. Waits for a load that is running
-	 * already, unless the card is there. Each request shows in [pending] as soon as it is built, so the covers around the
-	 * card can load while the items before it still come. Returns the index to go to, at most the last card when the list
-	 * ends before it, or null when the query changed meanwhile, a request failed or nothing is there.
+	 * waits for a free slot) and go into the grid together and in order once all of them are there: one failed request
+	 * leaves the grid as it was. With the cards the grid shows around the target ([window], see jumpWindow) the round
+	 * that reaches it asks for exactly those in a small request of their own, first, so they come and show their covers
+	 * early, and for the items before them in the other requests; nothing after the window. Without a window the items
+	 * go up to whole pages in equal requests, the one with the card first, then the one before it. The grid can not show
+	 * the target before the items in front of it are there (it holds one list without gaps), so the jump waits for all.
+	 * Waits for a load that is running already, unless the card is there. Each request shows in [pending] as soon as it
+	 * is built, so the covers around the card can load while the items before it still come. Returns the index to go to,
+	 * at most the last card when the list ends before it, or null when the query changed meanwhile, a request failed or
+	 * nothing is there.
 	 */
-	suspend fun loadThrough(index: Int): Int? {
+	suspend fun loadThrough(index: Int, window: IntRange? = null): Int? {
 		val generation = _state.value.generation
 		while (true) {
 			val current = _state.value
@@ -174,14 +179,9 @@ class LibraryPager(
 			if (current.fullyLoaded) return (current.entries.size - 1).takeIf { it >= 0 }
 			val source = source ?: return null
 			val start = current.entries.size
-			val pages = ((index + 1 - start + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
-			// Whole pages up to the card, not beyond the end the server counted
-			val span = (pages * pageSize).let { if (current.total < 0) it else it.coerceAtMost(current.total - start) }
-			// At least a page per request (the first one may hold more than counted), at most JUMP_PARALLEL requests
-			val limit = maxOf(pageSize, (span + JUMP_PARALLEL - 1) / JUMP_PARALLEL)
-			val starts = List((span + limit - 1) / limit) { start + it * limit }
+			val parts = window?.let { jumpParts(start, index, it, current.total) } ?: pageParts(start, index, current.total)
 			_state.update { it.copy(loading = true, error = null) }
-			fetch(source, starts, limit, target = index)
+			fetch(source, parts, traced = true)
 			job?.join()
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
@@ -196,7 +196,7 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetch(source, listOf(current.entries.size))
+		fetch(source, listOf(current.entries.size until current.entries.size + pageSize))
 	}
 
 	/**
@@ -290,13 +290,51 @@ class LibraryPager(
 		}
 	}
 
-	/**
-	 * Loads [limit] items from each of [starts] side by side, at most [JUMP_PARALLEL] at once, the request holding
-	 * [target] first and the one before it next, and adds them in order once every one is there; a failed request adds
-	 * none of them. Cards are built off the main thread as each request comes and show in [pending] until they go into
-	 * the grid.
+	/*
+	 * A round of a jump without the grid's window: whole pages up to the card at [index], at most JUMP_PAGES of them and
+	 * not beyond the end the server counted ([total]), in at most JUMP_PARALLEL equal requests (at least a page each: the
+	 * first one may hold more than counted). The one with the card goes first, the one before it next.
 	 */
-	private fun fetch(source: LibrarySource, starts: List<Int>, limit: Int = pageSize, target: Int = -1) {
+	private fun pageParts(start: Int, index: Int, total: Int): List<IntRange> {
+		val pages = ((index + 1 - start + pageSize - 1) / pageSize).coerceIn(1, JUMP_PAGES)
+		val span = (pages * pageSize).let { if (total < 0) it else it.coerceAtMost(total - start) }
+		val limit = maxOf(pageSize, (span + JUMP_PARALLEL - 1) / JUMP_PARALLEL)
+		val starts = List((span + limit - 1) / limit) { start + it * limit }
+		return starts.sortedBy { first ->
+			when (index - first) {
+				in 0 until limit -> 0
+				in limit until 2 * limit -> 1
+				else -> 2
+			}
+		}.map { it until it + limit }
+	}
+
+	/*
+	 * A round of a jump with the cards the grid shows around the target ([window]): when they are within JUMP_PAGES
+	 * pages, a small request for exactly them (from the loaded end at the most, through the card at [index] at the
+	 * least, not beyond the end the server counted) goes first, and the items before it come in up to JUMP_PARALLEL - 1
+	 * equal requests of at least MIN_JUMP_REQUEST, the nearest first. Further away the round loads whole pages
+	 * ([pageParts]) and the next one comes closer.
+	 */
+	private fun jumpParts(start: Int, index: Int, window: IntRange, total: Int): List<IntRange>? {
+		val first = window.first.coerceIn(start, index)
+		var end = maxOf(window.last + 1, index + 1)
+		if (total >= 0) end = end.coerceAtMost(total)
+		if (end <= first) return null
+		val gap = first - start
+		if (gap > JUMP_PAGES * pageSize) return null
+		val count = minOf(JUMP_PARALLEL - 1, (gap + MIN_JUMP_REQUEST - 1) / MIN_JUMP_REQUEST)
+		val rest = List(count) { part -> start + gap * part / count until start + gap * (part + 1) / count }
+		return listOf(first until end) + rest.asReversed()
+	}
+
+	/**
+	 * Loads the items of [parts] (index ranges that follow each other without a gap) side by side, at most
+	 * [JUMP_PARALLEL] at once, asked for in the order given, and adds them in order once every one is there; a failed
+	 * request adds none of them. Cards are built off the main thread as each request comes and show in [pending] until
+	 * they go into the grid. The requests of a jump of the letter bar ([traced]) show their times in JumpTrace.
+	 */
+	private fun fetch(source: LibrarySource, parts: List<IntRange>, traced: Boolean = false) {
 		val generation = _state.value.generation
 		_pending.value = LibraryPendingPages(generation)
 		job = scope.launch {
@@ -304,18 +342,10 @@ class LibraryPager(
 				val pages = coroutineScope {
 					val gate = Semaphore(JUMP_PARALLEL)
 					val loads = HashMap<Int, Deferred<Pair<LibrarySourcePage, List<LibraryEntry>>>>()
-					// The page with the target asks first, the one before it next: the covers around the target can then load while
-					// the other pages come
-					val order = starts.sortedBy { start ->
-						when (target - start) {
-							in 0 until limit -> 0
-							in limit until 2 * limit -> 1
-							else -> 2
-						}
-					}
-					for (start in order) {
+					for (part in parts) {
+						val start = part.first
 						loads[start] = async {
-							val response = gate.withPermit { page(source, start, limit, traced = target >= 0) }
+							val response = gate.withPermit { page(source, start, part.last + 1 - start, traced) }
 							val built = build(response.items)
 							_pending.update { pending ->
 								if (pending.generation != generation || _state.value.generation != generation) pending
@@ -324,7 +354,7 @@ class LibraryPager(
 							response to built
 						}
 					}
-					starts.map { loads.getValue(it).await() }
+					parts.map { it.first }.sorted().map { loads.getValue(it).await() }
 				}
 				_state.update { current ->
 					if (current.generation != generation) return@update current
@@ -399,6 +429,12 @@ class LibraryPager(
 		 * server, and below the five requests per host OkHttp runs at once, which covers share with the pages.
 		 */
 		const val JUMP_PARALLEL = 4
+
+		/**
+		 * The smallest request for the items before the window of a jump: smaller ones would hardly come back faster, the
+		 * server runs the whole query for each.
+		 */
+		private const val MIN_JUMP_REQUEST = 25
 
 		/** The next page loads 100 / 1.7 ≈ 59 items before the end, as in the leanback grid. */
 		private const val LOAD_AHEAD_DIVISOR = 1.7
