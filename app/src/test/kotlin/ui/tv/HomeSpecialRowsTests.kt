@@ -1,0 +1,69 @@
+package org.jellyfin.androidtv.ui.tv
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.jellyfin.androidtv.data.model.AppNotification
+import org.jellyfin.androidtv.ui.tv.home.HomeNotifications
+import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRow.NOTIFICATIONS
+import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRow.NOW_PLAYING
+import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRows
+
+class HomeSpecialRowsTests : FunSpec({
+	fun notification(message: String, dismissable: Boolean = true) = AppNotification(message, {}, public = false, dismissable)
+
+	test("built with both special rows, now playing is above the notifications") {
+		HomeSpecialRows.order(emptyList(), setOf(NOTIFICATIONS, NOW_PLAYING)) shouldBe listOf(NOW_PLAYING, NOTIFICATIONS)
+	}
+
+	test("a special row that appears later goes on top") {
+		HomeSpecialRows.order(listOf(NOW_PLAYING), setOf(NOW_PLAYING, NOTIFICATIONS)) shouldBe listOf(NOTIFICATIONS, NOW_PLAYING)
+		HomeSpecialRows.order(listOf(NOTIFICATIONS), setOf(NOW_PLAYING, NOTIFICATIONS)) shouldBe listOf(NOW_PLAYING, NOTIFICATIONS)
+	}
+
+	test("special rows keep their order while they stay, and leave when they have nothing to show") {
+		HomeSpecialRows.order(listOf(NOTIFICATIONS, NOW_PLAYING), setOf(NOW_PLAYING, NOTIFICATIONS)) shouldBe
+			listOf(NOTIFICATIONS, NOW_PLAYING)
+		HomeSpecialRows.order(listOf(NOTIFICATIONS, NOW_PLAYING), setOf(NOW_PLAYING)) shouldBe listOf(NOW_PLAYING)
+		HomeSpecialRows.order(listOf(NOW_PLAYING), emptySet()).shouldBeEmpty()
+	}
+
+	test("a special row that left and comes back goes on top again") {
+		val withoutNotifications = HomeSpecialRows.order(listOf(NOTIFICATIONS, NOW_PLAYING), setOf(NOW_PLAYING))
+		HomeSpecialRows.order(withoutNotifications, setOf(NOW_PLAYING, NOTIFICATIONS)) shouldBe listOf(NOTIFICATIONS, NOW_PLAYING)
+	}
+
+	test("the notifications row is only there while there are notifications") {
+		HomeNotifications.row(emptyList()).shouldBeNull()
+		val row = HomeNotifications.row(listOf(notification("a"), notification("b"))).shouldNotBeNull()
+		row.key shouldBe HomeNotifications.ROW_KEY
+		row.cards.map { it.message } shouldBe listOf("a", "b")
+	}
+
+	test("a card says whether OK dismisses its notification") {
+		val notifications = listOf(notification("update", dismissable = true), notification("warning", dismissable = false))
+		val cards = HomeNotifications.cards(notifications)
+		cards.map { it.dismissable } shouldBe listOf(true, false)
+		// The default, as all notifications of the app today
+		AppNotification("beta", {}, public = false).dismissable shouldBe true
+	}
+
+	test("card keys stay unique when a message comes twice") {
+		val keys = HomeNotifications.cards(listOf(notification("a"), notification("b"), notification("a"))).map { it.key }
+		keys.toSet().size shouldBe 3
+		keys[0] shouldBe "a"
+		keys[1] shouldBe "b"
+	}
+
+	test("the column has the special rows in their order on top of the sections") {
+		val column = HomeNotifications.column(
+			order = listOf(NOW_PLAYING, NOTIFICATIONS),
+			// Nothing plays: only the notifications are there
+			specialRows = { if (it == NOTIFICATIONS) "notifications" else null },
+			sections = listOf("row-0", "row-1"),
+		)
+		column shouldBe listOf("notifications", "row-0", "row-1")
+	}
+})

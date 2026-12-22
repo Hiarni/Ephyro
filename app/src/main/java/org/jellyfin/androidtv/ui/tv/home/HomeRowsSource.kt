@@ -45,15 +45,20 @@ import timber.log.Timber
 /** One card of a home row. */
 class HomeEntry(val row: BaseRowItem, val model: CardModel)
 
+/** One row of the home screen's column: a section row or a row above them (notifications). */
+sealed interface HomeColumnRow {
+	val key: String
+}
+
 /** One home row as the Compose screen shows it. */
 class HomeRowUi(
-	val key: String,
+	override val key: String,
 	val title: String?,
 	val entries: List<HomeEntry>,
 	/** The leanback row behind it: its adapter loads and refreshes the row and tells its query to the item launcher. */
 	val listRow: ListRow,
 	val backdropKey: String?,
-)
+) : HomeColumnRow
 
 /**
  * The rows of the home screen for the Compose probe. It builds the very same rows as HomeRowsFragment (same
