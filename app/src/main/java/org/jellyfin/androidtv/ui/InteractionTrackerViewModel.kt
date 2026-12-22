@@ -5,7 +5,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -102,7 +105,8 @@ class InteractionTrackerViewModel(
 
 	/**
 	 * The new player reports nothing itself: count its videos when they start playing and when they end on their own, like the
-	 * legacy player does when prepared and on completion.
+	 * legacy player does when prepared and on completion. This view model is a singleton that activities also put in their store,
+	 * so finishing one clears [viewModelScope] while the tracker lives on: collect in a scope that lives as long as the tracker.
 	 */
 	private fun trackNewPlayer(manager: PlaybackManager) {
 		var startedEntry: QueueEntry? = null
@@ -129,7 +133,7 @@ class InteractionTrackerViewModel(
 					else -> Unit
 				}
 			}
-			.launchIn(viewModelScope)
+			.launchIn(CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate))
 	}
 
 	fun notifyStart(item: BaseItemDto) {

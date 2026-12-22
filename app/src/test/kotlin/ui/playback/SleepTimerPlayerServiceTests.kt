@@ -1,21 +1,42 @@
 package org.jellyfin.androidtv.ui.playback
 
+import androidx.lifecycle.ViewModelStore
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
+import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
+import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamContainer
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -111,5 +132,85 @@ class SleepTimerPlayerServiceTests : FunSpec({
 			setup.expired shouldBe 1
 			ticker.cancel()
 		}
+	}
+})
+
+/**
+ * "Still watching" counting of the new player, which reports nothing itself (see [InteractionTrackerViewModel]).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class InteractionTrackerNewPlayerTests : FunSpec({
+	class Setup {
+		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 16)
+		private val player = mockk<PlayerState>().also { every { it.backendEvents } returns events }
+		private val manager = mockk<PlaybackManager>().also { every { it.state } returns player }
+		private val preferences = mockk<UserPreferences>().also {
+			every { it[UserPreferences.screensaverInAppEnabled] } returns false
+			// Two uninterrupted episodes or one hour
+			every { it[UserPreferences.stillWatchingBehavior] } returns StillWatchingBehavior.SHORT
+		}
+		val tracker = InteractionTrackerViewModel(preferences, PlaybackControllerContainer(), manager)
+
+		fun entry(type: BaseItemKind, mediaType: MediaType) = QueueEntry().also {
+			it.baseItem = BaseItemDto(id = UUID.randomUUID(), type = type, mediaType = mediaType)
+		}
+
+		private fun stream(entry: QueueEntry) = PlayableMediaStream(
+			identifier = "stream",
+			conversionMethod = MediaConversionMethod.None,
+			container = MediaStreamContainer(format = "mkv"),
+			tracks = emptyList(),
+			queueEntry = entry,
+			url = "",
+		)
+
+		fun playState(entry: QueueEntry, state: PlayState) {
+			events.tryEmit(PlayerBackendEvent.PlayStateChanged(state, stream(entry), Duration.ZERO)) shouldBe true
+		}
+
+		fun ended(entry: QueueEntry, position: Duration) {
+			events.tryEmit(PlayerBackendEvent.MediaStreamEnded(stream(entry), position)) shouldBe true
+		}
+
+		fun watch(entry: QueueEntry) {
+			playState(entry, PlayState.PLAYING)
+			ended(entry, 20.minutes)
+		}
+	}
+
+	beforeTest { Dispatchers.setMain(UnconfinedTestDispatcher()) }
+	afterTest { Dispatchers.resetMain() }
+
+	test("an episode that ends on its own counts exactly once") {
+		val setup = Setup()
+		val episode = setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO)
+
+		setup.playState(episode, PlayState.PLAYING)
+		setup.playState(episode, PlayState.PAUSED)
+		setup.playState(episode, PlayState.PLAYING)
+		setup.ended(episode, 20.minutes)
+		setup.tracker.getShowStillWatching() shouldBe false
+
+		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
+		setup.tracker.getShowStillWatching() shouldBe true
+	}
+
+	test("audio does not count") {
+		val setup = Setup()
+
+		repeat(3) { setup.watch(setup.entry(BaseItemKind.AUDIO, MediaType.AUDIO)) }
+		setup.tracker.getShowStillWatching() shouldBe false
+	}
+
+	test("keeps counting after an activity's view model store cleared the shared tracker") {
+		val setup = Setup()
+		ViewModelStore().apply {
+			put("tracker", setup.tracker)
+			clear()
+		}
+
+		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
+		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
+		setup.tracker.getShowStillWatching() shouldBe true
 	}
 })
