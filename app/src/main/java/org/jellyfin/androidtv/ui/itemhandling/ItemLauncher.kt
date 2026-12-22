@@ -7,6 +7,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -31,6 +32,8 @@ class ItemLauncher(
 	private val playbackLauncher: PlaybackLauncher,
 	private val playbackHelper: PlaybackHelper,
 ) {
+	private var loading: Job? = null
+
 	/** Leanback screens: the adapter of the clicked row stands for the launch context (until stage 7). */
 	fun launch(rowItem: BaseRowItem, adapter: MutableObjectAdapter<Any>?, context: Context) =
 		launch(rowItem, LaunchContext.fromAdapter(rowItem, adapter), context)
@@ -116,9 +119,13 @@ class ItemLauncher(
 		}
 	}
 
-	/** Loads in the background, then acts; nothing happens when loading fails or [owner] was left meanwhile. */
+	/**
+	 * Loads in the background, then acts; nothing happens when loading fails or [owner] was left meanwhile. Another
+	 * press while it loads takes its place, so pressing OK twice opens or plays only once.
+	 */
 	private fun <T : Any> loadThen(owner: LifecycleOwner, load: suspend () -> T?, then: (T) -> Unit) {
-		owner.lifecycleScope.launch {
+		loading?.cancel()
+		loading = owner.lifecycleScope.launch {
 			loadWhileStarted(owner.lifecycle, load)?.let(then)
 		}
 	}

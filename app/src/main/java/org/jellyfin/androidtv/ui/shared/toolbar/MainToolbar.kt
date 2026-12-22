@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
@@ -61,6 +62,7 @@ import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinActivityViewModel
+import java.util.concurrent.atomic.AtomicReference
 
 enum class MainToolbarActiveButton {
 	User,
@@ -105,6 +107,7 @@ private fun MainToolbar(
 	val userViewsRepository = koinInject<UserViewsRepository>()
 	val libraries by remember { userViewsRepository.views }.collectAsState(initial = emptyList())
 	val scope = rememberCoroutineScope()
+	val openingLibrary = remember { AtomicReference<Job?>(null) }
 	val activeButtonColors = ButtonDefaults.colors(
 		containerColor = JellyfinTheme.colorScheme.buttonActive,
 		contentColor = JellyfinTheme.colorScheme.onButtonActive,
@@ -175,7 +178,10 @@ private fun MainToolbar(
 					for (library in libraries) {
 						Button(
 							onClick = {
-								scope.launch { navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(library)) }
+								// Its preferences may still load: another press takes the place of the one before, so nothing opens twice
+								openingLibrary.getAndSet(
+									scope.launch { navigationRepository.navigate(ItemLauncherHelper.getUserViewDestination(library)) }
+								)?.cancel()
 							},
 							content = {
 								Text(

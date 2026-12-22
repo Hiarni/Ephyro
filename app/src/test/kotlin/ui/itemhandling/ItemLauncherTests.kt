@@ -6,8 +6,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
-import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -38,11 +38,11 @@ class ItemLauncherTests : FunSpec({
 		val activityOwner = Owner()
 		val screen = Owner()
 		val playbackLauncher = mockk<PlaybackLauncher>(relaxed = true)
-		var pending: Response<List<BaseItemDto>>? = null
+		val pending = mutableListOf<Response<List<BaseItemDto>>>()
 
 		private val film = ItemTestItems.item(BaseItemKind.MOVIE)
 		private val playbackHelper = mockk<PlaybackHelper> {
-			every { getItemsToPlay(any(), any(), any(), any(), any()) } answers { pending = arg(4) }
+			every { getItemsToPlay(any(), any(), any(), any(), any()) } answers { pending += arg<Response<List<BaseItemDto>>>(4) }
 		}
 
 		// The focused card sits in the view tree of the screen, the activity outlives the screen
@@ -55,15 +55,17 @@ class ItemLauncherTests : FunSpec({
 			every { currentFocus } returns focusedCard
 		}
 
-		fun ok() = ItemLauncher(
+		private val launcher = ItemLauncher(
 			api = mockk(),
 			navigationRepository = mockk(relaxed = true),
 			mediaManager = mockk<MediaManager>(relaxed = true),
 			playbackLauncher = playbackLauncher,
 			playbackHelper = playbackHelper,
-		).launch(ItemTestItems.row(film, BaseRowItemSelectAction.Play), LaunchContext(), activity)
+		)
 
-		fun itemsArrive() = pending.shouldNotBeNull().onResponse(listOf(film))
+		fun ok() = launcher.launch(ItemTestItems.row(film, BaseRowItemSelectAction.Play), LaunchContext(), activity)
+
+		fun itemsArrive() = pending.shouldNotBeEmpty().forEach { it.onResponse(listOf(film)) }
 
 		fun playbackStarts(times: Int) = verify(exactly = times) { playbackLauncher.launch(any(), any(), any(), any(), any(), any()) }
 	}
@@ -90,6 +92,16 @@ class ItemLauncherTests : FunSpec({
 		click.itemsArrive()
 
 		click.playbackStarts(0)
+	}
+
+	test("OK pressed twice while the items load starts the playback once") {
+		val click = Click()
+
+		click.ok()
+		click.ok()
+		click.itemsArrive()
+
+		click.playbackStarts(1)
 	}
 
 	test("what was loaded for a visible screen is handed over") {
