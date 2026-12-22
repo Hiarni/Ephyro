@@ -1,6 +1,11 @@
 package org.jellyfin.androidtv.ui.tv.home
 
 import androidx.compose.runtime.Immutable
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import org.jellyfin.androidtv.data.model.AppNotification
 
 /** The rows the home screen shows above its sections while they have something to show, in the order they are built. */
@@ -49,6 +54,27 @@ object HomeNotifications {
 	/** The row for the [notifications], or null without any: the row then leaves the screen. */
 	fun row(notifications: List<AppNotification>): HomeNotificationsRow? =
 		if (notifications.isEmpty()) null else HomeNotificationsRow(ROW_KEY, cards(notifications))
+
+	/**
+	 * The rows of the home screen as they change: the special rows on top in their order (see [HomeSpecialRows.order]),
+	 * then the [sections]. The notifications row is built only when the [notifications] change: an update of a section
+	 * keeps the very same row object, so its cards are not recomposed and a focus handover after OK is not cut short.
+	 */
+	fun columnRows(
+		sections: Flow<List<HomeColumnRow>>,
+		notifications: Flow<List<AppNotification>>,
+	): Flow<List<HomeColumnRow>> = flow {
+		var order = emptyList<HomeSpecialRow>()
+		emitAll(combine(sections, notifications.map(::row)) { sectionRows, notificationsRow ->
+			val present = if (notificationsRow != null) setOf(HomeSpecialRow.NOTIFICATIONS) else emptySet()
+			order = HomeSpecialRows.order(order, present)
+			column(
+				order = order,
+				specialRows = { special -> if (special == HomeSpecialRow.NOTIFICATIONS) notificationsRow else null },
+				sections = sectionRows,
+			)
+		})
+	}
 
 	/**
 	 * The rows of the home screen: the special rows in [order] on top, then the [sections]. [specialRows] gives the row

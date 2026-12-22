@@ -107,7 +107,10 @@ fun TvHomeRows(
 	modifier: Modifier = Modifier,
 ) {
 	val scope = rememberCoroutineScope()
-	val rowKeys = remember(rows) { rows.anchorKeys { it.key } }
+	// By the keys only: a section update brings a new list with the same rows, and new keys would start the focus
+	// handover below over (its focused row is gone by then, so it would give up)
+	val rowKeyList = rows.map { it.key }
+	val rowKeys = remember(rowKeyList) { rowKeyList.anchorKeys { it } }
 	val listState = remember(column) {
 		val position = column.initialPosition(rowKeys)
 		LazyListState(LazyLayoutCacheWindow(ROWS_AHEAD, ROWS_BEHIND), position.index, position.offset)

@@ -345,9 +345,21 @@ fun FocusMemory.KeepScrollPosition(state: LazyListState, keys: AnchorKeys) {
 fun FocusAnchorHost.FollowFocusOnRemoval(keys: AnchorKeys, fallback: (() -> Boolean)? = null) {
 	// Read while composing on purpose, without observing: whether the list had the focus right before its items changed
 	val hadFocus = hasFocus
+	// A handover cut short by the next change of the items goes on with them: the list has no focus by then
+	val handover = remember(this) { Handover() }
 	LaunchedEffect(this, keys) {
-		val anchor = memory.anchor ?: return@LaunchedEffect
-		if (!hadFocus || FocusAnchors.indexOf(keys, anchor.key, anchor.index) >= 0) return@LaunchedEffect
+		val anchor = memory.anchor
+		if (anchor == null || !(hadFocus || handover.pending) || FocusAnchors.indexOf(keys, anchor.key, anchor.index) >= 0) {
+			handover.pending = false
+			return@LaunchedEffect
+		}
+		handover.pending = true
 		restoreFocus(keys, fallback)
+		handover.pending = false
 	}
+}
+
+/** Whether a focus handover of [FollowFocusOnRemoval] is under way. Plain field, only touched by its effect. */
+private class Handover {
+	var pending = false
 }

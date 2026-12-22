@@ -5,8 +5,19 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.kotest.matchers.types.shouldNotBeSameInstanceAs
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.data.model.AppNotification
+import org.jellyfin.androidtv.ui.tv.home.HomeColumnRow
 import org.jellyfin.androidtv.ui.tv.home.HomeNotifications
+import org.jellyfin.androidtv.ui.tv.home.HomeRowUi
 import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRow.NOTIFICATIONS
 import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRow.NOW_PLAYING
 import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRows
@@ -65,5 +76,32 @@ class HomeSpecialRowsTests : FunSpec({
 			sections = listOf("row-0", "row-1"),
 		)
 		column shouldBe listOf("notifications", "row-0", "row-1")
+	}
+
+	test("a section update keeps the notifications row, only a change of the notifications builds it anew") {
+		fun section(key: String) = mockk<HomeRowUi> { every { this@mockk.key } returns key }
+		runTest {
+			val sections = MutableStateFlow<List<HomeColumnRow>>(emptyList())
+			val notifications = MutableStateFlow(listOf(notification("beta")))
+			val emitted = mutableListOf<List<HomeColumnRow>>()
+			backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+				HomeNotifications.columnRows(sections, notifications).toList(emitted)
+			}
+
+			sections.value = listOf(section("row-0"))
+			sections.value = listOf(section("row-0"), section("row-1"))
+			emitted.map { rows -> rows.map { it.key } } shouldBe listOf(
+				listOf(HomeNotifications.ROW_KEY),
+				listOf(HomeNotifications.ROW_KEY, "row-0"),
+				listOf(HomeNotifications.ROW_KEY, "row-0", "row-1"),
+			)
+			emitted[1][0] shouldBeSameInstanceAs emitted[0][0]
+			emitted[2][0] shouldBeSameInstanceAs emitted[0][0]
+
+			notifications.value = listOf(notification("beta"), notification("update"))
+			emitted.last()[0] shouldNotBeSameInstanceAs emitted[0][0]
+			notifications.value = emptyList()
+			emitted.last().map { it.key } shouldBe listOf("row-0", "row-1")
+		}
 	}
 })

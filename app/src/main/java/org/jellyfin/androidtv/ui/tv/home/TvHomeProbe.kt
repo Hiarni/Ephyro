@@ -17,7 +17,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
@@ -88,21 +87,10 @@ class TvHomeProbe(
 		preferencesRepository = preferencesRepository,
 	)
 
-	// Only touched by the combine below, one change after the other
-	private var specialOrder = emptyList<HomeSpecialRow>()
-
 	/** All rows of the column: the special rows on top (only while they have something to show), then the sections. */
 	private val columnRows: StateFlow<List<HomeColumnRow>> =
-		combine(source.rows, notificationsRepository.notifications) { sections, notifications ->
-			val notificationsRow = HomeNotifications.row(notifications)
-			val present = if (notificationsRow != null) setOf(HomeSpecialRow.NOTIFICATIONS) else emptySet()
-			specialOrder = HomeSpecialRows.order(specialOrder, present)
-			HomeNotifications.column(
-				order = specialOrder,
-				specialRows = { special -> if (special == HomeSpecialRow.NOTIFICATIONS) notificationsRow else null },
-				sections = sections,
-			)
-		}.stateIn(scope, SharingStarted.Eagerly, emptyList())
+		HomeNotifications.columnRows(source.rows, notificationsRepository.notifications)
+			.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
 	private val _selectedItem = MutableStateFlow<BaseRowItem?>(null)
 	val selectedItem: StateFlow<BaseRowItem?> = _selectedItem.asStateFlow()
