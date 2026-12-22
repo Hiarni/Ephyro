@@ -508,8 +508,9 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 						}
 					}
 
+					// A release the system cancelled (the window lost the focus, e.g. to a menu that just opened) is no click
 					KeyEvent.ACTION_UP -> {
-						if (enterPressed && !longPressed) callbacks.onClick()
+						if (enterPressed && !longPressed && !native.isCanceled) callbacks.onClick()
 						enterPressed = false
 						longPressed = false
 					}
@@ -518,7 +519,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 			}
 
 			KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BUTTON_Y -> {
-				if (native.action == KeyEvent.ACTION_UP) openMenu()
+				if (native.action == KeyEvent.ACTION_UP && !native.isCanceled) openMenu()
 				true
 			}
 
@@ -533,7 +534,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 				KeyEvent.ACTION_UP -> {
 					val pressed = playPressed
 					playPressed = false
-					if (pressed) callbacks.onPlay(anchorSource)
+					if (pressed && !native.isCanceled) callbacks.onPlay(anchorSource)
 					pressed
 				}
 

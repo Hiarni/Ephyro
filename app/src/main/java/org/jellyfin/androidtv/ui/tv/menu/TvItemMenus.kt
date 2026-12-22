@@ -37,6 +37,17 @@ class TvItemMenus(
 	var open by mutableStateOf<OpenItemMenu?>(null)
 		private set
 
+	/**
+	 * A key that reached the screen itself; whether the screen has to drop it. From the moment a menu opens until its
+	 * popup has the window focus (several frames on a slow TV), keys still go to the card, where OK would click it and
+	 * the arrows would move the focus away from under the menu. BACK closes the menu, as it would in the popup.
+	 */
+	fun onScreenKey(keyCode: Int, action: Int): Boolean {
+		if (open == null) return false
+		if (keyCode == KeyEvent.KEYCODE_BACK && action == KeyEvent.ACTION_UP) dismiss()
+		return true
+	}
+
 	/** MENU, Y or a long press of OK on the card of [rowItem]: its item menu, if it has one, beside the card [anchor]. */
 	fun onMenu(rowItem: BaseRowItem?, anchor: TvMenuAnchorSource) {
 		if (rowItem != null) handle(KeyEvent.KEYCODE_MENU, rowItem, anchor)

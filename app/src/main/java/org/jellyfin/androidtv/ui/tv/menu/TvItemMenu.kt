@@ -107,6 +107,11 @@ fun TvItemMenu(menus: TvItemMenus, onClosed: () -> Unit = {}) {
 	}
 }
 
+/** Drops the keys of a screen while one of its card menus is open (see [TvItemMenus.onScreenKey]): put it around the lists. */
+fun Modifier.itemMenuKeyGuard(menus: TvItemMenus): Modifier = onPreviewKeyEvent { event ->
+	menus.onScreenKey(event.nativeKeyEvent.keyCode, event.nativeKeyEvent.action)
+}
+
 private class ItemMenuPositionProvider(
 	private val anchor: TvMenuAnchor,
 	private val gap: Int,

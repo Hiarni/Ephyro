@@ -76,6 +76,7 @@ import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
+import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 import org.jellyfin.sdk.model.api.BaseItemDto
 
 private val TitleStart = 50.dp
@@ -142,7 +143,11 @@ fun TvLibraryScreen(
 	val chipsFocus = remember { FocusRequester() }
 	val chipsFocused = remember { mutableStateOf(false) }
 
-	Box(modifier = Modifier.fillMaxSize()) {
+	Box(
+		modifier = Modifier
+			.fillMaxSize()
+			.itemMenuKeyGuard(menus),
+	) {
 		Column(modifier = Modifier.fillMaxSize()) {
 			LibraryTitle(header)
 			LibraryChipRow(chips, actions, chipsFocus, chipsFocused)

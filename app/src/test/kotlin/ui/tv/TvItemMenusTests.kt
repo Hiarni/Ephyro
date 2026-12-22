@@ -142,4 +142,25 @@ class TvItemMenusTests : FunSpec({
 		menus.open.shouldBeNull()
 		verify(exactly = 0) { keys.perform(any(), any(), any()) }
 	}
+
+	test("while a menu is open the screen drops its keys until the popup has them, BACK closes the menu") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val keys = mockk<KeyProcessor>()
+		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(entries)
+		val menus = menus(keys)
+
+		// Nothing open: the screen handles its keys
+		menus.onScreenKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_DOWN) shouldBe false
+
+		menus.onMenu(row, card)
+		// OK would click the card, an arrow move the focus from under the menu
+		menus.onScreenKey(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.ACTION_DOWN) shouldBe true
+		menus.onScreenKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN) shouldBe true
+		menus.onScreenKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN) shouldBe true
+		menus.open.shouldNotBeNull()
+
+		menus.onScreenKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP) shouldBe true
+		menus.open.shouldBeNull()
+		menus.onScreenKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN) shouldBe false
+	}
 })

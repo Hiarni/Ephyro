@@ -52,6 +52,7 @@ import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrakeList
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
+import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 
 /** Zoom of the focused card in home rows: leanback's medium zoom (114 %). */
 private const val HOME_FOCUS_SCALE = 1.14f
@@ -113,7 +114,7 @@ fun TvHomeRows(
 	// The focused row went away (it has nothing left to show): the row now at its place takes the focus
 	focus.FollowFocusOnRemoval(rowKeys)
 
-	BoxWithConstraints(modifier = modifier) {
+	BoxWithConstraints(modifier = modifier.itemMenuKeyGuard(menus)) {
 		val viewport = maxHeight
 		CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoViewSpec) {
 			LazyColumn(
