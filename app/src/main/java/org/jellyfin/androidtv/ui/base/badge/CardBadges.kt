@@ -65,51 +65,34 @@ class CardBadgeArt internal constructor(context: Context, val density: Density) 
 	private val textMeasurer = TextMeasurer(createFontFamilyResolver(this.context), density, LayoutDirection.Ltr, 0)
 
 	// Recently used numbers and icons, looked up without allocating
-	private val numberCounts = IntArray(NUMBER_CACHE)
-	private val numberSizes = IntArray(NUMBER_CACHE)
-	private val numberLayouts = arrayOfNulls<TextLayoutResult>(NUMBER_CACHE)
-	private var numberNext = 0
-	private val iconRes = IntArray(ICON_CACHE)
-	private val iconSizes = IntArray(ICON_CACHE)
-	private val iconBitmaps = arrayOfNulls<ImageBitmap>(ICON_CACHE)
-	private var iconNext = 0
+	private val numbers = CardBadgeLru<TextLayoutResult>(CARD_BADGE_NUMBER_CACHE)
+	private val icons = CardBadgeLru<ImageBitmap>(ICON_CACHE)
 
 	/** The measured number of a [cardBadgeCountKey] (> 0 or "9+") in [textSp] sp, a hundredth precise. */
 	internal fun number(key: Int, textSp: Float): TextLayoutResult {
 		val size = (textSp * 100f).roundToInt()
-		for (i in 0 until NUMBER_CACHE) {
-			if (numberCounts[i] == key && numberSizes[i] == size) numberLayouts[i]?.let { return it }
-		}
+		val cacheKey = cardBadgeCacheKey(key, size)
+		numbers[cacheKey]?.let { return it }
 		val style = TypographyDefaults.Badge.copy(fontSize = (size / 100f).sp)
 		val layout = textMeasurer.measure(cardBadgeCountText(key).orEmpty(), style, density = density)
-		val slot = numberNext
-		numberNext = (numberNext + 1) % NUMBER_CACHE
-		numberCounts[slot] = key
-		numberSizes[slot] = size
-		numberLayouts[slot] = layout
+		numbers[cacheKey] = layout
 		return layout
 	}
 
 	/** The icon [res] as a white mask of [sizePx] px, or null if it can't be loaded. */
 	internal fun icon(@DrawableRes res: Int, sizePx: Int): ImageBitmap? {
 		val px = sizePx.coerceAtLeast(1)
-		for (i in 0 until ICON_CACHE) {
-			if (iconRes[i] == res && iconSizes[i] == px) iconBitmaps[i]?.let { return it }
-		}
+		val cacheKey = cardBadgeCacheKey(res, px)
+		icons[cacheKey]?.let { return it }
 		val drawable = ContextCompat.getDrawable(context, res)?.mutate() ?: return null
 		drawable.setTint(Color.White.toArgb())
 		val bitmap = drawable.toBitmap(px, px).asImageBitmap()
-		val slot = iconNext
-		iconNext = (iconNext + 1) % ICON_CACHE
-		iconRes[slot] = res
-		iconSizes[slot] = px
-		iconBitmaps[slot] = bitmap
+		icons[cacheKey] = bitmap
 		return bitmap
 	}
 
 	private companion object {
-		const val NUMBER_CACHE = 32
-		const val ICON_CACHE = 12
+		const val ICON_CACHE = 24
 	}
 }
 
@@ -128,30 +111,22 @@ fun cardBadgeArt(context: Context, density: Density): CardBadgeArt = CardBadgeAr
 
 /** Colour filters of the signs, cached per colour: drawing a tinted icon allocates nothing. */
 private object CardBadgeTints {
-	private const val SIZE = 16
-	private val colors = LongArray(SIZE)
-	private val filters = arrayOfNulls<ColorFilter>(SIZE)
-	private var next = 0
+	private val filters = CardBadgeLru<ColorFilter>(24)
 
 	fun get(color: Color): ColorFilter {
 		val key = color.value.toLong()
-		for (i in 0 until SIZE) {
-			if (colors[i] == key) filters[i]?.let { return it }
-		}
-		val filter = ColorFilter.tint(color)
-		colors[next] = key
-		filters[next] = filter
-		next = (next + 1) % SIZE
-		return filter
+		filters[key]?.let { return it }
+		return ColorFilter.tint(color).also { filters[key] = it }
 	}
 }
 
 /** Corner triangles, cut to the rounded cover once per size. */
 private object CardBadgeCorners {
-	private const val SIZE = 8
+	// Every card size of a screen with each sign (number of digits, icons), at rest and lifted above a title
+	private const val SIZE = 32
+	private val slots = CardBadgeLruSlots(SIZE)
 	private val keys = Array(SIZE) { FloatArray(6) }
 	private val paths = arrayOfNulls<Path>(SIZE)
-	private var next = 0
 
 	@Suppress("LongParameterList")
 	fun get(width: Float, height: Float, radius: Float, leg: Float, lift: Float, top: Boolean, end: Boolean): Path {
@@ -160,6 +135,7 @@ private object CardBadgeCorners {
 			val key = keys[i]
 			val path = paths[i] ?: continue
 			if (key[0] == width && key[1] == height && key[2] == radius && key[3] == leg && key[4] == lift && key[5] == corner) {
+				slots.touch(i)
 				return path
 			}
 		}
@@ -179,15 +155,15 @@ private object CardBadgeCorners {
 			val cover = Path().apply { addRoundRect(RoundRect(0f, 0f, width, height, CornerRadius(radius))) }
 			Path().apply { op(triangle, cover, PathOperation.Intersect) }
 		} else triangle
-		val key = keys[next]
+		val slot = slots.claim()
+		val key = keys[slot]
 		key[0] = width
 		key[1] = height
 		key[2] = radius
 		key[3] = leg
 		key[4] = lift
 		key[5] = corner
-		paths[next] = path
-		next = (next + 1) % SIZE
+		paths[slot] = path
 		return path
 	}
 }

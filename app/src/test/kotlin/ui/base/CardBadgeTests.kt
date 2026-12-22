@@ -21,13 +21,16 @@ import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
 import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_CAPPED_KEY
+import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_NUMBER_CACHE
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeChoice
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeGlassGround
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKindChoice
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeLightSign
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeLook
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeLru
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeCacheKey
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeColor
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCornerLeg
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountKey
@@ -360,6 +363,46 @@ class CardBadgeTests : FunSpec({
 			movie.cardBadgeData(WatchedIndicatorBehavior.EPISODES_ONLY).watched shouldBe false
 			item(BaseItemKind.EPISODE, userData = userData(played = true))
 				.cardBadgeData(WatchedIndicatorBehavior.EPISODES_ONLY).watched shouldBe true
+		}
+	}
+
+	context("caches") {
+		test("a hit keeps its value, the value used longest ago makes room") {
+			val cache = CardBadgeLru<String>(3)
+			cache[1] = "a"
+			cache[2] = "b"
+			cache[3] = "c"
+			cache[1] shouldBe "a"
+			cache[4] = "d"
+			cache[2].shouldBeNull()
+			cache[1] shouldBe "a"
+			cache[3] shouldBe "c"
+			cache[4] shouldBe "d"
+		}
+
+		test("more different numbers than the old 32 places, drawn in turn frame after frame, are measured once") {
+			val cache = CardBadgeLru<Any>(CARD_BADGE_NUMBER_CACHE)
+			val sizes = listOf(1100, 1375)
+			val keys = sizes.flatMap { size -> (1..60).map { cardBadgeCacheKey(it, size) } } +
+				sizes.map { cardBadgeCacheKey(CARD_BADGE_CAPPED_KEY, it) }
+			var measured = 0
+			val first = keys.associateWith { Any() }
+			repeat(3) {
+				keys.forEach { key ->
+					val value = cache[key] ?: first.getValue(key).also {
+						measured++
+						cache[key] = it
+					}
+					(value === first.getValue(key)).shouldBeTrue()
+				}
+			}
+			measured shouldBe keys.size
+		}
+
+		test("the key keeps the number and the size apart, also for 9+") {
+			cardBadgeCacheKey(CARD_BADGE_CAPPED_KEY, 1100) shouldBe (-1L shl 32 or 1100L)
+			(cardBadgeCacheKey(1, 1100) == cardBadgeCacheKey(1100, 1)) shouldBe false
+			(cardBadgeCacheKey(CARD_BADGE_CAPPED_KEY, 1) == cardBadgeCacheKey(-2, 1)) shouldBe false
 		}
 	}
 })
