@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCacheKey
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeColor
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCornerLeg
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeCornerLift
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountKey
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountLabel
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountText
@@ -69,11 +70,12 @@ class CardBadgeTests : FunSpec({
 		bottomReserved: Float = 0f,
 		lead: Float = 0f,
 		leadLift: Float = 0f,
+		coverHeight: Float = HEIGHT,
 	): List<Box> {
 		val out = FloatArray(widths.size * 2)
 		val heights = FloatArray(widths.size) { BADGE }
 		placeCardBadges(
-			position, coverWidth, HEIGHT, SPACE, SPACE, bottomReserved, lead, leadLift,
+			position, coverWidth, coverHeight, SPACE, SPACE, bottomReserved, lead, leadLift,
 			widths.toFloatArray(), heights, widths.size, out,
 		)
 		return widths.indices.map { Box(out[it * 2], out[it * 2 + 1], widths[it], BADGE) }
@@ -321,6 +323,33 @@ class CardBadgeTests : FunSpec({
 			stacked[0].bottom shouldBe HEIGHT - reserved - SPACE
 			stacked[1].bottom shouldBe stacked[0].top - SPACE
 			stacked.shouldNotOverlap()
+		}
+
+		test("on a flat cover with a title the bottom badges stay on the cover instead of rising above it") {
+			// A thumb of 46 dp height in the smallest grid size, focused with an overlay title and a progress bar
+			val flat = 92f
+			val reserved = 86f
+			val row = place(CardBadgePosition.BOTTOM_END, listOf(BADGE, BADGE), bottomReserved = reserved, coverHeight = flat)
+			row.forEach {
+				it.top shouldBeGreaterThanOrEqual SPACE
+				it.bottom shouldBeLessThanOrEqual flat - SPACE
+			}
+			row.shouldNotOverlap()
+			// Below each other on a narrow, flat cover they keep the top inset as well
+			val column = place(CardBadgePosition.BOTTOM_START, listOf(BADGE, BADGE), coverWidth = 80f, bottomReserved = reserved,
+				coverHeight = 2 * BADGE + 3 * SPACE)
+			column.forEach { it.top shouldBeGreaterThanOrEqual SPACE }
+			column.shouldNotOverlap()
+			// Where there is room, as much of the reserve as fits stays free
+			val partly = place(CardBadgePosition.BOTTOM_END, listOf(BADGE), bottomReserved = reserved, coverHeight = 100f).single()
+			partly.top shouldBe SPACE
+			partly.bottom shouldBe 100f - SPACE - (100f - 2 * SPACE - BADGE)
+		}
+
+		test("the corner triangle is lifted above a title only as far as it stays on the cover") {
+			cardBadgeCornerLift(40f, HEIGHT, 72f) shouldBe 40f
+			cardBadgeCornerLift(40f, 92f, 72f) shouldBe 20f
+			cardBadgeCornerLift(40f, 60f, 72f) shouldBe 0f
 		}
 
 		test("next to a corner triangle the badges keep out of it") {

@@ -322,7 +322,7 @@ fun DrawScope.drawCardBadges(
 
 	if (corner) {
 		val fill = Color(colors[0].toULong())
-		val lift = if (position.top) 0f else titleSpace
+		val lift = if (position.top) 0f else cardBadgeCornerLift(titleSpace, height, leg)
 		val path = CardBadgeCorners.get(width, height, radius, leg, lift, position.top, position.end)
 		drawPath(path, fill, alpha = alpha)
 		val offset = leg * CARD_BADGE_CORNER_SIGN
