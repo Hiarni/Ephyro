@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.preference.constant.CardBadgeShape
 import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
 import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
+import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_CAPPED_KEY
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeChoice
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeGlassGround
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
@@ -29,7 +30,9 @@ import org.jellyfin.androidtv.ui.base.badge.CardBadgeLook
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeColor
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCornerLeg
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountKey
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountLabel
+import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountText
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeInset
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeScale
@@ -226,6 +229,17 @@ class CardBadgeTests : FunSpec({
 			cardBadgeCountLabel(250, 1, true) shouldBe "9+"
 			cardBadgeCountLabel(250, 1, false) shouldBe "250"
 			cardBadgeCountLabel(12, 10, true) shouldBe "9+"
+		}
+
+		test("cards ask for the number without building its text: all 9+ share one measured text") {
+			cardBadgeCountKey(0, 1, false) shouldBe 0
+			cardBadgeCountKey(5, 10, true) shouldBe 0
+			cardBadgeCountKey(5, 1, true) shouldBe 5
+			cardBadgeCountKey(10, 1, true) shouldBe CARD_BADGE_CAPPED_KEY
+			cardBadgeCountKey(99, 1, true) shouldBe CARD_BADGE_CAPPED_KEY
+			cardBadgeCountText(CARD_BADGE_CAPPED_KEY) shouldBe "9+"
+			cardBadgeCountText(0).shouldBeNull()
+			cardBadgeCountText(42) shouldBe "42"
 		}
 	}
 

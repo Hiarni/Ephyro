@@ -74,17 +74,17 @@ class CardBadgeArt internal constructor(context: Context, val density: Density) 
 	private val iconBitmaps = arrayOfNulls<ImageBitmap>(ICON_CACHE)
 	private var iconNext = 0
 
-	/** The measured [label] of [count] in [textSp] sp (a hundredth precise); count -1 stands for "9+". */
-	internal fun number(count: Int, label: String, textSp: Float): TextLayoutResult {
+	/** The measured number of a [cardBadgeCountKey] (> 0 or "9+") in [textSp] sp, a hundredth precise. */
+	internal fun number(key: Int, textSp: Float): TextLayoutResult {
 		val size = (textSp * 100f).roundToInt()
 		for (i in 0 until NUMBER_CACHE) {
-			if (numberCounts[i] == count && numberSizes[i] == size) numberLayouts[i]?.let { return it }
+			if (numberCounts[i] == key && numberSizes[i] == size) numberLayouts[i]?.let { return it }
 		}
 		val style = TypographyDefaults.Badge.copy(fontSize = (size / 100f).sp)
-		val layout = textMeasurer.measure(label, style, density = density)
+		val layout = textMeasurer.measure(cardBadgeCountText(key).orEmpty(), style, density = density)
 		val slot = numberNext
 		numberNext = (numberNext + 1) % NUMBER_CACHE
-		numberCounts[slot] = count
+		numberCounts[slot] = key
 		numberSizes[slot] = size
 		numberLayouts[slot] = layout
 		return layout
@@ -251,11 +251,11 @@ fun DrawScope.drawCardBadges(
 		signs[count] = null
 		count++
 	} else if (countColor != null) {
-		val label = cardBadgeCountLabel(data.unplayedCount, look.countFrom, look.countCapped)
-		if (label != null) {
+		val key = cardBadgeCountKey(data.unplayedCount, look.countFrom, look.countCapped)
+		if (key != 0) {
 			kinds[count] = SIGN_NUMBER
 			colors[count] = countColor.value.toLong()
-			signs[count] = art.number(if (label == CARD_BADGE_CAPPED_LABEL) -1 else data.unplayedCount, label, textSp)
+			signs[count] = art.number(key, textSp)
 			count++
 		}
 	}

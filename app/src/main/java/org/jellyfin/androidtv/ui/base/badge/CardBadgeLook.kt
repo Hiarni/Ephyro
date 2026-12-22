@@ -169,15 +169,29 @@ data class CardBadgeLook(
 /** The colour of [preset], or for [CardBadgeColor.CUSTOM] the custom colour of [hue], as the focus frame's. */
 fun cardBadgeColor(preset: CardBadgeColor, hue: Int): Color = preset.argb?.let { Color(it) } ?: customFocusFrameColor(hue)
 
+/** [cardBadgeCountKey] of a number shown as "9+". */
+const val CARD_BADGE_CAPPED_KEY = -1
+
 /**
- * The text of the number badge for [count] unwatched episodes: null below [from] (or without any), "9+" from ten on
- * when [capped].
+ * Which number the badge for [count] unwatched episodes shows, without building its text (cards ask while drawing):
+ * 0 for none (below [from] or without any), [CARD_BADGE_CAPPED_KEY] for "9+" from ten on when [capped], else [count].
  */
-fun cardBadgeCountLabel(count: Int, from: Int, capped: Boolean): String? = when {
-	count <= 0 || count < from -> null
-	capped && count >= CARD_BADGE_CAP -> CARD_BADGE_CAPPED_LABEL
-	else -> count.toString()
+fun cardBadgeCountKey(count: Int, from: Int, capped: Boolean): Int = when {
+	count <= 0 || count < from -> 0
+	capped && count >= CARD_BADGE_CAP -> CARD_BADGE_CAPPED_KEY
+	else -> count
 }
+
+/** The text of a [cardBadgeCountKey]: null for none. */
+fun cardBadgeCountText(key: Int): String? = when {
+	key == CARD_BADGE_CAPPED_KEY -> CARD_BADGE_CAPPED_LABEL
+	key <= 0 -> null
+	else -> key.toString()
+}
+
+/** The text of the number badge for [count] unwatched episodes, see [cardBadgeCountKey]. */
+fun cardBadgeCountLabel(count: Int, from: Int, capped: Boolean): String? =
+	cardBadgeCountText(cardBadgeCountKey(count, from, capped))
 
 /**
  * How much the badges grow or shrink on a cover of [widthDp] x [heightDp]: covers of the usual sizes (short side
