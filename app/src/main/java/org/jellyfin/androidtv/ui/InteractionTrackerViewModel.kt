@@ -9,17 +9,30 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
+import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * Tracks user interaction for the in-app screensaver and watched episodes for "still watching". The legacy player reports start and
+ * end itself; with [playbackManager] the new player's start, end and duration are read from its state.
+ */
 class InteractionTrackerViewModel(
 	private val userPreferences: UserPreferences,
-	private val playbackControllerContainer: PlaybackControllerContainer
+	private val playbackControllerContainer: PlaybackControllerContainer,
+	private val playbackManager: PlaybackManager? = null,
 ) : ViewModel() {
 	// Screensaver
 
@@ -55,6 +68,7 @@ class InteractionTrackerViewModel(
 
 	init {
 		notifyInteraction(canCancel = true, userInitiated = false)
+		playbackManager?.let(::trackNewPlayer)
 	}
 
 	fun getShowStillWatching(): Boolean {
@@ -78,10 +92,44 @@ class InteractionTrackerViewModel(
 		resetSession()
 	}
 
-	fun onEpisodeWatched() {
+	fun onEpisodeWatched() = countWatched(playbackControllerContainer.playbackController?.duration ?: 0)
+
+	private fun countWatched(durationMs: Long) {
 		if (!episodeWasInterrupted) episodeCount++
-		watchTime += playbackControllerContainer.playbackController?.duration ?: 0
+		watchTime += durationMs
 		episodeWasInterrupted = false
+	}
+
+	/**
+	 * The new player reports nothing itself: count its videos when they start playing and when they end on their own, like the
+	 * legacy player does when prepared and on completion.
+	 */
+	private fun trackNewPlayer(manager: PlaybackManager) {
+		var startedEntry: QueueEntry? = null
+
+		manager.state.backendEvents
+			.onEach { event ->
+				when (event) {
+					is PlayerBackendEvent.PlayStateChanged -> {
+						val entry = event.stream?.queueEntry
+						if (event.state == PlayState.PLAYING && entry != null && entry !== startedEntry) {
+							startedEntry = entry
+							entry.baseItem?.let(::notifyStart)
+						}
+					}
+
+					is PlayerBackendEvent.MediaStreamEnded -> {
+						if (startedEntry === event.stream.queueEntry) startedEntry = null
+						if (event.stream.queueEntry.baseItem?.mediaType != MediaType.VIDEO) return@onEach
+
+						// The stream ended on its own, so its end position is its duration; the player may already be on the next item
+						countWatched(event.position.inWholeMilliseconds)
+					}
+
+					else -> Unit
+				}
+			}
+			.launchIn(viewModelScope)
 	}
 
 	fun notifyStart(item: BaseItemDto) {
