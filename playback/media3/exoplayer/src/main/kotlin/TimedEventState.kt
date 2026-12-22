@@ -58,6 +58,18 @@ class TimedEventState {
 		}
 	}
 
+	/**
+	 * Bind all events to the current media item. Messages belong to the playlist item that was current when they were created, so
+	 * they never fire on another one: the next item, or the same one with a newly resolved stream.
+	 */
+	fun rebind(exoPlayer: ExoPlayer, mediaDuration: Duration?) {
+		for (index in _currentEvents.indices) {
+			val (timedEvent, messages) = _currentEvents[index]
+			messages.forEach(PlayerMessage::cancel)
+			_currentEvents[index] = timedEvent to timedEvent.createMessages(exoPlayer, mediaDuration)
+		}
+	}
+
 	fun onSeek(from: Duration, to: Duration, duration: Duration) {
 		for ((timedEvent) in _currentEvents) {
 			if (timedEvent !is TimedEvent.Block) continue

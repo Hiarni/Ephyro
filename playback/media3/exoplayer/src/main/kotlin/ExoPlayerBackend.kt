@@ -265,6 +265,8 @@ class ExoPlayerBackend(
 		}
 
 		override fun onPlayerError(error: PlaybackException) {
+			// Only the name: messages of the cause may carry a url with the access token
+			Timber.e("Player error ${error.errorCodeName}")
 			reportPlayState(player, PlayState.ERROR)
 		}
 
@@ -353,7 +355,22 @@ class ExoPlayerBackend(
 			return
 		}
 
+		// Reaching the preload point again (seeking back and forth near the end) must not add it twice
 		val stream = requireNotNull(item.mediaStream)
+		if (findPreparedItem(stream) != null) return
+
+		addMediaItem(item, stream)
+	}
+
+	private fun findPreparedItem(stream: PlayableMediaStream): Int? = (0 until exoPlayer.mediaItemCount).firstOrNull { index ->
+		exoPlayer.getMediaItemAt(index).mediaId == stream.hashCode().toString()
+	}
+
+	/**
+	 * Add [stream] to the end of the playlist. A running player loads it when its turn comes; an idle one (first item, or after
+	 * an error) is prepared by [playItem] once it is on the right item.
+	 */
+	private fun addMediaItem(item: QueueEntry, stream: PlayableMediaStream) {
 		val mediaItem = MediaItem.Builder().apply {
 			setTag(item)
 			setMediaId(stream.hashCode().toString())
@@ -365,9 +382,6 @@ class ExoPlayerBackend(
 
 		// Add new item to the end of the media item list
 		exoPlayer.addMediaItem(mediaItem)
-
-		// Instruct exoplayer to prepare
-		exoPlayer.prepare()
 	}
 
 	override fun playItem(item: QueueEntry) {
@@ -380,13 +394,11 @@ class ExoPlayerBackend(
 		if (previousStream != null) listener?.onMediaStreamReplaced(previousStream, exoPlayer.currentPosition.milliseconds)
 		currentStream = stream
 
-		var preparedItemIndex = (0 until exoPlayer.mediaItemCount).firstOrNull { index ->
-			exoPlayer.getMediaItemAt(index).mediaId == stream.hashCode().toString()
-		}
+		var preparedItemIndex = findPreparedItem(stream)
 
-		// Prepare the item now if it doesn't exist yet
+		// Add the item now if it doesn't exist yet
 		if (preparedItemIndex == null) {
-			prepareItem(item)
+			addMediaItem(item, stream)
 			preparedItemIndex = exoPlayer.mediaItemCount - 1
 		}
 
@@ -397,6 +409,13 @@ class ExoPlayerBackend(
 			exoPlayer.currentMediaItemIndex -> Unit
 			else -> exoPlayer.seekTo(preparedItemIndex, 0)
 		}
+
+		// Timed events are bound to a position in the playlist: move them to this item, also when only its stream was replaced
+		lastKnownDuration = exoPlayer.duration.takeUnless { it == C.TIME_UNSET }?.milliseconds
+		timedEventState.rebind(exoPlayer, lastKnownDuration)
+
+		// Idle before the first item and after an error. Only now, so the item that failed is not loaded again
+		if (exoPlayer.playbackState == Player.STATE_IDLE) exoPlayer.prepare()
 
 		// Update audio attributes
 		val contentType = when (item.mediaType) {
