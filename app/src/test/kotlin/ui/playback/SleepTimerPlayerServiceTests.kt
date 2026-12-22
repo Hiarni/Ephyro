@@ -181,7 +181,7 @@ class SleepTimerPlayerServiceTests : FunSpec({
 
 		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
 		SleepTimer.isActive shouldBe true
-		setup.service.consumeAtEndOf(episode) shouldBe true
+		SleepTimer.consumeAtEndOf(episode) shouldBe true
 		verify(exactly = 0) { setup.player.pause() }
 	}
 

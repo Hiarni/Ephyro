@@ -8,6 +8,7 @@ import org.jellyfin.playback.core.mediastream.MediaStreamResolver
 import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.plugin.PlaybackPlugin
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.EntryEndInterceptor
 import org.jellyfin.playback.core.queue.QueueService
 import org.jellyfin.playback.core.timedevent.TimedEventService
 import kotlin.time.Duration
@@ -49,7 +50,7 @@ class PlaybackManagerBuilder(context: Context) {
 		for (factory in factories) factory.install(installContext)
 
 		// Add default services
-		services.add(QueueService())
+		services.add(QueueService(entryEndInterceptor = services.firstNotNullOfOrNull { it as? EntryEndInterceptor }))
 		services.add(MediaStreamService(mediaStreamResolvers, 15.seconds))
 		services.add(TimedEventService())
 

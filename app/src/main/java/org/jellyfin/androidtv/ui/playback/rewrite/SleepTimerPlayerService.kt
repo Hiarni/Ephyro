@@ -14,14 +14,14 @@ import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import java.time.Instant
-import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * The [SleepTimer] for the new player: while playing it checks the timer like the legacy player does on progress, and pauses once
- * when it runs out. The timer itself stays the shared singleton, so it keeps counting across items and players.
+ * when it runs out. The timer itself stays the shared singleton, so it keeps counting across items and players. A timer set to the
+ * end of an item is up to [EndOfItemService].
  *
  * The music path (see [isMusicPath]) is left alone: music always plays in this player, also with the new video player switched off,
  * and a timer set in a video never paused it, nor a video a mixed list brought along. The timer then stays as it is for the next
@@ -71,10 +71,4 @@ class SleepTimerPlayerService(
 		onExpired()
 		return true
 	}
-
-	/**
-	 * True when playback should stop instead of moving on after [itemId] ended. Prepared for the end-of-item handling, which is
-	 * not wired yet.
-	 */
-	fun consumeAtEndOf(itemId: UUID?): Boolean = SleepTimer.consumeAtEndOf(itemId)
 }

@@ -155,11 +155,20 @@ object Destinations {
 		putInt(VideoPlayerFragment.EXTRA_POSITION, position ?: 0)
 	}
 
-	fun nextUp(item: UUID) = fragmentDestination<NextUpFragment> {
+	/** @param newPlayer Whether the new player opens it, and plays the item afterwards. */
+	@JvmOverloads
+	fun nextUp(item: UUID, newPlayer: Boolean = false) = fragmentDestination<NextUpFragment> {
 		putString(NextUpFragment.ARGUMENT_ITEM_ID, item.toString())
+		putBoolean(NextUpFragment.ARGUMENT_NEW_PLAYER, newPlayer)
 	}
 
-	fun stillWatching(item: UUID) = fragmentDestination<StillWatchingFragment> {
-		putString(NextUpFragment.ARGUMENT_ITEM_ID, item.toString())
+	/** @param newPlayer Whether the new player opens it, and plays the item afterwards. */
+	@JvmOverloads
+	fun stillWatching(item: UUID, newPlayer: Boolean = false) = fragmentDestination<StillWatchingFragment> {
+		putString(StillWatchingFragment.ARGUMENT_ITEM_ID, item.toString())
+		putBoolean(StillWatchingFragment.ARGUMENT_NEW_PLAYER, newPlayer)
 	}
+
+	/** Back into the player that asked with [nextUp] or [stillWatching], at the current item of the video queue. */
+	fun continueVideo(newPlayer: Boolean) = if (newPlayer) videoPlayerNew(0) else videoPlayer(0)
 }

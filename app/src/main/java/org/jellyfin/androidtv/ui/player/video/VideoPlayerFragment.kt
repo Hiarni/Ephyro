@@ -5,19 +5,25 @@ import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.compose.content
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
 import org.jellyfin.androidtv.ui.base.BaseScreen
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.awaitStartStream
+import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemEvent
+import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
+import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.syncCurrentMediaPosition
 import org.jellyfin.androidtv.ui.playback.toVideoQueueStart
-import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.util.coil.releaseImageMemory
 import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.core.queue.supplier.QueueSupplier
@@ -44,6 +50,9 @@ class VideoPlayerFragment : Fragment() {
 	private val playbackManager by inject<PlaybackManager>()
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
+	private val navigationRepository by inject<NavigationRepository>()
+
+	private var leaving = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -71,6 +80,8 @@ class VideoPlayerFragment : Fragment() {
 			}
 		}
 
+		// Shuffle belongs to music, which sets it for each queue: left on, next would jump to any episode or channel
+		playbackManager.state.setPlaybackOrder(PlaybackOrder.DEFAULT)
 		playbackManager.queue.clear()
 		playbackManager.queue.addSupplier(queueSupplier, start.startIndex)
 
@@ -83,8 +94,38 @@ class VideoPlayerFragment : Fragment() {
 			}
 		}
 
+		// Main.immediate runs this right away, so it listens before anything plays
+		lifecycleScope.launch {
+			playbackManager.getService<EndOfItemService>()?.events?.collect { event -> onEndOfItem(event, start.items) }
+		}
+
 		// Pause player until the initial resume
 		playbackManager.state.pause()
+	}
+
+	/**
+	 * Playback stopped after an item ended by itself. The next screen starts the player again at the queue position set here. Only once,
+	 * and not after the user already left.
+	 */
+	private fun onEndOfItem(event: EndOfItemEvent, items: List<BaseItemDto>) {
+		if (leaving || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+		leaving = true
+
+		when (event) {
+			EndOfItemEvent.Close ->
+				if (navigationRepository.canGoBack) navigationRepository.goBack()
+				else navigationRepository.reset(Destinations.home)
+
+			is EndOfItemEvent.NextUp -> {
+				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)
+				navigationRepository.navigate(Destinations.nextUp(event.nextItemId, newPlayer = true), true)
+			}
+
+			is EndOfItemEvent.StillWatching -> {
+				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)
+				navigationRepository.navigate(Destinations.stillWatching(event.nextItemId, newPlayer = true), true)
+			}
+		}
 	}
 
 	/**

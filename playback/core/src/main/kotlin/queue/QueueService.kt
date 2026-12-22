@@ -27,6 +27,8 @@ import kotlin.time.Duration
 class QueueService internal constructor(
 	// The main thread in the app, replaceable so the queue logic can run in JVM tests
 	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+	// Asked before moving on when an entry ended on its own
+	private val entryEndInterceptor: EntryEndInterceptor? = null,
 ) : PlayerService(), Queue {
 	private val suppliers = mutableListOf<QueueSupplier>()
 	private var currentSupplierIndex = 0
@@ -65,19 +67,32 @@ class QueueService internal constructor(
 		// Automatically advance or repeat when the current stream ends
 		state.backendEvents
 			.filterIsInstance<PlayerBackendEvent.MediaStreamEnded>()
-			.onEach { event ->
-				val currentEntry = event.stream.queueEntry
-				val repeat = state.repeatMode.value != RepeatMode.NONE
-				val nextEntry = next(usePlaybackOrder = true, useRepeatMode = true)
-
-				if (nextEntry === currentEntry && repeat) withContext(mainDispatcher) {
-					state.seek(Duration.ZERO)
-					state.play()
-				} else if (nextEntry == null && _entryIndex.value != Queue.INDEX_NONE) {
-					setIndex(Queue.INDEX_NONE, true)
-				}
-			}
+			.onEach { event -> onEntryEnd(event.stream.queueEntry) }
 			.launchIn(coroutineScope + mainDispatcher)
+	}
+
+	/**
+	 * The only place that moves on by itself. An end that arrives after the queue left [endedEntry] is dropped: the user pressed
+	 * next at the same moment, or the backend played the old entry to its end while the new one was loading. Moving on again would
+	 * skip an entry. The same goes for a stop, the queue has no entry then.
+	 */
+	private suspend fun onEntryEnd(endedEntry: QueueEntry) {
+		if (_entry.value !== endedEntry) return
+
+		val action = entryEndInterceptor?.onEntryEnd(endedEntry) ?: EntryEndAction.ADVANCE
+		// The interceptor may have suspended
+		if (action == EntryEndAction.HOLD || _entry.value !== endedEntry) return
+
+		val useQueueOrder = action == EntryEndAction.NEXT_IN_QUEUE
+		val repeat = !useQueueOrder && state.repeatMode.value != RepeatMode.NONE
+		val nextEntry = next(usePlaybackOrder = !useQueueOrder, useRepeatMode = !useQueueOrder)
+
+		if (nextEntry === endedEntry && repeat) withContext(mainDispatcher) {
+			state.seek(Duration.ZERO)
+			state.play()
+		} else if (nextEntry == null && _entryIndex.value != Queue.INDEX_NONE) {
+			setIndex(Queue.INDEX_NONE, true)
+		}
 	}
 
 	// Entry management

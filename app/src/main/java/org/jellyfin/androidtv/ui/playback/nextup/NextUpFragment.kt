@@ -64,6 +64,7 @@ import java.util.UUID
 @Composable
 fun NextUpScreen(
 	itemId: UUID,
+	newPlayer: Boolean,
 ) {
 	val api = koinInject<ApiClient>()
 	val navigationRepository = koinInject<NavigationRepository>()
@@ -86,7 +87,7 @@ fun NextUpScreen(
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
-			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.videoPlayer(0), true)
+			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.continueVideo(newPlayer), true)
 			// Close activity
 			NextUpState.CLOSE -> navigationRepository.goBack()
 			// Unknown state
@@ -238,6 +239,7 @@ fun NextUpOverlay(
 class NextUpFragment : Fragment() {
 	companion object {
 		const val ARGUMENT_ITEM_ID = "item_id"
+		const val ARGUMENT_NEW_PLAYER = "new_player"
 	}
 
 	override fun onCreateView(
@@ -249,6 +251,7 @@ class NextUpFragment : Fragment() {
 		if (id != null) {
 			NextUpScreen(
 				itemId = id,
+				newPlayer = arguments?.getBoolean(ARGUMENT_NEW_PLAYER) == true,
 			)
 		}
 	}

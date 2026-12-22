@@ -13,10 +13,12 @@ import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.preference.constant.BufferLength
+import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
+import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
@@ -124,6 +126,15 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 
 	// The shared sleep timer pauses the new player too, with the legacy player's toast
 	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context)) })
+
+	// What follows a video that ended: next up, still watching, the next item or the end. The tracker needs this player itself, so it
+	// is only looked up when an item ends
+	install(playbackPlugin {
+		provide(EndOfItemService(
+			nextUpBehavior = { userPreferences[UserPreferences.nextUpBehavior] },
+			stillWatchingDue = { get<InteractionTrackerViewModel>().getShowStillWatching() },
+		))
+	})
 
 	// Options
 	val userSettingPreferences = get<UserSettingPreferences>()

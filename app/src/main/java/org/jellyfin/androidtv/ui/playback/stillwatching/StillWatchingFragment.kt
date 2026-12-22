@@ -65,6 +65,7 @@ val TIMEOUT_IN_MS = 10.seconds.inWholeMilliseconds.toInt()
 @Composable
 fun StillWatchingScreen(
 	itemId: UUID,
+	newPlayer: Boolean,
 ) {
 	val api = koinInject<ApiClient>()
 	val navigationRepository = koinInject<NavigationRepository>()
@@ -87,7 +88,7 @@ fun StillWatchingScreen(
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
-			StillWatchingState.STILL_WATCHING -> navigationRepository.navigate(Destinations.videoPlayer(0), true)
+			StillWatchingState.STILL_WATCHING -> navigationRepository.navigate(Destinations.continueVideo(newPlayer), true)
 			// Close activity
 			StillWatchingState.CLOSE -> navigationRepository.goBack()
 			// Unknown state
@@ -245,6 +246,7 @@ fun StillWatchingOverlay(
 class StillWatchingFragment : Fragment() {
 	companion object {
 		const val ARGUMENT_ITEM_ID = "item_id"
+		const val ARGUMENT_NEW_PLAYER = "new_player"
 	}
 
 	override fun onCreateView(
@@ -256,6 +258,7 @@ class StillWatchingFragment : Fragment() {
 		if (id != null) {
 			StillWatchingScreen(
 				itemId = id,
+				newPlayer = arguments?.getBoolean(ARGUMENT_NEW_PLAYER) == true,
 			)
 		}
 	}
