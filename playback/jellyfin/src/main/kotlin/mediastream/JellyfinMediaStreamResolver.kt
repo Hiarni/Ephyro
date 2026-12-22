@@ -26,6 +26,7 @@ import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.DeviceProfile
+import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.MediaType
@@ -44,6 +45,9 @@ class PlaybackInfoException(
 	val itemId: UUID,
 	val errorCode: PlaybackErrorCode,
 ) : IllegalStateException("Failed to get media info for item $itemId: $errorCode")
+
+/** The server knows [itemId] but has no file for it (a missing episode). Nothing was requested. */
+class MissingItemException(val itemId: UUID) : IllegalStateException("Item $itemId has no file")
 
 /**
  * Resolves the stream of a Jellyfin item with the [org.jellyfin.playback.jellyfin.queue.StreamOptions] of its queue entry (see
@@ -80,6 +84,8 @@ class JellyfinMediaStreamResolver internal constructor(
 	override suspend fun getStream(queueEntry: QueueEntry): PlayableMediaStream? {
 		val baseItem = queueEntry.baseItem
 		if (baseItem == null || !supportedMediaTypes.contains(baseItem.mediaType)) return null
+
+		if (queueEntry.isVideoPlayback && baseItem.locationType == LocationType.VIRTUAL) throw MissingItemException(baseItem.id)
 
 		val options = when {
 			queueEntry.isVideoPlayback -> queueEntry.streamOptions?.withRememberedTracks(

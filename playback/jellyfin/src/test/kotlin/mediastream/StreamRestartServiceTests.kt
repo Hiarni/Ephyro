@@ -55,6 +55,18 @@ class StreamRestartServiceTests : FunSpec({
 		restarts.isRestarting(entry) shouldBe false
 	}
 
+	test("a seek while the new stream is on its way moves its start") {
+		val (player, restarts) = setup()
+		val entry = videoEntry()
+		player.play(testStream(entry))
+
+		restarts.moveTo(entry, 1.minutes)
+		restarts.restart(entry, 20.minutes) { it }
+		restarts.moveTo(entry, 40.minutes)
+
+		player.refreshes.single().seekTo() shouldBe 40.minutes
+	}
+
 	test("nothing happens for an entry that is not current, or music") {
 		val (player, restarts) = setup()
 		player.play(testStream(videoEntry()))

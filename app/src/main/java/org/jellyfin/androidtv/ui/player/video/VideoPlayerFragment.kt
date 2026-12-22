@@ -58,6 +58,7 @@ class VideoPlayerFragment : Fragment() {
 	private var leaving = false
 	/** Playing a channel directly failed: this player asks for the next ones to be transcoded right away, like the legacy one. */
 	private var liveDirectFailed = false
+	private var eventHandler: VideoPlayerEventHandler? = null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -75,7 +76,11 @@ class VideoPlayerFragment : Fragment() {
 
 		// Before the queue is filled: an entry can fail right away, and a message nobody collects would leave a black screen. Only
 		// while the queue is this one: a player that is still in the back stack must not react to the one above it
-		val eventHandler = VideoPlayerEventHandler(requireContext(), ::closePlayer)
+		val eventHandler = VideoPlayerEventHandler(
+			context = requireContext(),
+			close = ::closePlayer,
+			next = { lifecycleScope.launch { playbackManager.queue.next(usePlaybackOrder = true, useRepeatMode = false) } },
+		).also { eventHandler = it }
 		lifecycleScope.launch {
 			playbackManager.getService<PlaybackEventService>()?.events?.collect { event ->
 				if (playbackManager.queue.getSuppliers().none { it === queueSupplier }) return@collect
@@ -226,6 +231,7 @@ class VideoPlayerFragment : Fragment() {
 	override fun onStop() {
 		super.onStop()
 
+		eventHandler?.dismissDialog()
 		playbackManager.state.stop()
 	}
 }

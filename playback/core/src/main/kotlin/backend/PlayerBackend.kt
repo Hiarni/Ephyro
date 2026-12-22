@@ -34,6 +34,9 @@ interface PlayerBackend {
 	fun setListener(eventListener: PlayerBackendEventListener?)
 	fun getPositionInfo(): PositionInfo
 
+	/** Whether the current item can be played from any position, null while that is not known yet. */
+	fun isSeekable(): Boolean?
+
 	// Mutation
 
 	fun prepareItem(item: QueueEntry)
@@ -44,6 +47,9 @@ interface PlayerBackend {
 	fun stop()
 
 	fun seekTo(position: Duration)
+
+	/** End the current item as if it was played to its end. Once per playback, until the item is played or seeked again. */
+	fun endItem()
 	fun setScrubbing(scrubbing: Boolean)
 
 	fun setSpeed(speed: Float)

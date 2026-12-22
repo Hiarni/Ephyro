@@ -11,6 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.jellyfin.TestPlayer
+import org.jellyfin.playback.jellyfin.mediastream.MissingItemException
 import org.jellyfin.playback.jellyfin.mediastream.PlaybackInfoException
 import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
@@ -134,6 +135,25 @@ class PlaybackEventServiceTests : FunSpec({
 		setup.events shouldBe listOf(
 			PlaybackEvent.StreamFailed(entry, StreamFailure.NOT_ALLOWED),
 			PlaybackEvent.StreamFailed(entry, StreamFailure.UNKNOWN),
+		)
+	}
+
+	test("a missing episode asks, depending on whether the queue goes on") {
+		val setup = Setup().started()
+		val entry = videoEntry(BaseItemKind.EPISODE)
+		val error = MissingItemException(UUID.randomUUID())
+		setup.player.entry.value = entry
+
+		setup.service.onStreamFailure(entry, error)
+		setup.player.next = videoEntry(BaseItemKind.EPISODE)
+		setup.service.onStreamFailure(entry, error)
+		// Left meanwhile
+		setup.player.entry.value = setup.player.next
+		setup.service.onStreamFailure(entry, error)
+
+		setup.events shouldBe listOf(
+			PlaybackEvent.ItemMissing(entry, hasNext = false),
+			PlaybackEvent.ItemMissing(entry, hasNext = true),
 		)
 	}
 

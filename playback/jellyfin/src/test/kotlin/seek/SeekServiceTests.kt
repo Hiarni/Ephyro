@@ -1,0 +1,109 @@
+package org.jellyfin.playback.jellyfin.seek
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.plugin.SeekKind
+import org.jellyfin.playback.jellyfin.TestPlayer
+import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
+import org.jellyfin.playback.jellyfin.queue.streamOptions
+import org.jellyfin.playback.jellyfin.testStream
+import org.jellyfin.playback.jellyfin.videoEntry
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.extensions.inWholeTicks
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+private val duration = 90.minutes
+
+private fun decide(
+	target: Duration,
+	kind: SeekKind = SeekKind.ABSOLUTE,
+	seekable: Boolean? = true,
+	method: MediaConversionMethod = MediaConversionMethod.Transcode,
+	duration: Duration? = org.jellyfin.playback.jellyfin.seek.duration,
+) = decideSeek(target, kind, duration, seekable, method)
+
+class SeekServiceTests : FunSpec({
+	lateinit var job: Job
+
+	beforeTest { job = Job() }
+	afterTest { job.cancel() }
+
+	fun setup(seekable: Boolean?): Pair<TestPlayer, SeekService> {
+		val player = TestPlayer(job)
+		every { player.backend.isSeekable() } returns seekable
+		val restarts = player.start(StreamRestartService(Dispatchers.Unconfined))
+		return player to player.start(SeekService(restarts))
+	}
+
+	test("the player seeks when it can, or does not know yet") {
+		decide(10.minutes) shouldBe SeekDecision.Seek(10.minutes)
+		decide(10.minutes, seekable = null) shouldBe SeekDecision.Seek(10.minutes)
+		decide(-10.seconds) shouldBe SeekDecision.Seek(Duration.ZERO)
+	}
+
+	test("a transcode that is not seekable is requested again from the target on, a file is not") {
+		decide(10.minutes, seekable = false) shouldBe SeekDecision.ReResolve(10.minutes)
+		decide(10.minutes, seekable = false, method = MediaConversionMethod.Remux) shouldBe SeekDecision.ReResolve(10.minutes)
+		decide(10.minutes, seekable = false, method = MediaConversionMethod.None) shouldBe SeekDecision.Seek(10.minutes)
+	}
+
+	test("only a skip goes on with the next item, from 100 ms before the end") {
+		decide(duration - 100.milliseconds, SeekKind.SKIP) shouldBe SeekDecision.Next
+		decide(duration - 100.milliseconds, SeekKind.SKIP, seekable = false) shouldBe SeekDecision.Next
+		decide(duration - 101.milliseconds, SeekKind.SKIP) shouldBe SeekDecision.Seek(duration - 101.milliseconds)
+		decide(duration - 100.milliseconds) shouldBe SeekDecision.Seek(duration - 100.milliseconds)
+	}
+
+	test("a seek ends at the end, fast forward one second before it") {
+		decide(duration + 5.minutes) shouldBe SeekDecision.Seek(duration)
+		decide(duration, SeekKind.RELATIVE) shouldBe SeekDecision.Seek(duration - 1.seconds)
+		decide(duration - 1.milliseconds, SeekKind.RELATIVE) shouldBe SeekDecision.Seek(duration - 1.milliseconds)
+		decide(1.seconds, SeekKind.RELATIVE, duration = 500.milliseconds) shouldBe SeekDecision.Seek(Duration.ZERO)
+		decide(200.minutes, SeekKind.SKIP, duration = null) shouldBe SeekDecision.Seek(200.minutes)
+	}
+
+	test("a transcode is restarted at the target") {
+		val (player, seeks) = setup(seekable = false)
+		val entry = videoEntry()
+		player.play(testStream(entry, MediaConversionMethod.Transcode))
+
+		seeks.onSeek(30.minutes, SeekKind.ABSOLUTE) shouldBe true
+
+		entry.streamOptions?.startTicks shouldBe 30.minutes.inWholeTicks
+		player.refreshes.single().seekTo() shouldBe 30.minutes
+		verify(exactly = 0) { player.backend.seekTo(any()) }
+	}
+
+	test("the end of a skipped part at the end of the item ends the item") {
+		val (player, seeks) = setup(seekable = true)
+		player.play(testStream(videoEntry()))
+
+		seeks.onSeek(90.minutes, SeekKind.SKIP) shouldBe true
+
+		verify(exactly = 1) { player.backend.endItem() }
+		verify(exactly = 0) { player.backend.seekTo(any()) }
+	}
+
+	test("music, live TV and an entry that is not in the player yet are left to the player") {
+		val (player, seeks) = setup(seekable = false)
+
+		seeks.onSeek(1.minutes, SeekKind.ABSOLUTE) shouldBe false
+		player.play(testStream(videoEntry(options = null), MediaConversionMethod.Transcode))
+		seeks.onSeek(1.minutes, SeekKind.ABSOLUTE) shouldBe false
+		player.play(testStream(videoEntry(BaseItemKind.TV_CHANNEL), MediaConversionMethod.Transcode))
+		seeks.onSeek(1.minutes, SeekKind.ABSOLUTE) shouldBe false
+		player.play(testStream(videoEntry(), MediaConversionMethod.Transcode))
+		player.entry.value = videoEntry()
+		seeks.onSeek(1.minutes, SeekKind.ABSOLUTE) shouldBe false
+		player.refreshes.shouldBeEmpty()
+	}
+})

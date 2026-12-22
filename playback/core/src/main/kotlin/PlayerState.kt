@@ -15,6 +15,8 @@ import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.model.VideoSize
+import org.jellyfin.playback.core.plugin.PlayerCommandHandler
+import org.jellyfin.playback.core.plugin.SeekKind
 import org.jellyfin.playback.core.queue.QueueService
 import kotlin.time.Duration
 
@@ -47,6 +49,9 @@ interface PlayerState {
 	// Seeking
 
 	fun seek(to: Duration)
+
+	/** Skip a part of the item that ends at [to]. Goes on with the next item when that is the end of the item. */
+	fun skipTo(to: Duration)
 	fun fastForward(amount: Duration? = null)
 	fun rewind(amount: Duration? = null)
 	fun setScrubbing(scrubbing: Boolean)
@@ -64,6 +69,7 @@ class MutablePlayerState(
 	private val options: PlaybackManagerOptions,
 	private val backendService: BackendService,
 	private val queue: QueueService?,
+	private val commandHandlers: List<PlayerCommandHandler> = emptyList(),
 ) : PlayerState {
 	override val volume: PlayerVolumeState
 
@@ -118,15 +124,18 @@ class MutablePlayerState(
 	}
 
 	override fun play() {
+		commandHandlers.forEach(PlayerCommandHandler::onPlayPause)
 		backendService.backend?.play()
 	}
 
 	override fun pause() {
+		commandHandlers.forEach(PlayerCommandHandler::onPlayPause)
 		// TODO: enqueue action when backend is not set
 		backendService.backend?.pause()
 	}
 
 	override fun unpause() {
+		commandHandlers.forEach(PlayerCommandHandler::onPlayPause)
 		backendService.backend?.play()
 	}
 
@@ -135,13 +144,18 @@ class MutablePlayerState(
 		queue?.clear()
 	}
 
-	override fun seek(to: Duration) {
+	override fun seek(to: Duration) = seek(to, SeekKind.ABSOLUTE)
+
+	override fun skipTo(to: Duration) = seek(to, SeekKind.SKIP)
+
+	private fun seek(to: Duration, kind: SeekKind) {
+		if (commandHandlers.any { it.onSeek(to, kind) }) return
 		backendService.backend?.seekTo(to)
 	}
 
 	private fun seekRelative(amount: Duration) {
 		val current = backendService.backend?.getPositionInfo()?.active ?: Duration.ZERO
-		backendService.backend?.seekTo(current + amount)
+		seek(current + amount, SeekKind.RELATIVE)
 	}
 
 	override fun fastForward(amount: Duration?) {

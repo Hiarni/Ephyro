@@ -30,6 +30,7 @@ import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
 import org.jellyfin.playback.core.playbackManager
 import org.jellyfin.playback.core.plugin.playbackPlugin
+import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
 import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
@@ -122,6 +123,12 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	val segmentActions = { entry: QueueEntry -> mediaSegmentRepository.getPlayerSegmentActions(isMusicPath(entry)) }
 	val languages = get<VideoQueueManager>().trackLanguages
 	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle, languages))
+
+	// Delay before a video starts, read again for each stream
+	val startDelay = { entry: QueueEntry ->
+		(if (isMusicPath(entry)) 0 else userPreferences[UserPreferences.videoStartDelay]).milliseconds
+	}
+	install(playbackPlugin { provide(StartDelayService(startDelay)) })
 
 	// Refresh markers for home rows, library grid and details page after playback
 	val dataRefreshService = get<DataRefreshService>()

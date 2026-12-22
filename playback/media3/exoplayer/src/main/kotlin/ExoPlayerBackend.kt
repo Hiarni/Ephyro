@@ -84,6 +84,9 @@ class ExoPlayerBackend(
 	)
 
 	private var currentStream: PlayableMediaStream? = null
+
+	/** The stream that reached its end, or was ended by [endItem], so it does not end twice and skip an item. */
+	private var endedStream: PlayableMediaStream? = null
 	private var surfaceView: PlayerSurfaceView? = null
 	private var subtitleContainer: PlayerSubtitleView? = null
 	private var subtitleView: SubtitleView? = null
@@ -300,6 +303,7 @@ class ExoPlayerBackend(
 
 		override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
 			if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
+				endedStream = currentStream
 				listener?.onMediaStreamEnd(requireNotNull(currentStream), player.currentPosition.milliseconds)
 			}
 		}
@@ -412,6 +416,7 @@ class ExoPlayerBackend(
 
 		if (previousStream != null) listener?.onMediaStreamReplaced(previousStream, exoPlayer.currentPosition.milliseconds)
 		currentStream = stream
+		endedStream = null
 		resetTracks()
 
 		var preparedItemIndex = findPreparedItem(stream)
@@ -464,6 +469,7 @@ class ExoPlayerBackend(
 	}
 
 	override fun play() {
+		endedStream = null
 		// If the item has ended, revert first so the item will start over again
 		if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.seekTo(0)
 		exoPlayer.play()
@@ -480,6 +486,7 @@ class ExoPlayerBackend(
 			player.clearMediaItems()
 		}
 		currentStream = null
+		endedStream = null
 		pendingTracks = null
 		audioPipeline.stop()
 		// The next item reads the options again
@@ -491,7 +498,25 @@ class ExoPlayerBackend(
 			Timber.w("Trying to seek but ExoPlayer doesn't support it for the current item")
 		}
 
+		endedStream = null
 		exoPlayer.seekTo(position.inWholeMilliseconds)
+	}
+
+	override fun isSeekable(): Boolean? {
+		val player = instance?.player ?: return null
+		val timeline = player.currentTimeline
+		// Until the item is loaded a placeholder stands in for it, which never is seekable
+		if (timeline.isEmpty || timeline.getWindow(player.currentMediaItemIndex, Timeline.Window()).isPlaceholder) return null
+		return player.isCurrentMediaItemSeekable
+	}
+
+	override fun endItem() {
+		val stream = currentStream ?: return
+		if (endedStream === stream) return
+		endedStream = stream
+
+		exoPlayer.pause()
+		listener?.onMediaStreamEnd(stream, lastKnownDuration ?: exoPlayer.currentPosition.milliseconds)
 	}
 
 	override fun setScrubbing(scrubbing: Boolean) {

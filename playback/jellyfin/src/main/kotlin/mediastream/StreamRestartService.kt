@@ -31,6 +31,11 @@ class StreamRestartService(
 	/** Whether a new stream for [entry] is on its way. The old one may still play, or fail, until then. */
 	fun isRestarting(entry: QueueEntry): Boolean = restart?.entry === entry
 
+	/** A seek while a new stream for [entry] is on its way: that one goes on at [position] too. */
+	fun moveTo(entry: QueueEntry, position: Duration) {
+		restart?.takeIf { it.entry === entry }?.position = position
+	}
+
 	/**
 	 * Request the stream of [entry] again with its options changed by [change]. Playback goes on at [position], or without one
 	 * where the old stream is when the new one takes over. Live TV has no position. Returns false when [entry] is not current or

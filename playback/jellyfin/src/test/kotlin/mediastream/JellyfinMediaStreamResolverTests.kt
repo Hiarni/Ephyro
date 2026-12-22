@@ -33,6 +33,7 @@ import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaProtocol
+import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlaybackErrorCode
@@ -235,6 +236,15 @@ class JellyfinMediaStreamResolverTests : FunSpec({
 		val track = stream.tracks.single() as MediaStreamSubtitleTrack
 		track.delivery shouldBe SubtitleDelivery.External("https://demo.test/sub/0.vtt?ApiKey=secret")
 		"$track $stream" shouldNotContain "secret"
+	}
+
+	test("a missing episode is told apart without asking the server, music keeps asking") {
+		val server = Server(response(source()))
+		val missing = movie().copy(locationType = LocationType.VIRTUAL)
+
+		shouldThrow<MissingItemException> { server.resolver.getStream(entry(missing)) }
+		server.requests.shouldBeEmpty()
+		server.resolver.getStream(entry(missing, options = null)).shouldNotBeNull()
 	}
 
 	test("never transcode and nothing plays directly is reported as no compatible stream") {

@@ -20,6 +20,9 @@ sealed interface PlaybackEvent {
 	/** There is no stream to play, playback is stopped. */
 	data class StreamFailed(override val entry: QueueEntry, val reason: StreamFailure) : PlaybackEvent
 
+	/** There is no file for this item (a missing episode), playback is stopped. [hasNext]: the queue goes on after it. */
+	data class ItemMissing(override val entry: QueueEntry, val hasNext: Boolean) : PlaybackEvent
+
 	/**
 	 * The server transcodes this item, sent once per item and never for live TV. [bySetting]: because the user set transcoding to
 	 * always, [reasons] (the server's names) then only tell that direct play was turned off.

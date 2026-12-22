@@ -82,7 +82,7 @@ class MediaSegmentService(
 		coroutineScope.launch(Dispatchers.Main) {
 			val playingItemId = manager.queue.entry.value?.baseItem?.id
 			if (!MediaSegmentAskTracker.belongsTo(segment, playingItemId)) return@launch
-			manager.state.seek(segment.endTicks.ticks)
+			manager.state.skipTo(segment.endTicks.ticks)
 		}
 	}
 

@@ -23,6 +23,7 @@ class VideoPlayerEventsTests : FunSpec({
 		PlaybackEvent.TooManyErrors(entry).closesPlayer shouldBe true
 		PlaybackEvent.StreamFailed(entry, StreamFailure.UNKNOWN).closesPlayer shouldBe true
 		PlaybackEvent.Retrying(entry, liveDirectFailed = false).closesPlayer shouldBe false
+		PlaybackEvent.ItemMissing(entry, hasNext = false).closesPlayer shouldBe false
 		PlaybackEvent.TranscodeNotice(entry, emptyList(), bySetting = true).closesPlayer shouldBe false
 	}
 })

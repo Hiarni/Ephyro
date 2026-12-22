@@ -18,6 +18,7 @@ import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.mediastream.MissingItemException
 import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
 import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
@@ -115,6 +116,12 @@ class PlaybackEventService(
 	override fun handlesFailure(entry: QueueEntry): Boolean = entry.isVideoPlayback
 
 	override suspend fun onStreamFailure(entry: QueueEntry, error: Throwable?) {
-		_events.tryEmit(PlaybackEvent.StreamFailed(entry, StreamFailure.of(error)))
+		if (error is MissingItemException) {
+			val hasNext = manager.queue.peekNext(usePlaybackOrder = true, useRepeatMode = false) != null
+			// Looking ahead can load entries, the user may be somewhere else now
+			if (manager.queue.entry.value === entry) _events.tryEmit(PlaybackEvent.ItemMissing(entry, hasNext))
+		} else {
+			_events.tryEmit(PlaybackEvent.StreamFailed(entry, StreamFailure.of(error)))
+		}
 	}
 }

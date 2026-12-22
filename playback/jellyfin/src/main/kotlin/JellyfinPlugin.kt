@@ -11,6 +11,7 @@ import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
 import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionSocketService
+import org.jellyfin.playback.jellyfin.seek.SeekService
 import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
 import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
@@ -71,6 +72,7 @@ private fun createJellyfinPlugin(
 	provide(streamRestartService)
 	provide(PlaybackEventService(streamRestartService))
 	provide(TrackSelectionService(streamRestartService, languages))
+	provide(SeekService(streamRestartService))
 
 	provide(LyricsPlayerService(api))
 
