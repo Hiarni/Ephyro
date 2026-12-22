@@ -191,6 +191,7 @@ class ExoPlayerBackend(
 		override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
 			val queueEntry = mediaItem?.localConfiguration?.tag as? QueueEntry
 			audioPipeline.normalizationGain = queueEntry?.normalizationGain
+			audioPipeline.setItem(exoPlayerOptions.audioNightMode, queueEntry?.mediaType == MediaType.Video)
 		}
 
 		override fun onTimelineChanged(timeline: Timeline, reason: Int) {
@@ -291,6 +292,9 @@ class ExoPlayerBackend(
 			}
 		)
 
+		// Night mode only for video, music stays as it is
+		audioPipeline.setItem(exoPlayerOptions.audioNightMode, item.mediaType == MediaType.Video)
+
 		// Enjoy!
 		// The url carries the access token: log it without
 		Timber.i("Playing ${item.mediaStream?.url?.replace(Regex("(?i)(ApiKey|api_key)=[^&]*"), "\$1=…")}")
@@ -310,6 +314,7 @@ class ExoPlayerBackend(
 	override fun stop() {
 		exoPlayer.stop()
 		currentStream = null
+		audioPipeline.stop()
 	}
 
 	override fun seekTo(position: Duration) {

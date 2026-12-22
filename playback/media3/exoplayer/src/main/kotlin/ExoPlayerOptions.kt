@@ -17,4 +17,6 @@ data class ExoPlayerOptions(
 	val targetBufferBytes: Int? = null,
 	/** Tunneled playback: picture and sound go to the TV chip together (fewer drops and drift on some devices). */
 	val tunneling: Boolean = false,
+	/** Night mode: quiet speech louder, loud parts quieter (video only, dynamics processing on the audio session). */
+	val audioNightMode: Boolean = false,
 )
