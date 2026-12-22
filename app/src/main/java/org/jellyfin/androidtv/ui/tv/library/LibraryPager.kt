@@ -508,12 +508,14 @@ class LibraryPager(
 
 	/*
 	 * The requests of the background loading for the items from [start] on, as long as they follow each other without a
-	 * gap: what a load from there can wait for instead of asking.
+	 * gap: what a load from there can wait for instead of asking. Requests that end before [start] are skipped: a page or
+	 * jump took them already and put their items into the grid, while the rest of their round is still on its way.
 	 */
 	private fun aheadFrom(start: Int): List<AheadRequest> {
 		val chain = ArrayList<AheadRequest>()
 		var next = start
 		for (request in ahead) {
+			if (request.range.last < next) continue
 			if (request.range.first != next) break
 			chain += request
 			next = request.range.last + 1

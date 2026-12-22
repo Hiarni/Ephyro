@@ -894,6 +894,56 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("after the next page took the first background request, the page after it waits for the second, nothing twice") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			// The second request of the round comes long after the first
+			source.delays[50] = 300
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 1_000)
+			advanceTimeBy(50)
+
+			pager.loadMore() shouldBe true
+			advanceTimeBy(60)
+			pager.state.value.entries.size shouldBe 50
+			pager.loadMore() shouldBe true
+			runCurrent()
+			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90)
+
+			advanceUntilIdle()
+			source.askedOnce(200)
+			pager.state.value.entries.map { it.id } shouldBe source.items.map { it.id }
+		}
+	}
+
+	test("a second jump into the background request after the one the first jump took waits for it, nothing twice") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(200))
+			source.delays[50] = 300
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadInBackground(limit = 1_000)
+			advanceTimeBy(50)
+
+			val first = async { pager.loadThrough(30, 25 until 35) }
+			advanceTimeBy(60)
+			first.await() shouldBe 30
+			pager.state.value.entries.size shouldBe 50
+
+			JumpTrace.begin("S", 70)
+			val second = async { pager.loadThrough(70, 65 until 75) }
+			runCurrent()
+			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90)
+			advanceUntilIdle()
+			second.await() shouldBe 70
+			source.askedOnce(200)
+			pager.state.value.entries.map { it.id } shouldBe source.items.map { it.id }
+		}
+	}
+
 	test("a failed background request ends the background quietly, what came before goes in, the pages load as before") {
 		runTest {
 			val pager = pager()
