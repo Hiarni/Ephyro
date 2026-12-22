@@ -25,6 +25,10 @@ open class CustomListRowPresenter @JvmOverloads constructor(
 
 	override fun isUsingDefaultShadow() = false
 
+	// Rows are never dimmed (see onSelectLevelChanged): without the dim overlay Leanback no longer wraps every card in a
+	// container of its own, which clipped the focus frame's glow to the card's bounds and cost a view per card
+	override fun isUsingDefaultListSelectEffect() = false
+
 	override fun onSelectLevelChanged(holder: RowPresenter.ViewHolder) = Unit
 
 	override fun createRowViewHolder(parent: ViewGroup): RowPresenter.ViewHolder {
