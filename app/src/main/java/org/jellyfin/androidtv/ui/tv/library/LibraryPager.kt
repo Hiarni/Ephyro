@@ -86,6 +86,9 @@ class LibraryPager(
 	private var job: Job? = null
 	private var rebuildJob: Job? = null
 
+	/** Counts [rebuild] calls: a page whose cards were built across one is built again, so no card keeps the old style. */
+	private var layoutVersion = 0
+
 	/** Starts again with [request] (without startIndex and limit). */
 	fun load(request: GetItemsRequest) = load(itemsLibrarySource(checkNotNull(api) { "No api to load items with" }, request))
 
@@ -138,9 +141,11 @@ class LibraryPager(
 
 	/**
 	 * Builds every card again from the loaded items, with the same keys and without a new query (the card style
-	 * changed). Cards that changed or arrived meanwhile were already built the new way and stay.
+	 * changed). Cards that changed or arrived meanwhile were already built the new way and stay; a page that was being
+	 * built while this was called is built once more before it is added.
 	 */
 	fun rebuild() {
+		layoutVersion++
 		val snapshot = _state.value
 		if (snapshot.entries.isEmpty()) return
 		rebuildJob?.cancel()
@@ -163,11 +168,13 @@ class LibraryPager(
 			try {
 				val response = source.page(startIndex, pageSize)
 				val known = _state.value.entries.mapTo(HashSet()) { it.id }
-				val added = withContext(workContext) {
-					response.items
-						.filter { known.add(it.id) }
-						.map { item -> entryFactory.create(item, item.id.toString()) }
-				}
+				val items = response.items.filter { known.add(it.id) }
+				// The snapshot of a rebuild meanwhile does not hold these cards yet: build them again with the new factory
+				var added: List<LibraryEntry>
+				do {
+					val layout = layoutVersion
+					added = withContext(workContext) { items.map { item -> entryFactory.create(item, item.id.toString()) } }
+				} while (layout != layoutVersion)
 				_state.update { current ->
 					if (current.generation != generation) current
 					else current.copy(

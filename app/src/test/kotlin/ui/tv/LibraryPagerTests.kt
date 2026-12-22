@@ -222,6 +222,38 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("a page built while the layout changes is built again, so no card keeps the old style") {
+		runTest {
+			var version = "v1"
+			var built = 0
+			lateinit var pager: LibraryPager
+			pager = LibraryPager(
+				{ item, key ->
+					// The layout changes halfway through the second page
+					if (++built == 15) {
+						version = "v2"
+						pager.rebuild()
+					}
+					pagerFactory(version).create(item, key)
+				},
+				this,
+				10,
+				EmptyCoroutineContext,
+			)
+			val source = PagerSource(pagerItems(20))
+			pager.load(source)
+			advanceUntilIdle()
+			pager.loadMoreIfNeeded(9)
+			advanceUntilIdle()
+
+			val entries = pager.state.value.entries
+			entries.size shouldBe 20
+			entries.map { it.model.title }.toSet() shouldBe setOf("v2")
+			entries.map { it.model.key } shouldBe source.items.map { it.id.toString() }
+			source.starts shouldBe listOf(0, 10)
+		}
+	}
+
 	test("the first pager stays available for item requests") {
 		runTest {
 			val pager = LibraryPager(mockk(), mockk(), CardListStyle(), this)
