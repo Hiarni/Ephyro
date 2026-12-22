@@ -12,6 +12,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryChoice
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoiceKeys
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoicePlacement
 import org.jellyfin.androidtv.ui.tv.library.LibraryGenreOffer
+import org.jellyfin.androidtv.ui.tv.library.firstChoiceInView
 import org.jellyfin.androidtv.ui.tv.library.genreAt
 import org.jellyfin.androidtv.ui.tv.library.genreMenuEntries
 import org.jellyfin.androidtv.ui.tv.library.genreNames
@@ -20,6 +21,7 @@ import org.jellyfin.androidtv.ui.tv.library.letterFilterFor
 import org.jellyfin.androidtv.ui.tv.library.letterPickerLetters
 import org.jellyfin.androidtv.ui.tv.library.libraryGenreOffer
 import org.jellyfin.androidtv.ui.tv.library.sortMenuEntries
+import org.jellyfin.androidtv.ui.tv.library.widestChoiceCandidates
 import org.jellyfin.androidtv.ui.tv.menu.ItemMenuKey
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -74,6 +76,23 @@ class LibraryChoiceMenuTests : FunSpec({
 		initialChoiceIndex(genreMenuEntries(listOf("Action", "Drama"), "Drama", "All")) shouldBe 2
 		initialChoiceIndex(genreMenuEntries(listOf("Action"), "Western", "All")) shouldBe 0
 		initialChoiceIndex(emptyList()) shouldBe 0
+	}
+
+	test("a long menu opens with the active entry and two above it in view") {
+		firstChoiceInView(initial = 0) shouldBe 0
+		firstChoiceInView(initial = 1) shouldBe 0
+		firstChoiceInView(initial = 500) shouldBe 498
+	}
+
+	test("the menu width is measured from the longest labels only") {
+		val entries = (1..1000).map { LibraryChoice("Genre $it", checked = false) } +
+			LibraryChoice("Progressive Psychedelic Trance", checked = false) +
+			LibraryChoice("Rock", checked = true)
+		val candidates = widestChoiceCandidates(entries, count = 3)
+		candidates shouldBe listOf("Progressive Psychedelic Trance", "Genre 1000", "Genre 100")
+		widestChoiceCandidates(entries.take(2), count = 8) shouldBe listOf("Genre 1", "Genre 2")
+		widestChoiceCandidates(emptyList()) shouldBe emptyList()
+		widestChoiceCandidates(entries, count = 0) shouldBe emptyList()
 	}
 
 	test("up and down move inside the menu and stop at its ends") {

@@ -6,18 +6,17 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -41,6 +40,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -70,6 +70,18 @@ internal val ChoiceMargin = 24.dp
 private val MenuMinWidth = 220.dp
 private val MenuMaxWidth = 360.dp
 private val EntryShape = RoundedCornerShape(8.dp)
+private val MenuPadding = 8.dp
+private val EntryPaddingH = 12.dp
+private val EntryPaddingV = 9.dp
+private val CheckSize = 20.dp
+private val CheckGap = 12.dp
+private val EntryFontSize = 15.sp
+
+/** Labels measured for the width of a chip menu: the longest ones by characters (letters differ in width). */
+private const val MEASURED_LABELS = 8
+
+/** Entries above the active one that are in view when a menu opens with it further down. */
+private const val ENTRIES_ABOVE = 2
 
 /** One line of a single choice menu of the library chips: its label and whether it is the active choice. */
 @Immutable
@@ -100,6 +112,27 @@ fun genreAt(genres: List<String>, index: Int): String? = if (index <= 0) null el
 
 /** The entry that has the focus when a menu opens: the checked one, else the first. */
 fun initialChoiceIndex(entries: List<LibraryChoice>): Int = entries.indexOfFirst { it.checked }.coerceAtLeast(0)
+
+/**
+ * The labels a chip menu is measured by: the [count] longest of [entries] by characters, longest first. Measuring every
+ * label of a genre list with hundreds of entries held up the first frame of the menu; the widest label is nearly always
+ * among the longest.
+ */
+fun widestChoiceCandidates(entries: List<LibraryChoice>, count: Int = MEASURED_LABELS): List<String> {
+	if (count <= 0) return emptyList()
+	val longest = ArrayList<String>(count + 1)
+	for (entry in entries) {
+		val label = entry.label
+		if (longest.size == count && label.length <= longest.last().length) continue
+		val at = longest.indexOfFirst { it.length < label.length }.let { if (it < 0) longest.size else it }
+		longest.add(at, label)
+		if (longest.size > count) longest.removeAt(longest.lastIndex)
+	}
+	return longest
+}
+
+/** The first entry in view when a menu opens with the focus on [initial]: a few above it stay visible. */
+fun firstChoiceInView(initial: Int): Int = (initial - ENTRIES_ABOVE).coerceAtLeast(0)
 
 /**
  * Key filter of the chip menus and the letter bar, before their entries see a key. OK and MENU work as on the card menu
@@ -234,8 +267,8 @@ internal class ChoicePositionProvider(
  * chip row measured by [anchor], aligned with its end (the right end, right to left the left end), the [entries] with a
  * check at the active one. The checked entry has the focus when it opens; up and down move and stop at the ends, OK
  * calls [onPick] with the index and then [onClose], back, MENU or a click beside it only [onClose]. A long list
- * scrolls. Show it while the menu is open and hide it in [onClose]; it measures the chip row once, a row that is gone
- * closes it at once.
+ * scrolls and builds only the rows in view (a music library may have hundreds of genres). Show it while the menu is
+ * open and hide it in [onClose]; it measures the chip row once, a row that is gone closes it at once.
  */
 @Composable
 fun LibraryChoiceMenu(
@@ -261,6 +294,17 @@ fun LibraryChoiceMenu(
 		ChoicePositionProvider { menu, window, direction -> LibraryChoicePlacement.menu(bounds, menu, window, gap, margin, direction) }
 	}
 
+	// As wide as the widest label needs, measured from the longest labels only (not every row of a long genre list)
+	val textMeasurer = rememberTextMeasurer(cacheSize = 0)
+	val labelStyle = JellyfinTheme.typography.default.copy(fontSize = EntryFontSize)
+	val menuWidth = remember(entries, labelStyle, density) {
+		val label = widestChoiceCandidates(entries).maxOfOrNull { text ->
+			textMeasurer.measure(text, labelStyle, maxLines = 1, softWrap = false).size.width
+		} ?: 0
+		val rest = (MenuPadding + EntryPaddingH) * 2 + CheckSize + CheckGap
+		(with(density) { label.toDp() } + rest).coerceIn(MenuMinWidth, MenuMaxWidth)
+	}
+
 	Popover(
 		expanded = true,
 		onDismissRequest = onClose,
@@ -272,20 +316,22 @@ fun LibraryChoiceMenu(
 		val initial = remember { initialChoiceIndex(entries) }
 		val initialFocus = remember { FocusRequester() }
 		val focused = remember { mutableIntStateOf(-1) }
+		// Opens with the active entry composed and in view, so the focus can go there at once
+		val listState = rememberLazyListState(initialFirstVisibleItemIndex = firstChoiceInView(initial))
 		InitialFocus(keys, focused, initial, initialFocus)
 
-		Column(
+		// Lazy: a genre list of hundreds of entries builds only the rows in view
+		LazyColumn(
+			state = listState,
+			contentPadding = PaddingValues(MenuPadding),
 			modifier = Modifier
-				.widthIn(min = MenuMinWidth, max = MenuMaxWidth)
-				.width(IntrinsicSize.Max)
+				.width(menuWidth)
 				.heightIn(max = maxHeight)
 				.choiceKeys(keys, focused, entries.size, onClose)
 				.focusProperties { onEnter = { runCatching { initialFocus.requestFocus() } } }
-				.focusGroup()
-				.verticalScroll(rememberScrollState())
-				.padding(8.dp),
+				.focusGroup(),
 		) {
-			entries.forEachIndexed { index, entry ->
+			itemsIndexed(entries, contentType = { _, _ -> 0 }) { index, entry ->
 				ChoiceRow(
 					entry = entry,
 					modifier = Modifier
@@ -346,12 +392,12 @@ private fun ChoiceRow(entry: LibraryChoice, modifier: Modifier, onClick: () -> U
 		interactionSource = interactionSource,
 	) {
 		Row(
-			modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			modifier = Modifier.padding(horizontal = EntryPaddingH, vertical = EntryPaddingV),
+			horizontalArrangement = Arrangement.spacedBy(CheckGap),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			// The slot stays empty on the other entries, so all labels start at the same place
-			Box(modifier = Modifier.size(20.dp)) {
+			Box(modifier = Modifier.size(CheckSize)) {
 				if (entry.checked) {
 					Icon(
 						imageVector = ImageVector.vectorResource(R.drawable.ic_check),
@@ -361,13 +407,13 @@ private fun ChoiceRow(entry: LibraryChoice, modifier: Modifier, onClick: () -> U
 						} else {
 							JellyfinTheme.colorScheme.selectionControlActive
 						},
-						modifier = Modifier.size(20.dp),
+						modifier = Modifier.size(CheckSize),
 					)
 				}
 			}
 			Text(
 				text = entry.label,
-				fontSize = 15.sp,
+				fontSize = EntryFontSize,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
