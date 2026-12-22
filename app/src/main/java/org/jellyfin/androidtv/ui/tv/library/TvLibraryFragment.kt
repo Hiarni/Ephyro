@@ -10,10 +10,11 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Density
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -41,6 +42,9 @@ import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
+import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
+import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
+import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.perf.FrameRecorder
@@ -67,9 +71,9 @@ private val squarePosterTypes = setOf(
 )
 
 /**
- * Library grid in Compose, the successor of BrowseGridFragment (for now behind the developer switch). The pager and the
- * grid position live in the fragment, so they survive the trip to a details page and back like the leanback grid's
- * adapter did.
+ * Library grid in Compose, the successor of BrowseGridFragment (for now behind the developer switch). The pager lives in
+ * the fragment and the focused card and grid position in [TvFocusViewModel], so they survive the trip to a details page
+ * and back (the view is built anew) like the leanback grid's adapter did.
  */
 @OptIn(FlowPreview::class, ExperimentalFoundationApi::class)
 class TvLibraryFragment : Fragment() {
@@ -79,6 +83,7 @@ class TvLibraryFragment : Fragment() {
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
+	private val focusMemory by viewModels<TvFocusViewModel>()
 
 	private lateinit var folder: BaseItemDto
 
@@ -86,7 +91,6 @@ class TvLibraryFragment : Fragment() {
 		val preferences: LibraryPreferences,
 		val geometry: LibraryGridGeometry,
 		val pager: LibraryPager,
-		val gridState: LazyGridState,
 		val prefetch: LinePrefetch,
 	)
 
@@ -94,7 +98,6 @@ class TvLibraryFragment : Fragment() {
 	private val focusedIndex = mutableIntStateOf(-1)
 	private val header = mutableStateOf(LibraryHeader("", null))
 	private val filters = mutableStateOf(Filters())
-	private val initialFocus = FocusRequester()
 
 	private data class Filters(
 		val favorites: Boolean = false,
@@ -138,7 +141,6 @@ class TvLibraryFragment : Fragment() {
 				preferences = preferences,
 				geometry = geometry,
 				pager = pager,
-				gridState = LazyGridState(0, 0, prefetch),
 				prefetch = prefetch,
 			)
 			reload()
@@ -160,15 +162,22 @@ class TvLibraryFragment : Fragment() {
 		val state = current ?: return@content
 		val page by state.pager.state.collectAsState()
 		val currentFilters by filters
+		// Every new view starts its grid where the last one was (details page and back)
+		val gridState = remember(state) {
+			val entries = state.pager.state.value.entries
+			val position = focusMemory.list.initialPosition(entries.anchorKeys { it.model.key })
+			LazyGridState(position.index, position.offset, state.prefetch)
+		}
 
 		JellyfinTheme {
 			ProvideCardEnvironment {
 				TvLibraryScreen(
 					page = page,
 					geometry = state.geometry,
-					gridState = state.gridState,
+					gridState = gridState,
 					prefetch = state.prefetch,
 					focusedIndex = focusedIndex,
+					focusMemory = focusMemory.list,
 					header = { header.value },
 					chips = LibraryChips(
 						sortLabel = currentFilters.sort?.let { getString(it.nameRes) } ?: getString(R.string.lbl_sort_by),
@@ -180,7 +189,6 @@ class TvLibraryFragment : Fragment() {
 					),
 					status = statusText(currentFilters),
 					actions = actions,
-					initialFocus = initialFocus,
 				)
 			}
 		}
@@ -207,6 +215,7 @@ class TvLibraryFragment : Fragment() {
 		focusedIndex.intValue = index
 		val current = setup.value ?: return
 		val entry = current.pager.state.value.entries.getOrNull(index) ?: return
+		focusMemory.list.anchor = FocusAnchor(entry.model.key, index)
 		header.value = LibraryHeader(entry.row.getName(requireContext()).orEmpty(), null)
 		current.pager.loadMoreIfNeeded(index)
 	}
@@ -262,6 +271,7 @@ class TvLibraryFragment : Fragment() {
 			lifecycleScope.launch { preferences.commit() }
 		}
 		focusedIndex.intValue = -1
+		focusMemory.list.clear()
 		reload()
 	}
 

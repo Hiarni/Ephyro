@@ -31,17 +31,16 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +63,12 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
 import org.jellyfin.androidtv.ui.tv.card.TvCard
+import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
+import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
+import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
+import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
+import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
+import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -76,7 +81,6 @@ private val RailActive = Color(0x40F472B6)
 private val ChipShape = RoundedCornerShape(18.dp)
 private val LetterShape = RoundedCornerShape(7.dp)
 private const val HORIZONTAL_END_DP = 40
-private const val FOCUS_ATTEMPTS = 20
 
 /** What the library screen shows of the item that has the focus; set by [TvLibraryFragment]. */
 class LibraryHeader(
@@ -121,19 +125,20 @@ fun TvLibraryScreen(
 	gridState: LazyGridState,
 	prefetch: LinePrefetch,
 	focusedIndex: MutableIntState,
+	focusMemory: FocusMemory,
 	header: () -> LibraryHeader,
 	chips: LibraryChips,
 	status: String,
 	actions: LibraryActions,
-	initialFocus: FocusRequester,
 ) {
-	// The card to focus: the one that had the focus when the screen comes back, the first after a new query
-	val restoreIndex = remember(page.generation) { focusedIndex.intValue.coerceAtLeast(0) }
+	// The chips take the focus when the grid has nothing to show
+	val chipsFocus = remember { FocusRequester() }
+	val chipsFocused = remember { mutableStateOf(false) }
 
 	Box(modifier = Modifier.fillMaxSize()) {
 		Column(modifier = Modifier.fillMaxSize()) {
 			LibraryTitle(header)
-			LibraryChipRow(chips, actions)
+			LibraryChipRow(chips, actions, chipsFocus, chipsFocused)
 
 			Row(
 				modifier = Modifier
@@ -148,8 +153,8 @@ fun TvLibraryScreen(
 					prefetch = prefetch,
 					focusedIndex = focusedIndex,
 					actions = actions,
-					initialFocus = initialFocus,
-					restoreIndex = restoreIndex,
+					focusMemory = focusMemory,
+					fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
 					modifier = Modifier
 						.weight(1f)
 						.fillMaxSize(),
@@ -222,10 +227,17 @@ private fun LibraryTitle(header: () -> LibraryHeader) {
 }
 
 @Composable
-private fun LibraryChipRow(chips: LibraryChips, actions: LibraryActions) {
+private fun LibraryChipRow(
+	chips: LibraryChips,
+	actions: LibraryActions,
+	focusRequester: FocusRequester,
+	focused: MutableState<Boolean>,
+) {
 	Row(
 		modifier = Modifier
 			.padding(start = TitleStart, top = 8.dp)
+			.onFocusChanged { focused.value = it.hasFocus }
+			.focusRequester(focusRequester)
 			.focusGroup(),
 		horizontalArrangement = Arrangement.spacedBy(8.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -277,13 +289,15 @@ private fun LibraryGrid(
 	prefetch: LinePrefetch,
 	focusedIndex: MutableIntState,
 	actions: LibraryActions,
-	initialFocus: FocusRequester,
-	restoreIndex: Int,
+	focusMemory: FocusMemory,
+	fallback: () -> Boolean,
 	modifier: Modifier,
 ) {
 	val density = LocalDensity.current
 	val gap = geometry.gapDp.dp
 	val entries = page.entries
+	val keys = remember(entries) { entries.anchorKeys { it.model.key } }
+	val focus = rememberFocusAnchorHost(focusMemory, gridState)
 
 	val padding = if (geometry.vertical) with(density) {
 		PaddingValues(
@@ -294,11 +308,10 @@ private fun LibraryGrid(
 		)
 	} else PaddingValues(start = TitleStart, end = HORIZONTAL_END_DP.dp)
 
-	// Leaving the grid: up to the chips, right to the letter bar; at the other edges the focus stays, as in leanback
-	val gridFocused = remember { mutableStateOf(false) }
+	// Leaving the grid: up to the chips, right to the letter bar; at the other edges the focus stays, as in leanback.
+	// Coming back in (or back from a details page) lands on the card that had the focus.
 	val gridModifier = modifier
-		.onFocusChanged { gridFocused.value = it.hasFocus }
-		.focusRestorer(initialFocus)
+		.focusAnchorHost(focus, keys)
 		.onPreviewKeyEvent { event ->
 			val native = event.nativeKeyEvent
 			native.action == KeyEvent.ACTION_DOWN &&
@@ -325,7 +338,7 @@ private fun LibraryGrid(
 				modifier = gridModifier,
 			) {
 				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { index, _ -> index % lines }) { index, entry ->
-					LibraryCard(index, entry, actions, if (index == restoreIndex) initialFocus else null)
+					LibraryCard(index, entry, actions)
 				}
 			}
 		} else {
@@ -338,7 +351,7 @@ private fun LibraryGrid(
 				modifier = gridModifier,
 			) {
 				itemsIndexed(entries, key = { _, entry -> entry.model.key }, contentType = { index, _ -> index % lines }) { index, entry ->
-					LibraryCard(index, entry, actions, if (index == restoreIndex) initialFocus else null)
+					LibraryCard(index, entry, actions)
 				}
 			}
 		}
@@ -349,31 +362,26 @@ private fun LibraryGrid(
 		onDispose { prefetch.reset() }
 	}
 
-	// Focus the restored card (or the first one) once it is laid out
-	LaunchedEffect(page.generation, entries.isNotEmpty()) {
-		if (entries.isEmpty()) return@LaunchedEffect
-		val target = restoreIndex.coerceIn(0, entries.lastIndex)
-		if (gridState.layoutInfo.visibleItemsInfo.none { it.index == target }) gridState.scrollToItem(target)
-		// The screen may still be on its way in (fragment transaction, focus leaving the old screen): try for a few
-		// frames until the card really has the focus
-		repeat(FOCUS_ATTEMPTS) {
-			withFrameNanos { }
-			runCatching { initialFocus.requestFocus() }
-			withFrameNanos { }
-			if (gridFocused.value) return@LaunchedEffect
-		}
+	focusMemory.KeepScrollPosition(gridState)
+	focus.FollowFocusOnRemoval(keys, fallback)
+
+	// Once the first page of a query is there (or the screen is back), the remembered card gets the focus, the first one
+	// after a new query, the chips if nothing was found. Further pages never pull the focus away from the chips or the
+	// letter bar.
+	val ready = page.generation > 0 && (entries.isNotEmpty() || !page.loading)
+	LaunchedEffect(page.generation, ready) {
+		if (ready) focus.restoreFocus(keys, fallback)
 	}
 }
 
 @Composable
-private fun LibraryCard(index: Int, entry: LibraryEntry, actions: LibraryActions, requester: FocusRequester?) {
+private fun LibraryCard(index: Int, entry: LibraryEntry, actions: LibraryActions) {
 	TvCard(
 		model = entry.model,
 		onClick = { actions.onClick(index) },
 		onFocused = { actions.onFocused(index) },
 		onMenu = { actions.onMenu(index) },
 		onPlay = { actions.onPlay(index) },
-		modifier = if (requester != null) Modifier.focusRequester(requester) else Modifier,
 	)
 }
 
