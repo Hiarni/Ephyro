@@ -1,0 +1,128 @@
+package org.jellyfin.androidtv.ui.tv
+
+import android.view.KeyEvent
+import androidx.fragment.app.FragmentActivity
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.itemhandling.ItemKeyResult
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
+import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems
+import org.jellyfin.androidtv.ui.tv.menu.ItemMenuHeader
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
+import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.sdk.model.api.BaseItemKind
+
+class TvItemMenusTests : FunSpec({
+	val anchor = TvMenuAnchor(100f, 200f, 300f, 500f, 1.15f)
+	val header = ItemMenuHeader("Film", "1999")
+	val entries = listOf(
+		ItemMenuEntry(ItemMenuAction.Play, R.string.lbl_play),
+		ItemMenuEntry(ItemMenuAction.MarkPlayed, R.string.lbl_mark_played),
+	)
+
+	fun menus(keys: KeyProcessor, activity: FragmentActivity = mockk()) = TvItemMenus(keys, activity, header = { header })
+
+	test("MENU on a card with a menu opens it with its entries, its header and the card's place") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val keys = mockk<KeyProcessor>()
+		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(entries)
+		val menus = menus(keys)
+
+		menus.onMenu(row, anchor)
+
+		val open = menus.open.shouldNotBeNull()
+		open.rowItem shouldBeSameInstanceAs row
+		open.entries shouldBe entries
+		open.header shouldBe header
+		open.anchor shouldBe anchor
+	}
+
+	test("a card without a menu, an empty menu or no card opens nothing") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.PERSON))
+		val keys = mockk<KeyProcessor>()
+		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Consumed
+		val menus = menus(keys)
+
+		menus.onMenu(row, anchor)
+		menus.open.shouldBeNull()
+
+		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(emptyList())
+		menus.onMenu(row, anchor)
+		menus.open.shouldBeNull()
+
+		menus.onMenu(null, anchor)
+		menus.open.shouldBeNull()
+	}
+
+	test("PLAY on a series opens its play menu, on a film it only plays") {
+		val series = ItemTestItems.row(ItemTestItems.folder(BaseItemKind.SERIES))
+		val film = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val keys = mockk<KeyProcessor>()
+		every { keys.onKey(KeyEvent.KEYCODE_MEDIA_PLAY, series, any()) } returns ItemKeyResult.Menu(entries)
+		every { keys.onKey(KeyEvent.KEYCODE_MEDIA_PLAY, film, any()) } returns ItemKeyResult.Play(film.baseItem!!.id)
+		val menus = menus(keys)
+
+		menus.onPlay(film, anchor)
+		menus.open.shouldBeNull()
+
+		menus.onPlay(series, anchor)
+		menus.open.shouldNotBeNull().rowItem shouldBeSameInstanceAs series
+	}
+
+	test("whether the card keeps PLAY follows the key rules, without a card it never does") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val keys = mockk<KeyProcessor>()
+		every { keys.takesKey(KeyEvent.KEYCODE_MEDIA_PLAY, row) } returnsMany listOf(true, false)
+		val menus = menus(keys)
+
+		menus.takesPlay(row) shouldBe true
+		// Music is playing now: the key goes to the media session
+		menus.takesPlay(row) shouldBe false
+		menus.takesPlay(null) shouldBe false
+	}
+
+	test("picking an entry closes the menu before the entry runs") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val activity = mockk<FragmentActivity>()
+		val keys = mockk<KeyProcessor>()
+		val menus = menus(keys, activity)
+		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, activity) } returns ItemKeyResult.Menu(entries)
+		var openWhileRunning: Any? = Unit
+		every { keys.perform(entries[1], row, activity) } answers {
+			openWhileRunning = menus.open
+			true
+		}
+
+		menus.onMenu(row, anchor)
+		menus.pick(entries[1])
+
+		verify(exactly = 1) { keys.perform(entries[1], row, activity) }
+		openWhileRunning.shouldBeNull()
+		menus.open.shouldBeNull()
+		// Nothing open, nothing to run
+		menus.pick(entries[0])
+		verify(exactly = 0) { keys.perform(entries[0], any(), any()) }
+	}
+
+	test("dismissing closes without running anything") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		val keys = mockk<KeyProcessor>()
+		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, any()) } returns ItemKeyResult.Menu(entries)
+		val menus = menus(keys)
+
+		menus.onMenu(row, anchor)
+		menus.dismiss()
+
+		menus.open.shouldBeNull()
+		verify(exactly = 0) { keys.perform(any(), any(), any()) }
+	}
+})

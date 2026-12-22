@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
+import android.view.KeyEvent
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -15,6 +16,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.track
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
 
 class ItemActionHandlerTests : FunSpec({
@@ -54,6 +56,20 @@ class ItemActionHandlerTests : FunSpec({
 
 		shouldThrow<ApiClientException> { handler(mutations, messages).markPlayed(itemId, true) }
 		verify(exactly = 0) { messages.pushMessage(any()) }
+	}
+
+	test("the key decision on key down starts nothing and lets PLAY through while music plays") {
+		val mediaManager = mockk<MediaManager>()
+		val film = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+		every { mediaManager.hasAudioQueueItems() } returns true
+		every { mediaManager.currentAudioQueueSize } returns 1
+		every { mediaManager.currentAudioItem } returns null
+		every { mediaManager.isPlayingAudio } returnsMany listOf(false, true)
+
+		// The strict mocks of the player and the navigation would fail on any playback
+		val handler = handler(mockk(), mockk(), mediaManager)
+		handler.decide(KeyEvent.KEYCODE_MEDIA_PLAY, film) shouldBe ItemKeyResult.Play(film.baseItem!!.id)
+		handler.decide(KeyEvent.KEYCODE_MEDIA_PLAY, film) shouldBe ItemKeyResult.Pass
 	}
 
 	test("the menu follows the state of the music player") {

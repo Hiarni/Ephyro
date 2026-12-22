@@ -39,6 +39,12 @@ class KeyProcessor(
 	/** Compose: the key rules without a popup; [ItemKeyResult.Menu] is for the caller to show at the card. */
 	fun onKey(key: Int, rowItem: BaseRowItem, activity: FragmentActivity): ItemKeyResult = actions.onKey(key, rowItem, activity)
 
+	/**
+	 * Compose: whether the card keeps [key] (asked on key down, so down and up go to the same place); false lets it
+	 * travel on, PLAY to the media session while music plays.
+	 */
+	fun takesKey(key: Int, rowItem: BaseRowItem): Boolean = actions.decide(key, rowItem) != ItemKeyResult.Pass
+
 	/** Compose: the entries of the card's menu, as [createItemMenu] shows them. */
 	fun menuEntries(rowItem: BaseRowItem): List<ItemMenuEntry> = actions.menu(rowItem)
 

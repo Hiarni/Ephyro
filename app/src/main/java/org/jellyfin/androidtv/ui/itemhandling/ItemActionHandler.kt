@@ -71,6 +71,9 @@ class ItemActionHandler(
 	fun menu(rowItem: BaseRowItem, userData: UserItemDataDto? = rowItem.baseItem?.userData) =
 		ItemMenuModel.menu(rowItem, userData, mediaManager.audioState())
 
+	/** What [keyCode] on [rowItem] leads to, without doing it (a card asks this on key down). */
+	fun decide(keyCode: Int, rowItem: BaseRowItem): ItemKeyResult = ItemKeyRules.decide(keyCode, rowItem, mediaManager.audioState())
+
 	/**
 	 * Applies the key rules: playback and slideshows start right here, a [ItemKeyResult.Menu] is for the caller to show
 	 * at the card, [ItemKeyResult.Pass] means the key was not consumed.

@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.interactionTracker
@@ -41,11 +42,13 @@ fun Popover(
 	offset: DpOffset = DpOffset.Zero,
 	shape: Shape = PopoverDefaults.Shape,
 	backgroundColor: Color = JellyfinTheme.colorScheme.surface,
+	/** Places the popover itself instead of [alignment] and [offset] at the parent layout. */
+	positionProvider: PopupPositionProvider? = null,
 	content: @Composable BoxScope.() -> Unit,
 ) {
 	val density = LocalDensity.current
-	val popupPositionProvider = remember(alignment, density, offset) {
-		PopoverPositionProvider(
+	val popupPositionProvider = remember(alignment, density, offset, positionProvider) {
+		positionProvider ?: PopoverPositionProvider(
 			alignment = alignment,
 			offset = IntOffset(
 				x = with(density) { offset.x.roundToPx() },

@@ -1,0 +1,78 @@
+package org.jellyfin.androidtv.ui.tv.menu
+
+import android.content.Context
+import android.view.KeyEvent
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.fragment.app.FragmentActivity
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.ItemKeyResult
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
+import org.jellyfin.androidtv.util.KeyProcessor
+
+/** The card menu that is open: for which card, what it shows and where. */
+@Immutable
+class OpenItemMenu(
+	val rowItem: BaseRowItem,
+	val header: ItemMenuHeader,
+	val entries: List<ItemMenuEntry>,
+	val anchor: TvMenuAnchor,
+)
+
+/**
+ * The card menus of one Compose screen: applies the key rules to MENU, Y, a long press of OK and PLAY on a card and
+ * holds the one menu that is open, shown by [TvItemMenu]. One per screen, never one per card.
+ */
+@Stable
+class TvItemMenus(
+	private val keyProcessor: KeyProcessor,
+	private val activity: FragmentActivity,
+	private val header: (BaseRowItem) -> ItemMenuHeader = { rowItem -> defaultHeader(activity, rowItem) },
+) {
+	var open by mutableStateOf<OpenItemMenu?>(null)
+		private set
+
+	/** MENU, Y or a long press of OK on the card of [rowItem]: its item menu, if it has one. */
+	fun onMenu(rowItem: BaseRowItem?, anchor: TvMenuAnchor) {
+		if (rowItem != null) handle(KeyEvent.KEYCODE_MENU, rowItem, anchor)
+	}
+
+	/** PLAY released on the card of [rowItem]: plays it, or opens the play menu of a series, album or playlist. */
+	fun onPlay(rowItem: BaseRowItem?, anchor: TvMenuAnchor) {
+		if (rowItem != null) handle(KeyEvent.KEYCODE_MEDIA_PLAY, rowItem, anchor)
+	}
+
+	/** PLAY pressed on the card of [rowItem]: whether the card keeps it, or it goes on (to the media session). */
+	fun takesPlay(rowItem: BaseRowItem?): Boolean =
+		rowItem != null && keyProcessor.takesKey(KeyEvent.KEYCODE_MEDIA_PLAY, rowItem)
+
+	/** Runs the picked entry; the menu closes first, so an entry that leaves the screen leaves no menu behind. */
+	fun pick(entry: ItemMenuEntry) {
+		val menu = open ?: return
+		open = null
+		keyProcessor.perform(entry, menu.rowItem, activity)
+	}
+
+	fun dismiss() {
+		open = null
+	}
+
+	private fun handle(keyCode: Int, rowItem: BaseRowItem, anchor: TvMenuAnchor) {
+		val result = keyProcessor.onKey(keyCode, rowItem, activity)
+		// Cards without a menu consume MENU all the same, so it reaches nothing else
+		if (result !is ItemKeyResult.Menu || result.entries.isEmpty()) return
+		open = OpenItemMenu(rowItem, header(rowItem), result.entries, anchor)
+	}
+
+	private companion object {
+		fun defaultHeader(context: Context, rowItem: BaseRowItem): ItemMenuHeader =
+			ItemMenuHeaders.of(rowItem.baseItem, rowItem.getName(context).orEmpty()) { minutes ->
+				if (minutes >= 60) context.getString(R.string.hero_runtime_hours, minutes / 60, minutes % 60)
+				else context.getString(R.string.hero_runtime_minutes, minutes)
+			}
+	}
+}

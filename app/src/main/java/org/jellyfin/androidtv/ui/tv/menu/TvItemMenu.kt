@@ -1,0 +1,195 @@
+package org.jellyfin.androidtv.ui.tv.menu
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.PopupPositionProvider
+import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.button.ButtonBase
+import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
+import org.jellyfin.androidtv.ui.base.popover.Popover
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
+
+private val MenuGap = 12.dp
+private val MenuMargin = 24.dp
+private val MenuMinWidth = 220.dp
+private val MenuMaxWidth = 360.dp
+private val EntryShape = RoundedCornerShape(8.dp)
+
+/**
+ * The open card menu of [menus] as a popover beside the card that asked for it (see [ItemMenuPlacement]): a title line
+ * with the item's name, then the entries with their symbols. The first entry has the focus at once; up and down move,
+ * OK runs an entry, back, MENU or a click beside it close the menu. [onClosed] follows every close, for the screen to
+ * make sure its card still has the focus. Put it once into a screen, next to its lists.
+ */
+@Composable
+fun TvItemMenu(menus: TvItemMenus, onClosed: () -> Unit = {}) {
+	// The menu belongs to this composition: a screen that is gone and comes back shows none
+	DisposableEffect(menus) {
+		onDispose { menus.dismiss() }
+	}
+
+	val menu = menus.open ?: return
+	key(menu) {
+		val density = LocalDensity.current
+		val positionProvider = remember(density) {
+			ItemMenuPositionProvider(
+				anchor = menu.anchor,
+				gap = with(density) { MenuGap.roundToPx() },
+				margin = with(density) { MenuMargin.roundToPx() },
+			)
+		}
+		val close = {
+			menus.dismiss()
+			onClosed()
+		}
+
+		Popover(
+			expanded = true,
+			onDismissRequest = close,
+			shape = JellyfinTheme.shapes.medium,
+			backgroundColor = JellyfinTheme.colorScheme.surface,
+			positionProvider = positionProvider,
+		) {
+			ItemMenuContent(
+				menu = menu,
+				onPick = { entry ->
+					menus.pick(entry)
+					onClosed()
+				},
+				onClose = close,
+			)
+		}
+	}
+}
+
+private class ItemMenuPositionProvider(
+	private val anchor: TvMenuAnchor,
+	private val gap: Int,
+	private val margin: Int,
+) : PopupPositionProvider {
+	// The popover is placed at the card, not at the layout it is composed in: the anchor bounds are not used
+	override fun calculatePosition(
+		anchorBounds: IntRect,
+		windowSize: IntSize,
+		layoutDirection: LayoutDirection,
+		popupContentSize: IntSize,
+	) = ItemMenuPlacement.position(anchor, popupContentSize, windowSize, gap, margin)
+}
+
+@Composable
+private fun ItemMenuContent(menu: OpenItemMenu, onPick: (ItemMenuEntry) -> Unit, onClose: () -> Unit) {
+	val keys = remember { ItemMenuKeys() }
+	Column(
+		modifier = Modifier
+			.widthIn(min = MenuMinWidth, max = MenuMaxWidth)
+			.width(IntrinsicSize.Max)
+			.onPreviewKeyEvent { event ->
+				val native = event.nativeKeyEvent
+				when (keys.filter(native.keyCode, native.action, native.repeatCount)) {
+					ItemMenuKey.Pass -> false
+					ItemMenuKey.Drop -> true
+					ItemMenuKey.Close -> {
+						onClose()
+						true
+					}
+				}
+			}
+			.padding(8.dp),
+	) {
+		ItemMenuTitle(menu.header)
+		Spacer(Modifier.height(4.dp))
+		menu.entries.forEach { entry -> ItemMenuEntryRow(entry, onClick = { onPick(entry) }) }
+	}
+}
+
+@Composable
+private fun ItemMenuTitle(header: ItemMenuHeader) {
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(horizontal = 12.dp, vertical = 6.dp),
+	) {
+		Text(
+			text = header.title,
+			fontSize = 16.sp,
+			fontWeight = FontWeight.Bold,
+			color = JellyfinTheme.colorScheme.listHeadline,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+		)
+		header.subtitle?.let { subtitle ->
+			Text(
+				text = subtitle,
+				fontSize = 12.sp,
+				color = JellyfinTheme.colorScheme.listCaption,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+	}
+}
+
+@Composable
+private fun ItemMenuEntryRow(entry: ItemMenuEntry, onClick: () -> Unit) {
+	val label = stringResource(entry.label)
+	ButtonBase(
+		onClick = onClick,
+		modifier = Modifier.fillMaxWidth(),
+		shape = EntryShape,
+		colors = ButtonDefaults.colors(
+			containerColor = Color.Transparent,
+			contentColor = JellyfinTheme.colorScheme.onButton,
+			focusedContainerColor = JellyfinTheme.colorScheme.buttonFocused,
+			focusedContentColor = JellyfinTheme.colorScheme.onButtonFocused,
+		),
+	) {
+		Row(
+			modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+			horizontalArrangement = Arrangement.spacedBy(12.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Icon(
+				imageVector = ImageVector.vectorResource(entry.action.icon()),
+				contentDescription = null,
+				modifier = Modifier.size(20.dp),
+			)
+			Text(
+				text = label,
+				fontSize = 15.sp,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+	}
+}
