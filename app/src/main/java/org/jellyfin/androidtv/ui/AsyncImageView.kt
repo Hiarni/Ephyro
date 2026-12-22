@@ -122,10 +122,10 @@ class AsyncImageView @JvmOverloads constructor(
 }
 
 private object BlurHashCache {
-	// Decoded BlurHashes are tiny (32 px), keeping a few hundred costs well under 2 MB and saves
+	// Decoded BlurHashes are tiny (32 px, about 6 KB), keeping a few hundred costs about 2 MB and saves
 	// decoding them again for every card that scrolls back into view
 	@Suppress("MagicNumber")
-	val bitmaps = LruCache<String, Bitmap>(256)
+	val bitmaps = LruCache<String, Bitmap>(384)
 
 	@Volatile
 	var lowRamDevice: Boolean? = null
@@ -133,6 +133,10 @@ private object BlurHashCache {
 
 internal fun isLowRamDevice(context: Context): Boolean = BlurHashCache.lowRamDevice
 	?: (context.getSystemService<ActivityManager>()?.isLowRamDevice == true).also { BlurHashCache.lowRamDevice = it }
+
+/** A BlurHash that [decodeBlurHash] already decoded, without decoding it: for drawing on the main thread. */
+internal fun cachedBlurHash(blurHash: String, width: Int, height: Int): Bitmap? =
+	BlurHashCache.bitmaps.get("$blurHash:$width:$height")
 
 internal fun decodeBlurHash(blurHash: String, width: Int, height: Int): Bitmap? {
 	val key = "$blurHash:$width:$height"
