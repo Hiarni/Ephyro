@@ -1,10 +1,11 @@
 package org.jellyfin.androidtv.ui.playback
 
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
-import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.mediastream.mediaStream
+import org.jellyfin.playback.core.mediastream.mediaStreamFlow
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.sdk.model.api.BaseItemDto
 
@@ -85,10 +86,15 @@ fun VideoQueueManager.syncCurrentMediaPosition(items: List<BaseItemDto>, entryIn
 }
 
 /**
- * Wait until the backend reports a play state for a stream of the entry matched by [isStartEntry]. Until then, seeking (e.g. to the
- * resume position) would act on the item that played before, or on nothing at all.
+ * Wait until the queue's current entry ([currentEntry]) is the one matched by [isStartEntry] and has its media stream. Until then,
+ * seeking (e.g. to the resume position) would act on the item that played before, or on nothing at all. Waiting for a play state
+ * of the start entry is not enough: with the previous playlist still in the backend, the first states after preparing carry the
+ * previous item, and the first one of the start entry is PLAYING, after the first frame was shown from the start.
+ *
+ * MediaStreamService hands the entry to the backend in the same main thread step that sets the stream, so a caller resumed by a
+ * posting dispatcher (plain Main, not immediate) runs after the backend switched to the entry, before its first frame.
  */
-suspend fun Flow<PlayerBackendEvent>.awaitStartEntry(isStartEntry: (QueueEntry) -> Boolean): QueueEntry =
-	filterIsInstance<PlayerBackendEvent.PlayStateChanged>()
-		.mapNotNull { event -> event.stream?.queueEntry }
-		.first { entry -> isStartEntry(entry) }
+suspend fun awaitStartStream(currentEntry: Flow<QueueEntry?>, isStartEntry: (QueueEntry) -> Boolean): PlayableMediaStream {
+	val entry = currentEntry.filterNotNull().first { entry -> isStartEntry(entry) }
+	return entry.mediaStream ?: entry.mediaStreamFlow.filterNotNull().first()
+}

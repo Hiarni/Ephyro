@@ -10,7 +10,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.BaseScreen
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
-import org.jellyfin.androidtv.ui.playback.awaitStartEntry
+import org.jellyfin.androidtv.ui.playback.awaitStartStream
 import org.jellyfin.androidtv.ui.playback.syncCurrentMediaPosition
 import org.jellyfin.androidtv.ui.playback.toVideoQueueStart
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
@@ -41,11 +41,13 @@ class VideoPlayerFragment : Fragment() {
 		Timber.i("Created a queue with ${queueSupplier.items.size} items, starting at ${start.startIndex}")
 
 		// Set position once the start entry is in the backend: seeking right away acted on the item that played before. Plain Main
-		// (not immediate) so the seek runs after the backend finished switching to the entry, which resets it to the start.
+		// (not immediate), so the seek runs after the backend switched to the entry in the step that set its stream, before the
+		// first frame. Started before the queue is filled, its first run comes after onCreate, so the cleared queue is not matched.
 		arguments?.getInt(EXTRA_POSITION)?.takeIf { it > 0 }?.milliseconds?.let { position ->
 			lifecycleScope.launch(Dispatchers.Main) {
-				playbackManager.state.backendEvents.awaitStartEntry { entry ->
-					entry === playbackManager.queue.entry.value && playbackManager.queue.entryIndex.value == start.startIndex
+				awaitStartStream(playbackManager.queue.entry) {
+					playbackManager.queue.entryIndex.value == start.startIndex &&
+						playbackManager.queue.getSuppliers().any { it === queueSupplier }
 				}
 				playbackManager.state.seek(position)
 			}

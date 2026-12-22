@@ -3,17 +3,19 @@ package org.jellyfin.androidtv.ui.playback
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
-import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
-import kotlin.time.Duration
 
 private fun episodes(count: Int) = List(count) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE) }
 
@@ -80,19 +82,27 @@ class VideoQueueBridgeTests : FunSpec({
 		manager.getCurrentMediaPosition() shouldBe 1
 	}
 
-	test("the resume seek waits for a play state of the start entry") {
-		val previous = QueueEntry()
-		val start = QueueEntry()
-		val events = flowOf(
-			PlayerBackendEvent.VideoSizeChanged(1920, 1080),
-			PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, null, null),
-			PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, streamOf(previous), Duration.ZERO),
-			PlayerBackendEvent.MediaStreamReplaced(streamOf(start), Duration.ZERO),
-			PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, streamOf(start), Duration.ZERO),
-		)
+	test("the resume seek waits until the start entry is current") {
+		val previous = QueueEntry().apply { mediaStream = streamOf(this) }
+		val start = QueueEntry().apply { mediaStream = streamOf(this) }
+		val entries = flowOf(null, previous, start)
 
 		val seen = mutableListOf<QueueEntry>()
-		events.awaitStartEntry { entry -> seen.add(entry); entry === start } shouldBeSameInstanceAs start
+		awaitStartStream(entries) { entry -> seen.add(entry); entry === start } shouldBeSameInstanceAs start.mediaStream
 		seen.size shouldBe 2
+	}
+
+	test("the resume seek waits for the stream of the start entry") {
+		val start = QueueEntry()
+		val entries = MutableStateFlow<QueueEntry?>(null)
+		val waiter = CoroutineScope(Dispatchers.Unconfined).async { awaitStartStream(entries) { it === start } }
+
+		entries.value = start
+		waiter.isCompleted shouldBe false
+
+		val stream = streamOf(start)
+		start.mediaStream = stream
+		waiter.isCompleted shouldBe true
+		waiter.await() shouldBeSameInstanceAs stream
 	}
 })
