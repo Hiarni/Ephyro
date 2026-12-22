@@ -149,6 +149,8 @@ class TvLibraryFragment : Fragment() {
 	// The shape the grid state of the last layout change was made for: its position belongs to it
 	private var positionShape: LibraryGridGeometry? = null
 	private var imagePrefetcher: CardImagePrefetcher? = null
+	// The covers where a jump of the letter bar lands: apart from the lines ahead, whose turns would cancel them
+	private var jumpPrefetcher: CardImagePrefetcher? = null
 	private var resumedBefore = false
 	// A query changed from the chips: its first page leaves the focus on the chip
 	private var chipQueryPending = false
@@ -157,6 +159,7 @@ class TvLibraryFragment : Fragment() {
 		super.onCreate(savedInstanceState)
 		header.value = LibraryHeader(folder.name.orEmpty(), null)
 		imagePrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
+		jumpPrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
 		// Created anew while the view model stayed (UI scale or theme changed): coming back checks deletions and the
 		// focused item as after any other trip away
 		resumedBefore = savedInstanceState?.getBoolean(STATE_RESUMED) == true && viewModel.settings.value != null
@@ -190,6 +193,11 @@ class TvLibraryFragment : Fragment() {
 				viewModel.selection.collect { selection -> showSelection(selection) }
 			}
 		}
+
+		// A jump of the letter bar: the covers of the screen it lands on load while the pages before it still come
+		viewModel.jumpPreview
+			.onEach { preview -> prefetchJump(preview) }
+			.launchIn(lifecycleScope)
 
 		// Favorite or played set from the menu: the changed card, not the focused one (the focus may have moved on)
 		customMessageRepository.newMessages(lifecycle)
@@ -245,6 +253,7 @@ class TvLibraryFragment : Fragment() {
 	override fun onDestroy() {
 		super.onDestroy()
 		imagePrefetcher?.cancel()
+		jumpPrefetcher?.cancel()
 	}
 
 	@Composable
@@ -512,6 +521,19 @@ class TvLibraryFragment : Fragment() {
 		val end = minOf(indices.last + 1, page.entries.size)
 		if (first >= end) return
 		imagePrefetcher?.prefetch(page.entries.subList(first, end).map { it.model }, page.generation, forward)
+	}
+
+	// From the start of the target's line one screen and one line more (the grid scrolls the target's line to the top)
+	private fun prefetchJump(preview: LibraryJumpPreview?) {
+		val prefetcher = jumpPrefetcher ?: return
+		prefetcher.cancel()
+		val geometry = layout.value?.geometry ?: return
+		if (preview == null || preview.generation != viewModel.page.value.generation) return
+		val lines = geometry.lines.coerceAtLeast(1)
+		val first = (preview.offset - preview.index % lines).coerceAtLeast(0)
+		val end = minOf(first + geometry.cardsPerScreen + lines, preview.entries.size)
+		if (first >= end) return
+		prefetcher.prefetch(preview.entries.subList(first, end).map { it.model }, preview.generation, forward = true)
 	}
 
 	private fun statusText(chips: LibraryChipState): String {

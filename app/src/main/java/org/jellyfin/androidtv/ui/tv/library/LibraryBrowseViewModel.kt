@@ -8,6 +8,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
@@ -47,6 +48,19 @@ data class LibraryJump(
 	/** The query generation the index belongs to (LibraryPage.generation). */
 	val generation: Int,
 	val id: Int,
+)
+
+/**
+ * The page a jump of the letter bar goes to, as soon as it came and before the pages in front of it are there:
+ * [entries] of that page, the jump's card at [offset] in it and at [index] in the grid. The screen loads the covers
+ * of the lines it will show from here, so the grid does not land on empty cards.
+ */
+class LibraryJumpPreview(
+	val entries: List<LibraryEntry>,
+	val offset: Int,
+	val index: Int,
+	/** The query generation the page belongs to (LibraryPage.generation). */
+	val generation: Int,
 )
 
 /** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
@@ -135,6 +149,11 @@ class LibraryBrowseViewModel(
 
 	/** Where the letter bar wants the grid to go, null when there is nothing to do (see [jumpToLetter]). */
 	val jump: StateFlow<LibraryJump?> = _jump.asStateFlow()
+
+	private val _jumpPreview = MutableStateFlow<LibraryJumpPreview?>(null)
+
+	/** The page of the latest jump of the letter bar while the pages before it still load, see [LibraryJumpPreview]. */
+	val jumpPreview: StateFlow<LibraryJumpPreview?> = _jumpPreview.asStateFlow()
 
 	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
 	private var storedUnwatched = false
@@ -229,7 +248,8 @@ class LibraryBrowseViewModel(
 	/**
 	 * The letter bar: goes to the first title starting with [letter] in the running query and sorting, without filtering
 	 * (only the A–Z chip filters, [setLetter]); every title stays. The place comes from the server (the number of titles
-	 * before the letter, [libraryLetterRange]), the pages up to it are loaded, then [jump] names it. [ALL_LETTERS] goes
+	 * before the letter, [libraryLetterRange]), the pages up to it are loaded side by side, then [jump] names it; the
+	 * page with the title shows in [jumpPreview] as soon as it came, for its covers. [ALL_LETTERS] goes
 	 * to the first title with a digit or sign: the start, or descending the place after the lowest letter of the bar's
 	 * [alphabet]. Descending sorting counts from the end of the alphabet. Only when sorted by name: the old grid showed
 	 * the bar only then, and by another field a letter has no place, so nothing happens. A new pick or a new query
@@ -241,9 +261,14 @@ class LibraryBrowseViewModel(
 		val source = source ?: return
 		val generation = page.value.generation
 		jumpJob?.cancel()
+		_jumpPreview.value = null
 		jumpJob = viewModelScope.launch {
+			val self = coroutineContext.job
 			val target = countBefore(source, libraryLetterRange(letter, query.sort.order, alphabet)) ?: return@launch
-			val index = pager.loadThrough(target) ?: return@launch
+			val index = pager.loadThrough(target) { entries, offset ->
+				// The pages go on loading after a new pick or query: only the latest jump shows its page
+				if (jumpJob === self && self.isActive) _jumpPreview.value = LibraryJumpPreview(entries, offset, target, generation)
+			} ?: return@launch
 			if (page.value.generation != generation || _query.value != query) return@launch
 			_jump.value = LibraryJump(letter, index, generation, ++jumpCount)
 		}
@@ -276,6 +301,7 @@ class LibraryBrowseViewModel(
 		// A jump of the letter bar belongs to the old query
 		jumpJob?.cancel()
 		_jump.value = null
+		_jumpPreview.value = null
 		setQuery(after)
 		select(-1)
 		if (save && _settingsState.value == LibrarySettingsState.LOADED) {

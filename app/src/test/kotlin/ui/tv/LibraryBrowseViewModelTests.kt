@@ -363,6 +363,9 @@ class LibraryBrowseViewModelTests : FunSpec({
 			// The pages up to the title come side by side, the one with the title first; every title stays
 			harness.sources.starts shouldBe listOf(0, 30, 10, 20)
 			harness.sources.limits shouldBe listOf(10, 10, 10, 10)
+			val preview = viewModel.jumpPreview.value.shouldNotBeNull()
+			preview.index shouldBe 30
+			preview.entries[preview.offset].item.name shouldBe "D title 0"
 			harness.sources.queries.size shouldBe 1
 			viewModel.query.value.letter.shouldBeNull()
 			viewModel.chips.value.activeLetter.shouldBeNull()
@@ -506,6 +509,8 @@ class LibraryBrowseViewModelTests : FunSpec({
 			val jump = viewModel.jump.value.shouldNotBeNull()
 			jump.letter shouldBe "B"
 			jump.index shouldBe 10
+			// The page of the dropped jump does not show up for its covers
+			viewModel.jumpPreview.value.shouldBeNull()
 			harness.entries.size shouldBe 50
 			harness.close()
 		}
