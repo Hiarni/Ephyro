@@ -193,6 +193,15 @@ fun TvHomeRows(
 		focus.restoreFocus(rowKeys, force = true, abort = { moved.value })
 	}
 
+	// Rows came or went above the focused one after a key was pressed (notifications appear and leave live): its card
+	// keeps the focus without a focus event, so the selected row is set anew, or the next step would not move the column.
+	// Before the first key the effect above takes the focus back to the top.
+	LaunchedEffect(rowKeys) {
+		if (!moved.value || !focus.hasFocus) return@LaunchedEffect
+		val index = column.focusedIndex(rowKeys)
+		if (index >= 0) focusedRow.intValue = index
+	}
+
 	// The card menu; once it is closed the focus is back on the card it was opened on
 	TvItemMenu(menus, onClosed = { scope.launch { focus.restoreFocus(rowKeys) } })
 
