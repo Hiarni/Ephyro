@@ -230,6 +230,11 @@ class LibraryActions(
 	val onPlay: (Int, TvMenuAnchorSource) -> Unit,
 	val takesPlay: (Int) -> Boolean,
 	val onFocused: (Int) -> Unit,
+	/**
+	 * A step towards the end at the last loaded line: loads the next page now, also after it failed. True while more is
+	 * coming (the step waits for it), false when everything is there.
+	 */
+	val onMoreAtEnd: () -> Boolean,
 	val onSort: () -> Unit,
 	val onUnwatched: () -> Unit,
 	val onFavorites: () -> Unit,
@@ -612,9 +617,10 @@ private fun LibraryGrid(
 
 	// Leaving the grid: up to the chips, right to the letter bar (vertical grids); at the other edges the focus stays, as
 	// in leanback. Coming back in (or back from a details page) lands on the card that had the focus.
-	// A step towards the end from the last loaded line waits for the next page and is taken once it is there.
+	// A step towards the end from the last loaded line waits for the next page and is taken once it is there. It also
+	// asks for that page: after a failed page no card changes, so nothing else would try it again.
 	val pending = remember { PendingStep() }
-	val moreComing = !page.fullyLoaded && page.error == null
+	val moreComing = !page.fullyLoaded
 	val gridModifier = modifier
 		.focusAnchorHost(focus, keys)
 		.onPreviewKeyEvent { event ->
@@ -623,7 +629,7 @@ private fun LibraryGrid(
 			val index = focusedIndex.intValue
 			val edge = gridEdge(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, rtl)
 			if (edge && pendingStep(native.keyCode, index, entries.size, geometry.lines, geometry.vertical, moreComing, rtl)) {
-				pending.keep(page.generation, index, entries.size, native.keyCode)
+				if (actions.onMoreAtEnd()) pending.keep(page.generation, index, entries.size, native.keyCode) else pending.clear()
 			} else if (native.keyCode in arrowKeys) {
 				pending.clear()
 			}

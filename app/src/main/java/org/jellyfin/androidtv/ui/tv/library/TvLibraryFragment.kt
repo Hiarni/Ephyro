@@ -352,6 +352,7 @@ class TvLibraryFragment : Fragment() {
 		onPlay = { index, anchor -> menus.onPlay(entry(index)?.row, anchor) },
 		takesPlay = { index -> menus.takesPlay(entry(index)?.row) },
 		onFocused = { index -> onFocused(index) },
+		onMoreAtEnd = { viewModel.loadMoreAtEnd() },
 		onSort = { overlay.value = LibraryOverlay.Sort },
 		onUnwatched = { changeQuery { viewModel.toggleUnwatched() } },
 		onFavorites = { changeQuery { viewModel.toggleFavorites() } },
