@@ -21,6 +21,7 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
+import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -43,12 +44,14 @@ import kotlin.time.Duration.Companion.seconds
 class SleepTimerPlayerServiceTests : FunSpec({
 	val start = Instant.parse("2026-12-21T21:00:00Z")
 
-	class Setup(playState: PlayState) {
+	class Setup(playState: PlayState, newVideoPlayerEnabled: Boolean = true) {
 		var now: Instant = start
 		var expired = 0
 		val playState = MutableStateFlow(playState)
 		val player = mockk<PlayerState>(relaxed = true).also { every { it.playState } returns this.playState }
+		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
 		val service = SleepTimerPlayerService(
+			isMusicPath = { item -> isMusicPath(item, newVideoPlayerEnabled) },
 			onExpired = { expired++ },
 			clock = { now },
 			mainContext = EmptyCoroutineContext,
@@ -62,9 +65,9 @@ class SleepTimerPlayerServiceTests : FunSpec({
 		SleepTimer.start(30, start)
 
 		setup.now = start.plusSeconds(30 * 60)
-		setup.service.checkProgress(setup.player) shouldBe true
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe true
 		setup.now = start.plusSeconds(30 * 60 + 1)
-		setup.service.checkProgress(setup.player) shouldBe false
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
 
 		verify(exactly = 1) { setup.player.pause() }
 		verify(exactly = 0) { setup.player.stop() }
@@ -77,7 +80,7 @@ class SleepTimerPlayerServiceTests : FunSpec({
 		SleepTimer.start(30, start)
 
 		setup.now = start.plusSeconds(29 * 60)
-		setup.service.checkProgress(setup.player) shouldBe false
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
 
 		verify(exactly = 0) { setup.player.pause() }
 		setup.expired shouldBe 0
@@ -86,12 +89,12 @@ class SleepTimerPlayerServiceTests : FunSpec({
 
 	test("does nothing without a timer or while not playing") {
 		val setup = Setup(PlayState.PLAYING)
-		setup.service.checkProgress(setup.player) shouldBe false
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
 
 		SleepTimer.start(15, start)
 		setup.now = start.plusSeconds(15 * 60)
 		setup.playState.value = PlayState.PAUSED
-		setup.service.checkProgress(setup.player) shouldBe false
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
 
 		verify(exactly = 0) { setup.player.pause() }
 		setup.expired shouldBe 0
@@ -132,12 +135,37 @@ class SleepTimerPlayerServiceTests : FunSpec({
 		}
 	}
 
+	test("with the new video player switched off a video from a mixed music list is left alone too") {
+		// Before the rewrite the music path never consumed the timer, whatever it played
+		val setup = Setup(PlayState.PLAYING, newVideoPlayerEnabled = false)
+		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
+		SleepTimer.start(30, start)
+
+		setup.now = start.plusSeconds(30 * 60)
+		setup.service.checkProgress(setup.player, clip) shouldBe false
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
+		setup.service.checkProgress(setup.player, null) shouldBe false
+		verify(exactly = 0) { setup.player.pause() }
+		setup.expired shouldBe 0
+		SleepTimer.isActive shouldBe true
+	}
+
+	test("with the new video player switched on a video from a mixed music list is paused") {
+		val setup = Setup(PlayState.PLAYING, newVideoPlayerEnabled = true)
+		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
+		SleepTimer.start(30, start)
+
+		setup.now = start.plusSeconds(30 * 60)
+		setup.service.checkProgress(setup.player, clip) shouldBe true
+		verify(exactly = 1) { setup.player.pause() }
+	}
+
 	test("end of item is left to the end-of-item handling") {
 		val setup = Setup(PlayState.PLAYING)
 		val episode = UUID.randomUUID()
 		SleepTimer.stopAtEndOf(episode)
 
-		setup.service.checkProgress(setup.player) shouldBe false
+		setup.service.checkProgress(setup.player, setup.episode) shouldBe false
 		SleepTimer.isActive shouldBe true
 		setup.service.consumeAtEndOf(episode) shouldBe true
 		verify(exactly = 0) { setup.player.pause() }
@@ -149,7 +177,7 @@ class SleepTimerPlayerServiceTests : FunSpec({
 			SleepTimer.start(15, start)
 			setup.now = start.plusSeconds(15 * 60)
 
-			val ticker = launch { setup.service.runTicker(setup.player) }
+			val ticker = launch { setup.service.runTicker(setup.player) { setup.episode } }
 			advanceTimeBy(1.minutes)
 			runCurrent()
 			setup.expired shouldBe 0

@@ -3,7 +3,11 @@ package org.jellyfin.androidtv.ui.playback
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
+import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActions
@@ -68,8 +72,7 @@ class MediaSegmentActionsTests : FunSpec({
 			PlayerMediaSegmentAction.SKIP
 	}
 
-	test("music only skips intros, whatever the preferences say") {
-		val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
+	test("the music path only skips intros, whatever the preferences say") {
 		val preferences = listOf(
 			UserPreferences.mediaSegmentActions.defaultValue.toMediaSegmentActions(),
 			MediaSegmentRepository.SupportedTypes.associateWith { MediaSegmentAction.NOTHING },
@@ -77,16 +80,52 @@ class MediaSegmentActionsTests : FunSpec({
 		)
 
 		for (actions in preferences) {
-			FakeRepository(actions).getPlayerSegmentActions(track) shouldBe mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
+			FakeRepository(actions).getPlayerSegmentActions(musicPath = true) shouldBe
+				mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
 		}
 	}
 
-	test("videos and items without a base item follow the preferences") {
+	test("off the music path the preferences apply") {
 		val repository = FakeRepository(mapOf(MediaSegmentType.OUTRO to MediaSegmentAction.SKIP))
+
+		repository.getPlayerSegmentActions(musicPath = false) shouldBe repository.getPlayerSegmentActions()
+		repository.getPlayerSegmentActions(musicPath = false)[MediaSegmentType.OUTRO] shouldBe PlayerMediaSegmentAction.SKIP
+	}
+
+	test("music is always on the music path") {
+		val track = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.AUDIO, mediaType = MediaType.AUDIO)
+
+		isMusicPath(track, newVideoPlayerEnabled = true) shouldBe true
+		isMusicPath(track, newVideoPlayerEnabled = false) shouldBe true
+	}
+
+	test("with the new video player switched off a video from a mixed music list stays on the music path") {
+		// PlaybackLauncher sends the whole list to the music path once one item is audio; before the rewrite such a video skipped intros
+		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
 		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
 
-		repository.getPlayerSegmentActions(episode) shouldBe repository.getPlayerSegmentActions()
-		repository.getPlayerSegmentActions(null) shouldBe repository.getPlayerSegmentActions()
-		repository.getPlayerSegmentActions(episode)[MediaSegmentType.OUTRO] shouldBe PlayerMediaSegmentAction.SKIP
+		isMusicPath(clip, newVideoPlayerEnabled = false) shouldBe true
+		isMusicPath(episode, newVideoPlayerEnabled = false) shouldBe true
+		isMusicPath(null, newVideoPlayerEnabled = false) shouldBe true
+	}
+
+	test("the rule reads the switch for the new video player again for each item") {
+		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
+		var enabled = false
+		val preferences = mockk<UserPreferences>().also { every { it[UserPreferences.playbackRewriteVideoEnabled] } answers { enabled } }
+		val rule = preferences.musicPathRule()
+
+		rule(clip) shouldBe true
+		enabled = true
+		rule(clip) shouldBe false
+	}
+
+	test("with the new video player switched on videos follow the preferences") {
+		val clip = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MUSIC_VIDEO, mediaType = MediaType.VIDEO)
+		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, mediaType = MediaType.VIDEO)
+
+		isMusicPath(clip, newVideoPlayerEnabled = true) shouldBe false
+		isMusicPath(episode, newVideoPlayerEnabled = true) shouldBe false
+		isMusicPath(null, newVideoPlayerEnabled = true) shouldBe false
 	}
 })

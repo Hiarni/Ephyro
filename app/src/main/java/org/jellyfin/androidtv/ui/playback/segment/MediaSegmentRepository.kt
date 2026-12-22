@@ -10,7 +10,6 @@ import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
-import org.jellyfin.sdk.model.api.MediaType
 import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
 
@@ -28,8 +27,8 @@ interface MediaSegmentRepository {
 		)
 
 		/**
-		 * The new player's actions for music: intros are skipped whatever the preferences say, as the new player always did for music.
-		 * The preferences belong to the video players.
+		 * The new player's actions on the music path: intros are skipped whatever the preferences say, as the new player always did
+		 * there. The preferences belong to the video players.
 		 */
 		val MusicPlayerSegmentActions = mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
 
@@ -63,11 +62,11 @@ interface MediaSegmentRepository {
 		MediaSegmentRepository.SupportedTypes.associateWith { type -> getDefaultSegmentTypeAction(type).toPlayerAction() }
 
 	/**
-	 * The new player's actions for [item]: [MusicPlayerSegmentActions] for music, which plays in the new player also with the new video
-	 * player switched off, otherwise [getPlayerSegmentActions].
+	 * The new player's actions for an item: [MusicPlayerSegmentActions] on the music path (see
+	 * [org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath]), otherwise [getPlayerSegmentActions].
 	 */
-	fun getPlayerSegmentActions(item: BaseItemDto?): Map<MediaSegmentType, PlayerMediaSegmentAction> =
-		if (item?.mediaType == MediaType.AUDIO) MediaSegmentRepository.MusicPlayerSegmentActions else getPlayerSegmentActions()
+	fun getPlayerSegmentActions(musicPath: Boolean): Map<MediaSegmentType, PlayerMediaSegmentAction> =
+		if (musicPath) MediaSegmentRepository.MusicPlayerSegmentActions else getPlayerSegmentActions()
 }
 
 fun Map<MediaSegmentType, MediaSegmentAction>.toMediaSegmentActionsString() =

@@ -11,6 +11,7 @@ import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshChanges
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshTracker
 import org.jellyfin.androidtv.ui.playback.rewrite.applyChanges
+import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.androidtv.ui.playback.rewrite.launchRefreshMarkers
 import org.jellyfin.androidtv.ui.playback.rewrite.playbackStoppedChanges
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -44,6 +45,12 @@ private fun streamFor(kind: BaseItemKind, mediaType: MediaType = MediaType.VIDEO
 	)
 }
 
+/**
+ * The tracker as the new player gets it, with the new video player switched on unless said otherwise.
+ */
+private fun newTracker(newVideoPlayerEnabled: Boolean = true) =
+	PlaybackRefreshTracker(clock) { item -> isMusicPath(item, newVideoPlayerEnabled) }
+
 private fun playing(stream: PlayableMediaStream) = PlayerBackendEvent.PlayStateChanged(PlayState.PLAYING, stream, 0.seconds)
 
 class PlaybackRefreshTests : FunSpec({
@@ -72,7 +79,7 @@ class PlaybackRefreshTests : FunSpec({
 		)
 
 		for (event in events) {
-			val tracker = PlaybackRefreshTracker(clock)
+			val tracker = newTracker()
 			tracker.onEvent(playing(stream))
 			tracker.onEvent(event) shouldBe expected
 		}
@@ -86,7 +93,7 @@ class PlaybackRefreshTests : FunSpec({
 		)
 
 		for (event in events) {
-			val tracker = PlaybackRefreshTracker(clock)
+			val tracker = newTracker()
 			val stream = streamFor(BaseItemKind.EPISODE)
 			tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, stream, 0.seconds)).shouldBeNull()
 
@@ -98,7 +105,7 @@ class PlaybackRefreshTests : FunSpec({
 	}
 
 	test("a stream ending before it played after an earlier stream ended in the same session becomes the last played item") {
-		val tracker = PlaybackRefreshTracker(clock)
+		val tracker = newTracker()
 		val earlier = streamFor(BaseItemKind.EPISODE)
 		tracker.onEvent(playing(earlier))
 		tracker.onEvent(PlayerBackendEvent.MediaStreamReplaced(earlier, 10.seconds))
@@ -109,7 +116,7 @@ class PlaybackRefreshTests : FunSpec({
 	}
 
 	test("an unstarted stream ending while another one plays does not take over the last played item") {
-		val tracker = PlaybackRefreshTracker(clock)
+		val tracker = newTracker()
 		val running = streamFor(BaseItemKind.EPISODE)
 		tracker.onEvent(playing(running))
 
@@ -128,7 +135,7 @@ class PlaybackRefreshTests : FunSpec({
 		)
 
 		for (kind in listOf(BaseItemKind.AUDIO, BaseItemKind.AUDIO_BOOK)) {
-			val tracker = PlaybackRefreshTracker(clock)
+			val tracker = newTracker()
 			val stream = streamFor(kind, MediaType.AUDIO)
 			for (event in events) tracker.onEvent(event(stream)).shouldBeNull()
 		}
@@ -144,7 +151,7 @@ class PlaybackRefreshTests : FunSpec({
 			lastPlayedItem = episode
 		}
 		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = Int.MAX_VALUE)
-		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), PlaybackRefreshTracker(clock), service)
+		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), newTracker(), service)
 
 		val first = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
 		val second = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
@@ -162,7 +169,7 @@ class PlaybackRefreshTests : FunSpec({
 	}
 
 	test("an episode after music still sets its markers") {
-		val tracker = PlaybackRefreshTracker(clock)
+		val tracker = newTracker()
 		val track = streamFor(BaseItemKind.AUDIO, MediaType.AUDIO)
 		tracker.onEvent(playing(track))
 		tracker.onEvent(PlayerBackendEvent.MediaStreamReplaced(track, 10.seconds))
@@ -173,8 +180,33 @@ class PlaybackRefreshTests : FunSpec({
 			PlaybackRefreshChanges(lastPlayback = now, lastTvPlayback = now)
 	}
 
+	test("with the new video player switched off a video from a mixed music list sets no marker either") {
+		// PlaybackLauncher sends the whole list to the music path once one item is audio; there no video ever set a marker
+		val events = listOf<(PlayableMediaStream) -> PlayerBackendEvent>(
+			{ playing(it) },
+			{ PlayerBackendEvent.MediaStreamEnded(it, 10.seconds) },
+			{ PlayerBackendEvent.MediaStreamReplaced(it, 10.seconds) },
+			{ PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, it, 10.seconds) },
+			{ PlayerBackendEvent.PlayStateChanged(PlayState.ERROR, it, 0.seconds) },
+		)
+
+		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.VIDEO, BaseItemKind.EPISODE, BaseItemKind.MOVIE)) {
+			val tracker = newTracker(newVideoPlayerEnabled = false)
+			val stream = streamFor(kind)
+			for (event in events) tracker.onEvent(event(stream)).shouldBeNull()
+		}
+	}
+
+	test("with the new video player switched on a video from a mixed music list sets its markers") {
+		val tracker = newTracker(newVideoPlayerEnabled = true)
+		val clip = streamFor(BaseItemKind.MUSIC_VIDEO)
+
+		tracker.onEvent(playing(clip))?.lastPlayedItem shouldBeSameInstanceAs clip.queueEntry.baseItem
+		tracker.onEvent(PlayerBackendEvent.MediaStreamEnded(clip, 10.seconds)) shouldBe PlaybackRefreshChanges(lastPlayback = now)
+	}
+
 	test("pausing and video size changes set nothing") {
-		val tracker = PlaybackRefreshTracker(clock)
+		val tracker = newTracker()
 		val stream = streamFor(BaseItemKind.MOVIE)
 
 		tracker.onEvent(PlayerBackendEvent.PlayStateChanged(PlayState.PAUSED, stream, 5.seconds)).shouldBeNull()
@@ -183,7 +215,7 @@ class PlaybackRefreshTests : FunSpec({
 	}
 
 	test("the start of a stream remembers the last played item once") {
-		val tracker = PlaybackRefreshTracker(clock)
+		val tracker = newTracker()
 		val stream = streamFor(BaseItemKind.EPISODE)
 
 		tracker.onEvent(playing(stream))?.lastPlayedItem shouldBeSameInstanceAs stream.queueEntry.baseItem
@@ -195,7 +227,7 @@ class PlaybackRefreshTests : FunSpec({
 	}
 
 	test("a stream played again after it ended counts as a new start") {
-		val tracker = PlaybackRefreshTracker(clock)
+		val tracker = newTracker()
 		val stream = streamFor(BaseItemKind.MOVIE)
 		tracker.onEvent(playing(stream))
 		tracker.onEvent(PlayerBackendEvent.MediaStreamEnded(stream, 10.seconds))
@@ -225,7 +257,7 @@ class PlaybackRefreshTests : FunSpec({
 		// Unconfined runs the collector inside tryEmit like Main.immediate does on the main thread
 		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = Int.MAX_VALUE)
 		val service = DataRefreshService()
-		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), PlaybackRefreshTracker(clock), service)
+		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), newTracker(), service)
 
 		events.tryEmit(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, streamFor(BaseItemKind.EPISODE), 10.seconds))
 

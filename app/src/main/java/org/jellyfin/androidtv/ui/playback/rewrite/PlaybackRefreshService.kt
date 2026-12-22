@@ -15,7 +15,6 @@ import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.MediaType
 import java.time.Clock
 import java.time.Instant
 
@@ -31,7 +30,7 @@ data class PlaybackRefreshChanges(
 
 /**
  * Markers for a stream that finished (ended, replaced by the next entry, stopped or failed), like ReportingHelper.reportStopped:
- * the last playback always, movies and episodes also their own marker. Music never gets here, see [PlaybackRefreshTracker].
+ * the last playback always, movies and episodes also their own marker. The music path never gets here, see [PlaybackRefreshTracker].
  */
 fun playbackStoppedChanges(kind: BaseItemKind?, clock: Clock): PlaybackRefreshChanges {
 	val now = Instant.now(clock)
@@ -68,19 +67,21 @@ private val PlayerBackendEvent.eventStream: PlayableMediaStream?
  * (and with no other stream running) is remembered at its end instead, so whenever the last playback is set the last played item
  * belongs to it, as with the old player.
  *
- * Music sets no marker at all: it always plays in this player, also with the new video player switched off, and it never set one
- * before. A track change would otherwise make the details page of an episode load the episode played last and move the focus on
- * the other details pages.
+ * The music path (see [isMusicPath]) sets no marker at all: music always plays in this player, also with the new video player
+ * switched off, and neither it nor a video a mixed list brought along ever set one there. A track change would otherwise make the
+ * details page of an episode load the episode played last and move the focus on the other details pages. [isMusicPath] tells for
+ * the item of the event.
  */
 class PlaybackRefreshTracker(
 	private val clock: Clock = Clock.systemUTC(),
+	private val isMusicPath: (BaseItemDto?) -> Boolean,
 ) {
 	private var startedStream: PlayableMediaStream? = null
 
 	fun onEvent(event: PlayerBackendEvent): PlaybackRefreshChanges? {
 		val stream = event.eventStream ?: return null
 		val item = stream.queueEntry.baseItem ?: return null
-		if (item.mediaType == MediaType.AUDIO) return null
+		if (isMusicPath(item)) return null
 
 		return when {
 			event.endsStream -> {
@@ -128,9 +129,10 @@ internal fun Flow<PlayerBackendEvent>.launchRefreshMarkers(
  */
 class PlaybackRefreshService(
 	private val dataRefreshService: DataRefreshService,
+	isMusicPath: (BaseItemDto?) -> Boolean,
 	clock: Clock = Clock.systemUTC(),
 ) : PlayerService() {
-	private val tracker = PlaybackRefreshTracker(clock)
+	private val tracker = PlaybackRefreshTracker(clock, isMusicPath)
 
 	override suspend fun onInitialize() {
 		// The screens read the markers on the main thread. Immediate, so they are set before the next screen resumes, not a message later

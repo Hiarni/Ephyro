@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
+import org.jellyfin.androidtv.ui.playback.rewrite.musicPathRule
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
@@ -107,17 +108,20 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	install(media3SessionPlugin(get(), mediaSessionOptions))
 
 	val deviceProfileBuilder = { createDeviceProfile(androidContext(), userPreferences, get()) }
-	// Segment action per type from the settings (skip, ask or nothing), read again for each item; music skips intros as before
+	// Music, and with the new video player switched off anything a mixed list brings along, keeps the music path's old behavior
+	val musicPath = userPreferences.musicPathRule()
+
+	// Segment action per type from the settings (skip, ask or nothing), read again for each item; the music path skips intros as before
 	val mediaSegmentRepository = get<MediaSegmentRepository>()
-	val segmentActions = { item: BaseItemDto? -> mediaSegmentRepository.getPlayerSegmentActions(item) }
+	val segmentActions = { item: BaseItemDto? -> mediaSegmentRepository.getPlayerSegmentActions(musicPath(item)) }
 	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle))
 
 	// Refresh markers for home rows, library grid and details page after playback
 	val dataRefreshService = get<DataRefreshService>()
-	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService)) })
+	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService, musicPath)) })
 
 	// The shared sleep timer pauses the new player too, with the legacy player's toast
-	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context)) })
+	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context, musicPath)) })
 
 	// Options
 	val userSettingPreferences = get<UserSettingPreferences>()
