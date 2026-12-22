@@ -283,8 +283,6 @@
     <string name="auto_sign_in">התחברות אוטומטית</string>
     <string name="lbl_use_series_thumbnails_description">השתמש בתמונה הממוזערת של הסדרה בתצוגת הפרקים</string>
     <string name="lbl_use_series_thumbnails">העדף תמונה ממוזערת של הסדרה</string>
-    <string name="lbl_hide_unwatched_count">כאשר הפריט נצפה</string>
-    <string name="pref_watched_indicator">הצג סימן עבור פריטים שנצפו</string>
     <string name="login_help_description">Jellyfin זקוק לשרת להתחבר אליו. בקר בתיעוד שלנו ב-docs.jellyfin.org או סרוק את קוד ה-QR בכדי להתחיל להשתמש ב-Jellyfin.</string>
     <string name="login_help_title">זקוק לעזרה?</string>
     <string name="connect_manually_by_address">הזן כתובת שרת</string>
@@ -495,7 +493,6 @@
     <string name="channels">ערוצים</string>
     <string name="photos">תמונות</string>
     <string name="photo_albums">אלבומי תמונות</string>
-    <string name="lbl_hide_watched_checkmark">כאשר ישנם פרקים נותרים</string>
     <string name="pref_external_player">השתמש בנגן חיצוני</string>
     <string name="dolby_vision">Dolby Vision</string>
     <string name="person_birthday_and_age">תאריך לידה %1$s (%2$d)</string>

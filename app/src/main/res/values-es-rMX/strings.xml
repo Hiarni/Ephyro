@@ -297,8 +297,6 @@
     <string name="auto_sign_in">Inicio de sesión automático</string>
     <string name="lbl_use_series_thumbnails_description">Usar miniaturas de series al mostrar episodios</string>
     <string name="lbl_use_series_thumbnails">Preferir miniaturas de series</string>
-    <string name="lbl_hide_unwatched_count">Cuando el contenido fue visto</string>
-    <string name="pref_watched_indicator">Mostrar indicadores de contenido visto</string>
     <string name="login_help_description">Jellyfin requiere de un servidor al cual conectarse. Visita nuestra documentación en docs.jellyfin.org o escanea el código QR para comenzar a usar Jellyfin.</string>
     <string name="login_help_title">¿Necesita ayuda\?</string>
     <string name="connect_manually_by_address">Introducir dirección del servidor</string>
@@ -446,7 +444,6 @@
     <string name="lbl_subtitle_text_color">Color del texto de los subtítulos</string>
     <string name="lbl_subtitle_text_stroke_color">Color de contorno de los subtítulos</string>
     <string name="pref_external_player">Usar reproductor externo</string>
-    <string name="lbl_hide_watched_checkmark">Cuando hayan episodios sin ver</string>
     <string name="color_white">Blanco</string>
     <string name="color_black">Negro</string>
     <string name="color_pink">Rosa</string>

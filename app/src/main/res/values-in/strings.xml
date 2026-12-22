@@ -294,12 +294,10 @@
     <string name="image_size_smallest">Terkecil</string>
     <string name="image_size_small">Kecil</string>
     <string name="pref_developer_link">Pilihan pengembang</string>
-    <string name="lbl_hide_unwatched_count">Sembunyikan hitungan yang belum ditonton</string>
     <string name="auto_sign_in">Masuk otomatis</string>
     <string name="user_picker_disable_summary">Selalu munculkan tampilan sign in</string>
     <string name="who_is_watching">Siapa yang sedang menonton\?</string>
     <string name="login_help_description">Jellyfin membutuhkan server untuk terhubung. Kunjungi dokumentasi kami di docs.jellyfin.org atau pindai kode QR untuk memulai dengan Jellyfin.</string>
-    <string name="pref_watched_indicator">Munculkan indikator yang telah ditonton</string>
     <string name="welcome_title">Selamat datang di Ephyro!</string>
     <string name="help">Bantuan</string>
     <string name="lbl_special">Spesial</string>
@@ -374,7 +372,6 @@
     <string name="license_repository">Gudang</string>
     <string name="home_section_livetv">Siaran langsung</string>
     <string name="pref_subtitles_background_title">Aktifkan latar</string>
-    <string name="lbl_hide_watched_checkmark">Ketika ada Episode yang tersisa</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
     <string name="always_authenticate_description">Mengaktifkan fungsi ini menonaktifkan masuk otomatis</string>
     <string name="license_description">Deskripsi</string>

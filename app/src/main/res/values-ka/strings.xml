@@ -420,7 +420,6 @@
     <string name="lbl_user_server">%1$s %2$s-ზე</string>
     <string name="enable_smart_view">ჭკვიანი ეკრანის ჩართვა</string>
     <string name="connect_manually_by_address">შეიყვანეთ სერვერის მისამართი</string>
-    <string name="pref_watched_indicator">ნანახობის მაჩვენებლის ჩვენება</string>
     <string name="lbl_use_series_thumbnails">სერიალის მინიატურების უპირატესობა</string>
     <string name="auto_sign_in">ავტომატური შესვლა</string>
     <string name="user_picker_last_user_title">ახლახან გამოყენებული</string>

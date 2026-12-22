@@ -77,7 +77,6 @@ class TvHomeProbe(
 			context = activity.applicationContext,
 			api = api,
 			density = Density(activity.resources.displayMetrics.density, activity.resources.configuration.fontScale),
-			watchedIndicator = userPreferences[UserPreferences.watchedIndicatorBehavior],
 			lightMode = userPreferences[UserPreferences.lightModeEnabled],
 		),
 		userRepository = userRepository,

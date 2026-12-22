@@ -274,8 +274,6 @@
     <string name="lbl_always">Altid</string>
     <string name="pref_clock_display">Vis ur</string>
     <string name="lbl_use_series_thumbnails">Foretræk miniaturebilleder fra serie</string>
-    <string name="lbl_hide_unwatched_count">Når emnet er afspillet</string>
-    <string name="pref_watched_indicator">Vis indikator for afspillet</string>
     <string name="login_help_description">Jellyfin kræver en server at forbinde til. Besøg vores dokumentation på docs.jellyfin.org for at komme igang med Jellyfin.</string>
     <string name="login_help_title">Brug for hjælp\?</string>
     <string name="connect_manually_by_address">Indtast server adresse</string>
@@ -531,7 +529,6 @@
     </plurals>
     <string name="dca">DTS</string>
     <string name="lbl_home">Hjem</string>
-    <string name="lbl_hide_watched_checkmark">Når der er episoder tilbage</string>
     <string name="dolby_vision">Dolby Vision</string>
     <string name="dts_x">DTS:X</string>
     <string name="dts_hd">DTS-HD</string>

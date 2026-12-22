@@ -146,7 +146,7 @@
 		<item quantity="other">Used for %1$d libraries</item>
 	</plurals>
 	<string name="pref_interface">Interface</string>
-	<string name="pref_interface_caption">Theme, size, clock, watched indicator</string>
+	<string name="pref_interface_caption">Theme, size, clock</string>
 	<string name="pref_home_caption">Rows, continue watching, TV channels</string>
 	<string name="home_notification_dismiss_hint">Press OK to dismiss</string>
 	<string name="pref_libraries_caption">Covers, gaps, focus frame, size of each library</string>
@@ -169,6 +169,8 @@
 	<string name="pref_card_badges_kinds">Show</string>
 	<string name="pref_card_badges_count">Number of unwatched episodes</string>
 	<string name="pref_card_badges_watched">Watched mark</string>
+	<string name="pref_card_badges_watched_episodes_only">Watched mark on episodes only</string>
+	<string name="pref_card_badges_watched_episodes_only_description">Movies, series and seasons stay without the mark</string>
 	<string name="pref_card_badges_favorite">Favorite heart</string>
 	<string name="pref_card_badges_progress">Progress bar</string>
 	<string name="pref_card_badges_look">Look</string>

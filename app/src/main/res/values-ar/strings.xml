@@ -254,7 +254,6 @@
     <string name="image_type_banner">لافتة</string>
     <string name="lbl_auto_crop">قص تلقائي</string>
     <string name="lbl_special">خاص</string>
-    <string name="lbl_hide_unwatched_count">عندما يتم مشاهدة العنصر</string>
     <string name="login_help_description">يتطلب Jellyfin خادمًا للاتصال به. قم بزيارة وثائقنا على docs.jellyfin.org أو امسح رمز الاستجابة السريعة للبدء مع Jellyfin.</string>
     <string name="pref_developer_link">خيارات المطور</string>
     <string name="lbl_manage_servers">إدارة الخوادم</string>
@@ -283,7 +282,6 @@
     <string name="user_picker_disable_summary">عرض شاشة تسجيل الدخول دائمًا</string>
     <string name="user_picker_disable_title">تعطيل</string>
     <string name="auto_sign_in">تسجيل الدخول التلقائي</string>
-    <string name="pref_watched_indicator">إظهار مؤشرات المشاهدة</string>
     <string name="login_help_title">هل تحتاج إلى مساعدة؟</string>
     <string name="connect_manually_by_address">أدخل عنوان الخادم</string>
     <string name="discovered_servers_empty">لم يتم العثور على خوادم على الشبكة المحلية.</string>
@@ -504,7 +502,6 @@
     <string name="disable_ui_mode_warning">تعطيل تحذير نوع الجهاز</string>
     <string name="not_set">غير معين</string>
     <string name="because_you_watched">لأنك شاهدت %1$s</string>
-    <string name="lbl_hide_watched_checkmark">عندما تكون هناك حلقات متبقية</string>
     <string name="channels">القنوات</string>
     <string name="photo_albums">ألبومات الصور</string>
     <string name="photos">الصور</string>

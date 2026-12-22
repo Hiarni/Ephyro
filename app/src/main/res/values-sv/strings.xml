@@ -274,8 +274,6 @@
     <string name="pref_clock_display">Visa klocka</string>
     <string name="lbl_playback_control_ends">Slutar vid %1$s</string>
     <string name="image_type_thumbnail">Miniatyr</string>
-    <string name="pref_watched_indicator">Visa indikator för antal tittade</string>
-    <string name="lbl_hide_unwatched_count">Dölj antal ej uppspelade föremål</string>
     <string name="login_help_description">Jellyfin behöver en server att ansluta till. Besök vår dokumentation på docs.jellyfin.org eller skanna QR-koden för att komma igång med Jellyfin.</string>
     <string name="login_help_title">Behöver du hjälp\?</string>
     <string name="connect_manually_by_address">Ange serveraddress</string>
@@ -486,7 +484,6 @@
     <string name="enable_reactive_homepage">Aktivera reaktiv hemskärm</string>
     <string name="disable_ui_mode_warning">Inaktivera varningar om enhetstyp</string>
     <string name="not_set">Inte inställd</string>
-    <string name="lbl_hide_watched_checkmark">Dölj uppspelad markering</string>
     <string name="channels">Kanaler</string>
     <string name="photo_albums">Fotoalbum</string>
     <string name="photos">Foton</string>

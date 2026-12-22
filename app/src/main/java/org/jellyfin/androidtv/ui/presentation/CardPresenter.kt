@@ -216,7 +216,6 @@ private fun CardViewHolderContent(
 	val badgeLook = koinInject<CardBadgeSettings>().look
 	val badgeArt = cardBadgeArt(context, localDensity)
 	val trackColor = JellyfinTheme.colorScheme.rangeControlBackground
-	val watchedIndicator = remember { userPreferences[UserPreferences.watchedIndicatorBehavior] }
 
 	val card = @Composable {
 		ItemCard(
@@ -256,7 +255,7 @@ private fun CardViewHolderContent(
 			overlay = {
 				val showInfo = !usePreview && item.showCardInfoOverlay
 				item.baseItem?.let { baseItem ->
-					val badges = remember(baseItem, watchedIndicator) { baseItem.cardBadgeData(watchedIndicator) }
+					val badges = remember(baseItem) { baseItem.cardBadgeData() }
 					val progress = rememberCardProgress(baseItem.id, badges.progress)
 					val titleShown = showInfo && focused && title != null
 					val titleHeight = remember { mutableFloatStateOf(0f) }

@@ -389,7 +389,6 @@
     <string name="turn_off">Sløkk stillingina</string>
     <string name="just_one">Einans hendan partin</string>
     <string name="player_error">Ein spælivilla kom fyri. Roynir aftur…</string>
-    <string name="lbl_hide_unwatched_count">Tá miðilin er sæddur</string>
     <string name="always_authenticate_description">Er hetta virkt verður sjálvvirkandi innritan óvirkt</string>
     <string name="pref_direct_stream_live_off">Um neyðugt verður umkoting framd</string>
     <string name="unreleased">Ikki útgivin enn</string>
@@ -463,7 +462,6 @@
     <string name="eac3_atmos">DD+ Atmos</string>
     <string name="truehd_atmos">TrueHD Atmos</string>
     <string name="lbl_ok">Í lagi</string>
-    <string name="pref_watched_indicator">Vís ávísar fyri sæddar miðlar</string>
     <string name="pref_clock_display_playback">Ímeðan spælt verður</string>
     <string name="pref_clock_display_browsing">Ímeðan kagað verður</string>
     <string name="pref_screensaver_ageratingrequired_title">Aldursmarkstreytað</string>
@@ -603,7 +601,6 @@
     <string name="pref_subtitles_background_opacity">Bakgrundsóskygni</string>
     <string name="pref_playback_prerolls">Undanfilmar</string>
     <string name="watch_now">Spæl nú</string>
-    <string name="lbl_hide_watched_checkmark">Tá ið partar eru ósæddir</string>
     <string name="lbl_use_series_thumbnails">Vís smámynd raðanna</string>
     <string name="lbl_use_series_thumbnails_description">Vís røðsmámyndir heldur enn partasmámyndir, tá kagað verður í søvnum</string>
     <string name="lbl_starting_early_ending_after">Byrjar %1$s áðrenn og steðgar %2$s eftir at sendingin er liðug sambært skránni</string>

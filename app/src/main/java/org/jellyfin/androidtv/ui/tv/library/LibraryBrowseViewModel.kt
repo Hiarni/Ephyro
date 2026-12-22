@@ -301,7 +301,7 @@ class LibraryBrowseViewModel(
 	}
 
 	/**
-	 * New card style (image type, card size, watched indicator): builds the cards again from the loaded items without a
+	 * New card style (image type, card size): builds the cards again from the loaded items without a
 	 * new query; focus and position stay. The first call starts the grid if the constructor got no factory.
 	 */
 	fun updateLayout(entryFactory: LibraryEntryFactory) {

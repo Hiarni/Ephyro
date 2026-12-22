@@ -354,9 +354,6 @@
     <string name="connect_manually_by_address">ป้อนที่อยู่เซิร์ฟเวอร์</string>
     <string name="login_help_title">ต้องการความช่วยเหลือ?</string>
     <string name="login_help_description">Jellyfin จำเป็นต้องเชื่อมต่อกับเซิร์ฟเวอร์ เข้าชมเอกสารคู่มือได้ที่ docs.jellyfin.org หรือสแกนคิวอาร์โค้ดเพื่อเริ่มต้นใช้งาน Jellyfin</string>
-    <string name="pref_watched_indicator">แสดงสัญลักษณ์รับชมแล้ว</string>
-    <string name="lbl_hide_unwatched_count">เมื่อรับชมรายการแล้ว</string>
-    <string name="lbl_hide_watched_checkmark">เมื่อยังมีตอนคงเหลือ</string>
     <string name="lbl_use_series_thumbnails">ใช้ภาพตัวอย่างของซีรีส์เป็นหลัก</string>
     <string name="lbl_use_series_thumbnails_description">ใช้ภาพตัวอย่างของซีรีส์เมื่อแสดงรายการตอนต่างๆ</string>
     <string name="auto_sign_in">เข้าสู่ระบบอัตโนมัติ</string>

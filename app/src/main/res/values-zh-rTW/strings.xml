@@ -239,8 +239,6 @@
     <string name="lbl_pause">暫停</string>
     <string name="lbl_use_series_thumbnails_description">顯示集數時使用系列預覽圖</string>
     <string name="lbl_use_series_thumbnails">偏好系列預覽圖</string>
-    <string name="lbl_hide_unwatched_count">影片已觀看</string>
-    <string name="pref_watched_indicator">顯示已觀看指示</string>
     <string name="login_help_description">Jellyfin 需要可以連接上的伺服器。前往 docs.jellyfin.org 閱讀文件或掃描此QR code以了解如何使用 Jellyfin。</string>
     <string name="login_help_title">需要幫助嗎？</string>
     <string name="connect_manually_by_address">輸入伺服器地址</string>
@@ -481,7 +479,6 @@
     <string name="item_delete_confirm_title">刪除</string>
     <string name="lbl_home">主頁</string>
     <string name="because_you_watched">因為你已觀看 %1$s</string>
-    <string name="lbl_hide_watched_checkmark">還有剩餘集數</string>
     <string name="random">隨機</string>
     <string name="channels">頻道</string>
     <string name="disable_ui_mode_warning">停用裝置類型警告</string>

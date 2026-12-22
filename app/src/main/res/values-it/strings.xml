@@ -300,8 +300,6 @@
     <string name="pref_developer_link">Opzioni Sviluppatore</string>
     <string name="lbl_use_series_thumbnails_description">Utilizza miniature delle serie anche per gli episodi</string>
     <string name="lbl_use_series_thumbnails">Preferisci etichette di serie</string>
-    <string name="lbl_hide_unwatched_count">Quando l\'elemento è stato visto</string>
-    <string name="pref_watched_indicator">Mostra indicatori di avvenuta visione</string>
     <string name="user_picker_last_user_summary">Utilizza l\'ultimo utente attivo</string>
     <string name="user_picker_last_user_title">Utilizzati di recente</string>
     <string name="user_picker_disable_summary">Mostra sempre la schermata di login</string>
@@ -494,7 +492,6 @@
     <string name="channels">Canali</string>
     <string name="photos">Foto</string>
     <string name="photo_albums">Album fotografici</string>
-    <string name="lbl_hide_watched_checkmark">Quando ci sono episodi rimanenti</string>
     <plurals name="tv_series">
         <item quantity="one">%1$s serie TV</item>
         <item quantity="many">%1$s serie TV</item>

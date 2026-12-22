@@ -280,7 +280,6 @@
     <string name="user_picker_last_user_summary">Käytä viimeksi käytettyä tiliä</string>
     <string name="auto_sign_in">Kirjaudu automaattisesti</string>
     <string name="lbl_use_series_thumbnails">Suosi sarjojen thumbnail-kuvia</string>
-    <string name="pref_watched_indicator">Näytä katsontatilan merkit</string>
     <string name="discovered_servers_title">Havaitut palvelimet</string>
     <string name="lbl_hidden">Piilotettu</string>
     <string name="pref_developer_link_description">Edistyneitä ja kokeellisia ominaisuuksia</string>
@@ -389,7 +388,6 @@
     <string name="user_picker_disable_summary">Näytä kirjautumisruutu aina</string>
     <string name="user_picker_disable_title">Poista käytöstä</string>
     <string name="lbl_use_series_thumbnails_description">Käytä sarjojen thumbnail-kuvia näytettäesä jaksoja</string>
-    <string name="lbl_hide_unwatched_count">Kun nimike on katsottu</string>
     <string name="login_help_description">Jellyfin tarvitsee palvelimen, johon yhdistää. Lue lisää Jellyfinin käytön aloituksesta osoitteesta docs.jellyfin.org tai lue QR-koodi.</string>
     <string name="login_help_title">Tarvitsetko apua\?</string>
     <string name="connect_manually_by_address">Syötä palvelimen osoite</string>
@@ -505,7 +503,6 @@
     <string name="all_channels">Kaikki kanavat</string>
     <string name="prefer_exoplayer_ffmpeg">Suosi äänen toistamiseen FFmpeg</string>
     <string name="video_start_delay">Toiston aloituksen viive</string>
-    <string name="lbl_hide_watched_checkmark">Kun jaksoja on jäljellä</string>
     <string name="pref_external_player">Käytä ulkoista soitinta</string>
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Poista yläraja käytöstä</string>

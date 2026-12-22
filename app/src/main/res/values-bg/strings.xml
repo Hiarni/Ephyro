@@ -239,7 +239,6 @@
     <string name="discovered_servers_title">Открити сървъри</string>
     <string name="discovered_servers_empty">Няма открити сървъри в локалната мрежа.</string>
     <string name="login_help_description">Jellyfin се нуждае от сървър със който да се свърже.Посетете нашата документация на docs.jellyfin.org или сканирайте QR кода за да започнете със Jellyfin.</string>
-    <string name="lbl_hide_watched_checkmark">Когато има оставащи епизоди</string>
     <string name="user_picker_disable_summary">Винаги показвай екрана за вписване</string>
     <string name="msg_live_tv_prev">Зареждане на предишните %1$d часа?</string>
     <string name="pref_device_model">Модел на устройството</string>
@@ -450,7 +449,6 @@
     <string name="pref_audio_track_button">Бутон за избор на аудио</string>
     <string name="pref_subtitle_track_button">Бутон за избор на субтитри</string>
     <string name="lbl_load_guide_data">Зареди данни за програмата</string>
-    <string name="pref_watched_indicator">Покажи индикатори за изгледано съдържание</string>
     <string name="press_to_close">Натисни за затваряне</string>
     <string name="lbl_on_any_channel">На всеки канал</string>
     <string name="last_use">Последно използван</string>
@@ -484,7 +482,6 @@
     <string name="player_error">Възникна грешка в плейъра. Опит за повторно пускане…</string>
     <string name="msg_no_items">Няма елементи за възпроизвеждане</string>
     <string name="enable_smart_view_description">Интелигентният екран показва подходящи елементи вместо решетка</string>
-    <string name="lbl_hide_unwatched_count">Когато елементът е гледан</string>
     <string name="lbl_use_series_thumbnails_description">Използване на корици от сериала при показване на епизоди</string>
     <string name="lbl_still_watching_default">3 епизода или 90 минути</string>
     <string name="lbl_still_watching_short">2 епизода или 60 минути</string>

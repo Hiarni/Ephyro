@@ -300,8 +300,6 @@
     <string name="lbl_remove_users">Sonymen bırge būl barlyq bailanysty tırkelgılerdı alastaidy</string>
     <string name="lbl_use_series_thumbnails_description">Telebölımderdı beinelegende telehikaia nobailaryn paidalanu</string>
     <string name="lbl_use_series_thumbnails">Telehikaia nobailaryn qalau</string>
-    <string name="lbl_hide_unwatched_count">Qaralmau sanağyn jasyru</string>
-    <string name="pref_watched_indicator">Qaralu körsetkışterı</string>
     <string name="user_picker_last_user_summary">Soñğy belsendı tirkelgını paidalanu</string>
     <string name="user_picker_last_user_title">Eñ soñğy paidalanylğan</string>
     <string name="user_picker_disable_summary">Ärqaşan kıru ekranyn körsetu</string>

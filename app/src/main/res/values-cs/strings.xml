@@ -300,8 +300,6 @@
     <string name="lbl_manage_servers">Spravovat servery</string>
     <string name="lbl_use_series_thumbnails_description">Použít náhledy seriálů při zobrazení epizod</string>
     <string name="lbl_use_series_thumbnails">Upřednostňovat náhledy seriálů</string>
-    <string name="lbl_hide_unwatched_count">Pokud je položka zhlédnutá</string>
-    <string name="pref_watched_indicator">Zobrazit indikátory zhlédnutí</string>
     <string name="user_picker_last_user_summary">Použít poslední aktivní účet</string>
     <string name="user_picker_last_user_title">Naposledy použité</string>
     <string name="user_picker_disable_summary">Vždy zobrazit přihlašovací obrazovku</string>
@@ -494,7 +492,6 @@
     <string name="photo_albums">Fotoalba</string>
     <string name="channels">Kanály</string>
     <string name="photos">Fotky</string>
-    <string name="lbl_hide_watched_checkmark">Pokud zbývají epizody</string>
     <string name="eac3">DD+</string>
     <plurals name="items">
         <item quantity="one">%1$s položka</item>

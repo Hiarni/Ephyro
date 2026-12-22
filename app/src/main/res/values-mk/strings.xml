@@ -131,7 +131,6 @@
     <string name="pref_developer_link_description">Напредни и експериментални функции</string>
     <string name="discovered_servers_empty">Не се пронајдени сервери на локалната мрежа.</string>
     <string name="login_help_description">Jellyfin бара сервер за поврзување. Прегледајте ја нашата документација на docs.jellyfin.org или скенирајте QR код да започнете со Jellyfin.</string>
-    <string name="lbl_hide_unwatched_count">Сокриј бројчаник за негледани</string>
     <string name="user_picker_last_user_summary">Користи ја последната активна сметка</string>
     <string name="saved_servers">Зачувани сервери</string>
     <string name="welcome_title">Добредојдовте во Ephyro!</string>
@@ -353,7 +352,6 @@
     <string name="lbl_user_server">%1$s во %2$s</string>
     <string name="image_size_smallest">Најмало</string>
     <string name="image_size_small">Мало</string>
-    <string name="pref_watched_indicator">Прикажи показатели за изгледано</string>
     <string name="pref_theme_muted_purple">Стишена лилава</string>
     <string name="who_is_watching">Кој гледа\?</string>
     <string name="lbl_season_number">С%1$d</string>
@@ -504,7 +502,6 @@
         <item quantity="one">%1$s албум</item>
         <item quantity="other">%1$s албуми</item>
     </plurals>
-    <string name="lbl_hide_watched_checkmark">Кога преостауваат епизоди</string>
     <string name="photo_albums">Албум со слики</string>
     <string name="dolby_atmos">Долби Атмос</string>
     <string name="dts_x">ДТС:Х</string>

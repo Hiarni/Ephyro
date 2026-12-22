@@ -146,7 +146,7 @@
 		<item quantity="other">Für %1$d Bibliotheken übernommen</item>
 	</plurals>
 	<string name="pref_interface">Oberfläche</string>
-	<string name="pref_interface_caption">Design, Größe, Uhr, Gesehen-Anzeige</string>
+	<string name="pref_interface_caption">Design, Größe, Uhr</string>
 	<string name="pref_home_caption">Reihen, Weiterschauen, TV-Kanäle</string>
 	<string name="home_notification_dismiss_hint">OK zum Ausblenden</string>
 	<string name="pref_libraries_caption">Cover, Abstand, Fokusrahmen, Größe je Bibliothek</string>
@@ -169,6 +169,8 @@
 	<string name="pref_card_badges_kinds">Anzeigen</string>
 	<string name="pref_card_badges_count">Zahl ungesehener Folgen</string>
 	<string name="pref_card_badges_watched">Gesehen-Haken</string>
+	<string name="pref_card_badges_watched_episodes_only">Gesehen-Haken nur bei Folgen</string>
+	<string name="pref_card_badges_watched_episodes_only_description">Filme, Serien und Staffeln bleiben ohne Haken</string>
 	<string name="pref_card_badges_favorite">Favoriten-Herz</string>
 	<string name="pref_card_badges_progress">Fortschrittsbalken</string>
 	<string name="pref_card_badges_look">Aussehen</string>

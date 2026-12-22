@@ -347,8 +347,6 @@
     <string name="auto_sign_in">Inicia sessió automàticament</string>
     <string name="lbl_use_series_thumbnails_description">Fes servir miniatures de sèries en mostrar episodis</string>
     <string name="lbl_use_series_thumbnails">Prioritza miniatures de sèries</string>
-    <string name="lbl_hide_unwatched_count">Quan l\'element estigui vist</string>
-    <string name="pref_watched_indicator">Marca els elements ja visualitzats</string>
     <string name="login_help_description">Jellyfin necessita un servidor on connectar-se. Visiteu la documentació a docs.jellyfin.org o escanegeu el codi QR per a començar.</string>
     <string name="login_help_title">Us cal ajuda?</string>
     <string name="connect_manually_by_address">Introduïu l\'adreça del servidor</string>
@@ -493,7 +491,6 @@
     <string name="photo_albums">Àlbums de fotografies</string>
     <string name="photos">Fotografies</string>
     <string name="channels">Canals</string>
-    <string name="lbl_hide_watched_checkmark">Quan quedin episodis per a veure</string>
     <string name="lbl_runtime">Temps d\'execució</string>
     <string name="indicator_subtitles">CC</string>
     <plurals name="items">

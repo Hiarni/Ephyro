@@ -270,7 +270,6 @@
     <string name="pref_clock_display_playback">Atkūrimo metu</string>
     <string name="lbl_always">Visada</string>
     <string name="server_connection_failed">Nepavyko prisijungti prie serverio</string>
-    <string name="lbl_hide_unwatched_count">Kai elementas yra žiūrėtas</string>
     <string name="lbl_starting_on_schedule_ending_after">Prasideda laiku ir baigiasi %1$s po nustatyto laiko</string>
     <string name="lbl_refresh_switching">Atnaujinimo dažnio perjungimas</string>
     <string name="pref_telemetry_category">Gedimų ataskaitos</string>
@@ -362,7 +361,6 @@
     <string name="image_size_xlarge">Ypač didelis</string>
     <string name="pref_developer_link_description">Papildomos ir ekspermentinės galimybės</string>
     <string name="discovered_servers_empty">Lokaliame tinkle serverių nerasta.</string>
-    <string name="pref_watched_indicator">Rodyti indikatorius Žiūrėtas</string>
     <string name="login_help_description">Jellyfin reikia serverio, prie kurio būtų galima prisijungti. Apsilankykite mūsų dokumentuose adresu docs.jellyfin.org arba nuskaitykite QR kodą ir pradėkite naudotis Jellyfin.</string>
     <string name="connect_manually_by_address">Įrašykite serverio adresą</string>
     <string name="lbl_use_series_thumbnails_description">Rodydami serijas naudokite serialų miniatiūras</string>
@@ -547,7 +545,6 @@
     <string name="pref_screensaver_ageratingmax_zero">Visoms amžiaus grupėms</string>
     <string name="pref_screensaver">Ekrano užsklanda</string>
     <string name="pref_screensaver_inapp_enabled">Naudoti programėlės ekrano užsklandą</string>
-    <string name="lbl_hide_watched_checkmark">Kai dar liko serijų</string>
     <string name="item_delete_confirm_title">Ištrinti elementą</string>
     <string name="pref_enable_media_management_description">Rodyti nustatymą valdyti turinį naršant</string>
     <string name="pref_screensaver_inapp_enabled_description">Rodyti Ephyro ekrano užsklandą kai programėlė atidaryta</string>

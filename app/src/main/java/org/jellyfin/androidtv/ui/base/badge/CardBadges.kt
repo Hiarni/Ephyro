@@ -219,9 +219,9 @@ fun DrawScope.drawCardBadges(
 	val signs = Scratch.signs
 	val colors = Scratch.colors
 	val kinds = Scratch.kinds
-	val watchedColor = look.watchedColor
+	val watchedColor = look.watchedColorFor(data)
 	val countColor = look.countColor
-	if (data.watched && watchedColor != null) {
+	if (watchedColor != null) {
 		kinds[count] = SIGN_WATCHED
 		colors[count] = watchedColor.value.toLong()
 		signs[count] = null

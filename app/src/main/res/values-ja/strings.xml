@@ -258,7 +258,6 @@
     <string name="auto_sign_in">自動サインイン</string>
     <string name="lbl_use_series_thumbnails_description">エピソードを表示する際、シリーズのサムネールを使用する</string>
     <string name="lbl_use_series_thumbnails">シリーズのサムネールを優先する</string>
-    <string name="lbl_hide_unwatched_count">アイテムが視聴済み</string>
     <string name="login_help_description">Jellyfinは、接続先のサーバーを必要とします。docs.jellyfin.org のドキュメントをご覧になるか、QR コードをスキャンして、Jellyfin を始めてみてください。</string>
     <string name="login_help_title">お困りですか？</string>
     <string name="connect_manually_by_address">サーバーアドレスを入力してください</string>
@@ -473,7 +472,6 @@
     <string name="lbl_subtitle_text_color">字幕テキスト色</string>
     <string name="lbl_user_last_used">%1$s で %2$s に最終使用</string>
     <string name="lbl_season_number">S%1$d</string>
-    <string name="lbl_hide_watched_checkmark">残りエピソードあり</string>
     <string name="lbl_episode_range">E%1$d–%2$d</string>
     <string name="pref_subtitles_position">下からのオフセット</string>
     <string name="pref_home_description">表示画面設定</string>
@@ -501,7 +499,6 @@
     <string name="lbl_starting_early_ending_after">予約の %1$s 早く開始、 %2$s 遅く終了</string>
     <string name="not_set">未設定</string>
     <string name="pref_next_up_timeout_title">「次に再生」タイマー期間</string>
-    <string name="pref_watched_indicator">視聴済みマークを表示</string>
     <string name="pref_customization">カスタマイズ</string>
     <string name="pref_refresh_rate_scale_on_device">デバイス基準</string>
     <string name="item_delete_confirm_title">アイテム削除</string>

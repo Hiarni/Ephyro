@@ -405,7 +405,6 @@
     <string name="image_type_banner">배너</string>
     <string name="pref_developer_link_description">고급 실험실 기능</string>
     <string name="lbl_hidden">숨김</string>
-    <string name="pref_watched_indicator">시청 여부 표시</string>
     <string name="lbl_switch_user">계정 전환</string>
     <string name="no_network_permissions">Ephyro의 작동을 위해서는 네트워크 권한이 필요합니다</string>
     <string name="add_user">계정 생성</string>
@@ -453,7 +452,6 @@
     <string name="lbl_subtitle_delay">자막 딜레이</string>
     <string name="lbl_remove_server">서버 삭제</string>
     <string name="image_size_small">작음</string>
-    <string name="lbl_hide_unwatched_count">시청한 항목일 경우</string>
     <string name="lbl_start_end_on_schedule">일정에 맞춰 시작하고 끝남</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
     <string name="enable_playback_module_description">실험적인 기능입니다. 어떠한 지원도 제공되지 않습니다.</string>
@@ -481,7 +479,6 @@
     <string name="image_type_poster">포스터</string>
     <string name="image_size_smallest">가장 작음</string>
     <string name="image_size_medium">중간</string>
-    <string name="lbl_hide_watched_checkmark">남은 에피소드가 있을 경우</string>
     <string name="user_picker_disable_summary">항상 로그인 창 보기</string>
     <string name="user_picker_last_user_summary">마지막 활성 계정 사용</string>
     <string name="advanced_settings">고급</string>

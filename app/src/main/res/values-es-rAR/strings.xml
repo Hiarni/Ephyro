@@ -298,8 +298,6 @@
     <string name="lbl_remove_user_content">Eliminar Cuenta</string>
     <string name="lbl_remove_users">Esta acción también eliminara todas las cuentas asociadas</string>
     <string name="lbl_manage_servers">Administrar Servidores</string>
-    <string name="lbl_hide_unwatched_count">Cuando el item es visto</string>
-    <string name="pref_watched_indicator">Mostrar Indicadores de Ya Visto</string>
     <string name="lbl_use_series_thumbnails_description">Utilizar serie de miniaturas cuando se muestran episodios</string>
     <string name="lbl_use_series_thumbnails">Preferir Series de Miniaturas</string>
     <string name="user_picker_last_user_summary">Usar la última cuenta activa</string>
@@ -528,7 +526,6 @@
     <string name="segment_type_preview">Previsualizaciones</string>
     <string name="segment_type_recap">Recapitulaciónes</string>
     <string name="segment_type_unknown">Segmentos desconocidos</string>
-    <string name="lbl_hide_watched_checkmark">Cuando hay episodios restantes</string>
     <string name="pref_screensaver_ageratingrequired_title">Requerir calificación de edad</string>
     <string name="app_notification_update_soon">Actualiza tu servidor de la %1$s hasta por lo menos la %2$s para seguir usando la app después de la próxima actualización.</string>
     <plurals name="tv_series">

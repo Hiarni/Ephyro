@@ -300,8 +300,6 @@
     <string name="lbl_manage_servers">Szerverek kezelése</string>
     <string name="lbl_use_series_thumbnails_description">Az epizódok megjelenítésekor sorozat bélyegképeket használjon</string>
     <string name="lbl_use_series_thumbnails">Inkább a sorozat indexképeit</string>
-    <string name="lbl_hide_unwatched_count">Amikor az elemet megnézed</string>
-    <string name="pref_watched_indicator">Megtekintett mutatók megjelenítése</string>
     <string name="user_picker_last_user_summary">Használja az utolsó aktív felhasználót</string>
     <string name="user_picker_last_user_title">Legutóbb használt</string>
     <string name="user_picker_disable_summary">Mindig mutassa a bejelentkezési képernyőt</string>
@@ -499,7 +497,6 @@
         <item quantity="one">%1$s film</item>
         <item quantity="other">%1$s film</item>
     </plurals>
-    <string name="lbl_hide_watched_checkmark">Ha vannak még epizódok</string>
     <string name="indicator_subtitles">CC</string>
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="dts_x">DTS:X</string>

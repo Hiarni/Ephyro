@@ -300,8 +300,6 @@
     <string name="lbl_manage_servers">Server verwalten</string>
     <string name="lbl_use_series_thumbnails_description">Serien-Vorschaubilder verwenden, wenn Folgen angezeigt werden</string>
     <string name="lbl_use_series_thumbnails">Serien-Vorschaubilder bevorzugen</string>
-    <string name="lbl_hide_unwatched_count">Wenn das Element gesehen wurde</string>
-    <string name="pref_watched_indicator">Zeige \'Gesehen\' Indikatoren an</string>
     <string name="user_picker_last_user_summary">Das zuletzt aktive Konto verwenden</string>
     <string name="user_picker_last_user_title">Zuletzt verwendet</string>
     <string name="user_picker_disable_summary">Immer den Anmeldebildschirm anzeigen</string>
@@ -490,7 +488,6 @@
     <string name="photo_albums">Fotoalben</string>
     <string name="photos">Fotos</string>
     <string name="lbl_runtime">Laufzeit</string>
-    <string name="lbl_hide_watched_checkmark">Wenn es noch weitere Folgen gibt</string>
     <string name="person_birthday_and_age">Geboren %1$s (%2$d)</string>
     <string name="dolby_vision">Dolby Vision</string>
     <plurals name="items">

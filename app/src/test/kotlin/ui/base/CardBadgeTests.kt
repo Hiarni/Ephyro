@@ -19,10 +19,10 @@ import org.jellyfin.androidtv.preference.constant.CardBadgePosition
 import org.jellyfin.androidtv.preference.constant.CardBadgeShape
 import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
-import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_CAPPED_KEY
 import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_NUMBER_CACHE
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeChoice
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeGlassGround
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKindChoice
@@ -165,6 +165,7 @@ class CardBadgeTests : FunSpec({
 			every { this@mockk[UserPreferences.cardBadgeOpacity] } returns CardBadgeOpacity.HIGH
 			every { this@mockk[UserPreferences.cardBadgeCountFrom] } returns CardBadgeCountFrom.TWO
 			every { this@mockk[UserPreferences.cardBadgeCountCapped] } returns true
+			every { this@mockk[UserPreferences.cardBadgeWatchedEpisodesOnly] } returns true
 			CardBadgeKind.entries.forEach { kind ->
 				every { this@mockk[kind.enabledPreference] } returns (kind != CardBadgeKind.FAVORITE)
 				every { this@mockk[kind.colorPreference] } returns CardBadgeColor.GOLD
@@ -181,6 +182,7 @@ class CardBadgeTests : FunSpec({
 			choice.size shouldBe CardBadgeSize.LARGE
 			choice.position shouldBe CardBadgePosition.BOTTOM_START
 			choice.countCapped shouldBe true
+			settings.look.value.watchedEpisodesOnly shouldBe true
 			choice.count shouldBe CardBadgeKindChoice(true, CardBadgeColor.GOLD, 359)
 			settings.look.value.favoriteColor.shouldBeNull()
 			settings.look.value.alpha shouldBe 0.85f
@@ -195,14 +197,17 @@ class CardBadgeTests : FunSpec({
 			settings.setEnabled(CardBadgeKind.FAVORITE, true)
 			settings.setColor(CardBadgeKind.FAVORITE, CardBadgeColor.CORAL)
 			settings.setCountCapped(false)
+			settings.setWatchedEpisodesOnly(false)
 
 			verify { userPreferences[UserPreferences.cardBadgeShape] = CardBadgeShape.PILL }
 			verify { userPreferences[UserPreferences.cardBadgeFavorite] = true }
 			verify { userPreferences[UserPreferences.cardBadgeFavoriteColor] = CardBadgeColor.CORAL }
 			verify { userPreferences[UserPreferences.cardBadgeCountCapped] = false }
+			verify { userPreferences[UserPreferences.cardBadgeWatchedEpisodesOnly] = false }
 			settings.look.value.shape shouldBe CardBadgeShape.PILL
 			settings.look.value.favoriteColor shouldBe Color(0xFFFF8A7A)
 			settings.look.value.countCapped shouldBe false
+			settings.look.value.watchedEpisodesOnly shouldBe false
 		}
 
 		test("turning the hue picks the custom colour of that kind only") {
@@ -370,28 +375,30 @@ class CardBadgeTests : FunSpec({
 	context("item data") {
 		test("watched mark, number, favourite and progress come from the user data") {
 			val movie = item(BaseItemKind.MOVIE, mediaType = MediaType.VIDEO, userData = userData(favorite = true, played = true))
-			val data = movie.cardBadgeData(WatchedIndicatorBehavior.ALWAYS)
+			val data = movie.cardBadgeData()
 			data.watched shouldBe true
 			data.favorite shouldBe true
 			data.unplayedCount shouldBe 0
 
 			val series = item(BaseItemKind.SERIES, userData = userData(unplayed = 12))
-			series.cardBadgeData(WatchedIndicatorBehavior.ALWAYS).unplayedCount shouldBe 12
-			series.cardBadgeData(WatchedIndicatorBehavior.HIDE_UNWATCHED).unplayedCount shouldBe 0
-			series.cardBadgeData(WatchedIndicatorBehavior.EPISODES_ONLY).unplayedCount shouldBe 0
-			series.cardBadgeData(WatchedIndicatorBehavior.NEVER).unplayedCount shouldBe 0
-			series.cardBadgeData(WatchedIndicatorBehavior.ALWAYS).progress.shouldBeNull()
-			series.cardBadgeData(WatchedIndicatorBehavior.ALWAYS).recording shouldBe CardRecording.NONE
+			series.cardBadgeData().unplayedCount shouldBe 12
+			series.cardBadgeData().progress.shouldBeNull()
+			series.cardBadgeData().recording shouldBe CardRecording.NONE
 		}
 
-		test("the watched indicator setting filters only the watched mark and number, not the heart") {
-			val movie = item(BaseItemKind.MOVIE, userData = userData(favorite = true, played = true))
-			val data = movie.cardBadgeData(WatchedIndicatorBehavior.NEVER)
-			data.watched shouldBe false
-			data.favorite shouldBe true
-			movie.cardBadgeData(WatchedIndicatorBehavior.EPISODES_ONLY).watched shouldBe false
-			item(BaseItemKind.EPISODE, userData = userData(played = true))
-				.cardBadgeData(WatchedIndicatorBehavior.EPISODES_ONLY).watched shouldBe true
+		test("the watched mark can be limited to episodes, the heart stays") {
+			val look = CardBadgeLook.Default
+			val episodesOnly = look.copy(watchedEpisodesOnly = true)
+			val movie = item(BaseItemKind.MOVIE, userData = userData(favorite = true, played = true)).cardBadgeData()
+			val episode = item(BaseItemKind.EPISODE, userData = userData(played = true)).cardBadgeData()
+
+			look.watchedColorFor(movie) shouldBe look.watchedColor
+			look.watchedColorFor(episode) shouldBe look.watchedColor
+			episodesOnly.watchedColorFor(movie).shouldBeNull()
+			movie.favorite shouldBe true
+			episodesOnly.watchedColorFor(episode) shouldBe look.watchedColor
+			episodesOnly.copy(watchedColor = null).watchedColorFor(episode).shouldBeNull()
+			look.watchedColorFor(CardBadgeData()).shouldBeNull()
 		}
 	}
 

@@ -4,7 +4,6 @@ import android.content.Context
 import android.widget.ImageView
 import androidx.compose.ui.unit.Density
 import org.jellyfin.androidtv.constant.ImageType
-import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
 import org.jellyfin.androidtv.ui.decodeBlurHash
@@ -41,7 +40,6 @@ class CardModelFactory(
 	private val context: Context,
 	private val api: ApiClient,
 	private val density: Density,
-	private val watchedIndicator: WatchedIndicatorBehavior,
 	private val lightMode: Boolean,
 ) {
 	private val blurHashAllowed = !lightMode && !isLowRamDevice(context)
@@ -81,7 +79,7 @@ class CardModelFactory(
 			fit = config.scaleType == ImageView.ScaleType.FIT_CENTER,
 			preview = preview,
 			overlayTitle = !preview && item.showCardInfoOverlay,
-			badges = baseItem?.cardBadgeData(watchedIndicator) ?: NoBadges,
+			badges = baseItem?.cardBadgeData() ?: NoBadges,
 			liveProgress = baseItem != null,
 			playable = baseItem != null,
 		)

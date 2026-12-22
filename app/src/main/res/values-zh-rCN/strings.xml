@@ -298,10 +298,8 @@
     <string name="lbl_remove_user_content">删除账户</string>
     <string name="lbl_remove_users">这也将删除所有关联帐户</string>
     <string name="lbl_manage_servers">管理服务器</string>
-    <string name="pref_watched_indicator">显示已观看标志</string>
     <string name="lbl_use_series_thumbnails_description">显示章节时使用剧集缩略图</string>
     <string name="lbl_use_series_thumbnails">优先使用剧集缩略图</string>
-    <string name="lbl_hide_unwatched_count">视频已观看</string>
     <string name="user_picker_last_user_summary">使用最后一个活跃账户</string>
     <string name="user_picker_last_user_title">最近常用</string>
     <string name="user_picker_disable_summary">允许显示登录界面</string>
@@ -484,7 +482,6 @@
     <string name="photos">照片</string>
     <string name="channels">频道</string>
     <string name="photo_albums">相册</string>
-    <string name="lbl_hide_watched_checkmark">还有剩余剧集</string>
     <string name="lbl_runtime">运行时</string>
     <string name="person_birthday_and_age">出生于 %1$s (%2$d)</string>
     <string name="dolby_vision">杜比视界</string>

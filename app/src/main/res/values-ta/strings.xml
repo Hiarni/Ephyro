@@ -298,8 +298,6 @@
     <string name="lbl_remove_user_content">கணக்கை அகற்று</string>
     <string name="lbl_remove_users">இது தொடர்புடைய அனைத்து கணக்குகளையும் அகற்றும்</string>
     <string name="lbl_manage_servers">சேவையகங்களை நிர்வகிக்கவும்</string>
-    <string name="lbl_hide_unwatched_count">ஏற்கனவே பார்த்தது</string>
-    <string name="pref_watched_indicator">பார்த்த குறிகாட்டிகளைக் காட்டு</string>
     <string name="lbl_use_series_thumbnails_description">அத்தியாயங்களைக் காண்பிக்கும் போது தொடர் சிறுபடங்களைப் பயன்படுத்தவும்</string>
     <string name="lbl_use_series_thumbnails">தொடர் சிறு உருவங்களை விரும்புங்கள்</string>
     <string name="user_picker_last_user_summary">கடைசியாக செயலில் உள்ள கணக்கைப் பயன்படுத்தவும்</string>
@@ -486,7 +484,6 @@
     </plurals>
     <string name="episode_name_special">பிரத்யேகமான</string>
     <string name="channels">சேனல்கள்</string>
-    <string name="lbl_hide_watched_checkmark">எபிசோடுகள் மீதமுள்ள போது</string>
     <string name="person_birthday_and_age">பிறந்த %1$s (%2$d)</string>
     <string name="dolby_vision">டால்பி விஷன்</string>
     <string name="indicator_subtitles">CC</string>

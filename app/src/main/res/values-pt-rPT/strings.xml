@@ -283,8 +283,6 @@
     <string name="auto_sign_in">Início de sessão automático</string>
     <string name="lbl_use_series_thumbnails_description">Mostrar miniaturas de séries quando episódios são mostrados</string>
     <string name="lbl_use_series_thumbnails">Preferir miniaturas de séries</string>
-    <string name="lbl_hide_unwatched_count">Quando o item é visto</string>
-    <string name="pref_watched_indicator">Mostrar indicadores de visto</string>
     <string name="login_help_description">O Jellyfin precisa de um servidor para se ligar. Visita a nossa documentação em docs.jellyfin.org ou lê o código QR para começares a usar o Jellyfin.</string>
     <string name="login_help_title">Precisa de ajuda\?</string>
     <string name="connect_manually_by_address">Introduzir endereço do servidor</string>
@@ -505,7 +503,6 @@
     <string name="photo_albums">Álbuns de fotografias</string>
     <string name="photos">Fotos</string>
     <string name="person_birthday_and_age">Nasceu em %1$s (%2$d)</string>
-    <string name="lbl_hide_watched_checkmark">Quando faltarem episódios</string>
     <string name="channels">Canais</string>
     <string name="ac3">DD</string>
     <string name="clear_image_cache_content">Utilizado: %1$s</string>

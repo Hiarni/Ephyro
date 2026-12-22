@@ -329,9 +329,6 @@
     <string name="connect_manually_by_address">Ingiza anwani ya seva</string>
     <string name="login_help_title">Unahitaji msaada?</string>
     <string name="login_help_description">Jellyfin inahitaji seva ili kuunganishwa. Tembelea nyaraka zetu katika docs.jellyfin.org au skani msimbo wa QR ili kuanza kutumia Jellyfin.</string>
-    <string name="pref_watched_indicator">Onyesha viashiria vya vilivyotazamwa</string>
-    <string name="lbl_hide_unwatched_count">Wakati kitu kimetazamwa</string>
-    <string name="lbl_hide_watched_checkmark">Wakati kuna vipindi vilivyobaki</string>
     <string name="lbl_use_series_thumbnails">Pendelea picha ndogo za mfululizo</string>
     <string name="lbl_use_series_thumbnails_description">Tumia picha ndogo za mfululizo unapoonyesha vipindi</string>
     <string name="auto_sign_in">Ingia kiotomatiki</string>

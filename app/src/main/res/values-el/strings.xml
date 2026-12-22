@@ -244,7 +244,6 @@
     <string name="lbl_repeat_episodes">Επανάληψη επεισοδίων</string>
     <string name="lbl_show_backdrop">Εμφάνιση Φόντου</string>
     <string name="lbl_community_rating">Βαθμολογία κοινού</string>
-    <string name="lbl_hide_unwatched_count">Όταν το μέσο έχει ήδη προβληθεί</string>
     <string name="lbl_user_server">%1$s από %2$s</string>
     <string name="msg_no_items">Δεν υπάρχουν αντικείμενα για αναπαραγωγή</string>
     <string name="too_many_errors">Πάρα πολλά σφάλματα. Εγκατάλειψη</string>
@@ -333,7 +332,6 @@
     <string name="auto_sign_in">Αυτόματη σύνδεση</string>
     <string name="lbl_use_series_thumbnails_description">Χρήση μικρογραφιών σειρών κατά την απεικόνιση των επεισοδίων</string>
     <string name="lbl_use_series_thumbnails">Προτίμηση μικρογραφιών σειρών</string>
-    <string name="pref_watched_indicator">Εμφάνιση δεικτών \"Έχουν παρακολουθηθεί\"</string>
     <string name="login_help_description">Το Jellyfin χρειάζεται έναν διακομιστή για να συνδεθεί με αυτόν. Επισκεφτείτε την τεκμηρίωσή μας στο docs.jellyfin.org ή σκανάρετε τον κωδικό QR για να ξεκινήσετε με το Jellyfin.</string>
     <string name="login_help_title">Χρειάζεστε βοήθεια\?</string>
     <string name="connect_manually_by_address">Εισάγετε τη διεύθυνση του διακομιστή</string>
@@ -498,7 +496,6 @@
     <string name="pref_playback_advanced">Προχωρημένες ρυθμίσεις αναπαραγωγής</string>
     <string name="unreleased">Δεν έχει κυκλοφορήσει ακόμα</string>
     <string name="dolby_vision">Dolby Vision</string>
-    <string name="lbl_hide_watched_checkmark">Όταν υπάρχουν επεισόδια που δεν έχουν προβληθεί</string>
     <string name="person_birthday_and_age">Έτος γέννησης %1$s (%2$d)</string>
     <string name="lbl_home">Αρχική</string>
     <string name="lbl_runtime">Διάρκεια</string>

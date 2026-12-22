@@ -124,6 +124,17 @@ fun SettingsCustomizationBadgesScreen() {
 			)
 		}
 
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_card_badges_watched_episodes_only)) },
+				captionContent = { Text(stringResource(R.string.pref_card_badges_watched_episodes_only_description)) },
+				trailingContent = { Checkbox(checked = choice.watchedEpisodesOnly) },
+				enabled = choice.watched.enabled,
+				onClick = { settings.setWatchedEpisodesOnly(!choice.watchedEpisodesOnly) },
+				modifier = Modifier.focusKey("card_badges_watched_episodes_only"),
+			)
+		}
+
 		item { ListSection(headingContent = { Text(stringResource(R.string.pref_card_badges_look)) }) }
 
 		val openOption = { option: CardBadgeOption ->

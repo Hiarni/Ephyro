@@ -42,7 +42,6 @@ import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
@@ -100,7 +99,6 @@ private class ChipFocusRequest(val chip: LibraryChipId, val dialog: Boolean)
 private data class CardKey(
 	val imageType: ImageType,
 	val cardHeightDp: Int,
-	val watchedIndicator: WatchedIndicatorBehavior,
 	val lightMode: Boolean,
 )
 
@@ -239,7 +237,7 @@ class TvLibraryFragment : Fragment() {
 	override fun onResume() {
 		super.onResume()
 		viewModel.onResumed(firstTime = !resumedBefore)
-		// Back from elsewhere: cover spacing, watched indicator or the library's display preferences may have changed
+		// Back from elsewhere: cover spacing or the library's display preferences may have changed
 		if (resumedBefore) refreshLayout()
 		resumedBefore = true
 	}
@@ -489,7 +487,6 @@ class TvLibraryFragment : Fragment() {
 		val cards = CardKey(
 			imageType = settings.imageType,
 			cardHeightDp = geometry.cardHeightDp,
-			watchedIndicator = userPreferences[UserPreferences.watchedIndicatorBehavior],
 			lightMode = userPreferences[UserPreferences.lightModeEnabled],
 		)
 		val current = layout.value
@@ -515,7 +512,6 @@ class TvLibraryFragment : Fragment() {
 			context = requireContext().applicationContext,
 			api = api,
 			density = Density(resources.displayMetrics.density, resources.configuration.fontScale),
-			watchedIndicator = cards.watchedIndicator,
 			lightMode = cards.lightMode,
 		)
 		val style = CardListStyle(

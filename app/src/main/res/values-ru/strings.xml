@@ -300,8 +300,6 @@
     <string name="image_type_thumbnail">Миниатюра</string>
     <string name="lbl_use_series_thumbnails_description">Использовать бегунки сериалов при отображении эпизодов</string>
     <string name="lbl_use_series_thumbnails">Предпочитать бегунки сериалов</string>
-    <string name="lbl_hide_unwatched_count">Когда объект просматривается</string>
-    <string name="pref_watched_indicator">Индикаторы просмотра</string>
     <string name="user_picker_last_user_summary">Использовать последнюю активную учётную запись</string>
     <string name="user_picker_last_user_title">Наиболее часто используемые</string>
     <string name="user_picker_disable_summary">Всегда показывать экран входа</string>
@@ -510,7 +508,6 @@
     <string name="unreleased">Еще не выпущено</string>
     <string name="person_birthday_and_age">Родился %1$s (%2$d)</string>
     <string name="clear_image_cache_content">Используется: %1$s</string>
-    <string name="lbl_hide_watched_checkmark">Когда остаются эпизоды</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Отключить максимум</string>
     <string name="pref_screensaver_ageratingmax">Максимальный возрастной рейтинг</string>
     <string name="pref_screensaver_ageratingmax_zero">Все возрасты</string>

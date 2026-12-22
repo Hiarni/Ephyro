@@ -274,7 +274,6 @@
     <string name="lbl_next_up_extended">Ar miniatūru</string>
     <string name="pref_direct_stream_live_on">Transkodēšana ir atspējota</string>
     <string name="image_size_large">Liels</string>
-    <string name="pref_watched_indicator">Rādīt \"skatīts\" indikatorus</string>
     <string name="login_other_options">Citas iespējas:</string>
     <string name="lbl_tv_filter_status">uz nākamajām %1$d stundām</string>
     <string name="lbl_stretch">Izstiept</string>
@@ -284,7 +283,6 @@
     <string name="alphabetical">Alfabētisks</string>
     <string name="pref_audio">Audio</string>
     <string name="lbl_remove">Noņemt</string>
-    <string name="lbl_hide_unwatched_count">Kad vienums tiek skatīts</string>
     <string name="lbl_tv_channel_status">%1$d no %2$d kanāliem</string>
     <string name="lbl_server">Serveris</string>
     <string name="no_player">Nav atskaņotāja</string>
@@ -439,7 +437,6 @@
     <string name="pref_report_device_profile_title">Ziņot serverim par atskaņošanas iespējām</string>
     <string name="pref_report_device_profile_success">Dokuments iesniegts kā %1$s</string>
     <string name="lbl_quality_profile">Kvalitātes profils</string>
-    <string name="lbl_hide_watched_checkmark">Kad ir atlikušās epizodes</string>
     <plurals name="hours">
         <item quantity="zero">%1$s stundas</item>
         <item quantity="one">%1$s stunda</item>

@@ -275,8 +275,6 @@
     <string name="watch_count_overflow">99+</string>
     <string name="lbl_use_series_thumbnails_description">Bruk serieminiatyrbilder når du viser episoder</string>
     <string name="lbl_use_series_thumbnails">Foretrekker serieminiatyrbilder</string>
-    <string name="lbl_hide_unwatched_count">Når elementet er sett</string>
-    <string name="pref_watched_indicator">Vis overvåkede indikatorer</string>
     <string name="login_help_description">Jellyfin krever en tjener å koble seg til. Gå til dokumentasjonen vår på docs.jellyfin.org eller skann QR-koden for å komme i gang med Jellyfin.</string>
     <string name="login_help_title">Trenger du hjelp\?</string>
     <string name="connect_manually_by_address">Skriv inn serveradresse</string>
@@ -518,7 +516,6 @@
         <item quantity="one">%1$s album</item>
         <item quantity="other">%1$s albumer</item>
     </plurals>
-    <string name="lbl_hide_watched_checkmark">Når det gjenstår episoder</string>
     <string name="clear_image_cache">Tøm bildebufferen</string>
     <string name="lbl_home">Hjem</string>
     <string name="clear_image_cache_content">Brukt: %1$s</string>

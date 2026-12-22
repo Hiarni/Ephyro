@@ -280,8 +280,6 @@
     <string name="user_picker_disable_title">Онемогући</string>
     <string name="auto_sign_in">Аутоматско пријављивање</string>
     <string name="lbl_use_series_thumbnails">Дајте предност сличицама серије</string>
-    <string name="lbl_hide_unwatched_count">Када је одгледано</string>
-    <string name="pref_watched_indicator">Прикажи индикаторе за одгледано</string>
     <string name="login_help_description">Jellyfin захтева сервер за повезивање. Посетите нашу документацију на docs.jellyfin.org или скенирајте QR код да бисте започели са Jellyfin-ом.</string>
     <string name="login_help_title">Потребна Вам је помоћ\?</string>
     <string name="connect_manually_by_address">Унесите адресу сервера</string>
@@ -408,7 +406,6 @@
     <string name="pref_libraries_description">Измени како се приказују библиотеке</string>
     <string name="lbl_home">Поечетни Екран</string>
     <string name="color_yellow">Жуто</string>
-    <string name="lbl_hide_watched_checkmark">Када има преосталих епизода</string>
     <string name="color_pink">Ружичасто</string>
     <string name="pref_libraries">Библиотеке</string>
     <string name="lbl_runtime">Време гледања</string>

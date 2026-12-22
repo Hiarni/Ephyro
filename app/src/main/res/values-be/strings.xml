@@ -368,7 +368,6 @@
     <string name="image_size_smallest">Найменшы</string>
     <string name="pref_developer_link_description">Пашыраныя і эксперыментальныя функцыі</string>
     <string name="login_help_description">Для падключэння да Jellyfin патрабуецца сервер. Наведайце нашу дакументацыю на docs.jellyfin.org або адскануйце QR-код, каб пачаць працу з Jellyfin.</string>
-    <string name="pref_watched_indicator">Паказаць індыкатар прагляду</string>
     <string name="lbl_use_series_thumbnails_description">Выкарыстоўваць мініяцюры серыялаў пры адлюстраванні серый</string>
     <string name="lbl_switch_user">Пераключыць уліковы запіс</string>
     <string name="saved_servers">Захаваныя серверы</string>
@@ -473,7 +472,6 @@
     <string name="pref_theme_emerald">Класічны смарагд</string>
     <string name="user_picker_last_user_title">Выкарыстоўваецца нядаўна</string>
     <string name="user_picker_last_user_summary">Выкарыстаць апошні актыўны уліковы запіс</string>
-    <string name="lbl_hide_watched_checkmark">Калі яшчэ застаюцца серыі</string>
     <string name="lbl_starting_early_ending_after">Пачынаецца %1$s раней і заканчваецца %2$s пазней за расклад</string>
     <string name="lbl_starting_early_ending_on_schedule">Пачынаецца %1$s раней і заканчваецца па раскладзе</string>
     <string name="lbl_starting_on_schedule_ending_after">Пачынаецца па раскладзе і заканчваецца %1$s пазней за расклад</string>
@@ -505,7 +503,6 @@
     <string name="pref_screensaver_inapp_timeout">Запусціць застаўку пасля</string>
     <string name="lbl_new_episodes">Новыя серыі</string>
     <string name="lbl_premieres">Прэм\'еры</string>
-    <string name="lbl_hide_unwatched_count">Калі элемент перагледжаны</string>
     <string name="lbl_use_series_thumbnails">Аддаваць перавагу мініяцюрам серыялаў</string>
     <string name="who_is_watching">Хто глядзіць?</string>
     <string name="lbl_special">Асаблівы</string>

@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.preference
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.preference.PreferenceManager
 import org.jellyfin.androidtv.preference.constant.AVCLevel
 import org.jellyfin.androidtv.preference.constant.AppTheme
@@ -23,7 +24,6 @@ import org.jellyfin.androidtv.preference.constant.NextUpBehavior
 import org.jellyfin.androidtv.preference.constant.RefreshRateSwitchingBehavior
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
 import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
-import org.jellyfin.androidtv.preference.constant.WatchedIndicatorBehavior
 import org.jellyfin.androidtv.preference.constant.ZoomMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActionsString
@@ -233,11 +233,6 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var clockBehavior = enumPreference("pref_clock_behavior", ClockBehavior.ALWAYS)
 
 		/**
-		 * Set when watched indicators should show on MyImageCardViews
-		 */
-		var watchedIndicatorBehavior = enumPreference("pref_watched_indicator_behavior", WatchedIndicatorBehavior.ALWAYS)
-
-		/**
 		 * Enable series thumbnails in home screen rows
 		 */
 		var seriesThumbnailsEnabled = booleanPreference("pref_enable_series_thumbnails", true)
@@ -428,6 +423,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var cardBadgeWatched = booleanPreference("card_badge_watched", true)
 		var cardBadgeWatchedColor = enumPreference("card_badge_watched_color", CardBadgeColor.VIOLET)
 		var cardBadgeWatchedHue = intPreference("card_badge_watched_hue", 255)
+
+		/**
+		 * Watched mark on episodes only, movies, series and seasons go without
+		 */
+		var cardBadgeWatchedEpisodesOnly = booleanPreference("card_badge_watched_episodes_only", false)
 		var cardBadgeFavorite = booleanPreference("card_badge_favorite", true)
 		var cardBadgeFavoriteColor = enumPreference("card_badge_favorite_color", CardBadgeColor.ROSE)
 		var cardBadgeFavoriteHue = intPreference("card_badge_favorite_hue", 330)
@@ -480,6 +480,25 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 					if (backdropEnabled) BackdropBehavior.BACKDROP_WITH_BLUR.name else BackdropBehavior.DISABLED.name
 				)
 			}
+
+			// Ephyro 0.7.0 to 1.0.0
+			migration(toVersion = 10) {
+				migrateWatchedIndicator(it)
+			}
 		}
 	}
+}
+
+private const val LEGACY_WATCHED_INDICATOR = "pref_watched_indicator_behavior"
+
+/**
+ * The former watched indicator setting is now part of the badge settings: hides the number and the watched mark as it
+ * did. Only ever hides, so badges already switched off stay off.
+ */
+internal fun SharedPreferences.Editor.migrateWatchedIndicator(preferences: SharedPreferences) {
+	val behavior = preferences.getString(LEGACY_WATCHED_INDICATOR, null)
+	if (behavior in setOf("HIDE_UNWATCHED", "EPISODES_ONLY", "NEVER")) putBoolean(UserPreferences.cardBadgeCount.key, false)
+	if (behavior == "EPISODES_ONLY") putBoolean(UserPreferences.cardBadgeWatchedEpisodesOnly.key, true)
+	if (behavior == "NEVER") putBoolean(UserPreferences.cardBadgeWatched.key, false)
+	remove(LEGACY_WATCHED_INDICATOR)
 }
