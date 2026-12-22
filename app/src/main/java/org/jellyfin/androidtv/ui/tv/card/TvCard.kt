@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.design.Tokens
 
 /** Zoom of the focused card, as `card_scale_focus` (115 %) in the leanback rows. */
@@ -45,6 +46,9 @@ private val OverlayTitleStyle = TextStyle(color = Tokens.Color.colorWhite, textA
  * draws. A plain grid card is a single layout node; composables exist only for text (title on or below a focused card)
  * and for the rare card without an image URL. The text space below row cards is always reserved, so rows keep their
  * height, but unfocused cards compose no text.
+ *
+ * [onMenu] (MENU, Y, holding OK) and [onPlay] (PLAY released) get where the card is, for a menu beside it
+ * (TvItemMenu); [takesPlay] is asked when PLAY goes down whether the card keeps the key or lets it travel on.
  */
 @Composable
 fun TvCard(
@@ -52,12 +56,13 @@ fun TvCard(
 	onClick: () -> Unit,
 	modifier: Modifier = Modifier,
 	onFocused: () -> Unit = {},
-	onMenu: () -> Unit = {},
-	onPlay: () -> Boolean = { false },
+	onMenu: (TvMenuAnchor) -> Unit = {},
+	onPlay: (TvMenuAnchor) -> Unit = {},
+	takesPlay: () -> Boolean = { false },
 	focusScale: Float = CARD_FOCUS_SCALE,
 ) {
 	val environment = LocalCardEnvironment.current
-	val callbacks = CardCallbacks(onClick = onClick, onFocused = onFocused, onMenu = onMenu, onPlay = onPlay)
+	val callbacks = CardCallbacks(onClick, onFocused, onMenu, onPlay, takesPlay)
 	val preview = model.preview && (model.title != null || model.subtitle != null)
 	val overlayTitle = model.overlayTitle && model.title != null
 	val fallbackImage = model.imageUrl == null

@@ -49,6 +49,9 @@ import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
 import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrakeList
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 
 /** Zoom of the focused card in home rows: leanback's medium zoom (114 %). */
 private const val HOME_FOCUS_SCALE = 1.14f
@@ -71,8 +74,9 @@ private val NoBringIntoViewSpec = object : BringIntoViewSpec {
 class HomeRowActions(
 	val onFocused: (row: Int, index: Int) -> Unit,
 	val onClick: (row: Int, index: Int) -> Unit,
-	val onMenu: (row: Int, index: Int) -> Unit,
-	val onPlay: (row: Int, index: Int) -> Boolean,
+	val onMenu: (row: Int, index: Int, anchor: TvMenuAnchor) -> Unit,
+	val onPlay: (row: Int, index: Int, anchor: TvMenuAnchor) -> Unit,
+	val takesPlay: (row: Int, index: Int) -> Boolean,
 )
 
 /**
@@ -95,6 +99,7 @@ fun TvHomeRows(
 	column: FocusMemory,
 	rowMemories: FocusMemories,
 	moved: MutableState<Boolean>,
+	menus: TvItemMenus,
 	modifier: Modifier = Modifier,
 ) {
 	val scope = rememberCoroutineScope()
@@ -168,6 +173,9 @@ fun TvHomeRows(
 		if (moved.value) return@LaunchedEffect
 		focus.restoreFocus(rowKeys, force = true, abort = { moved.value })
 	}
+
+	// The card menu; once it is closed the focus is back on the card it was opened on
+	TvItemMenu(menus, onClosed = { scope.launch { focus.restoreFocus(rowKeys) } })
 
 	// The selected row moves to its place below the header
 	LaunchedEffect(listState) {
@@ -247,8 +255,9 @@ private fun HomeRow(
 							column.anchor = FocusAnchor(rowKey, rowIndex)
 							actions.onFocused(rowIndex, index)
 						},
-						onMenu = { actions.onMenu(rowIndex, index) },
-						onPlay = { actions.onPlay(rowIndex, index) },
+						onMenu = { anchor -> actions.onMenu(rowIndex, index, anchor) },
+						onPlay = { anchor -> actions.onPlay(rowIndex, index, anchor) },
+						takesPlay = { actions.takesPlay(rowIndex, index) },
 					)
 				}
 			}

@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.library
 
 import android.os.Bundle
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -51,6 +50,7 @@ import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.newMessages
@@ -96,6 +96,7 @@ class TvLibraryFragment : Fragment() {
 	private val keyProcessor by inject<KeyProcessor>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
 	private val focusMemory by viewModels<TvFocusViewModel>()
+	private val menus by lazy { TvItemMenus(keyProcessor, requireActivity()) }
 
 	private lateinit var folder: BaseItemDto
 
@@ -206,6 +207,7 @@ class TvLibraryFragment : Fragment() {
 					),
 					status = statusText(currentFilters),
 					actions = actions,
+					menus = menus,
 				)
 			}
 		}
@@ -213,8 +215,9 @@ class TvLibraryFragment : Fragment() {
 
 	private val actions = LibraryActions(
 		onClick = { index -> open(index) },
-		onMenu = { index -> key(KeyEvent.KEYCODE_MENU, index) },
-		onPlay = { index -> key(KeyEvent.KEYCODE_MEDIA_PLAY, index) },
+		onMenu = { index, anchor -> menus.onMenu(entry(index)?.row, anchor) },
+		onPlay = { index, anchor -> menus.onPlay(entry(index)?.row, anchor) },
+		takesPlay = { index -> menus.takesPlay(entry(index)?.row) },
 		onFocused = { index -> onFocused(index) },
 		onSort = { cycleSort() },
 		onUnwatched = { updateFilters { it.copy(unwatched = !it.unwatched) } },
@@ -276,10 +279,7 @@ class TvLibraryFragment : Fragment() {
 		}
 	}
 
-	private fun key(keyCode: Int, index: Int): Boolean {
-		val entry = setup.value?.pager?.state?.value?.entries?.getOrNull(index) ?: return false
-		return keyProcessor.handleKey(keyCode, entry.row, requireActivity())
-	}
+	private fun entry(index: Int) = setup.value?.pager?.state?.value?.entries?.getOrNull(index)
 
 	private fun cycleSort() {
 		val choices = sortChoices()

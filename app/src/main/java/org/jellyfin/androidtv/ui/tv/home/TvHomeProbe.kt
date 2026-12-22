@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.tv.home
 
-import android.view.KeyEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,6 +36,7 @@ import org.jellyfin.androidtv.ui.itemhandling.refreshItemInRows
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.androidtv.util.perf.FrameRecorder
@@ -64,6 +64,7 @@ class TvHomeProbe(
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
+	private val menus by lazy { TvItemMenus(keyProcessor, activity) }
 
 	private val source = HomeRowsSource(
 		context = activity,
@@ -131,13 +132,9 @@ class TvHomeProbe(
 			val launchContext = LaunchContext(homeRow.entries.map { it.row }, index, query?.queryType, query?.sortBy, query?.sortOrder)
 			itemLauncher.launch(item, launchContext, activity)
 		},
-		onMenu = { row, index ->
-			entry(row, index)?.second?.row?.let { keyProcessor.handleKey(KeyEvent.KEYCODE_MENU, it, activity) }
-		},
-		onPlay = { row, index ->
-			val item = entry(row, index)?.second?.row
-			item != null && keyProcessor.handleKey(KeyEvent.KEYCODE_MEDIA_PLAY, item, activity)
-		},
+		onMenu = { row, index, anchor -> menus.onMenu(entry(row, index)?.second?.row, anchor) },
+		onPlay = { row, index, anchor -> menus.onPlay(entry(row, index)?.second?.row, anchor) },
+		takesPlay = { row, index -> menus.takesPlay(entry(row, index)?.second?.row) },
 	)
 
 	@Composable
@@ -154,6 +151,7 @@ class TvHomeProbe(
 				column = focus.list,
 				rowMemories = focus.rows,
 				moved = moved,
+				menus = menus,
 				modifier = modifier,
 			)
 		}

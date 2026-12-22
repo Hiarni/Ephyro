@@ -35,6 +35,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.ClockUserView
 import org.jellyfin.androidtv.ui.NowPlayingComposable
@@ -71,6 +73,9 @@ import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
 import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
+import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.sdk.model.api.BaseItemDto
 
 private val TitleStart = 50.dp
@@ -100,8 +105,9 @@ data class LibraryChips(
 
 class LibraryActions(
 	val onClick: (Int) -> Unit,
-	val onMenu: (Int) -> Unit,
-	val onPlay: (Int) -> Boolean,
+	val onMenu: (Int, TvMenuAnchor) -> Unit,
+	val onPlay: (Int, TvMenuAnchor) -> Unit,
+	val takesPlay: (Int) -> Boolean,
 	val onFocused: (Int) -> Unit,
 	val onSort: () -> Unit,
 	val onUnwatched: () -> Unit,
@@ -130,6 +136,7 @@ fun TvLibraryScreen(
 	chips: LibraryChips,
 	status: String,
 	actions: LibraryActions,
+	menus: TvItemMenus,
 ) {
 	// The chips take the focus when the grid has nothing to show
 	val chipsFocus = remember { FocusRequester() }
@@ -153,6 +160,7 @@ fun TvLibraryScreen(
 					prefetch = prefetch,
 					focusedIndex = focusedIndex,
 					actions = actions,
+					menus = menus,
 					focusMemory = focusMemory,
 					fallback = { chipsFocused.value || runCatching { chipsFocus.requestFocus() }.getOrDefault(false) },
 					modifier = Modifier
@@ -289,6 +297,7 @@ private fun LibraryGrid(
 	prefetch: LinePrefetch,
 	focusedIndex: MutableIntState,
 	actions: LibraryActions,
+	menus: TvItemMenus,
 	focusMemory: FocusMemory,
 	fallback: () -> Boolean,
 	modifier: Modifier,
@@ -365,6 +374,10 @@ private fun LibraryGrid(
 	focusMemory.KeepScrollPosition(gridState, keys)
 	focus.FollowFocusOnRemoval(keys, fallback)
 
+	// The card menu; once it is closed the focus is back on the card it was opened on
+	val scope = rememberCoroutineScope()
+	TvItemMenu(menus, onClosed = { scope.launch { focus.restoreFocus(fallback = fallback) } })
+
 	// Once the first page of a query is there (or the screen is back), the remembered card gets the focus, the first one
 	// after a new query, the chips if nothing was found. Further pages never pull the focus away from the chips or the
 	// letter bar.
@@ -380,8 +393,9 @@ private fun LibraryCard(index: Int, entry: LibraryEntry, actions: LibraryActions
 		model = entry.model,
 		onClick = { actions.onClick(index) },
 		onFocused = { actions.onFocused(index) },
-		onMenu = { actions.onMenu(index) },
-		onPlay = { actions.onPlay(index) },
+		onMenu = { anchor -> actions.onMenu(index, anchor) },
+		onPlay = { anchor -> actions.onPlay(index, anchor) },
+		takesPlay = { actions.takesPlay(index) },
 	)
 }
 

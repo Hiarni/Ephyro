@@ -46,6 +46,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.node.invalidateSemantics
 import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.relocation.bringIntoView
@@ -77,6 +78,7 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.cachedBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -88,8 +90,9 @@ private val FocusFrameColor = EphyroColors.Text.copy(alpha = 0.45f)
 internal class CardCallbacks(
 	val onClick: () -> Unit,
 	val onFocused: () -> Unit,
-	val onMenu: () -> Unit,
-	val onPlay: () -> Boolean,
+	val onMenu: (TvMenuAnchor) -> Unit,
+	val onPlay: (TvMenuAnchor) -> Unit,
+	val takesPlay: () -> Boolean,
 )
 
 /** Zoom and drawing order of one card, written by [TvCardNode], read by [CardZoomNode] while placing. */
@@ -184,6 +187,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 
 	private var enterPressed = false
 	private var longPressed = false
+	private var playPressed = false
 	private var pointerDown = false
 	private var pointerLongPressed = false
 	private var pointerLongPressJob: Job? = null
@@ -236,6 +240,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		scaleJob = null
 		enterPressed = false
 		longPressed = false
+		playPressed = false
 		cancelPointer()
 		resetFocus()
 	}
@@ -498,7 +503,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 							longPressed = false
 						} else if (enterPressed && !longPressed) {
 							longPressed = true
-							callbacks.onMenu()
+							openMenu()
 						}
 					}
 
@@ -512,15 +517,26 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 			}
 
 			KeyEvent.KEYCODE_MENU, KeyEvent.KEYCODE_BUTTON_Y -> {
-				if (native.action == KeyEvent.ACTION_UP) callbacks.onMenu()
+				if (native.action == KeyEvent.ACTION_UP) openMenu()
 				true
 			}
 
-			// Down and up both stay with a playable card, so nothing else reacts to half a key press
-			KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> when {
-				!model.playable -> false
-				native.action == KeyEvent.ACTION_UP -> callbacks.onPlay()
-				else -> true
+			// Decided on the press, so down and up go to the same place: both stay with the card, or both travel on, to
+			// the media session while music plays (it ignores a release without its press)
+			KeyEvent.KEYCODE_MEDIA_PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> when (native.action) {
+				KeyEvent.ACTION_DOWN -> {
+					if (native.repeatCount == 0) playPressed = model.playable && callbacks.takesPlay()
+					playPressed
+				}
+
+				KeyEvent.ACTION_UP -> {
+					val pressed = playPressed
+					playPressed = false
+					if (pressed) menuAnchor()?.let(callbacks.onPlay)
+					pressed
+				}
+
+				else -> false
 			}
 
 			else -> false
@@ -528,6 +544,24 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	}
 
 	override fun onPreKeyEvent(event: androidx.compose.ui.input.key.KeyEvent) = false
+
+	private fun openMenu() {
+		menuAnchor()?.let(callbacks.onMenu)
+	}
+
+	/** Where the card is right now, for a menu beside it; measured only when asked, no card pays for it otherwise. */
+	private fun menuAnchor(): TvMenuAnchor? {
+		if (!isAttached) return null
+		// Inside the zoom layer: the corners come out zoomed by the current scale, which the anchor takes back out
+		val coordinates = requireLayoutCoordinates()
+		if (!coordinates.isAttached) return null
+		val size = coordinates.size
+		val topLeft = coordinates.localToWindow(Offset.Zero)
+		val bottomRight = coordinates.localToWindow(Offset(size.width.toFloat(), size.height.toFloat()))
+		// A card held by touch or mouse may have no focus, and so no zoom
+		val target = if (focused) focusScale else 1f
+		return TvMenuAnchor.fromVisible(topLeft.x, topLeft.y, bottomRight.x, bottomRight.y, zoom.scale.floatValue, target)
+	}
 
 	// Touch and mouse: a tap clicks
 
@@ -551,7 +585,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 					delay(currentValueOf(LocalViewConfiguration).longPressTimeoutMillis)
 					if (pointerDown) {
 						pointerLongPressed = true
-						callbacks.onMenu()
+						openMenu()
 					}
 				}
 			}
@@ -590,6 +624,6 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		this.focused = this@TvCardNode.focused
 		requestFocus { focusTarget.requestFocus() }
 		onClick { callbacks.onClick(); true }
-		onLongClick { callbacks.onMenu(); true }
+		onLongClick { openMenu(); true }
 	}
 }
