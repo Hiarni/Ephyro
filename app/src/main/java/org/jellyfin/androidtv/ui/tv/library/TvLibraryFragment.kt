@@ -19,16 +19,22 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.LibraryPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
@@ -47,14 +53,19 @@ import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.UiScale
+import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.koin.android.ext.android.inject
+import timber.log.Timber
+import java.util.UUID
 
 /** Time the selection has to rest before the info row and the backdrop follow it, as in the leanback grid. */
 private const val DETAIL_DELAY_MS = 250L
@@ -83,6 +94,7 @@ class TvLibraryFragment : Fragment() {
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
+	private val customMessageRepository by inject<CustomMessageRepository>()
 	private val focusMemory by viewModels<TvFocusViewModel>()
 
 	private lateinit var folder: BaseItemDto
@@ -155,6 +167,11 @@ class TvLibraryFragment : Fragment() {
 					.collect { index -> showDetail(index) }
 			}
 		}
+
+		// Favorite or played set from the menu: the changed card, not the focused one (the focus may have moved on)
+		customMessageRepository.newMessages(lifecycle)
+			.onEach { message -> if (message is CustomMessage.RefreshCurrentItem) refreshItem(message.itemId) }
+			.launchIn(lifecycleScope)
 	}
 
 	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
@@ -241,6 +258,22 @@ class TvLibraryFragment : Fragment() {
 		val sort = filters.value.sort ?: sortChoices().first()
 		val launchContext = LaunchContext(entries.map { it.row }, index, QueryType.Items, sort.value, sort.order)
 		itemLauncher.launch(entry.row, launchContext, requireContext(), viewLifecycleOwner)
+	}
+
+	private fun refreshItem(itemId: UUID) {
+		val pager = setup.value?.pager ?: return
+		if (pager.state.value.entries.none { it.id == itemId }) return
+		lifecycleScope.launch {
+			val item = try {
+				withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = itemId).content }
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to refresh the changed item")
+				return@launch
+			}
+			// A card that no longer passes the filters leaves the grid, as in the leanback grid
+			val choice = filters.value
+			pager.replace(itemId, item.takeIf { it.matchesLibraryFilters(choice.favorites, choice.unwatched) })
+		}
 	}
 
 	private fun key(keyCode: Int, index: Int): Boolean {

@@ -68,7 +68,10 @@ class HomeFragment : Fragment() {
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		if (userPreferences[UserPreferences.composeHomeEnabled]) {
-			composeRows = TvHomeProbe(requireActivity(), lifecycleScope, composeRowsFocus).also { it.start() }
+			composeRows = TvHomeProbe(requireActivity(), lifecycleScope, composeRowsFocus).also {
+				it.start()
+				it.followItemChanges(this)
+			}
 		}
 	}
 

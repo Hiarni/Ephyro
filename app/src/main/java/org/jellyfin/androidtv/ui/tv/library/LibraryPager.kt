@@ -26,6 +26,10 @@ class LibraryEntry(val item: BaseItemDto, val row: BaseItemDtoBaseRowItem, val m
 	val id: UUID get() = item.id
 }
 
+/** Whether [this] still belongs in a grid filtered to favorites and/or unwatched items (after it changed). */
+fun BaseItemDto.matchesLibraryFilters(favoritesOnly: Boolean, unwatchedOnly: Boolean): Boolean =
+	(!favoritesOnly || userData?.isFavorite == true) && (!unwatchedOnly || userData?.played != true)
+
 data class LibraryPage(
 	val entries: List<LibraryEntry> = emptyList(),
 	/** Number of items on the server for the current query, -1 while unknown. */

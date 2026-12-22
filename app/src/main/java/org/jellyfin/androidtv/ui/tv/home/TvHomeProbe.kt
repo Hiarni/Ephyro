@@ -11,11 +11,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.Density
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.constant.CustomMessage
+import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.PreferencesRepository
@@ -27,10 +33,12 @@ import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.itemhandling.ItemRowAdapter
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
+import org.jellyfin.androidtv.ui.itemhandling.refreshItemInRows
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.sdk.api.client.ApiClient
 import org.koin.core.component.KoinComponent
@@ -55,6 +63,7 @@ class TvHomeProbe(
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
+	private val customMessageRepository by inject<CustomMessageRepository>()
 
 	private val source = HomeRowsSource(
 		context = activity,
@@ -83,6 +92,17 @@ class TvHomeProbe(
 	fun start() = source.start()
 	fun stop() = source.stop()
 	fun reload() = source.reload()
+
+	/**
+	 * Refreshes the card of an item changed from the menu (favorite, played) in every row: the focus may have moved on
+	 * while the server took the change. The rows follow their leanback adapters, so the new card shows up by itself.
+	 */
+	fun followItemChanges(owner: LifecycleOwner) {
+		customMessageRepository.newMessages(owner.lifecycle)
+			.onEach { message ->
+				if (message is CustomMessage.RefreshCurrentItem) refreshItemInRows(source.rowsAdapter, api, owner, message.itemId)
+			}.launchIn(owner.lifecycleScope)
+	}
 
 	private fun entry(row: Int, index: Int) = source.rows.value.getOrNull(row)?.let { it to it.entries.getOrNull(index) }
 
