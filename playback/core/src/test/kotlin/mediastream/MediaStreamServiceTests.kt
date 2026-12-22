@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackend
+import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.queue.EntryEndAction
 import org.jellyfin.playback.core.queue.EntryEndInterceptor
 import org.jellyfin.playback.core.queue.QueueEntry
@@ -109,6 +110,8 @@ private class Player(
 	entryEndInterceptor: EntryEndInterceptor? = null,
 ) {
 	var stopReporter: MediaStreamStopReporter? = null
+	val playState = MutableStateFlow(PlayState.PLAYING)
+	private val state = mockk<PlayerState>(relaxed = true) { every { playState } returns this@Player.playState }
 	var failureHandler: MediaStreamFailureHandler? = null
 	val entries = MutableStateFlow<QueueEntry?>(null)
 	var next: QueueEntry? = null
@@ -129,7 +132,7 @@ private class Player(
 	val service = MediaStreamService(
 		listOf(resolver), preloadDuration, Dispatchers.Unconfined, Dispatchers.Unconfined, entryEndInterceptor,
 	).apply {
-		initialize(this@Player.manager, mockk<PlayerState>(relaxed = true), job)
+		initialize(this@Player.manager, this@Player.state, job)
 	}
 
 	suspend fun started() {
@@ -567,6 +570,61 @@ class MediaStreamServiceTests : FunSpec({
 		verify(exactly = 1) { player.backend.playItem(c) }
 		// The stop report closes it, a second one could close it for someone else who watches the channel
 		player.resolver.released.shouldBeEmpty()
+	}
+
+	test("a channel refused while one switched past still opens is asked for again once that one is closed") {
+		val player = Player(job).apply { started() }
+		val (b, c, d) = List(3) { QueueEntry().apply { isLiveChannel = true } }
+
+		player.entries.value = b
+		player.entries.value = c
+		player.resolver.answer(c, null)
+		player.resolver.requested shouldBe listOf(b, c)
+
+		// Refused too, although the request before it is already over
+		player.entries.value = d
+		player.resolver.answer(d, null)
+		player.resolver.requested shouldBe listOf(b, c, d)
+
+		val liveB = stream(b, liveStreamId = "live-b")
+		player.resolver.answer(b, liveB)
+		player.resolver.released shouldBe listOf(liveB to MediaStreamReleaseReason.STALE)
+		player.resolver.requested shouldBe listOf(b, c, d, d)
+		player.resolver.answer(d, stream(d, liveStreamId = "live-d"))
+
+		verify(exactly = 1) { player.backend.playItem(d) }
+		verify(exactly = 0) { player.backend.playItem(c) }
+	}
+
+	test("a channel refused with nothing else opening fails right away") {
+		val player = Player(job).apply { started() }
+		val channel = QueueEntry().apply { isLiveChannel = true }
+		val handler = RecordingFailureHandler(channel).also { player.failureHandler = it }
+
+		player.entries.value = channel
+		player.resolver.answer(channel, null)
+
+		player.resolver.requested shouldBe listOf(channel)
+		handler.failures shouldBe listOf(channel to null)
+	}
+
+	listOf(PlayState.ERROR, PlayState.STOPPED).forEach { playState ->
+		test("a channel that failed is asked for again only after its stop was reported, in state $playState") {
+			val player = Player(job).apply { started() }
+			val reporter = GatedStopReporter().also { player.stopReporter = it }
+			val channel = QueueEntry().apply { isLiveChannel = true }
+			player.entries.value = channel
+			player.resolver.answer(channel, stream(channel, liveStreamId = "live"))
+			player.playState.value = playState
+
+			val refreshed = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(channel) }
+			player.resolver.requested shouldBe listOf(channel)
+
+			reporter.reported.complete(Unit)
+			player.resolver.requested shouldBe listOf(channel, channel)
+			player.resolver.answer(channel, stream(channel, liveStreamId = "live-2"))
+			refreshed.await() shouldBe true
+		}
 	}
 
 	test("nothing is preloaded when playback stops after the current entry to ask") {

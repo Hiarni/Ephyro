@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.withContext
@@ -51,7 +52,8 @@ private var QueueEntry.spentStream by element(spentMediaStreamKey)
  * A live stream is never preloaded: it would stay open on the server, with its tuner, when the entry is never played (a stop
  * or a jump elsewhere clears the queue without a stop report for it). Preloading closes it again, playing opens a new one.
  * For the same reason a channel is asked for only after the one before stopped and the server was told so
- * ([MediaStreamStopReporter]): with a single tuner it would be refused otherwise.
+ * ([MediaStreamStopReporter]): with a single tuner it would be refused otherwise. When it is refused while a channel that was
+ * switched past is still opening, it is asked for once more after that one was closed.
  * Nothing is preloaded while a live channel plays ([isLiveChannel]): it has no end to prepare for, and its duration, if any, is
  * only the window that can be sought in. The preload would open the next channel, and take a second tuner, again and again.
  *
@@ -79,6 +81,9 @@ class MediaStreamService internal constructor(
 
 	// Main thread only: runs until the server knows that the last live stream stopped
 	private var liveStreamStop: Job? = null
+
+	// Main thread only: requests for channels that are not answered yet, or whose late answer is still being closed
+	private val openLiveRequests = mutableSetOf<Job>()
 
 	private val _currentStream = MutableStateFlow<PlayableMediaStream?>(null)
 
@@ -128,15 +133,12 @@ class MediaStreamService internal constructor(
 		if (oldStream != null) {
 			entry.spentStream = oldStream
 			release(oldStream, MediaStreamReleaseReason.REFRESH)
-			// A channel that failed is on its way to be reported as stopped
-			if (oldStream.liveStreamId != null && state.playState.value == PlayState.ERROR) awaitStopReported(oldStream)
+			// A channel that failed is on its way to be reported as stopped. The player goes on to stopped right after the error
+			val failed = state.playState.value == PlayState.ERROR || state.playState.value == PlayState.STOPPED
+			if (oldStream.liveStreamId != null && failed) awaitStopReported(oldStream)
 		}
 
-		val (stream, error) = resolve(entry)
-		if (isStale(request, entry)) {
-			if (stream != null) keepOrRelease(entry, stream)
-			return@withContext false
-		}
+		val (stream, error) = resolveCurrent(entry, request) ?: return@withContext false
 		if (stream == null) {
 			handleFailure(entry, error)
 			return@withContext false
@@ -178,6 +180,35 @@ class MediaStreamService internal constructor(
 	}
 
 	private data class Resolution(val stream: PlayableMediaStream?, val error: Throwable? = null)
+
+	/** The answer for the current [entry], null when a newer request than [request] overtook it: its stream is dropped then. */
+	private suspend fun resolveCurrent(entry: QueueEntry, request: Int): Resolution? {
+		if (!entry.isLiveChannel) return resolveUnlessStale(entry, request)
+
+		val earlierRequests = openLiveRequests.toList()
+		val ownRequest = Job()
+		openLiveRequests += ownRequest
+		try {
+			val resolution = resolveUnlessStale(entry, request) ?: return null
+			if (resolution.stream != null || earlierRequests.isEmpty()) return resolution
+
+			// Maybe refused only because a channel that was switched past took the last tuner
+			earlierRequests.joinAll()
+			if (isStale(request, entry)) return null
+			return resolveUnlessStale(entry, request)
+		} finally {
+			openLiveRequests -= ownRequest
+			ownRequest.complete()
+		}
+	}
+
+	private suspend fun resolveUnlessStale(entry: QueueEntry, request: Int): Resolution? {
+		val resolution = resolve(entry)
+		if (!isStale(request, entry)) return resolution
+
+		if (resolution.stream != null) keepOrRelease(entry, resolution.stream)
+		return null
+	}
 
 	private suspend fun resolve(entry: QueueEntry): Resolution {
 		var error: Throwable? = null
@@ -272,12 +303,7 @@ class MediaStreamService internal constructor(
 			if (isStale(request, entry)) return
 		}
 
-		val (stream, error) = if (knownStream != null) Resolution(knownStream) else resolve(entry)
-
-		if (isStale(request, entry)) {
-			if (stream != null && stream !== knownStream) keepOrRelease(entry, stream)
-			return
-		}
+		val (stream, error) = if (knownStream != null) Resolution(knownStream) else resolveCurrent(entry, request) ?: return
 
 		if (stream != null) {
 			entry.handOver(stream)
