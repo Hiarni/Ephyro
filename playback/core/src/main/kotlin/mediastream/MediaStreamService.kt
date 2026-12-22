@@ -39,6 +39,9 @@ private var QueueEntry.spentStream by element(spentMediaStreamKey)
  * A stream that cannot be played again (a live stream once handed to the backend, a stream replaced by [refreshStream]) stays
  * on its entry until a new one replaces it: the backend may still play it, and its stop report needs it to close the live
  * stream on the server. Playing or preloading the entry again resolves a new stream instead.
+ *
+ * A live stream is never preloaded: it would stay open on the server, with its tuner, when the entry is never played (a stop
+ * or a jump elsewhere clears the queue without a stop report for it). Preloading closes it again, playing opens a new one.
  */
 class MediaStreamService internal constructor(
 	private val mediaStreamResolvers: Collection<MediaStreamResolver>,
@@ -142,6 +145,8 @@ class MediaStreamService internal constructor(
 	private val QueueEntry.playableStream: PlayableMediaStream?
 		get() = mediaStream?.takeUnless { it === spentStream }
 
+	// Only a stream that is not live or already spent is ever replaced: a live one is spent once handed over and never kept
+	// unplayed (late answers and preloads close it), so no live stream is dropped here without a stop report
 	private fun QueueEntry.replaceStream(stream: PlayableMediaStream) {
 		spentStream = null
 		mediaStream = stream
@@ -202,8 +207,31 @@ class MediaStreamService internal constructor(
 		// Preload media stream information, a spent stream is still played by the backend when the entry is the current one
 		if (nextItem.playableStream == null) {
 			if (nextItem === currentEntry) return@launch
+			val request = requestCounter
 			val stream = resolve(nextItem) ?: return@launch
-			if (nextItem.playableStream == null) nextItem.replaceStream(stream)
+
+			when {
+				// Never preloaded, see the class comment
+				stream.liveStreamId != null -> {
+					Timber.i("Not preloading live stream of $nextItem")
+					release(stream, MediaStreamReleaseReason.STALE)
+					return@launch
+				}
+
+				// The entry is played meanwhile, with the stream its own request resolved
+				nextItem === currentEntry -> {
+					release(stream, MediaStreamReleaseReason.STALE)
+					return@launch
+				}
+
+				// Overtaken by an entry change, a stop or a refresh: keep it like a late answer, the backend prepares nothing
+				request != requestCounter -> {
+					keepOrRelease(nextItem, stream)
+					return@launch
+				}
+
+				nextItem.playableStream == null -> nextItem.replaceStream(stream)
+			}
 		}
 
 		// Preload media in backend

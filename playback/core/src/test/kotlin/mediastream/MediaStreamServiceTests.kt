@@ -22,8 +22,12 @@ import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackend
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.QueueService
+import org.jellyfin.playback.core.timedevent.BlockActivation
+import org.jellyfin.playback.core.timedevent.TimedEvent
+import org.jellyfin.playback.core.timedevent.timedEvents
 import java.lang.ref.WeakReference
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** Resolves each entry only when the test says so, and records what it is asked to release. */
 private class GatedResolver : MediaStreamResolver, MediaStreamReleaser {
@@ -45,6 +49,11 @@ private class GatedResolver : MediaStreamResolver, MediaStreamReleaser {
 		pending(entry).removeFirst().complete(stream)
 	}
 
+	/** Answer the newest open request for [entry]. */
+	fun answerNewest(entry: QueueEntry, stream: PlayableMediaStream?) {
+		pending(entry).removeLast().complete(stream)
+	}
+
 	override suspend fun releaseStream(stream: PlayableMediaStream, reason: MediaStreamReleaseReason) {
 		released += stream to reason
 	}
@@ -64,13 +73,14 @@ private fun stream(
 	liveStreamId = liveStreamId,
 )
 
-private class Player(job: Job) {
+private class Player(job: Job, preloadDuration: Duration = Duration.ZERO) {
 	val entries = MutableStateFlow<QueueEntry?>(null)
+	var next: QueueEntry? = null
 	val backend = mockk<PlayerBackend>(relaxed = true)
 	val resolver = GatedResolver()
 	val queue = mockk<QueueService> {
 		every { entry } returns this@Player.entries
-		coEvery { peekNext(any<Boolean>(), any<Boolean>()) } returns null
+		coEvery { peekNext(any<Boolean>(), any<Boolean>()) } answers { this@Player.next }
 	}
 	val manager = mockk<PlaybackManager> {
 		every { backend } returns this@Player.backend
@@ -78,7 +88,7 @@ private class Player(job: Job) {
 	}
 
 	// Unconfined runs the main thread work right away, so each step is done when the call that triggers it returns
-	val service = MediaStreamService(listOf(resolver), Duration.ZERO, Dispatchers.Unconfined, Dispatchers.Unconfined).apply {
+	val service = MediaStreamService(listOf(resolver), preloadDuration, Dispatchers.Unconfined, Dispatchers.Unconfined).apply {
 		initialize(this@Player.manager, mockk<PlayerState>(relaxed = true), job)
 	}
 
@@ -86,6 +96,13 @@ private class Player(job: Job) {
 		entries.subscriptionCount.first { it > 0 }
 		// The first (empty) entry stops the backend
 		verify(timeout = 5_000) { backend.stop() }
+	}
+
+	/** Reach the preload point of [entry], the current one, with [next] after it. */
+	fun preloadFrom(entry: QueueEntry, next: QueueEntry) {
+		this.next = next
+		val preload = entry.timedEvents.orEmpty().filterIsInstance<TimedEvent.Block>().single()
+		requireNotNull(preload.onActivate).invoke(BlockActivation.Natural(Duration.ZERO))
 	}
 }
 
@@ -325,5 +342,74 @@ class MediaStreamServiceTests : FunSpec({
 		}
 
 		live.get().shouldBeNull()
+	}
+
+	test("the next entry is preloaded with its stream") {
+		val player = Player(job, preloadDuration = 15.seconds).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+
+		player.preloadFrom(a, b)
+		val streamB = stream(b)
+		player.resolver.answer(b, streamB)
+
+		b.mediaStream shouldBeSameInstanceAs streamB
+		verify(exactly = 1) { player.backend.prepareItem(b) }
+	}
+
+	test("a live stream is never preloaded, preloading closes it again") {
+		val player = Player(job, preloadDuration = 15.seconds).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+
+		player.preloadFrom(a, b)
+		val liveB = stream(b, liveStreamId = "live-b")
+		player.resolver.answer(b, liveB)
+
+		b.mediaStream.shouldBeNull()
+		player.resolver.released shouldBe listOf(liveB to MediaStreamReleaseReason.STALE)
+		verify(exactly = 0) { player.backend.prepareItem(any()) }
+	}
+
+	test("a preload answer after the entry was handed over does not change its stream") {
+		val player = Player(job, preloadDuration = 15.seconds).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+		player.preloadFrom(a, b)
+
+		// The entry becomes current while preloading, its own request answers first
+		player.entries.value = b
+		val playedB = stream(b, liveStreamId = "live-1")
+		player.resolver.answerNewest(b, playedB)
+		verify(exactly = 1) { player.backend.playItem(b) }
+		val preloadedB = stream(b, liveStreamId = "live-2")
+		player.resolver.answer(b, preloadedB)
+
+		b.mediaStream shouldBeSameInstanceAs playedB
+		player.resolver.released shouldBe listOf(preloadedB to MediaStreamReleaseReason.STALE)
+		verify(exactly = 0) { player.backend.prepareItem(any()) }
+	}
+
+	test("a preload answer after a stop is kept like a late answer, the backend prepares nothing") {
+		val player = Player(job, preloadDuration = 15.seconds).apply { started() }
+		val a = QueueEntry()
+		val b = QueueEntry()
+		a.mediaStream = stream(a)
+		player.entries.value = a
+		player.preloadFrom(a, b)
+
+		player.entries.value = null
+		val streamB = stream(b)
+		player.resolver.answer(b, streamB)
+
+		b.mediaStream shouldBeSameInstanceAs streamB
+		player.resolver.released.shouldBeEmpty()
+		verify(exactly = 0) { player.backend.prepareItem(any()) }
 	}
 })
