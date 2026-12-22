@@ -59,6 +59,12 @@ import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesScreen
 import org.jellyfin.androidtv.ui.startup.ServerAddViewModel
 import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.ui.startup.UserLoginViewModel
+import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
+import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
+import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
+import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
+import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.MarkdownRenderer
@@ -71,6 +77,7 @@ import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.createJellyfin
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.ClientInfo
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
@@ -178,6 +185,17 @@ val appModule = module {
 	viewModel { DreamViewModel(get(), get(), get(), get(), get()) }
 	viewModel { SettingsViewModel() }
 	viewModel { SettingsLibrariesScreenViewModel(get()) }
+	// Library grid: the folder and the music overview's Extras.IncludeType (null for plain item grids)
+	viewModel { (folder: BaseItemDto, includeType: String?) ->
+		LibraryBrowseViewModel(
+			folder = folder,
+			kind = LibraryQueryKind.forFolder(folder, includeType),
+			sources = apiLibrarySourceFactory(get()),
+			settingsAccess = LibrarySettingsRepositoryAccess(get()),
+			refreshSignals = DataRefreshLibrarySignals(get()),
+			itemLoader = apiLibraryItemLoader(get()),
+		)
+	}
 
 	single { BackgroundService(get(), get(), get(), get(), get()) }
 
