@@ -13,22 +13,19 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
@@ -41,6 +38,15 @@ import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.tv.card.TvCard
+import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
+import org.jellyfin.androidtv.ui.tv.focus.FocusMemories
+import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
+import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
+import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
+import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
+import org.jellyfin.androidtv.ui.tv.focus.focusAnchor
+import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
+import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrakeList
 
@@ -55,7 +61,6 @@ private const val ROWS_AHEAD = 0.5f
 private const val ROWS_BEHIND = 0.25f
 private const val CARDS_AHEAD = 0.3f
 private const val CARDS_BEHIND = 0.15f
-private const val FOCUS_ATTEMPTS = 20
 
 /** The column never scrolls by itself: it moves the selected row to its place when the row changes. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -73,6 +78,11 @@ class HomeRowActions(
 /**
  * The rows of the home screen in Compose: one lazy column of lazy rows of [TvCard]s. Moving the focus changes the
  * selected row index (scrolls the column) and nothing else of the screen.
+ *
+ * [column] remembers the focused row and the column's position, [rowMemories] the focused card and position of every
+ * row, so a row scrolled out of view and the whole screen back from a details page start where they were left.
+ * [moved] turns true with the first key pressed in the rows: until then the first row is the start, as in leanback,
+ * also when rows arrive above the one focused first (the recently added rows load after resume and next up).
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -82,15 +92,21 @@ fun TvHomeRows(
 	gap: Int,
 	actions: HomeRowActions,
 	focusRequester: FocusRequester,
+	column: FocusMemory,
+	rowMemories: FocusMemories,
+	moved: MutableState<Boolean>,
 	modifier: Modifier = Modifier,
-	listState: LazyListState = rememberLazyListState(LazyLayoutCacheWindow(ROWS_AHEAD, ROWS_BEHIND)),
 ) {
 	val scope = rememberCoroutineScope()
-	val firstCard = remember { FocusRequester() }
-	val hasFocus = remember { mutableStateOf(false) }
-	// Until a key is pressed in the rows the first row is the start, as in leanback, also when rows arrive above the
-	// one focused first (the recently added rows load after resume and next up)
-	val moved = remember { mutableStateOf(false) }
+	val rowKeys = remember(rows) { rows.anchorKeys { it.key } }
+	val listState = remember(column) {
+		val position = column.initialPosition(rowKeys)
+		LazyListState(LazyLayoutCacheWindow(ROWS_AHEAD, ROWS_BEHIND), position.index, position.offset)
+	}
+	val focus = rememberFocusAnchorHost(column, listState)
+	column.KeepScrollPosition(listState)
+	// The focused row went away (it has nothing left to show): the row now at its place takes the focus
+	focus.FollowFocusOnRemoval(rowKeys)
 
 	BoxWithConstraints(modifier = modifier) {
 		val viewport = maxHeight
@@ -101,12 +117,12 @@ fun TvHomeRows(
 				contentPadding = PaddingValues(top = RowAlignTop, bottom = viewport),
 				modifier = Modifier
 					.focusRequester(focusRequester)
-					.onFocusChanged { hasFocus.value = it.hasFocus }
+					// Coming down from the toolbar (or back from a details page) lands on the row that had the focus
+					.focusAnchorHost(focus, rowKeys)
 					.onPreviewKeyEvent { event ->
 						if (event.type == KeyEventType.KeyDown) moved.value = true
 						false
 					}
-					.focusRestorer(firstCard)
 					.keyRepeatBrakeList(
 						layoutInfo = { listState.layoutInfo },
 						focusedIndex = { focusedRow.intValue },
@@ -118,32 +134,25 @@ fun TvHomeRows(
 						row = row,
 						gap = gap,
 						actions = actions,
-						requester = if (rowIndex == 0) firstCard else null,
+						column = column,
+						memory = remember(row.key) { rowMemories[row.key] },
 					)
 				}
 			}
 		}
 	}
 
-	// The rows arrive after the screen: focus the first card once they are there, unless something already has the focus
+	// The rows arrive after the screen (or are there at once when it comes back): focus the remembered card, the first
+	// one of the first row the first time, unless something already has the focus
 	LaunchedEffect(rows.isNotEmpty()) {
-		if (rows.isEmpty()) return@LaunchedEffect
-		repeat(FOCUS_ATTEMPTS) {
-			withFrameNanos { }
-			if (hasFocus.value) return@LaunchedEffect
-			runCatching { firstCard.requestFocus() }
-		}
+		if (rows.isNotEmpty()) focus.restoreFocus(rowKeys)
 	}
 
 	// Rows arrived above the focused one before anything was pressed: back to the top
 	LaunchedEffect(rows.firstOrNull()?.key) {
-		if (rows.isEmpty() || moved.value || !hasFocus.value || listState.firstVisibleItemIndex == 0) return@LaunchedEffect
-		listState.scrollToItem(0)
-		repeat(FOCUS_ATTEMPTS) {
-			withFrameNanos { }
-			if (moved.value) return@LaunchedEffect
-			if (runCatching { firstCard.requestFocus() }.isSuccess) return@LaunchedEffect
-		}
+		if (rows.isEmpty() || moved.value || !focus.hasFocus || listState.firstVisibleItemIndex == 0) return@LaunchedEffect
+		column.anchor = null
+		focus.restoreFocus(rowKeys, force = true, abort = { moved.value })
 	}
 
 	// The selected row moves to its place below the header
@@ -162,11 +171,22 @@ private fun HomeRow(
 	row: HomeRowUi,
 	gap: Int,
 	actions: HomeRowActions,
-	requester: FocusRequester?,
+	column: FocusMemory,
+	memory: FocusMemory,
 ) {
-	val rowState = rememberLazyListState(LazyLayoutCacheWindow(CARDS_AHEAD, CARDS_BEHIND))
-	val focusedIndex = remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-	val rowFirst = remember { FocusRequester() }
+	val keys = remember(row.entries) { row.entries.anchorKeys { it.model.key } }
+	// A row coming back into view, or with the screen back from a details page, starts where it was left
+	val rowState = remember(memory) {
+		val position = memory.initialPosition(keys)
+		LazyListState(LazyLayoutCacheWindow(CARDS_AHEAD, CARDS_BEHIND), position.index, position.offset)
+	}
+	val focus = rememberFocusAnchorHost(memory, rowState)
+	memory.KeepScrollPosition(rowState)
+	// A refreshed row that lost the focused card hands the focus to its neighbour
+	focus.FollowFocusOnRemoval(keys)
+	val focusedIndex = remember { mutableIntStateOf(-1) }
+	// Only strings captured by the cards' callbacks: a refreshed row (new row object) does not recompose its cards
+	val rowKey = row.key
 
 	Column {
 		row.title?.let { title ->
@@ -184,26 +204,29 @@ private fun HomeRow(
 				state = rowState,
 				contentPadding = PaddingValues(horizontal = RowPaddingStart, vertical = 8.dp),
 				horizontalArrangement = Arrangement.spacedBy(gap.dp),
+				// Coming into the row lands on the card it had the focus on
 				modifier = Modifier
-					.then(if (requester != null) Modifier.focusRequester(requester) else Modifier)
-					.focusRestorer(rowFirst)
+					.focusAnchor(rowKey)
+					.focusAnchorHost(focus, keys)
 					.keyRepeatBrakeList(
 						layoutInfo = { rowState.layoutInfo },
 						focusedIndex = { focusedIndex.intValue },
 					),
 			) {
 				itemsIndexed(row.entries, key = { _, entry -> entry.model.key }, contentType = { _, _ -> 0 }) { index, entry ->
+					val cardKey = entry.model.key
 					TvCard(
 						model = entry.model,
 						focusScale = HOME_FOCUS_SCALE,
 						onClick = { actions.onClick(rowIndex, index) },
 						onFocused = {
 							focusedIndex.intValue = index
+							memory.anchor = FocusAnchor(cardKey, index)
+							column.anchor = FocusAnchor(rowKey, rowIndex)
 							actions.onFocused(rowIndex, index)
 						},
 						onMenu = { actions.onMenu(rowIndex, index) },
 						onPlay = { actions.onPlay(rowIndex, index) },
-						modifier = if (index == 0) Modifier.focusRequester(rowFirst) else Modifier,
 					)
 				}
 			}

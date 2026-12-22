@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.fragment.app.Fragment
+import androidx.fragment.app.viewModels
 import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
@@ -50,6 +51,7 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
+import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.home.TvHomeProbe
 import org.koin.android.ext.android.inject
 
@@ -58,13 +60,16 @@ class HomeFragment : Fragment() {
 	private val serverRepository by inject<ServerRepository>()
 	private val notificationRepository by inject<NotificationsRepository>()
 	private val userPreferences by inject<UserPreferences>()
+	private val composeRowsFocus by viewModels<TvFocusViewModel>()
 
 	// Rebuild probe B (developer switch): the rows in Compose instead of leanback
 	private var composeRows: TvHomeProbe? = null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		if (userPreferences[UserPreferences.composeHomeEnabled]) composeRows = TvHomeProbe(requireActivity(), lifecycleScope).also { it.start() }
+		if (userPreferences[UserPreferences.composeHomeEnabled]) {
+			composeRows = TvHomeProbe(requireActivity(), lifecycleScope, composeRowsFocus).also { it.start() }
+		}
 	}
 
 	override fun onDestroy() {

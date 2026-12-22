@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -28,6 +29,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemRowAdapter
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
+import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.sdk.api.client.ApiClient
@@ -36,11 +38,13 @@ import org.koin.core.component.inject
 
 /**
  * Probe B of the rebuild: the home rows drawn in Compose, fed by the existing row loading. Turned on with
- * `adb shell dumpsys activity … MainActivity ephyro-dev home on`; the leanback rows stay the default.
+ * `adb shell dumpsys activity … MainActivity ephyro-dev home on`; the leanback rows stay the default. [focus] keeps
+ * the focused row and card and the scroll positions while the home screen's view is away (details page and back).
  */
 class TvHomeProbe(
 	private val activity: FragmentActivity,
 	scope: CoroutineScope,
+	private val focus: TvFocusViewModel,
 ) : KoinComponent {
 	private val api by inject<ApiClient>()
 	private val userRepository by inject<UserRepository>()
@@ -73,6 +77,7 @@ class TvHomeProbe(
 	val selectedItem: StateFlow<BaseRowItem?> = _selectedItem.asStateFlow()
 	val focusedRow = mutableIntStateOf(-1)
 	val focusRequester = FocusRequester()
+	private val moved = mutableStateOf(false)
 	private val gap = userPreferences[UserPreferences.coverSpacing].coerceAtLeast(0)
 
 	fun start() = source.start()
@@ -126,6 +131,9 @@ class TvHomeProbe(
 				gap = gap,
 				actions = actions,
 				focusRequester = focusRequester,
+				column = focus.list,
+				rowMemories = focus.rows,
+				moved = moved,
 				modifier = modifier,
 			)
 		}
