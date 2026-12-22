@@ -234,6 +234,14 @@ class TvLibraryFragment : Fragment() {
 		viewModel.onPaused()
 	}
 
+	override fun onDestroyView() {
+		super.onDestroyView()
+		// The grid state refers to the layout of the view that is gone: holding it from the back stack would keep the
+		// whole old screen with its cards and images in memory. The new view saves its position again; until then the
+		// memory holds the position the old grid saved when it went away
+		shownGrid = null
+	}
+
 	override fun onDestroy() {
 		super.onDestroy()
 		imagePrefetcher?.cancel()
