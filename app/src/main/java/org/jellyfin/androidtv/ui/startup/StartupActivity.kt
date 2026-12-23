@@ -18,7 +18,6 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import androidx.work.await
-import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -55,6 +54,7 @@ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import java.util.UUID
 
 class StartupActivity : FragmentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
@@ -184,7 +184,7 @@ class StartupActivity : FragmentActivity() {
 			else -> startView.destination()
 		}
 
-		navigationRepository.reset(destination, true)
+		navigationRepository.reset(destination)
 
 		val intent = Intent(this, MainActivity::class.java)
 		// Clear navigation history

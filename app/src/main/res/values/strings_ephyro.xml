@@ -145,8 +145,11 @@
 	<string name="pref_details_page">Details page</string>
 	<string name="pref_details_page_caption">Backdrop, cast, chapters, technical details, trailers</string>
 	<string name="pref_cast_enabled">Show cast and crew</string>
+	<string name="pref_chapter_size">Size of chapter pictures</string>
+	<string name="pref_similar_size">Size of covers in More like this</string>
+	<string name="pref_size_default">Default</string>
 	<string name="pref_cast_size">Size of cast pictures</string>
-	<string name="pref_cast_size_small">Small (default)</string>
+	<string name="pref_cast_size_small">Small</string>
 	<string name="pref_cast_size_normal">Normal</string>
 	<string name="pref_cast_size_large">Large</string>
 	<string name="pref_cast_size_very_large">Very large</string>
@@ -346,4 +349,15 @@
 	<string name="player_previous_channel">Previous channel</string>
 	<string name="player_chapter_of">%1$d of %2$d</string>
 	<string name="player_no_tracks">Nothing to choose</string>
+	<string name="pref_github">Ephyro on GitHub</string>
+	<string name="pref_github_caption">Project page, news, report a problem</string>
+	<string name="github_scan">Scan with your phone, or press OK to open it in the browser</string>
+	<string name="github_repository">Project page by Hiarni</string>
+	<string name="github_repository_caption">Description, pictures and all of the source code</string>
+	<string name="github_releases">Versions and news</string>
+	<string name="github_releases_caption">What has changed, and the APK to download</string>
+	<string name="github_issues">Report a problem</string>
+	<string name="github_issues_caption">Or tell us what you would like</string>
+	<string name="github_license">License</string>
+	<string name="github_license_caption">GPL-2.0, based on Jellyfin for Android TV</string>
 </resources>

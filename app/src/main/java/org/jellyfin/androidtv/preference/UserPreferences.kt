@@ -450,9 +450,15 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var castSize = intPreference("details_cast_size_dp", 100)
 
 		/**
-		 * Chapters row on details pages
+		 * Chapters row on details pages, and the height of its cards in dp
 		 */
 		var chaptersEnabled = booleanPreference("details_chapters_enabled", false)
+		var chapterSize = intPreference("details_chapter_size_dp", 120)
+
+		/**
+		 * Height of the cards of similar titles on details pages in dp
+		 */
+		var similarSize = intPreference("details_similar_size_dp", 150)
 
 		/**
 		 * App for trailers from the internet: "" lets Android decide, "ask" asks every time, otherwise a package name

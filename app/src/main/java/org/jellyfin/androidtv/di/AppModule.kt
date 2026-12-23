@@ -266,9 +266,9 @@ val appModule = module {
 	viewModel { DreamViewModel(get(), get(), get(), get(), get()) }
 	viewModel { SettingsViewModel() }
 	viewModel { SettingsLibrariesScreenViewModel(get()) }
-	// Shared by the grid's view model and its fragment, which reads the layout values from it after the settings dialog
+	// Shared by the grid's view model and its page, which reads the layout values from it after the settings dialog
 	single { LibrarySettingsRepositoryAccess(get()) }
-	// Library grid: the folder and the music overview's Extras.IncludeType (null for plain item grids)
+	// Library grid: the folder and the music overview's include type (null for plain item grids)
 	viewModel { (folder: BaseItemDto, includeType: String?) ->
 		LibraryBrowseViewModel(
 			folder = folder,

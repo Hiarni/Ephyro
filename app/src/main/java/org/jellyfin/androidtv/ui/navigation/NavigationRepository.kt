@@ -1,105 +1,66 @@
 package org.jellyfin.androidtv.ui.navigation
 
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
+import kotlinx.coroutines.flow.update
 import timber.log.Timber
-import java.util.Stack
+import java.util.concurrent.atomic.AtomicLong
 
-/**
- * Repository for app navigation. This manages the screens/pages for the app.
- */
+/** A page on the back stack. The [id] tells two pages of the same title apart. */
+data class NavigationEntry(val id: Long, val destination: Destination)
+
+/** The pages of the app that lie above each other. The last one is on show, there is always at least one. */
 interface NavigationRepository {
-	/**
-	 * The current action to act on.
-	 *
-	 * @see NavigationAction
-	 */
-	val currentAction: SharedFlow<NavigationAction>
+	val backStack: StateFlow<List<NavigationEntry>>
 
-	/**
-	 * Navigate to [destination].
-	 *
-	 * @see Destinations
-	 */
-	fun navigate(destination: Destination) = navigate(destination, false)
-
-	/**
-	 * Navigate to [destination].
-	 *
-	 * @see Destinations
-	 */
-	fun navigate(destination: Destination, replace: Boolean)
-
-	/**
-	 * Whether the [goBack] function will succeed or not.
-	 *
-	 * @see [goBack]
-	 */
+	/** Whether there is a page below the one on show. */
 	val canGoBack: Boolean
 
-	/**
-	 * Go back to the previous fragment. The back stack does not consider other destination types.
-	 *
-	 * @see [canGoBack]
-	 */
+	/** Opens [destination] on top, with [replace] in place of the page on show. */
+	fun navigate(destination: Destination, replace: Boolean = false)
+
+	/** Back to the page below; false when there is none. */
 	fun goBack(): Boolean
 
-	/**
-	 * Reset navigation to the initial destination or a specific [Destination.Fragment].
-	 *
-	 * @param clearHistory Empty out the back stack
-	 */
-	fun reset(destination: Destination.Fragment? = null, clearHistory: Boolean)
+	/** Leaves the page on show: to the one below, or home when there is none (opened from outside the app). */
+	fun leave()
 
-	/**
-	 * Reset navigation to the initial destination or a specific [Destination.Fragment] without clearing history.
-	 */
-	fun reset(destination: Destination.Fragment? = null) = reset(destination, false)
+	/** Drops every page and starts over with [destination], by default the home screen. */
+	fun reset(destination: Destination? = null)
 }
 
 class NavigationRepositoryImpl(
-	private val defaultDestination: Destination.Fragment,
+	private val defaultDestination: Destination,
 ) : NavigationRepository {
-	private val fragmentHistory = Stack<Destination.Fragment>()
+	private val ids = AtomicLong()
+	private val _backStack = MutableStateFlow(listOf(entry(defaultDestination)))
+	override val backStack = _backStack.asStateFlow()
 
-	private val _currentAction = MutableSharedFlow<NavigationAction>(
-		replay = 1,
-		// Two in one step, like closing the player and opening the music, must both arrive
-		extraBufferCapacity = 15,
-		onBufferOverflow = BufferOverflow.DROP_OLDEST,
-	)
-	override val currentAction = _currentAction.asSharedFlow()
+	override val canGoBack get() = backStack.value.size > 1
+
+	private fun entry(destination: Destination) = NavigationEntry(ids.incrementAndGet(), destination)
 
 	override fun navigate(destination: Destination, replace: Boolean) {
-		Timber.i("Navigating to $destination (via navigate function)")
-		val action = when (destination) {
-			is Destination.Fragment -> NavigationAction.NavigateFragment(destination, true, replace, false)
-		}
-		if (destination is Destination.Fragment) {
-			if (replace && fragmentHistory.isNotEmpty()) fragmentHistory[fragmentHistory.lastIndex] = destination
-			else fragmentHistory.push(destination)
-		}
-		_currentAction.tryEmit(action)
+		Timber.i("Navigating to $destination (replace=$replace)")
+		val entry = entry(destination)
+		_backStack.update { stack -> (if (replace) stack.dropLast(1) else stack) + entry }
 	}
-
-	override val canGoBack: Boolean get() = fragmentHistory.isNotEmpty()
 
 	override fun goBack(): Boolean {
-		if (fragmentHistory.empty()) return false
-
-		Timber.i("Navigating back")
-		fragmentHistory.pop()
-		_currentAction.tryEmit(NavigationAction.GoBack)
-		return true
+		val before = _backStack.getAndUpdate { stack -> if (stack.size > 1) stack.dropLast(1) else stack }
+		if (before.size > 1) Timber.i("Navigating back to ${before[before.lastIndex - 1].destination}")
+		return before.size > 1
 	}
 
-	override fun reset(destination: Destination.Fragment?, clearHistory: Boolean) {
-		fragmentHistory.clear()
-		val actualDestination = destination ?: defaultDestination
-		_currentAction.tryEmit(NavigationAction.NavigateFragment(actualDestination, true, false, clearHistory))
-		Timber.i("Navigating to $actualDestination (via reset, clearHistory=$clearHistory)")
+	override fun leave() {
+		if (!goBack()) reset()
+	}
+
+	override fun reset(destination: Destination?) {
+		val entry = entry(destination ?: defaultDestination)
+		Timber.i("Starting over with ${entry.destination}")
+		_backStack.value = listOf(entry)
 	}
 }
-

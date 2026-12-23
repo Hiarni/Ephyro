@@ -146,10 +146,10 @@ fun libraryFocusAfterChange(keys: AnchorKeys, key: String?, index: Int): Int {
 /**
  * State and queries of a library grid: display preferences, sorting and filters, the pages, the focused card and the
  * delayed selection, refreshing changed and deleted items. Holds no context, so the logic runs in JVM tests; names,
- * strings and the backdrop stay with the fragment.
+ * strings and the backdrop stay with the page.
  *
  * The first query starts once the preferences are loaded (or failed) and a card factory is there, from the constructor
- * or the first [updateLayout] (the fragment needs the preferences to work out the card size first).
+ * or the first [updateLayout] (the page needs the preferences to work out the card size first).
  */
 class LibraryBrowseViewModel(
 	val folder: BaseItemDto,

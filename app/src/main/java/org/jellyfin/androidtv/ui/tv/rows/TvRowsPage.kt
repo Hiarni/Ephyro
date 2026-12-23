@@ -1,10 +1,7 @@
 package org.jellyfin.androidtv.ui.tv.rows
 
-import android.os.Bundle
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.unit.Density
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -20,6 +17,8 @@ import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
+import org.jellyfin.androidtv.ui.navigation.page.Page
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.settings.compat.SettingsViewModel
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
@@ -27,8 +26,8 @@ import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.newMessages
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.activityViewModel
+import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import java.util.UUID
 
 /**
@@ -36,15 +35,15 @@ import java.util.UUID
  * item, the preferences the cards are built from and the covers loaded ahead. The focused row and card and all scroll
  * positions live in [TvFocusViewModel], so they survive the trip to a details page and back.
  */
-abstract class TvRowsFragment : Fragment() {
+abstract class TvRowsPage(host: PageHost) : Page(host) {
 	protected val userPreferences by inject<UserPreferences>()
 	protected val backgroundService by inject<BackgroundService>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val imageLoader by inject<ImageLoader>()
-	private val settingsViewModel by activityViewModel<SettingsViewModel>()
-	protected val focusMemory by viewModels<TvFocusViewModel>()
+	private val settingsViewModel by activity.viewModel<SettingsViewModel>()
+	protected val focusMemory by memory<TvFocusViewModel>()
 
 	protected abstract val rows: List<TvColumnRow>
 	protected abstract val selector: RowSelector
@@ -61,21 +60,21 @@ abstract class TvRowsFragment : Fragment() {
 	/** The settings lay over the screen and closed. */
 	protected open fun onSettingsClosed() = Unit
 
-	protected val menus by lazy { TvItemMenus(keyProcessor, requireActivity()) }
+	protected val menus by lazy { TvItemMenus(keyProcessor, activity) }
 	protected val gap = mutableIntStateOf(0)
 	private var cardSettings: CardSettings? = null
 
 	private val prefetcher by lazy {
-		RowPrefetcher(CardImagePrefetcher(requireContext().applicationContext, imageLoader), focusMemory.rows)
+		RowPrefetcher(CardImagePrefetcher(context.applicationContext, imageLoader), focusMemory.rows)
 	}
 
 	protected open val actions: TvRowActions by lazy {
 		ItemRowActions(
-			context = requireActivity(),
+			context = activity,
 			rows = { rows },
 			itemLauncher = itemLauncher,
 			menus = menus,
-			owner = { viewLifecycleOwner },
+			owner = { shown },
 			focused = { rowKey, key ->
 				selector.onFocused(rowKey, key)
 				prefetcher.onRow(rows, rowKey)
@@ -84,8 +83,7 @@ abstract class TvRowsFragment : Fragment() {
 		)
 	}
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
+	override fun onCreate() {
 		applySettings()
 
 		// The settings lie over the screen: what changed there shows once they close
@@ -127,12 +125,10 @@ abstract class TvRowsFragment : Fragment() {
 	}
 
 	override fun onResume() {
-		super.onResume()
 		applySettings()
 	}
 
-	override fun onDestroyView() {
-		super.onDestroyView()
+	override fun onHide() {
 		prefetcher.cancel()
 	}
 }

@@ -4,9 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -45,7 +45,7 @@ import kotlin.time.Duration.Companion.milliseconds
  * Activity that, once opened, opens the first item of the [VideoQueueManager.getCurrentVideoQueue] list in an external media player app.
  * Once returned it will notify the server of item completion.
  */
-class ExternalPlayerActivity : FragmentActivity() {
+class ExternalPlayerActivity : ComponentActivity() {
 	companion object {
 		const val EXTRA_POSITION = "position"
 	}

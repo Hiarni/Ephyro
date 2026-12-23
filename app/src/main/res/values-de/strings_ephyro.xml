@@ -145,8 +145,11 @@
 	<string name="pref_details_page">Detailseite</string>
 	<string name="pref_details_page_caption">Hintergrund, Darsteller, Kapitel, technische Details, Trailer</string>
 	<string name="pref_cast_enabled">Darsteller und Mitwirkende anzeigen</string>
+	<string name="pref_chapter_size">Größe der Kapitelbilder</string>
+	<string name="pref_similar_size">Größe der Cover bei Ähnliches</string>
+	<string name="pref_size_default">Standard</string>
 	<string name="pref_cast_size">Größe der Darstellerbilder</string>
-	<string name="pref_cast_size_small">Klein (Standard)</string>
+	<string name="pref_cast_size_small">Klein</string>
 	<string name="pref_cast_size_normal">Normal</string>
 	<string name="pref_cast_size_large">Groß</string>
 	<string name="pref_cast_size_very_large">Sehr groß</string>
@@ -346,4 +349,15 @@
 	<string name="player_previous_channel">Vorheriger Sender</string>
 	<string name="player_chapter_of">%1$d von %2$d</string>
 	<string name="player_no_tracks">Keine Auswahl</string>
+	<string name="pref_github">Ephyro auf GitHub</string>
+	<string name="pref_github_caption">Projektseite, Neuigkeiten, Fehler melden</string>
+	<string name="github_scan">Mit dem Handy scannen oder mit OK im Browser öffnen</string>
+	<string name="github_repository">Projektseite von Hiarni</string>
+	<string name="github_repository_caption">Beschreibung, Bilder und der ganze Quellcode</string>
+	<string name="github_releases">Versionen und Neuigkeiten</string>
+	<string name="github_releases_caption">Was sich geändert hat, und die APK zum Herunterladen</string>
+	<string name="github_issues">Fehler melden</string>
+	<string name="github_issues_caption">Oder einen Wunsch loswerden</string>
+	<string name="github_license">Lizenz</string>
+	<string name="github_license_caption">GPL-2.0, auf Basis von Jellyfin für Android TV</string>
 </resources>

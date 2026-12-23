@@ -213,7 +213,7 @@ private fun MainToolbar(
 										onClick = {
 											if (activeButton != MainToolbarActiveButton.Home) {
 												// Back to the one home screen with an empty history, instead of stacking another one on top
-												navigationRepository.reset(Destinations.home, clearHistory = true)
+												navigationRepository.reset()
 											} else {
 												// Pressing "Home" on the home screen reloads it
 												onActiveButtonClicked?.invoke()

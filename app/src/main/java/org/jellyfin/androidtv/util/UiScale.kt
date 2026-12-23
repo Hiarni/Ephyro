@@ -15,7 +15,7 @@ object UiScale {
 	const val DEFAULT = 100
 
 	@Suppress("MagicNumber")
-	val options = (80..120 step 5).toList()
+	val options = (50..120 step 5).toList()
 
 	/**
 	 * The chosen size in percent.

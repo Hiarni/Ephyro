@@ -20,12 +20,12 @@ import java.util.UUID
 
 class StartViewTests : FunSpec({
 	val movies = BaseItemDto(id = UUID(0, 1), type = BaseItemKind.COLLECTION_FOLDER, mediaType = MediaType.UNKNOWN)
-	val library = mockk<Destination.Fragment>()
+	val library = mockk<Destination>()
 
 	fun startView(
 		key: String,
 		views: Flow<Collection<BaseItemDto>> = flowOf(listOf(movies)),
-		open: suspend (BaseItemDto) -> Destination.Fragment = { library },
+		open: suspend (BaseItemDto) -> Destination = { library },
 	) = StartView(
 		mockk<UserPreferences> { every { this@mockk[UserPreferences.startView] } returns key },
 		mockk<UserViewsRepository> { every { this@mockk.views } returns views },

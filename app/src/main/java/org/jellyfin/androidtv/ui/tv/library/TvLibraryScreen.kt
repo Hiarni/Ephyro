@@ -173,7 +173,7 @@ private val SettingsPadding = 4.dp
 private const val CHIP_FADE_MS = 200
 private val LetterShape = RoundedCornerShape(7.dp)
 
-/** What the library screen shows of the item that has the focus; set by [TvLibraryFragment]. */
+/** What the library screen shows of the item that has the focus; set by [TvLibraryPage]. */
 class LibraryHeader(
 	val title: String,
 	/** Item for the info row, only after the selection rested for a moment. */

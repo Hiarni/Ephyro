@@ -42,6 +42,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.tv.card.CardModel
+import org.jellyfin.androidtv.ui.tv.card.LocalCardEnvironment
 import org.jellyfin.androidtv.ui.tv.card.TvCard
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemories
@@ -64,6 +66,23 @@ import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 /** The selected row's header sits this far below the top of the rows area, as in the leanback home screen. */
 private val RowAlignTop = 36.dp
 val RowPaddingStart = 56.dp
+
+/** Room above and below the cards of a row; more around large cards, see [rowPadding]. */
+private const val ROW_PADDING = 8f
+/** What the title of a row leaves free below its letters, and a card with the title of the next row between their texts. */
+private const val SPARE_ABOVE = 5.5f
+private const val SPARE_BELOW = 6f
+private const val CARD_TEXT = 32f
+
+/**
+ * Room above and below the cards of a row, in dp: the focused card grows by [scale] around its middle and must not reach
+ * the title of its row nor that of the next one. The usual cards fit into the usual room.
+ */
+internal fun rowPadding(cards: List<CardModel>, scale: Float): Pair<Float, Float> {
+	val tallest = cards.maxOfOrNull { it.heightDp + if (it.preview) CARD_TEXT else 0f } ?: 0f
+	val growth = tallest * (scale - 1f) / 2f
+	return maxOf(ROW_PADDING, growth - SPARE_ABOVE) to maxOf(ROW_PADDING, growth - SPARE_BELOW)
+}
 
 /** Below a header that is a row itself (details page) the selected row leaves room for the buttons of the header. */
 private val RowAlignBelowHeader = 130.dp
@@ -298,6 +317,8 @@ private fun TvRowScope.CardRow(row: ItemRow, actions: TvRowActions) {
 	val rowScope = this
 	// Only strings captured by the cards' callbacks: a refreshed row (new row object) does not recompose its cards
 	val rowKey = row.key
+	val scale = LocalCardEnvironment.current.motion.cardScale
+	val (above, below) = remember(row.entries, scale) { rowPadding(row.entries.map { it.model }, scale) }
 
 	Column {
 		row.title?.let { title ->
@@ -313,7 +334,7 @@ private fun TvRowScope.CardRow(row: ItemRow, actions: TvRowActions) {
 		CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
 			LazyRow(
 				state = rowState,
-				contentPadding = PaddingValues(horizontal = RowPaddingStart, vertical = 8.dp),
+				contentPadding = PaddingValues(start = RowPaddingStart, top = above.dp, end = RowPaddingStart, bottom = below.dp),
 				horizontalArrangement = Arrangement.spacedBy(gap.dp),
 				// Coming into the row lands on the card it had the focus on
 				modifier = Modifier

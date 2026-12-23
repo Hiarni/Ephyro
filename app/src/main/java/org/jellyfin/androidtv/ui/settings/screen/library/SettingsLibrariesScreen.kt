@@ -1,35 +1,34 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
-import org.koin.compose.koinInject
-import org.jellyfin.androidtv.ui.settings.screen.customization.coverSpacingLabel
-import org.jellyfin.androidtv.ui.settings.screen.customization.focusFrameLabel
-import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
-import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
-import org.jellyfin.androidtv.ui.settings.screen.customization.cardBadgesLabel
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
-import org.jellyfin.androidtv.ui.navigation.NavigationRepository
-import org.jellyfin.androidtv.ui.navigation.Destinations
-import org.jellyfin.androidtv.ui.base.form.Checkbox
-import org.jellyfin.androidtv.preference.UserPreferences
-import androidx.compose.runtime.setValue
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
+import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.screen.customization.cardBadgesLabel
+import org.jellyfin.androidtv.ui.settings.screen.customization.coverSpacingLabel
+import org.jellyfin.androidtv.ui.settings.screen.customization.focusFrameLabel
 import org.jellyfin.sdk.model.api.CollectionType
 import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
 
 @Composable
 fun SettingsLibrariesScreen() {
@@ -57,7 +56,7 @@ fun SettingsLibrariesScreen() {
 				onClick = {
 					coverRoundedCorners = !coverRoundedCorners
 					// Cards are drawn when rows are built, start over from a fresh home screen
-					navigationRepository.reset(Destinations.home, clearHistory = true)
+					navigationRepository.reset()
 				},
 				modifier = Modifier.focusKey("cover_rounded_corners")
 			)

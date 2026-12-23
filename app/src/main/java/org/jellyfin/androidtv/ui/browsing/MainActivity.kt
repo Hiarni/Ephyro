@@ -3,13 +3,11 @@ package org.jellyfin.androidtv.ui.browsing
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
-import android.view.KeyEvent
-import android.view.View
 import android.view.WindowManager
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -27,8 +25,10 @@ import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.ProvideLocalInteractionTracker
-import org.jellyfin.androidtv.ui.composable.compat.AppNavigationHost
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.page.PageDisplay
+import org.jellyfin.androidtv.ui.navigation.page.PageStack
+import org.jellyfin.androidtv.ui.navigation.page.PageStores
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
@@ -43,7 +43,7 @@ import timber.log.Timber
 import java.io.FileDescriptor
 import java.io.PrintWriter
 
-class MainActivity : FragmentActivity() {
+class MainActivity : ComponentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
 
 	private val navigationRepository by inject<NavigationRepository>()
@@ -65,12 +65,16 @@ class MainActivity : FragmentActivity() {
 				else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 			}.launchIn(lifecycleScope)
 
-		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset(clearHistory = true)
+		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset()
 
-		navigationRepository.currentAction
+		val pageStores by viewModels<PageStores>()
+		val pages = PageStack(this, pageStores)
+		navigationRepository.backStack
+			// Asked to play while the app is in the background: the player opens once it is back
 			.flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
-			.onEach {
+			.onEach { backStack ->
 				interactionTrackerViewModel.notifyInteraction(canCancel = false, userInitiated = false)
+				pages.update(backStack)
 			}.launchIn(lifecycleScope)
 
 		setContent {
@@ -79,9 +83,7 @@ class MainActivity : FragmentActivity() {
 					interactionTracker = { interactionTrackerViewModel.notifyInteraction(false, userInitiated = true) }
 				) {
 					AppBackground()
-					AppNavigationHost(
-						navigationRepository = navigationRepository,
-					)
+					PageDisplay(pages, onBack = navigationRepository::goBack)
 					InAppScreensaver()
 					MainActivitySettings()
 				}
@@ -140,26 +142,6 @@ class MainActivity : FragmentActivity() {
 			sessionRepository.restoreSession(destroyOnly = true)
 		}
 	}
-
-	// Forward key events to fragments
-
-	private fun Fragment.onKeyEvent(keyCode: Int, event: KeyEvent?): Boolean {
-		var result = childFragmentManager.fragments.any { it.onKeyEvent(keyCode, event) }
-		if (!result && this is View.OnKeyListener) result = onKey(currentFocus, keyCode, event)
-		return result
-	}
-
-	private fun onKeyEvent(keyCode: Int, event: KeyEvent?): Boolean = supportFragmentManager.fragments
-		.any { it.onKeyEvent(keyCode, event) }
-
-	override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean =
-		onKeyEvent(keyCode, event) || super.onKeyDown(keyCode, event)
-
-	override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean =
-		onKeyEvent(keyCode, event) || super.onKeyUp(keyCode, event)
-
-	override fun onKeyLongPress(keyCode: Int, event: KeyEvent?): Boolean =
-		onKeyEvent(keyCode, event) || super.onKeyUp(keyCode, event)
 
 	// Measuring scrolling on a real TV: adb shell dumpsys activity <this activity> ephyro-frames start|stop
 	// The times of the latest jump of the letter bar, the background loading and the header details: ... ephyro-dev jumptrace

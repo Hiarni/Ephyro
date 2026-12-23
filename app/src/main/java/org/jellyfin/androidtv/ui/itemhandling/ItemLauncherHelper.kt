@@ -9,7 +9,7 @@ import org.jellyfin.sdk.model.api.CollectionType
 import org.koin.java.KoinJavaComponent
 
 object ItemLauncherHelper {
-	suspend fun getUserViewDestination(item: BaseItemDto): Destination.Fragment = when (item.collectionType) {
+	suspend fun getUserViewDestination(item: BaseItemDto): Destination = when (item.collectionType) {
 		CollectionType.MOVIES, CollectionType.TVSHOWS -> {
 			val preferencesRepository by KoinJavaComponent.inject<PreferencesRepository>(PreferencesRepository::class.java)
 			val preferences = preferencesRepository.loadLibraryPreferences(requireNotNull(item.displayPreferencesId))

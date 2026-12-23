@@ -1,9 +1,5 @@
 package org.jellyfin.androidtv.ui.home
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,7 +7,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +17,7 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.home.CardHomeRowFactory
@@ -33,15 +29,14 @@ import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
-import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.sdk.api.client.ApiClient
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import java.util.UUID
 
 /** The home screen: toolbar, header of the selected item and the rows of [HomeViewModel]. */
-class HomeFragment : TvRowsFragment() {
+class HomePage(host: PageHost) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
 	private val sessionRepository by inject<SessionRepository>()
 	private val serverRepository by inject<ServerRepository>()
@@ -53,7 +48,7 @@ class HomeFragment : TvRowsFragment() {
 	override val selector get() = viewModel.selector
 
 	override fun createCards(settings: CardSettings) =
-		viewModel.setFactory(CardHomeRowFactory(requireContext(), api, settings))
+		viewModel.setFactory(CardHomeRowFactory(context, api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 	override fun onSettingsClosed() = viewModel.refreshSettings()
@@ -78,14 +73,8 @@ class HomeFragment : TvRowsFragment() {
 		viewModel.onPaused()
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	) = content { Home() }
-
 	@Composable
-	private fun Home() {
+	override fun Content() {
 		val toolbarFocus = remember { ToolbarFocus() }
 		val items = remember { viewModel.selector.selection.map { selection -> selection?.entry?.row?.takeUnless { it is GridButtonBaseRowItem } } }
 
@@ -117,11 +106,11 @@ class HomeFragment : TvRowsFragment() {
 		}
 	}
 
-	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-		super.onViewCreated(view, savedInstanceState)
+	override fun onCreate() {
+		super.onCreate()
 
 		sessionRepository.currentSession
-			.flowWithLifecycle(viewLifecycleOwner.lifecycle, Lifecycle.State.STARTED)
+			.flowWithLifecycle(shown.lifecycle, Lifecycle.State.STARTED)
 			.map { session ->
 				if (session == null) null
 				else serverRepository.getServer(session.serverId)
@@ -129,6 +118,6 @@ class HomeFragment : TvRowsFragment() {
 			.onEach { server ->
 				notificationRepository.updateServerNotifications(server)
 			}
-			.launchIn(viewLifecycleOwner.lifecycleScope)
+			.launchIn(shown.lifecycleScope)
 	}
 }

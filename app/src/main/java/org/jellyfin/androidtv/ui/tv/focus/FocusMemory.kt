@@ -66,6 +66,9 @@ class FocusMemories {
  * page is open and built anew on the way back.
  */
 class TvFocusViewModel : ViewModel() {
+	/** The page was on show before, maybe in an activity that is gone (another UI scale or theme). */
+	var wasOnShow = false
+
 	/** The screen's main list: the grid of a library, the column of rows on the home screen. */
 	val list = FocusMemory()
 

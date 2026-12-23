@@ -3,8 +3,8 @@ package org.jellyfin.androidtv.ui.itemhandling
 import android.content.Context
 import android.view.KeyEvent
 import android.widget.Toast
+import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
@@ -78,7 +78,7 @@ class ItemActionHandler(
 	 * Applies the key rules: playback and slideshows start right here, a [ItemKeyResult.Menu] is for the caller to show
 	 * at the card, [ItemKeyResult.Pass] means the key was not consumed.
 	 */
-	fun onKey(keyCode: Int, rowItem: BaseRowItem, activity: FragmentActivity): ItemKeyResult {
+	fun onKey(keyCode: Int, rowItem: BaseRowItem, activity: ComponentActivity): ItemKeyResult {
 		if (keyCode == KeyEvent.KEYCODE_MENU || keyCode == KeyEvent.KEYCODE_BUTTON_Y) {
 			Timber.d("Menu for: %s", rowItem.getFullName(activity))
 		}
@@ -96,7 +96,7 @@ class ItemActionHandler(
 	}
 
 	/** Runs a menu entry the user picked on [rowItem]. */
-	fun perform(action: ItemMenuAction, rowItem: BaseRowItem, activity: FragmentActivity): Boolean {
+	fun perform(action: ItemMenuAction, rowItem: BaseRowItem, activity: ComponentActivity): Boolean {
 		when (action) {
 			ItemMenuAction.GoToNowPlaying -> navigationRepository.navigate(Destinations.nowPlaying)
 			ItemMenuAction.ShuffleQueue -> mediaManager.shuffleAudioQueue()
@@ -108,7 +108,7 @@ class ItemActionHandler(
 		return true
 	}
 
-	private fun performOnItem(action: ItemMenuAction, item: BaseItemDto, activity: FragmentActivity): Boolean {
+	private fun performOnItem(action: ItemMenuAction, item: BaseItemDto, activity: ComponentActivity): Boolean {
 		when (action) {
 			ItemMenuAction.Play -> playbackHelper.retrieveAndPlay(item.id, false, activity)
 			ItemMenuAction.PlayShuffle -> playbackHelper.retrieveAndPlay(item.id, true, activity)
@@ -124,7 +124,7 @@ class ItemActionHandler(
 		return true
 	}
 
-	private fun addToQueue(item: BaseItemDto, activity: FragmentActivity) {
+	private fun addToQueue(item: BaseItemDto, activity: ComponentActivity) {
 		activity.lifecycleScope.launch {
 			val items = playbackHelper.itemsToPlay(activity, item, allowIntros = false)
 			// As before: an answer that arrives while the app is in the background is dropped
@@ -134,7 +134,7 @@ class ItemActionHandler(
 		}
 	}
 
-	private fun playFirstUnwatched(parentId: UUID, activity: FragmentActivity) {
+	private fun playFirstUnwatched(parentId: UUID, activity: ComponentActivity) {
 		activity.lifecycleScope.launch {
 			val result = runCatching {
 				withContext(Dispatchers.IO) {
@@ -167,10 +167,10 @@ class ItemActionHandler(
 	}
 
 	// runOnLifecycle catches the ApiClientException of a failed call, so the app keeps running
-	private fun setFavorite(itemId: UUID, favorite: Boolean, activity: FragmentActivity) =
+	private fun setFavorite(itemId: UUID, favorite: Boolean, activity: ComponentActivity) =
 		runOnLifecycle(activity.lifecycle) { markFavorite(itemId, favorite) }
 
-	private fun setPlayed(itemId: UUID, played: Boolean, activity: FragmentActivity) =
+	private fun setPlayed(itemId: UUID, played: Boolean, activity: ComponentActivity) =
 		runOnLifecycle(activity.lifecycle) { markPlayed(itemId, played) }
 
 	/** Sets the favorite state; the item changed event follows only once the server took it. */

@@ -15,7 +15,7 @@ import androidx.compose.ui.focus.focusRequester
 fun BaseScreen(
 	content: @Composable () -> Unit,
 ) {
-	// Work around a focus issue with our current fragment based navigation approach
+	// Work around a focus issue with pages that do not ask for the focus themselves
 	// by always focusing the screen contents whenever the screen is created
 	val focusRequester = remember { FocusRequester() }
 	Box(

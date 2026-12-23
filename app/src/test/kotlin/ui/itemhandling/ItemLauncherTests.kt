@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
-import android.view.View
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -28,7 +27,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 class ItemLauncherTests : FunSpec({
 	fun lifecycle(state: Lifecycle.State) = mockk<Lifecycle> { every { currentState } returns state }
 
-	/** A screen (fragment view) or the activity, with a lifecycle the test moves by hand. */
+	/** A page on show or the activity, with a lifecycle the test moves by hand. */
 	class Owner : LifecycleOwner {
 		override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
 	}
@@ -45,14 +44,9 @@ class ItemLauncherTests : FunSpec({
 			every { getItemsToPlay(any(), any(), any(), any(), any()) } answers { pending += arg<Response<List<BaseItemDto>>>(4) }
 		}
 
-		// The focused card sits in the view tree of the screen, the activity outlives the screen
-		private val focusedCard = mockk<View>(relaxed = true) {
-			every { getTag(any()) } returns screen
-			every { parent } returns null
-		}
-		val activity = mockk<FragmentActivity>(relaxed = true) {
+		// The activity outlives the screen
+		val activity = mockk<ComponentActivity>(relaxed = true) {
 			every { lifecycle } returns activityOwner.lifecycle
-			every { currentFocus } returns focusedCard
 		}
 
 		private val launcher = ItemLauncher(
@@ -63,7 +57,7 @@ class ItemLauncherTests : FunSpec({
 			playbackHelper = playbackHelper,
 		)
 
-		fun ok() = launcher.launch(ItemTestItems.row(film, BaseRowItemSelectAction.Play), LaunchContext(), activity)
+		fun ok() = launcher.launch(ItemTestItems.row(film, BaseRowItemSelectAction.Play), LaunchContext(), activity, screen)
 
 		fun itemsArrive() = pending.shouldNotBeEmpty().forEach { it.onResponse(listOf(film)) }
 
@@ -82,7 +76,7 @@ class ItemLauncherTests : FunSpec({
 		click.playbackStarts(1)
 	}
 
-	test("Back while the items load cancels the load with the screen of the focused card, so no playback starts afterwards") {
+	test("Back while the items load cancels the load with the page, so no playback starts afterwards") {
 		val click = Click()
 
 		click.ok()

@@ -11,7 +11,6 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
-import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -48,7 +47,7 @@ fun SettingsCustomizationUiScaleScreen() {
 						userPreferences[UserPreferences.uiScalePercent] = percent
 						// The density is set when an activity starts, so it has to start again to use the new size. Starting
 						// over from the home screen keeps the screen history from pointing at pages that are gone after that.
-						navigationRepository.reset(Destinations.home, clearHistory = true)
+						navigationRepository.reset()
 						activity?.recreate()
 					}
 				},

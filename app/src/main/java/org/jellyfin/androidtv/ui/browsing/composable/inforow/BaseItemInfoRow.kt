@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
@@ -342,8 +343,9 @@ fun BaseItemInfoRow(
 
 			BaseItemKind.PROGRAM -> {
 				val context = LocalContext.current
-				InfoRowItem(contentDescription = null) {
-					Text(item.getProgramSubText(context))
+				// The long text gives way, so the badges after it keep their width
+				InfoRowItem(contentDescription = null, modifier = Modifier.weight(1f, fill = false)) {
+					Text(item.getProgramSubText(context), maxLines = 1, overflow = TextOverflow.Ellipsis)
 				}
 
 				if (item.isNew()) {

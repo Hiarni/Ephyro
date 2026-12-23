@@ -1,18 +1,16 @@
 package org.jellyfin.androidtv.ui.favorites
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.fragment.compose.content
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
@@ -22,15 +20,14 @@ import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
-import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.sdk.api.client.ApiClient
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import java.util.UUID
 
 /** All favourites in one place, reachable from the toolbar between "Home" and "Search". */
-class FavoritesFragment : TvRowsFragment() {
+class FavoritesPage(host: PageHost) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
 	private val viewModel by viewModel<FavoritesViewModel>()
 	private val rowsState by lazy { TvRowsState(focusMemory.list, focusMemory.rows) }
@@ -39,7 +36,7 @@ class FavoritesFragment : TvRowsFragment() {
 	override val selector get() = viewModel.selector
 
 	override fun createCards(settings: CardSettings) =
-		viewModel.setFactory(CardGroupRowFactory(requireContext(), api, settings))
+		viewModel.setFactory(CardGroupRowFactory(context, api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 
@@ -53,11 +50,8 @@ class FavoritesFragment : TvRowsFragment() {
 		viewModel.onPaused()
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	) = content {
+	@Composable
+	override fun Content() {
 		val state by viewModel.state.collectAsState()
 		val toolbarFocus = remember { ToolbarFocus() }
 

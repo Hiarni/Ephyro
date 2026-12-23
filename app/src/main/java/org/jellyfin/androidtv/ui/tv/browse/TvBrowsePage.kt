@@ -1,8 +1,5 @@
 package org.jellyfin.androidtv.ui.tv.browse
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,23 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.unit.dp
-import androidx.fragment.compose.content
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.GridButton
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.loadWhileStarted
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
@@ -40,7 +34,7 @@ import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
-import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -49,8 +43,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 import timber.log.Timber
 import java.util.UUID
@@ -61,16 +54,16 @@ private const val SHUFFLED_SONGS = 50
 private val RowGap = 12.dp
 
 /** The overviews: start pages of libraries, collections, folders, genres, letters, suggestions, recordings. */
-class TvBrowseFragment : TvRowsFragment() {
+class TvBrowsePage(
+	host: PageHost,
+	private val page: BrowsePage,
+	private val folder: BaseItemDto?,
+	private val includeType: String?,
+) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val mediaManager by inject<MediaManager>()
 
-	private val page by lazy { BrowsePage.valueOf(requireNotNull(requireArguments().getString(EXTRA_PAGE))) }
-	private val folder by lazy {
-		requireArguments().getString(Extras.Folder)?.let { Json.decodeFromString(BaseItemDto.serializer(), it) }
-	}
-	private val includeType by lazy { requireArguments().getString(Extras.IncludeType) }
 	private val viewModel: BrowseRowsViewModel by viewModel {
 		parametersOf(BrowseArguments(page, folder, includeType, getString(R.string.byletter_letters)))
 	}
@@ -93,7 +86,7 @@ class TvBrowseFragment : TvRowsFragment() {
 	override val selector get() = viewModel.selector
 
 	override fun createCards(settings: CardSettings) =
-		viewModel.setFactory(CardBrowseRowFactory(requireContext(), api, settings))
+		viewModel.setFactory(CardBrowseRowFactory(context, api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 
@@ -111,12 +104,8 @@ class TvBrowseFragment : TvRowsFragment() {
 		viewModel.onPaused()
 	}
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
-		JellyfinTheme { Browse() }
-	}
-
 	@Composable
-	private fun Browse() {
+	override fun Content() {
 		val headerFocus = remember { ToolbarFocus() }
 		val rows by viewModel.column.collectAsState()
 		val status by viewModel.status.collectAsState()
@@ -202,8 +191,8 @@ class TvBrowseFragment : TvRowsFragment() {
 	/** Pressing again while it loads starts over; leaving the screen ends it. */
 	private fun loadRandom(folder: BaseItemDto, kind: BaseItemKind, count: Int, then: (List<BaseItemDto>) -> Unit) {
 		buttonJob?.cancel()
-		buttonJob = viewLifecycleOwner.lifecycleScope.launch {
-			loadWhileStarted(viewLifecycleOwner.lifecycle) { randomItems(folder, kind, count) }?.let(then)
+		buttonJob = shown.lifecycleScope.launch {
+			loadWhileStarted(shown.lifecycle) { randomItems(folder, kind, count) }?.let(then)
 		}
 	}
 
@@ -223,10 +212,6 @@ class TvBrowseFragment : TvRowsFragment() {
 	} catch (error: ApiClientException) {
 		Timber.w(error, "Unable to load random items")
 		null
-	}
-
-	companion object {
-		const val EXTRA_PAGE = "page"
 	}
 }
 

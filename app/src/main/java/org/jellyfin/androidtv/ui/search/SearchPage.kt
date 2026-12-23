@@ -1,8 +1,5 @@
 package org.jellyfin.androidtv.ui.search
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,12 +27,12 @@ import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.fragment.compose.content
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.search.composable.SearchTextInput
 import org.jellyfin.androidtv.ui.search.composable.SearchVoiceInput
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
@@ -45,19 +42,14 @@ import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.rows.CardGroupRowFactory
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
-import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.androidtv.util.speech.rememberSpeechRecognizerAvailability
 import org.jellyfin.sdk.api.client.ApiClient
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import java.util.UUID
 
-class SearchFragment : TvRowsFragment() {
-	companion object {
-		const val EXTRA_QUERY = "query"
-	}
-
+class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
 	private val dataRefreshService by inject<DataRefreshService>()
 	private val viewModel by viewModel<SearchViewModel>()
@@ -66,7 +58,7 @@ class SearchFragment : TvRowsFragment() {
 	override val selector get() = viewModel.selector
 
 	override fun createCards(settings: CardSettings) =
-		viewModel.setFactory(CardGroupRowFactory(requireContext(), api, settings))
+		viewModel.setFactory(CardGroupRowFactory(context, api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 
@@ -76,16 +68,10 @@ class SearchFragment : TvRowsFragment() {
 		dataRefreshService.lastDeletedItemId?.let(viewModel::onItemDeleted)
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	) = content { Search() }
-
 	@Composable
-	private fun Search() {
+	override fun Content() {
 		val results by viewModel.results.collectAsState()
-		var query by rememberSaveable { mutableStateOf(arguments?.getString(EXTRA_QUERY).orEmpty()) }
+		var query by rememberSaveable { mutableStateOf(openedWith.orEmpty()) }
 		val textInputFocusRequester = remember { FocusRequester() }
 		val waitingFocusRequester = remember { FocusRequester() }
 		val speechRecognizerAvailability = rememberSpeechRecognizerAvailability()

@@ -1,151 +1,96 @@
 package org.jellyfin.androidtv.ui.navigation
 
-import android.os.Bundle
-import kotlinx.serialization.json.Json
-import org.jellyfin.androidtv.constant.Extras
-import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
-import org.jellyfin.androidtv.ui.home.HomeFragment
-import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuideFragment
-import org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
-import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingFragment
-import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerFragment
-import org.jellyfin.androidtv.ui.player.video.VideoPlayerFragment
-import org.jellyfin.androidtv.ui.search.SearchFragment
+import org.jellyfin.androidtv.ui.favorites.FavoritesPage
+import org.jellyfin.androidtv.ui.home.HomePage
+import org.jellyfin.androidtv.ui.navigation.page.ComposePage
+import org.jellyfin.androidtv.ui.playback.nextup.NextUpScreen
+import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingScreen
+import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerPage
+import org.jellyfin.androidtv.ui.player.video.VideoPlayerPage
+import org.jellyfin.androidtv.ui.search.SearchPage
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePage
-import org.jellyfin.androidtv.ui.tv.browse.TvBrowseFragment
-import org.jellyfin.androidtv.ui.tv.library.TvLibraryFragment
-import org.jellyfin.androidtv.ui.tv.details.ItemDetailsFragment
-import org.jellyfin.androidtv.ui.tv.music.NowPlayingFragment
-import org.jellyfin.androidtv.ui.tv.tracks.TrackListFragment
+import org.jellyfin.androidtv.ui.tv.browse.TvBrowsePage
+import org.jellyfin.androidtv.ui.tv.details.DetailArguments
+import org.jellyfin.androidtv.ui.tv.details.ItemDetailsPage
+import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuidePage
+import org.jellyfin.androidtv.ui.tv.library.TvLibraryPage
+import org.jellyfin.androidtv.ui.tv.music.NowPlayingPage
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListPage
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
 import org.jellyfin.sdk.model.api.SortOrder
 import java.util.UUID
+import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("TooManyFunctions")
 object Destinations {
 	// General
-	val home = fragmentDestination<HomeFragment>()
-	val favorites = fragmentDestination<FavoritesFragment>()
-	fun search(query: String? = null) = fragmentDestination<SearchFragment> {
-		putString(SearchFragment.EXTRA_QUERY, query)
-	}
+	val home = Destination("home", ::HomePage)
+	val favorites = Destination("favorites", ::FavoritesPage)
+	fun search(query: String? = null) = Destination("search") { SearchPage(it, query) }
 
 	// Browsing
-	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun libraryBrowser(item: BaseItemDto, includeType: String? = null) =
-		fragmentDestination<TvLibraryFragment> {
-			putString(Extras.Folder, Json.encodeToString(item))
-			putString(Extras.IncludeType, includeType)
-		}
+		Destination("library ${item.id}") { TvLibraryPage(it, item, includeType) }
 
-	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun librarySmartScreen(item: BaseItemDto) = browseDestination(BrowsePage.OVERVIEW) {
-		putString(Extras.Folder, Json.encodeToString(item))
-	}
-
-	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun collectionBrowser(item: BaseItemDto) = browseDestination(BrowsePage.COLLECTION) {
-		putString(Extras.Folder, Json.encodeToString(item))
-	}
-
-	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun folderBrowser(item: BaseItemDto) = browseDestination(BrowsePage.FOLDER) {
-		putString(Extras.Folder, Json.encodeToString(item))
-	}
-
-	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun libraryByGenres(item: BaseItemDto, includeType: String) =
-		browseDestination(BrowsePage.GENRES) {
-			putString(Extras.Folder, Json.encodeToString(item))
-			putString(Extras.IncludeType, includeType)
-		}
-
-	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun libraryByLetter(item: BaseItemDto, includeType: String) =
-		browseDestination(BrowsePage.LETTERS) {
-			putString(Extras.Folder, Json.encodeToString(item))
-			putString(Extras.IncludeType, includeType)
-		}
-
-	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun librarySuggestions(item: BaseItemDto) =
-		browseDestination(BrowsePage.SUGGESTIONS) {
-			putString(Extras.Folder, Json.encodeToString(item))
-		}
+	fun librarySmartScreen(item: BaseItemDto) = browse(BrowsePage.OVERVIEW, item)
+	fun collectionBrowser(item: BaseItemDto) = browse(BrowsePage.COLLECTION, item)
+	fun folderBrowser(item: BaseItemDto) = browse(BrowsePage.FOLDER, item)
+	fun libraryByGenres(item: BaseItemDto, includeType: String) = browse(BrowsePage.GENRES, item, includeType)
+	fun libraryByLetter(item: BaseItemDto, includeType: String) = browse(BrowsePage.LETTERS, item, includeType)
+	fun librarySuggestions(item: BaseItemDto) = browse(BrowsePage.SUGGESTIONS, item)
 
 	// Item details
-	fun itemDetails(item: UUID) = fragmentDestination<ItemDetailsFragment> {
-		putString("ItemId", item.toString())
-	}
+	fun itemDetails(item: UUID) = details(DetailArguments(item))
 
-	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun channelDetails(item: UUID, channel: UUID, programInfo: BaseItemDto) =
-		fragmentDestination<ItemDetailsFragment> {
-			putString("ItemId", item.toString())
-			putString("ChannelId", channel.toString())
-			putString("ProgramInfo", Json.encodeToString(programInfo))
-		}
+		details(DetailArguments(item, channelId = channel, program = programInfo))
 
-	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun seriesTimerDetails(item: UUID, seriesTimer: SeriesTimerInfoDto) =
-		fragmentDestination<ItemDetailsFragment> {
-			putString("ItemId", item.toString())
-			putString("SeriesTimer", Json.encodeToString(seriesTimer))
-		}
+		details(DetailArguments(item, seriesTimer = seriesTimer))
 
-	fun itemList(item: UUID) = fragmentDestination<TrackListFragment> {
-		putString("ItemId", item.toString())
-	}
+	fun itemList(item: UUID) = Destination("track list $item") { TrackListPage(it, TrackListArguments(item)) }
 
-	fun musicFavorites(parent: UUID) = fragmentDestination<TrackListFragment> {
-		putString("ParentId", parent.toString())
-	}
+	fun musicFavorites(parent: UUID) =
+		Destination("favorite songs of $parent") { TrackListPage(it, TrackListArguments(itemId = null, favoritesOf = parent)) }
 
 	// Live TV
-	val liveTvGuide = fragmentDestination<LiveTvGuideFragment>()
-	val liveTvSchedule = browseDestination(BrowsePage.SCHEDULE)
-	val liveTvRecordings = browseDestination(BrowsePage.RECORDINGS)
-	val liveTvSeriesRecordings = browseDestination(BrowsePage.SERIES_RECORDINGS)
+	val liveTvGuide = Destination("live TV guide", ::LiveTvGuidePage)
+	val liveTvSchedule = browse(BrowsePage.SCHEDULE)
+	val liveTvRecordings = browse(BrowsePage.RECORDINGS)
+	val liveTvSeriesRecordings = browse(BrowsePage.SERIES_RECORDINGS)
 
 	// Playback
-	val nowPlaying = fragmentDestination<NowPlayingFragment>()
+	val nowPlaying = Destination("now playing", ::NowPlayingPage)
 
 	/**
 	 * The photo player for [item], its album sorted by [albumSortBy] (name if null) in [albumSortOrder]. The player adds
-	 * the name as second field like the grids (PhotoPlayerFragment.albumSortFields), so only the first field is passed.
+	 * the name as second field like the grids (PhotoPlayerPage.albumSortFields), so only the first field is passed.
 	 */
 	fun photoPlayer(
 		item: UUID,
 		autoPlay: Boolean,
 		albumSortBy: ItemSortBy?,
 		albumSortOrder: SortOrder?,
-	) = fragmentDestination<PhotoPlayerFragment> {
-		putString(PhotoPlayerFragment.ARGUMENT_ITEM_ID, item.toString())
-		putString(PhotoPlayerFragment.ARGUMENT_ALBUM_SORT_BY, albumSortBy?.serialName)
-		putString(PhotoPlayerFragment.ARGUMENT_ALBUM_SORT_ORDER, albumSortOrder?.serialName)
-		putBoolean(PhotoPlayerFragment.ARGUMENT_AUTO_PLAY, autoPlay)
+	) = Destination("photo $item") {
+		PhotoPlayerPage(it, item, albumSortBy ?: ItemSortBy.SORT_NAME, albumSortOrder ?: SortOrder.ASCENDING, autoPlay)
 	}
 
-	fun videoPlayer(position: Int?) = fragmentDestination<VideoPlayerFragment> {
-		putInt(VideoPlayerFragment.EXTRA_POSITION, position ?: 0)
-	}
+	/** Plays the current item of the video queue from [position] in milliseconds. */
+	fun videoPlayer(position: Int?) =
+		Destination("video player") { VideoPlayerPage(it, position?.takeIf { it > 0 }?.milliseconds) }
 
-	fun nextUp(item: UUID) = fragmentDestination<NextUpFragment> {
-		putString(NextUpFragment.ARGUMENT_ITEM_ID, item.toString())
-	}
-
-	fun stillWatching(item: UUID) = fragmentDestination<StillWatchingFragment> {
-		putString(StillWatchingFragment.ARGUMENT_ITEM_ID, item.toString())
-	}
+	fun nextUp(item: UUID) = Destination("next up $item") { ComposePage(it) { NextUpScreen(item) } }
+	fun stillWatching(item: UUID) = Destination("still watching $item") { ComposePage(it) { StillWatchingScreen(item) } }
 
 	/** Back into the player that asked with [nextUp] or [stillWatching], at the current item of the video queue. */
 	fun continueVideo() = videoPlayer(0)
 
-	private fun browseDestination(page: BrowsePage, arguments: Bundle.() -> Unit = {}) =
-		fragmentDestination<TvBrowseFragment> {
-			putString(TvBrowseFragment.EXTRA_PAGE, page.name)
-			arguments()
-		}
+	private fun details(arguments: DetailArguments) =
+		Destination("details ${arguments.itemId}") { ItemDetailsPage(it, arguments) }
+
+	private fun browse(page: BrowsePage, folder: BaseItemDto? = null, includeType: String? = null) =
+		Destination("overview ${page.name.lowercase()} ${folder?.id ?: ""}".trimEnd()) { TvBrowsePage(it, page, folder, includeType) }
 }

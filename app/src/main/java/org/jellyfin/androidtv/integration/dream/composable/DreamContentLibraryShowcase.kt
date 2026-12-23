@@ -54,7 +54,7 @@ fun DreamContentLibraryShowcase(
 		modifier = Modifier
 			.align(Alignment.BottomStart)
 			.overscan()
-			.burnInDrift(x = 160.dp, y = (-60).dp),
+			.burnInDrift(x = 220.dp, y = (-90).dp),
 	) {
 		if (content.logo != null) {
 			BoxWithConstraints {

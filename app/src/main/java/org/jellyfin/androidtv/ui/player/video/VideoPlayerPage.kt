@@ -1,12 +1,8 @@
 package org.jellyfin.androidtv.ui.player.video
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import androidx.fragment.app.Fragment
-import androidx.fragment.compose.content
+import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.dropWhile
@@ -16,6 +12,8 @@ import org.jellyfin.androidtv.ui.base.BaseScreen
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.page.Page
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.VideoQueueStart
@@ -41,15 +39,16 @@ import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.extensions.inWholeTicks
-import org.koin.android.ext.android.inject
+import org.koin.core.component.inject
 import timber.log.Timber
-import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration
 
-class VideoPlayerFragment : Fragment() {
-	companion object {
-		const val EXTRA_POSITION: String = "position"
-	}
+/** Remembers in a new activity that this player ran already. */
+class VideoPlayerMemory : ViewModel() {
+	var started = false
+}
 
+class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Page(host) {
 	private val videoQueueManager by inject<VideoQueueManager>()
 	private val playbackManager by inject<PlaybackManager>()
 	private val api by inject<ApiClient>()
@@ -58,6 +57,7 @@ class VideoPlayerFragment : Fragment() {
 	private val openVideoPlayers by inject<OpenVideoPlayers>()
 	private val liveTvRepository by inject<LiveTvRepository>()
 
+	private val memory by memory<VideoPlayerMemory>()
 	private var leaving = false
 
 	/** What this player put into the queue. Another one there belongs to the player above it. */
@@ -68,16 +68,18 @@ class VideoPlayerFragment : Fragment() {
 	private var liveDirectFailed = false
 	private var eventHandler: VideoPlayerEventHandler? = null
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
+	override fun onCreate() {
 		openVideoPlayers.opened()
 		releaseImageMemory()
+
+		// In a new activity the old one has ended playback: [onResume] closes this page like after the home button
+		if (memory.started) return
+		memory.started = true
 
 		// Create a queue from the items added to the legacy video queue, starting at the chosen item. A live channel gets the other
 		// channels around it
 		val launched = videoQueueManager.toVideoQueueStart()
 		val start = liveTvQueueStart(launched, liveTvRepository.channels.value)
-		val startPosition = arguments?.getInt(EXTRA_POSITION)?.takeIf { it > 0 }?.milliseconds
 		val queueSupplier = VideoQueueSupplier(api, start.items) { index, item ->
 			// The start position goes into the request of the chosen item only, so a transcode starts there
 			createStreamOptions(item, startTicks = startPosition?.takeIf { index == start.startIndex }?.inWholeTicks)
@@ -88,7 +90,7 @@ class VideoPlayerFragment : Fragment() {
 		// Before the queue is filled: an entry can fail right away, and a message nobody collects would leave a black screen. Only
 		// while the queue is this one: a player that is still in the back stack must not react to the one above it
 		val eventHandler = VideoPlayerEventHandler(
-			context = requireContext(),
+			context = context,
 			close = ::closePlayer,
 			next = { lifecycleScope.launch { playbackManager.queue.next(usePlaybackOrder = true, useRepeatMode = false) } },
 		).also { eventHandler = it }
@@ -140,7 +142,7 @@ class VideoPlayerFragment : Fragment() {
 		lifecycleScope.launch {
 			playbackManager.queue.entry.dropWhile { it == null }.collect { entry ->
 				// Not right away: the end of an item stops playback too and says after that which screen follows
-				if (entry == null) view?.post {
+				if (entry == null) launch(Dispatchers.Main) {
 					val stopped = playbackManager.queue.getSuppliers().isEmpty()
 					if (stopped && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) closePlayer()
 				}
@@ -149,17 +151,12 @@ class VideoPlayerFragment : Fragment() {
 
 		// Pause player until the initial resume
 		playbackManager.state.pause()
-	}
-
-	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-		super.onViewCreated(view, savedInstanceState)
 
 		// Opened from a row or the search the channel list may never have been loaded: play the channel, add the others when they are there
-		val launched = videoQueueManager.toVideoQueueStart()
 		val channel = launched.items.singleOrNull()?.takeIf { it.isLiveTvChannel } ?: return
 		if (liveTvRepository.indexOf(channel.id) != -1) return
 
-		viewLifecycleOwner.lifecycleScope.launch {
+		lifecycleScope.launch {
 			liveTvRepository.loadChannels()
 			surroundWithChannels(launched)
 		}
@@ -185,7 +182,7 @@ class VideoPlayerFragment : Fragment() {
 		leaving = true
 
 		when (event) {
-			EndOfItemEvent.Close -> goBack()
+			EndOfItemEvent.Close -> navigationRepository.leave()
 
 			is EndOfItemEvent.NextUp -> {
 				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)
@@ -215,49 +212,36 @@ class VideoPlayerFragment : Fragment() {
 	private fun closePlayer() {
 		if (leaving) return
 		leaving = true
-		goBack()
+		navigationRepository.leave()
 	}
 
-	/** Leave the player like the legacy one, to the screen below or home when there is none (started from outside the app). */
-	private fun goBack() {
-		if (navigationRepository.canGoBack) navigationRepository.goBack()
-		else navigationRepository.reset(Destinations.home)
-	}
-
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	) = content {
+	@Composable
+	override fun Content() {
 		BaseScreen {
 			VideoPlayerScreen(onClose = ::closePlayer)
 		}
 	}
 
 	override fun onStart() {
-		super.onStart()
 
 		// Back on the screen after all: it must be possible to leave it
 		leaving = false
 	}
 
 	override fun onPause() {
-		super.onPause()
 
 		// Another player may already have taken over
 		if (ownsQueue) playbackManager.state.pause()
 	}
 
 	override fun onResume() {
-		super.onResume()
 
 		// Left with the home button or put to sleep: that ended playback, and the screen below says where to go on
-		if (!ownsQueue) view?.post(::closePlayer)
+		if (!ownsQueue) lifecycleScope.launch(Dispatchers.Main) { closePlayer() }
 		else playbackManager.state.unpause()
 	}
 
 	override fun onStop() {
-		super.onStop()
 
 		eventHandler?.dismissDialog()
 		// Music plays as it is. A video player that follows sets its own speed after this
@@ -266,7 +250,6 @@ class VideoPlayerFragment : Fragment() {
 	}
 
 	override fun onDestroy() {
-		super.onDestroy()
 		openVideoPlayers.closed()
 	}
 }

@@ -1,7 +1,7 @@
 package org.jellyfin.androidtv.ui.tv
 
 import android.view.KeyEvent
-import androidx.fragment.app.FragmentActivity
+import androidx.activity.ComponentActivity
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -31,7 +31,7 @@ class TvItemMenusTests : FunSpec({
 		ItemMenuEntry(ItemMenuAction.MarkPlayed, R.string.lbl_mark_played),
 	)
 
-	fun menus(keys: KeyProcessor, activity: FragmentActivity = mockk()) = TvItemMenus(keys, activity, header = { header })
+	fun menus(keys: KeyProcessor, activity: ComponentActivity = mockk()) = TvItemMenus(keys, activity, header = { header })
 
 	test("MENU on a card with a menu opens it with its entries, its header and the card's place") {
 		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
@@ -109,7 +109,7 @@ class TvItemMenusTests : FunSpec({
 
 	test("picking an entry closes the menu before the entry runs") {
 		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
-		val activity = mockk<FragmentActivity>()
+		val activity = mockk<ComponentActivity>()
 		val keys = mockk<KeyProcessor>()
 		val menus = menus(keys, activity)
 		every { keys.onKey(KeyEvent.KEYCODE_MENU, row, activity) } returns ItemKeyResult.Menu(entries)

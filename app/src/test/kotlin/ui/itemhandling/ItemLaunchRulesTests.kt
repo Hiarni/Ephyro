@@ -13,7 +13,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.item
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.queueRow
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.row
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.track
-import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerFragment
+import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerPage
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.ItemSortBy
@@ -87,9 +87,9 @@ class ItemLaunchRulesTests : FunSpec({
 	}
 
 	test("the photo player sorts the album like the grid: the chosen field, then the name") {
-		PhotoPlayerFragment.albumSortFields(ItemSortBy.DATE_CREATED).toList() shouldBe
+		PhotoPlayerPage.albumSortFields(ItemSortBy.DATE_CREATED).toList() shouldBe
 			listOf(ItemSortBy.DATE_CREATED, ItemSortBy.SORT_NAME)
-		PhotoPlayerFragment.albumSortFields(ItemSortBy.SORT_NAME).toList() shouldBe listOf(ItemSortBy.SORT_NAME)
+		PhotoPlayerPage.albumSortFields(ItemSortBy.SORT_NAME).toList() shouldBe listOf(ItemSortBy.SORT_NAME)
 	}
 
 	test("a track plays the whole row from the clicked one") {

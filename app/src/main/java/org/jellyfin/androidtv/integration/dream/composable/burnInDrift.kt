@@ -12,11 +12,11 @@ import kotlin.math.abs
 import kotlin.random.Random
 
 /** Time for one way across the range, and the other one: not multiples, so the path covers the whole range. */
-private const val DRIFT_X_MS = 150_000L
-private const val DRIFT_Y_MS = 85_000L
+private const val DRIFT_X_MS = 47_000L
+private const val DRIFT_Y_MS = 29_000L
 
 /**
- * Protects the screen against burn-in: the content wanders slowly within the range between its place and its place moved
+ * Protects the screen against burn-in: the content wanders calmly, but fast enough to be seen, within the range between its place and its place moved
  * by [x] and [y] (negative to the left and up), starting somewhere else in it every time. Driven by the frame time, so it
  * also moves when animations are turned off in the system settings.
  */

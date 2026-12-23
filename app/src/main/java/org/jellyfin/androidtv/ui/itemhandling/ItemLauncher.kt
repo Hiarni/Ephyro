@@ -3,8 +3,6 @@ package org.jellyfin.androidtv.ui.itemhandling
 import android.content.Context
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
-import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,7 +13,6 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.util.PlaybackHelper
-import org.jellyfin.androidtv.util.getActivity
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -34,28 +31,22 @@ class ItemLauncher(
 	private var loading: Job? = null
 
 	/**
-	 * Opens or plays [rowItem], the card clicked in [launchContext]. What has to be loaded first is bound to [owner], by
-	 * default the screen of the focused card: leaving it (Back) cancels the load, so nothing starts afterwards.
+	 * Opens or plays [rowItem], the card clicked in [launchContext]. What has to be loaded first is bound to [owner],
+	 * the page as it is on show: leaving it (Back) cancels the load, so nothing starts afterwards.
 	 */
-	fun launch(rowItem: BaseRowItem, launchContext: LaunchContext, context: Context, owner: LifecycleOwner? = null) {
+	fun launch(rowItem: BaseRowItem, launchContext: LaunchContext, context: Context, owner: LifecycleOwner) {
 		val item = rowItem.baseItem
 		if (rowItem.baseRowType == BaseRowType.BaseItem && item != null) Timber.i("Item selected: %s (%s)", item.name, item.type)
 
-		perform(ItemLaunchRules.decide(rowItem, launchContext, mediaManager.audioState()), context) { owner ?: screenOwner(context) }
-	}
-
-	// The fragment of the focused card; its view lifecycle ends when the screen is left
-	private fun screenOwner(context: Context): LifecycleOwner {
-		val activity = context.getActivity()
-		return activity?.currentFocus?.findViewTreeLifecycleOwner() ?: activity as? LifecycleOwner ?: ProcessLifecycleOwner.get()
+		perform(ItemLaunchRules.decide(rowItem, launchContext, mediaManager.audioState()), context, owner)
 	}
 
 	@Suppress("CyclomaticComplexMethod")
-	private fun perform(action: ItemLaunchAction, context: Context, screen: () -> LifecycleOwner) {
+	private fun perform(action: ItemLaunchAction, context: Context, screen: LifecycleOwner) {
 		when (action) {
 			ItemLaunchAction.None -> Unit
 			is ItemLaunchAction.UserView ->
-				loadThen(screen(), { ItemLauncherHelper.getUserViewDestination(action.item) }, navigationRepository::navigate)
+				loadThen(screen, { ItemLauncherHelper.getUserViewDestination(action.item) }, navigationRepository::navigate)
 
 			is ItemLaunchAction.Details -> navigationRepository.navigate(Destinations.itemDetails(action.itemId))
 			is ItemLaunchAction.TrackList -> navigationRepository.navigate(Destinations.itemList(action.itemId))
@@ -78,13 +69,13 @@ class ItemLauncher(
 			}
 
 			is ItemLaunchAction.Play -> loadThen(
-				screen(),
+				screen,
 				{ playbackHelper.itemsToPlay(context, action.item, action.allowIntros) },
 				{ items -> playbackLauncher.launch(context, items) },
 			)
 
 			is ItemLaunchAction.PlayChapter -> loadThen(
-				screen(),
+				screen,
 				{ loadItem(action.itemId) },
 				{ item -> playbackLauncher.launch(context, listOf(item), action.positionMs) },
 			)
@@ -93,16 +84,16 @@ class ItemLauncher(
 				navigationRepository.navigate(Destinations.channelDetails(action.programId, action.channelId, action.program))
 
 			is ItemLaunchAction.PlayProgramChannel ->
-				loadThen(screen(), { loadItem(action.channelId) }, { channel -> playbackLauncher.launch(context, listOf(channel)) })
+				loadThen(screen, { loadItem(action.channelId) }, { channel -> playbackLauncher.launch(context, listOf(channel)) })
 
 			is ItemLaunchAction.TuneChannel -> loadThen(
-				screen(),
+				screen,
 				{ loadItem(action.channelId)?.let { channel -> playbackHelper.itemsToPlay(context, channel, allowIntros = false) } },
 				{ items -> playbackLauncher.launch(context, items) },
 			)
 
 			is ItemLaunchAction.PlayRecording ->
-				loadThen(screen(), { loadItem(action.itemId) }, { item -> playbackLauncher.launch(context, listOf(item)) })
+				loadThen(screen, { loadItem(action.itemId) }, { item -> playbackLauncher.launch(context, listOf(item)) })
 
 			is ItemLaunchAction.SeriesTimerDetails ->
 				navigationRepository.navigate(Destinations.seriesTimerDetails(action.itemId, action.seriesTimer))

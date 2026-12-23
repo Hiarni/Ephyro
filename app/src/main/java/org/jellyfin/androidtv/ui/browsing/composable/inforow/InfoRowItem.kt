@@ -30,6 +30,7 @@ fun InfoRowItem(
 	icon: ImageVector? = null,
 	iconTint: Color? = null,
 	contentDescription: String?,
+	modifier: Modifier = Modifier,
 	// Styling
 	colors: Pair<Color, Color> = InfoRowColors.Transparent,
 	// Content
@@ -37,12 +38,12 @@ fun InfoRowItem(
 ) {
 	val (backgroundColor, foregroundColor) = colors
 
-	val modifier = when {
-		backgroundColor.alpha > 0f -> Modifier
+	val itemModifier = when {
+		backgroundColor.alpha > 0f -> modifier
 			.background(backgroundColor, RoundedCornerShape(3.dp))
 			.padding(horizontal = 5.dp)
 
-		else -> Modifier
+		else -> modifier
 	}
 
 	ProvideTextStyle(
@@ -55,7 +56,7 @@ fun InfoRowItem(
 		Row(
 			horizontalArrangement = Arrangement.spacedBy(3.dp),
 			verticalAlignment = Alignment.CenterVertically,
-			modifier = modifier.fillMaxHeight(),
+			modifier = itemModifier.fillMaxHeight(),
 		) {
 			if (icon != null) {
 				Icon(

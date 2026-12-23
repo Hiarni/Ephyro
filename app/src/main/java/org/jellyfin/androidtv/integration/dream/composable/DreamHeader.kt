@@ -31,7 +31,7 @@ fun DreamHeader(
 		exit = fadeOut(),
 		modifier = Modifier
 			.align(Alignment.TopEnd)
-			.burnInDrift(x = (-160).dp, y = 50.dp),
+			.burnInDrift(x = (-220).dp, y = 80.dp),
 	) {
 		val look by koinInject<ClockSettings>().look(ClockPlace.SCREENSAVER)
 		Clock(look)

@@ -1,9 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.details
 
 import android.content.ActivityNotFoundException
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -33,27 +30,24 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.composable.modifier.drawFade
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsViewModel
@@ -70,7 +64,7 @@ import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
-import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.MarkdownRenderer
@@ -87,13 +81,13 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 import org.koin.core.qualifier.named
 import timber.log.Timber
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -122,7 +116,7 @@ private sealed interface DetailOverlay {
 
 /** The page of a film, series, season, episode, person, artist, broadcast or series recording. */
 @Suppress("TooManyFunctions")
-class ItemDetailsFragment : TvRowsFragment() {
+class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val mediaManager by inject<MediaManager>()
@@ -133,7 +127,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 	private val imageHelper by inject<ImageHelper>()
 	private val markdown by inject<MarkdownRenderer>()
 
-	private val model: ItemDetailsViewModel by viewModel { parametersOf(readArguments()) }
+	private val model: ItemDetailsViewModel by viewModel { parametersOf(arguments) }
 	private val rowsModel: BrowseRowsViewModel by viewModel(named(DETAIL_ROWS))
 	private val rowsState by lazy { TvRowsState(focusMemory.list, focusMemory.rows) }
 
@@ -164,16 +158,6 @@ class ItemDetailsFragment : TvRowsFragment() {
 	override val rows: List<TvColumnRow> get() = rowsModel.column.value
 	override val selector get() = rowsModel.selector
 
-	private fun readArguments(): DetailArguments {
-		val arguments = requireArguments()
-		return DetailArguments(
-			itemId = Utils.uuidOrNull(arguments.getString(EXTRA_ITEM)),
-			channelId = Utils.uuidOrNull(arguments.getString(EXTRA_CHANNEL)),
-			program = arguments.getString(EXTRA_PROGRAM)?.let { Json.decodeFromString(BaseItemDto.serializer(), it) },
-			seriesTimer = arguments.getString(EXTRA_SERIES_TIMER)?.let { Json.decodeFromString(SeriesTimerInfoDto.serializer(), it) },
-		)
-	}
-
 	private fun readSettings(): Settings {
 		val clock = userPreferences[UserPreferences.clockBehavior]
 		return Settings(
@@ -181,6 +165,8 @@ class ItemDetailsFragment : TvRowsFragment() {
 				cast = userPreferences[UserPreferences.castEnabled],
 				castSize = userPreferences[UserPreferences.castSize],
 				chapters = userPreferences[UserPreferences.chaptersEnabled],
+				chapterSize = userPreferences[UserPreferences.chapterSize],
+				similarSize = userPreferences[UserPreferences.similarSize],
 				layout = DetailLayout.rows(userPreferences),
 			),
 			technical = userPreferences[UserPreferences.techDetailsEnabled],
@@ -193,7 +179,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 	}
 
 	override fun createCards(settings: CardSettings) =
-		rowsModel.setFactory(CardBrowseRowFactory(requireContext(), api, settings))
+		rowsModel.setFactory(CardBrowseRowFactory(context, api, settings))
 
 	override fun onItemChanged(id: UUID) {
 		model.onItemChanged(id)
@@ -211,8 +197,8 @@ class ItemDetailsFragment : TvRowsFragment() {
 
 	private fun showBackdrop(state: DetailState) = backgroundService.setBackground(state.title, sharp = true, vivid = true)
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
+	override fun onCreate() {
+		super.onCreate()
 		settings.value = readSettings()
 
 		lifecycleScope.launch {
@@ -244,17 +230,15 @@ class ItemDetailsFragment : TvRowsFragment() {
 
 	private fun onEvent(event: DetailEvent) {
 		when (event) {
-			DetailEvent.Leave ->
-				if (navigationRepository.canGoBack) navigationRepository.goBack()
-				else navigationRepository.reset(Destinations.home)
+			DetailEvent.Leave -> navigationRepository.leave()
 
 			is DetailEvent.OpenTrackList -> navigationRepository.navigate(Destinations.itemList(event.id), true)
 			is DetailEvent.Message ->
-				Toast.makeText(requireContext(), getString(event.text, event.argument), Toast.LENGTH_LONG).show()
+				Toast.makeText(context, getString(event.text, event.argument), Toast.LENGTH_LONG).show()
 
 			DetailEvent.FocusPlayback -> focusPlayback.intValue++
 			DetailEvent.OfferResume -> offerResume.intValue++
-			is DetailEvent.Play -> playbackLauncher.launch(requireContext(), event.items, 0)
+			is DetailEvent.Play -> playbackLauncher.launch(context, event.items, 0)
 			is DetailEvent.Resume -> resume(event.item)
 			DetailEvent.ReloadRows -> rowsModel.reloadOutdated()
 		}
@@ -271,7 +255,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 	private val preroll get() = settings.value?.preroll ?: Duration.ZERO
 
 	private fun play(item: BaseItemDto, position: Duration = Duration.ZERO, shuffle: Boolean = false) {
-		val context = requireContext()
+		val context = context
 		val intros = position == Duration.ZERO && item.type == BaseItemKind.MOVIE
 		playbackHelper.getItemsToPlay(context, item, intros, shuffle, onItems { items ->
 			interactionTracker.notifyStartSession(item, items)
@@ -288,7 +272,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 
 	private fun addToQueue(item: BaseItemDto) {
 		if (item.type == BaseItemKind.AUDIO) mediaManager.queueAudioItem(item)
-		else playbackHelper.getItemsToPlay(requireContext(), item, false, false, onItems(mediaManager::addToAudioQueue))
+		else playbackHelper.getItemsToPlay(context, item, false, false, onItems(mediaManager::addToAudioQueue))
 	}
 
 	private fun playTrailers(item: BaseItemDto) {
@@ -297,10 +281,10 @@ class ItemDetailsFragment : TvRowsFragment() {
 			return
 		}
 		try {
-			TrailerUtils.getExternalTrailerIntent(requireContext(), item)?.let(::startActivity)
+			TrailerUtils.getExternalTrailerIntent(context, item)?.let(activity::startActivity)
 		} catch (error: ActivityNotFoundException) {
 			Timber.w(error, "Unable to open external trailer")
-			Toast.makeText(requireContext(), R.string.no_player_message, Toast.LENGTH_LONG).show()
+			Toast.makeText(context, R.string.no_player_message, Toast.LENGTH_LONG).show()
 		}
 	}
 
@@ -336,7 +320,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 			DetailAction.PLAY -> play(item)
 			DetailAction.SHUFFLE -> play(item, shuffle = true)
 			DetailAction.QUEUE -> addToQueue(item)
-			DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(requireContext(), item)
+			DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, item)
 			DetailAction.VERSIONS -> overlay = DetailOverlay.Versions
 			DetailAction.TRAILER -> playTrailers(item)
 			DetailAction.RECORD -> model.toggleRecording()
@@ -358,12 +342,8 @@ class ItemDetailsFragment : TvRowsFragment() {
 		}
 	}
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
-		JellyfinTheme { Details() }
-	}
-
 	@Composable
-	private fun Details() {
+	override fun Content() {
 		val headerFocus = remember { ToolbarFocus() }
 		val inRows by remember { derivedStateOf { rowsState.focusedRow.intValue > 0 } }
 		val dim = animateFloatAsState(if (inRows) 1f else 0f, tween(DIM_MS))
@@ -374,7 +354,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 		Box(modifier = Modifier.fillMaxSize().detailScrim { dim.value }) {
 			val shownState = state
 			val shownSettings = settings
-			if (shownState != null && shownSettings != null) Page(shownState, shownSettings, headerFocus)
+			if (shownState != null && shownSettings != null) Details(shownState, shownSettings, headerFocus)
 			TvHeaderBar(
 				modifier = Modifier
 					.align(Alignment.TopEnd)
@@ -390,7 +370,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 	}
 
 	@Composable
-	private fun Page(state: DetailState, settings: Settings, headerFocus: ToolbarFocus) {
+	private fun Details(state: DetailState, settings: Settings, headerFocus: ToolbarFocus) {
 		val column by rowsModel.column.collectAsState()
 		val settled by rowsModel.settled.collectAsState()
 		val header = headerRow(state, settings)
@@ -400,7 +380,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 			if (showTechnical && settled) model.loadPlayback()
 		}
 		val technical = remember(state.versions, state.title, showTechnical, playback) {
-			if (showTechnical) DetailTechRow.of(requireContext(), state.title, state.versions, playback) else emptyList()
+			if (showTechnical) DetailTechRow.of(context, state.title, state.versions, playback) else emptyList()
 		}
 		val rows = remember(header, column, technical, settled) {
 			// The technical details come last: they wait until no other row moves in above them
@@ -469,7 +449,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 		val rights = remember(item.id, item.remoteTrailers, item.localTrailerCount, settings) {
 			DetailRights(
 				manageRecordings = Utils.canManageRecordings(userRepository.currentUser.value),
-				trailer = TrailerUtils.hasPlayableTrailers(requireContext(), item),
+				trailer = TrailerUtils.hasPlayableTrailers(context, item),
 				preroll = settings.preroll,
 			)
 		}
@@ -565,13 +545,6 @@ class ItemDetailsFragment : TvRowsFragment() {
 				onClose = onClose,
 			)
 		}
-	}
-
-	companion object {
-		const val EXTRA_ITEM = "ItemId"
-		const val EXTRA_CHANNEL = "ChannelId"
-		const val EXTRA_PROGRAM = "ProgramInfo"
-		const val EXTRA_SERIES_TIMER = "SeriesTimer"
 	}
 }
 

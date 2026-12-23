@@ -19,6 +19,9 @@ data class DetailRowSettings(
 	/** Height of the pictures of people. */
 	val castSize: Int = 130,
 	val chapters: Boolean = true,
+	/** Heights of the cards of the other rows that can be sized. */
+	val chapterSize: Int = 120,
+	val similarSize: Int = BrowseCardStyle.INFO_HEIGHT,
 	val layout: DetailLayout = DetailLayout(),
 )
 
@@ -48,12 +51,12 @@ object DetailRows {
 			specials(item),
 			trailers(item),
 			chapters(item, settings),
-			similar(item, QueryType.SimilarMovies),
+			similar(item, QueryType.SimilarMovies, settings),
 		)
 
 		BaseItemKind.TRAILER -> listOfNotNull(
 			people("cast", R.string.lbl_cast_crew, item, settings),
-			similar(item, QueryType.SimilarMovies),
+			similar(item, QueryType.SimilarMovies, settings),
 		)
 
 		BaseItemKind.PERSON -> listOf(
@@ -92,7 +95,7 @@ object DetailRows {
 				query = BrowseRowQuery.Upcoming(BrowsingUtils.createUpcomingEpisodesRequest(item.id)),
 			),
 			people("cast", R.string.lbl_cast_crew, item, settings),
-			similar(item, QueryType.SimilarSeries),
+			similar(item, QueryType.SimilarSeries, settings),
 		)
 
 		BaseItemKind.EPISODE -> listOfNotNull(
@@ -134,10 +137,11 @@ object DetailRows {
 	private fun trailers(item: BaseItemDto) = if ((item.localTrailerCount ?: 0) <= 1) null else
 		row("trailers", R.string.lbl_trailers, BrowseRowQuery.LocalTrailers(item.id))
 
-	private fun similar(item: BaseItemDto, type: QueryType) = row(
+	private fun similar(item: BaseItemDto, type: QueryType, settings: DetailRowSettings) = row(
 		key = "similar",
 		title = R.string.lbl_more_like_this,
 		query = BrowseRowQuery.Similar(BrowsingUtils.createSimilarItemsRequest(item.id), type),
+		cards = style(settings.similarSize),
 	)
 
 	private fun people(
@@ -154,7 +158,7 @@ object DetailRows {
 
 	private fun chapters(item: BaseItemDto, settings: DetailRowSettings): BrowseRowSpec? {
 		if (!settings.chapters || item.chapters.isNullOrEmpty()) return null
-		return row("chapters", R.string.lbl_chapters, BrowseRowQuery.Chapters(item.buildChapterItems()), style(HEIGHT_SMALL, static = true))
+		return row("chapters", R.string.lbl_chapters, BrowseRowQuery.Chapters(item.buildChapterItems()), style(settings.chapterSize, static = true))
 	}
 
 	private fun nextEpisodes(item: BaseItemDto): BrowseRowSpec? {

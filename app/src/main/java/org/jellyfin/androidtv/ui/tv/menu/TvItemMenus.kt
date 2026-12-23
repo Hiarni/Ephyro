@@ -2,12 +2,12 @@ package org.jellyfin.androidtv.ui.tv.menu
 
 import android.content.Context
 import android.view.KeyEvent
+import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.fragment.app.FragmentActivity
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemKeyResult
@@ -34,7 +34,7 @@ class OpenItemMenu(
 @Stable
 class TvItemMenus(
 	private val keyProcessor: KeyProcessor,
-	private val activity: FragmentActivity,
+	private val activity: ComponentActivity,
 	private val header: (BaseRowItem) -> ItemMenuHeader = { rowItem -> defaultHeader(activity, rowItem) },
 ) {
 	var open by mutableStateOf<OpenItemMenu?>(null)

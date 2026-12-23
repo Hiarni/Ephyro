@@ -10,6 +10,7 @@ import org.jellyfin.androidtv.ui.settings.screen.SettingsDeveloperScreen
 import org.jellyfin.androidtv.ui.settings.screen.SettingsMainScreen
 import org.jellyfin.androidtv.ui.settings.screen.SettingsTelemetryScreen
 import org.jellyfin.androidtv.ui.settings.screen.about.SettingsAboutScreen
+import org.jellyfin.androidtv.ui.settings.screen.about.SettingsGitHubScreen
 import org.jellyfin.androidtv.ui.settings.screen.authentication.SettingsAuthenticationAutoSignInScreen
 import org.jellyfin.androidtv.ui.settings.screen.authentication.SettingsAuthenticationScreen
 import org.jellyfin.androidtv.ui.settings.screen.authentication.SettingsAuthenticationServerScreen
@@ -17,6 +18,7 @@ import org.jellyfin.androidtv.ui.settings.screen.authentication.SettingsAuthenti
 import org.jellyfin.androidtv.ui.settings.screen.authentication.SettingsAuthenticationSortByScreen
 import org.jellyfin.androidtv.ui.settings.screen.backup.SettingsBackupScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.CardBadgeOption
+import org.jellyfin.androidtv.ui.settings.screen.customization.DetailRowSize
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsBackdropsScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropAreasScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropScreen
@@ -24,7 +26,6 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgeColorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgeOptionScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgesScreen
-import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationCastSizeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationClockColorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationClockLookScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationClockScreen
@@ -39,6 +40,7 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationTrailerPlayerScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationUiScaleScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsDetailsButtonsScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsDetailsRowSizeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsDetailsRowsScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitleTextStrokeColorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitlesBackgroundColorScreen
@@ -62,6 +64,7 @@ import org.jellyfin.androidtv.ui.settings.screen.livetv.SettingsLiveTvGuideFilte
 import org.jellyfin.androidtv.ui.settings.screen.livetv.SettingsLiveTvGuideOptionsScreen
 import org.jellyfin.androidtv.ui.settings.screen.navigation.SettingsStartViewScreen
 import org.jellyfin.androidtv.ui.settings.screen.navigation.SettingsToolbarScreen
+import org.jellyfin.androidtv.ui.settings.screen.playback.PlayerControlSetting
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackAVCLevelScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackAdvancedScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackAudioBehaviorScreen
@@ -81,7 +84,6 @@ import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackResume
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackTranscodeBehaviorScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackZoomModeScreen
-import org.jellyfin.androidtv.ui.settings.screen.playback.PlayerControlSetting
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlayerButtonsScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlayerControlScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlayerControlsScreen
@@ -128,6 +130,8 @@ object Routes {
 	const val CUSTOMIZATION_DETAILS_BUTTONS = "/customization/details/buttons"
 	const val CUSTOMIZATION_DETAILS_ROWS = "/customization/details/rows"
 	const val CUSTOMIZATION_CAST_SIZE = "/customization/details/cast-size"
+	const val CUSTOMIZATION_CHAPTER_SIZE = "/customization/details/chapter-size"
+	const val CUSTOMIZATION_SIMILAR_SIZE = "/customization/details/similar-size"
 	const val CUSTOMIZATION_TRAILER_PLAYER = "/customization/details/trailer-player"
 	const val CUSTOMIZATION_SCREENSAVER = "/customization/screensaver"
 	const val CUSTOMIZATION_SCREENSAVER_TIMEOUT = "/customization/screensaver/timeout"
@@ -180,6 +184,7 @@ object Routes {
 	const val DEVELOPER = "/developer"
 	const val BACKUP = "/backup"
 	const val ABOUT = "/about"
+	const val GITHUB = "/github"
 	const val LICENSES = "/licenses"
 	const val LICENSE = "/license/{artifactId}"
 }
@@ -281,7 +286,13 @@ val routes = mapOf<String, RouteComposable>(
 		SettingsDetailsRowsScreen()
 	},
 	Routes.CUSTOMIZATION_CAST_SIZE to {
-		SettingsCustomizationCastSizeScreen()
+		SettingsDetailsRowSizeScreen(DetailRowSize.CAST)
+	},
+	Routes.CUSTOMIZATION_CHAPTER_SIZE to {
+		SettingsDetailsRowSizeScreen(DetailRowSize.CHAPTERS)
+	},
+	Routes.CUSTOMIZATION_SIMILAR_SIZE to {
+		SettingsDetailsRowSizeScreen(DetailRowSize.SIMILAR)
 	},
 	Routes.CUSTOMIZATION_TRAILER_PLAYER to {
 		SettingsCustomizationTrailerPlayerScreen()
@@ -449,6 +460,9 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.BACKUP to {
 		SettingsBackupScreen()
+	},
+	Routes.GITHUB to {
+		SettingsGitHubScreen()
 	},
 	Routes.ABOUT to { context ->
 		SettingsAboutScreen(context.parameters["fromLogin"] == "true")

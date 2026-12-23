@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
+import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -66,13 +67,13 @@ fun SettingsCustomizationDetailsScreen() {
 			)
 		}
 
-		item {
-			val castSize by rememberPreference(userPreferences, UserPreferences.castSize)
+		items(DetailRowSize.entries) { row ->
+			val height by rememberPreference(userPreferences, row.preference)
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cast_size)) },
-				captionContent = { Text(castSizeLabel(castSize)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_CAST_SIZE) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_CAST_SIZE)
+				headingContent = { Text(stringResource(row.title)) },
+				captionContent = { Text(detailRowSizeLabel(row, height)) },
+				onClick = { router.push(row.route) },
+				modifier = Modifier.focusKey(row.route)
 			)
 		}
 

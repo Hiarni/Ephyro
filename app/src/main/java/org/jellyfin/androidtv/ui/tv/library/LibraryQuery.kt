@@ -23,7 +23,7 @@ import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import java.util.UUID
 
-/** What a library grid lists: plain items, or the artists or album artists of a music library (Extras.IncludeType). */
+/** What a library grid lists: plain items, or the artists or album artists of a music library. */
 enum class LibraryQueryKind(
 	/** The query type the launcher gets with a click (photos need one to open the photo player). */
 	val queryType: QueryType,
@@ -39,7 +39,7 @@ enum class LibraryQueryKind(
 		const val INCLUDE_TYPE_ARTIST = "Artist"
 		const val INCLUDE_TYPE_ALBUM_ARTIST = "AlbumArtist"
 
-		/** The kind behind the Extras.IncludeType argument of the music overview (EnhancedBrowseFragment). */
+		/** The kind behind the include type of the music overview (EnhancedBrowseFragment). */
 		fun fromIncludeType(includeType: String?): LibraryQueryKind = when (includeType) {
 			INCLUDE_TYPE_ARTIST -> ARTISTS
 			INCLUDE_TYPE_ALBUM_ARTIST -> ALBUM_ARTISTS
@@ -186,7 +186,7 @@ val LIBRARY_GRID_FIELDS: Set<ItemFields> = setOf(
 	ItemFields.DISPLAY_PREFERENCES_ID,
 )
 
-/** The items of [folder] for [query], as the grid asked for them so far (TvLibraryFragment.reload). */
+/** The items of [folder] for [query], as the grid asked for them so far (TvLibraryPage.reload). */
 fun libraryItemsRequest(folder: BaseItemDto, query: LibraryQueryState): GetItemsRequest =
 	BrowsingUtils.createBrowseGridItemsRequest(folder).run {
 		copy(

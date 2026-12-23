@@ -1,7 +1,7 @@
 package org.jellyfin.androidtv.util
 
+import androidx.activity.ComponentActivity
 import androidx.activity.viewModels
-import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.ViewModel
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -27,11 +27,11 @@ class ThemeViewModel : ViewModel() {
 }
 
 /**
- * Extension function to set the theme. Should be called in [FragmentActivity.onCreate] and
- * [FragmentActivity.onResume]. It recreates the activity when the theme changed after it was set.
+ * Extension function to set the theme. Should be called in [ComponentActivity.onCreate] and
+ * [ComponentActivity.onResume]. It recreates the activity when the theme changed after it was set.
  * Do not call during resume if the activity may not be recreated (like in the video player).
  */
-fun FragmentActivity.applyTheme() {
+fun ComponentActivity.applyTheme() {
 	val viewModel by viewModels<ThemeViewModel>()
 	val userPreferences by inject<UserPreferences>()
 	val theme = userPreferences[UserPreferences.appTheme]

@@ -1,8 +1,5 @@
 package org.jellyfin.androidtv.ui.tv.music
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -20,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -31,7 +27,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.modifier.drawFade
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
@@ -39,6 +34,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemMenuModel
 import org.jellyfin.androidtv.ui.itemhandling.audioState
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
@@ -55,20 +51,19 @@ import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRowActions
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
-import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.sdk.api.client.ApiClient
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import java.util.UUID
 
 private const val QUEUE_CARD_HEIGHT = 140
 private const val CLOCK_FADE_MS = 200
 
 /** The music player: the current track with its buttons, below it the queue. */
-class NowPlayingFragment : TvRowsFragment() {
+class NowPlayingPage(host: PageHost) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val mediaManager by inject<MediaManager>()
@@ -81,7 +76,7 @@ class NowPlayingFragment : TvRowsFragment() {
 
 	/** OK does not play a track of the queue at once, it asks what to do with it. */
 	override val actions: TvRowActions by lazy {
-		object : TvRowActions by super@NowPlayingFragment.actions {
+		object : TvRowActions by super@NowPlayingPage.actions {
 			override fun onClick(rowKey: String, key: String, anchor: TvMenuAnchorSource) = showMenu(rowKey, key, anchor)
 			override fun onMenu(rowKey: String, key: String, anchor: TvMenuAnchorSource) = showMenu(rowKey, key, anchor)
 
@@ -99,7 +94,7 @@ class NowPlayingFragment : TvRowsFragment() {
 	}
 
 	override fun createCards(settings: CardSettings) {
-		val cards = CardModelFactory(requireContext().applicationContext, api, settings)
+		val cards = CardModelFactory(context.applicationContext, api, settings)
 		model.setFactory { track, key -> RowEntry(track, cards.create(track, CardListStyle(staticHeight = QUEUE_CARD_HEIGHT), key)) }
 	}
 
@@ -108,8 +103,8 @@ class NowPlayingFragment : TvRowsFragment() {
 	/** The backdrop belongs to the track that plays, whatever has the focus. */
 	override fun showBackdrop(selection: RowSelection) = Unit
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
+	override fun onCreate() {
+		super.onCreate()
 		val header = focusMemory.rows[NOW_PLAYING_HEADER]
 		if (header.anchor == null) header.anchor = FocusAnchor(NowPlayingAction.PLAY, NowPlayingAction.PLAY.ordinal)
 
@@ -118,7 +113,7 @@ class NowPlayingFragment : TvRowsFragment() {
 				launch { model.state.filterNotNull().map { it.item }.distinctUntilChanged { old, new -> old.id == new.id }.collect(backgroundService::setBackground) }
 				// The menu belongs to the queue it was opened on
 				launch { model.state.map { it?.item?.id to it?.shuffle }.distinctUntilChanged().drop(1).collect { menus.dismiss() } }
-				launch { model.ended.collect { leave() } }
+				launch { model.ended.collect { navigationRepository.leave() } }
 			}
 		}
 	}
@@ -126,11 +121,6 @@ class NowPlayingFragment : TvRowsFragment() {
 	override fun onPause() {
 		super.onPause()
 		menus.dismiss()
-	}
-
-	private fun leave() {
-		if (navigationRepository.canGoBack) navigationRepository.goBack()
-		else navigationRepository.navigate(Destinations.home)
 	}
 
 	private val headerActions = object : NowPlayingHeaderActions {
@@ -156,12 +146,8 @@ class NowPlayingFragment : TvRowsFragment() {
 		}
 	}
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
-		JellyfinTheme { NowPlaying() }
-	}
-
 	@Composable
-	private fun NowPlaying() {
+	override fun Content() {
 		val state by model.state.collectAsState()
 		val queue by model.queue.collectAsState()
 		val shown = state ?: return

@@ -45,6 +45,12 @@ class DetailRowsTests : FunSpec({
 		DetailRows.of(movie, settings.copy(castSize = 170)).first().cards.height shouldBe 170
 	}
 
+	test("the settings size the chapters and the similar titles, each on its own") {
+		val movie = detailItem(BaseItemKind.MOVIE).copy(chapters = listOf(chapter(0)))
+		val heights = DetailRows.of(movie, settings.copy(chapterSize = 155, similarSize = 230)).associate { it.key to it.cards.height }
+		heights shouldBe mapOf("chapters" to 155, "similar" to 230)
+	}
+
 	test("the rows of a series in their order") {
 		keys(detailItem(BaseItemKind.SERIES).copy(people = people, specialFeatureCount = 1)) shouldContainExactly
 			listOf("nextup", "seasons", "specials", "upcoming", "cast", "similar")

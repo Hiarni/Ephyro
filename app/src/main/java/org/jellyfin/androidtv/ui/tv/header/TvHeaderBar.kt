@@ -30,7 +30,6 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.base.clock.HeaderClock
-import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.koin.compose.koinInject
 
@@ -136,7 +135,7 @@ private fun HomeButton(modifier: Modifier) {
 	val navigationRepository = koinInject<NavigationRepository>()
 	IconButton(
 		// Back to the one home screen with an empty history, so back from there leaves the app
-		onClick = { navigationRepository.reset(Destinations.home, clearHistory = true) },
+		onClick = { navigationRepository.reset() },
 		shape = CircleShape,
 		colors = ButtonDefaults.colors(containerColor = Color.Transparent),
 		contentPadding = PaddingValues(HomePadding),

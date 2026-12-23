@@ -1,8 +1,5 @@
-package org.jellyfin.androidtv.ui.playback.nextup
+package org.jellyfin.androidtv.ui.playback.stillwatching
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -34,14 +31,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.fragment.app.Fragment
-import androidx.fragment.compose.content
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.preference.constant.NEXTUP_TIMER_DISABLED
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
@@ -56,19 +49,21 @@ import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
+
+val TIMEOUT_IN_MS = 10.seconds.inWholeMilliseconds.toInt()
 
 @Composable
-fun NextUpScreen(
+fun StillWatchingScreen(
 	itemId: UUID,
 ) {
 	val api = koinInject<ApiClient>()
 	val navigationRepository = koinInject<NavigationRepository>()
 	val backgroundService = koinInject<BackgroundService>()
-	val viewModel = koinViewModel<NextUpViewModel>()
+	val viewModel = koinViewModel<StillWatchingViewModel>()
 
 	val state by viewModel.state.collectAsState()
 
@@ -86,9 +81,9 @@ fun NextUpScreen(
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
-			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.continueVideo(), true)
+			StillWatchingState.STILL_WATCHING -> navigationRepository.navigate(Destinations.continueVideo(), true)
 			// Close activity
-			NextUpState.CLOSE -> navigationRepository.goBack()
+			StillWatchingState.CLOSE -> navigationRepository.leave()
 			// Unknown state
 			else -> Unit
 		}
@@ -113,12 +108,12 @@ fun NextUpScreen(
 		}
 
 		// Overlay
-		NextUpOverlay(
+		StillWatchingOverlay(
 			modifier = Modifier
 				.align(Alignment.BottomCenter)
 				.focusRequester(focusRequester),
 			item = requireNotNull(item),
-			onConfirm = { viewModel.playNext() },
+			onConfirm = { viewModel.stillWatching() },
 			onCancel = { viewModel.close() },
 		)
 	}
@@ -129,32 +124,25 @@ fun NextUpScreen(
 }
 
 @Composable
-fun NextUpOverlay(
+fun StillWatchingOverlay(
 	modifier: Modifier = Modifier,
-	item: NextUpItemData,
+	item: StillWatchingItemData,
 	onConfirm: () -> Unit,
 	onCancel: () -> Unit,
 ) = ProvideTextStyle(JellyfinTheme.typography.default.copy(color = Color.White)) {
 	val api = koinInject<ApiClient>()
-	val userPreferences = koinInject<UserPreferences>()
-	val confirmTimer = remember { Animatable(0f) }
+	val endWatchingTimer = remember { Animatable(0f) }
 	LaunchedEffect(item) {
-		val durationMillis = userPreferences[UserPreferences.nextUpTimeout]
-		if (durationMillis == NEXTUP_TIMER_DISABLED) {
-			// Make sure to cancel any running timer
-			confirmTimer.snapTo(0f)
-		} else {
-			withContext(FixedMotionDurationScale) {
-				confirmTimer.animateTo(
-					targetValue = 1f,
-					animationSpec = tween(
-						durationMillis = durationMillis,
-						easing = LinearEasing,
-					),
-				)
-			}
-			onConfirm()
+		withContext(FixedMotionDurationScale) {
+			endWatchingTimer.animateTo(
+				targetValue = 1f,
+				animationSpec = tween(
+					durationMillis = TIMEOUT_IN_MS,
+					easing = LinearEasing,
+				),
+			)
 		}
+		onCancel()
 	}
 
 	val focusRequester = remember { FocusRequester() }
@@ -165,28 +153,10 @@ fun NextUpOverlay(
 			.fillMaxWidth()
 			.focusRestorer(focusRequester)
 	) {
-		item.thumbnail?.let { thumbnail ->
-			RemoteImage(
-				modifier = Modifier
-					.align(Alignment.CenterVertically)
-					.height(145.dp)
-					.aspectRatio(thumbnail.aspectRatio ?: 1f)
-					.clip(JellyfinTheme.shapes.extraSmall),
-				url = thumbnail.getUrl(api),
-				blurHash = thumbnail.blurHash,
-				aspectRatio = thumbnail.aspectRatio ?: 1f,
-			)
-		}
-
-		Spacer(
-			Modifier
-				.weight(1f)
-		)
-
 		Column(
 			modifier = Modifier
 				.align(Alignment.Bottom),
-			horizontalAlignment = Alignment.End,
+			horizontalAlignment = Alignment.Start
 		) {
 			Text(
 				text = stringResource(R.string.lbl_next_up),
@@ -200,6 +170,37 @@ fun NextUpOverlay(
 				overflow = TextOverflow.Ellipsis,
 				maxLines = 1,
 			)
+
+			item.thumbnail?.let { thumbnail ->
+				Spacer(Modifier.height(16.dp))
+
+				RemoteImage(
+					modifier = Modifier
+						.height(145.dp)
+						.aspectRatio(thumbnail.aspectRatio ?: 1f)
+						.clip(JellyfinTheme.shapes.extraSmall),
+					url = thumbnail.getUrl(api),
+					blurHash = thumbnail.blurHash,
+					aspectRatio = thumbnail.aspectRatio ?: 1f,
+				)
+			}
+		}
+
+		Spacer(
+			Modifier
+				.weight(1f)
+		)
+
+		Column(
+			modifier = Modifier
+				.align(Alignment.Bottom),
+			horizontalAlignment = Alignment.End
+		) {
+			Text(
+				text = stringResource(R.string.still_watching_label),
+				style = LocalTextStyle.current.copy(fontSize = 34.sp),
+			)
+
 			Spacer(Modifier.height(16.dp))
 
 			Row(
@@ -207,49 +208,30 @@ fun NextUpOverlay(
 					.focusGroup()
 					.focusRestorer(focusRequester)
 			) {
-				Button(onClick = onCancel) {
-					Text(stringResource(R.string.btn_cancel))
-				}
-
-				Spacer(Modifier.width(8.dp))
-
 				val coroutineScope = rememberCoroutineScope()
 				ProgressButton(
-					progress = confirmTimer.value,
-					onClick = onConfirm,
+					progress = endWatchingTimer.value,
+					onClick = onCancel,
 					modifier = Modifier
 						.focusRequester(focusRequester)
 						.onFocusChanged { state ->
 							// Cancel timer if focus is moved away from the button
 							if (!state.isFocused) {
 								coroutineScope.launch {
-									confirmTimer.snapTo(0f)
+									endWatchingTimer.snapTo(0f)
 								}
 							}
 						},
 				) {
-					Text(stringResource(R.string.watch_now))
+					Text(stringResource(R.string.lbl_exit))
+				}
+
+				Spacer(Modifier.width(8.dp))
+
+				Button(onClick = onConfirm) {
+					Text(stringResource(R.string.lbl_continue_watching))
 				}
 			}
-		}
-	}
-}
-
-class NextUpFragment : Fragment() {
-	companion object {
-		const val ARGUMENT_ITEM_ID = "item_id"
-	}
-
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	) = content {
-		val id = remember(arguments) { arguments?.getString(ARGUMENT_ITEM_ID)?.toUUIDOrNull() }
-		if (id != null) {
-			NextUpScreen(
-				itemId = id,
-			)
 		}
 	}
 }

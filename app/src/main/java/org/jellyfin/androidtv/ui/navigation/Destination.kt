@@ -1,20 +1,12 @@
 package org.jellyfin.androidtv.ui.navigation
 
-import android.os.Bundle
-import androidx.fragment.app.Fragment
-import org.jellyfin.androidtv.util.createBundle
-import kotlin.reflect.KClass
+import org.jellyfin.androidtv.ui.navigation.page.Page
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 
-sealed interface Destination {
-	data class Fragment(
-		val fragment: KClass<out androidx.fragment.app.Fragment>,
-		val arguments: Bundle = createBundle(),
-	) : Destination
+/** A page of the app with everything it is opened with, see [Destinations]. [name] is for the log. */
+class Destination(
+	private val name: String,
+	val open: (PageHost) -> Page,
+) {
+	override fun toString() = name
 }
-
-inline fun <reified T : Fragment> fragmentDestination(
-	noinline arguments: (Bundle.() -> Unit)? = null,
-) = Destination.Fragment(
-	fragment = T::class,
-	arguments = createBundle(arguments),
-)

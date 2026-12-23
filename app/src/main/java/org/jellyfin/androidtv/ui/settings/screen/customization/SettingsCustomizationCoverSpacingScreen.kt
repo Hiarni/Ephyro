@@ -14,7 +14,6 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
-import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -58,7 +57,7 @@ fun SettingsCustomizationCoverSpacingScreen() {
 						current = dp
 						userPreferences[UserPreferences.coverSpacing] = dp
 						// Rows and grids are laid out when they are built, start over from a fresh home screen
-						navigationRepository.reset(Destinations.home, clearHistory = true)
+						navigationRepository.reset()
 					}
 				},
 				modifier = Modifier.focusKey("cover_spacing_$dp", initialFocus = current == dp)

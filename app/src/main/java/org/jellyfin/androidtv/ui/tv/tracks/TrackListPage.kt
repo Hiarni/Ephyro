@@ -1,9 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.tracks
 
-import android.os.Bundle
 import android.view.KeyEvent
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -33,13 +30,9 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
-import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -47,10 +40,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.constant.CustomMessage
+import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.composable.modifier.drawFade
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
@@ -58,6 +50,8 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.page.Page
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
@@ -84,13 +78,12 @@ import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
-import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.extensions.ticks
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+import kotlin.math.roundToInt
 
 private const val BAR_FADE_MS = 200
 private const val POSTER_HEIGHT = 200
@@ -101,7 +94,7 @@ private const val LOADING_DELAY_MS = 400L
 
 /** The page of an album or a playlist, or the favorite songs of a music library. */
 @Suppress("TooManyFunctions")
-class TrackListFragment : Fragment() {
+class TrackListPage(host: PageHost, private val arguments: TrackListArguments) : Page(host) {
 	private val backgroundService by inject<BackgroundService>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
@@ -113,17 +106,9 @@ class TrackListFragment : Fragment() {
 	private val imageHelper by inject<ImageHelper>()
 	private val markdown by inject<MarkdownRenderer>()
 
-	private val model: TrackListViewModel by viewModel {
-		val arguments = requireArguments()
-		parametersOf(
-			TrackListArguments(
-				itemId = Utils.uuidOrNull(arguments.getString(EXTRA_ITEM)),
-				favoritesOf = Utils.uuidOrNull(arguments.getString(EXTRA_FAVORITES_OF)),
-			)
-		)
-	}
-	private val focusMemory by viewModels<TvFocusViewModel>()
-	private val menus by lazy { TvItemMenus(keyProcessor, requireActivity()) }
+	private val model: TrackListViewModel by viewModel { parametersOf(arguments) }
+	private val focusMemory by memory<TvFocusViewModel>()
+	private val menus by lazy { TvItemMenus(keyProcessor, activity) }
 	private val focus = TrackListFocus()
 	private val anchors = DetailAnchors()
 	private val playing = PlayingTrack()
@@ -145,8 +130,7 @@ class TrackListFragment : Fragment() {
 		hasQueue = mediaManager.hasAudioQueueItems()
 	}
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
+	override fun onCreate() {
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				model.state.map { it?.backdrop }.distinctUntilChanged { old, new -> old?.id == new?.id }.collect {
@@ -163,25 +147,21 @@ class TrackListFragment : Fragment() {
 	}
 
 	override fun onResume() {
-		super.onResume()
 		mediaManager.addAudioEventListener(audioListener)
 		updatePlaying()
 		model.onResumed()
 	}
 
 	override fun onPause() {
-		super.onPause()
 		mediaManager.removeAudioEventListener(audioListener)
 		model.onPaused()
 	}
 
 	private fun onEvent(event: TrackListEvent) {
 		when (event) {
-			TrackListEvent.Leave ->
-				if (navigationRepository.canGoBack) navigationRepository.goBack()
-				else navigationRepository.reset(Destinations.home)
+			TrackListEvent.Leave -> navigationRepository.leave()
 
-			is TrackListEvent.Message -> Toast.makeText(requireContext(), event.text, Toast.LENGTH_LONG).show()
+			is TrackListEvent.Message -> Toast.makeText(context, event.text, Toast.LENGTH_LONG).show()
 			is TrackListEvent.Play -> play(event.items, event.index, event.shuffle)
 			is TrackListEvent.Queue -> mediaManager.addToAudioQueue(event.items)
 		}
@@ -189,7 +169,7 @@ class TrackListFragment : Fragment() {
 
 	private fun play(items: List<BaseItemDto>, index: Int = 0, shuffle: Boolean = false) {
 		val position = items[index].userData?.playbackPositionTicks?.ticks?.inWholeMilliseconds ?: 0
-		playbackLauncher.launch(requireContext(), items, position.toInt(), false, index, shuffle)
+		playbackLauncher.launch(context, items, position.toInt(), false, index, shuffle)
 	}
 
 	private val headerActions = object : DetailHeaderActions {
@@ -215,9 +195,9 @@ class TrackListFragment : Fragment() {
 				// The server also has the titles beyond the end of a very long list
 				DetailAction.SHUFFLE ->
 					if (state.isFavorites || (state.loaded && state.tracks.isEmpty())) model.play(shuffle = true)
-					else playbackHelper.retrieveAndPlay(state.item.id, true, requireContext())
+					else playbackHelper.retrieveAndPlay(state.item.id, true, context)
 
-				DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(requireContext(), state.item)
+				DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, state.item)
 				DetailAction.FAVORITE -> model.toggleFavorite()
 				DetailAction.OPEN_ARTIST ->
 					state.item.albumArtists?.firstOrNull()?.let { navigationRepository.navigate(Destinations.itemDetails(it.id)) }
@@ -234,7 +214,7 @@ class TrackListFragment : Fragment() {
 			val rowItem = BaseItemDtoBaseRowItem(track.item)
 			menus.show(rowItem, TrackListActions.menu(track.item), anchor) { action ->
 				when (action) {
-					ItemMenuAction.Open -> itemLauncher.launch(rowItem, LaunchContext(listOf(rowItem), 0), requireContext(), viewLifecycleOwner)
+					ItemMenuAction.Open -> itemLauncher.launch(rowItem, LaunchContext(listOf(rowItem), 0), context, shown)
 					ItemMenuAction.PlayFromHere -> model.play(model.state.value?.tracks.orEmpty().indexOfFirst { it.key == track.key })
 					ItemMenuAction.Play -> play(listOf(track.item))
 					ItemMenuAction.AddToQueue -> mediaManager.queueAudioItem(track.item)
@@ -263,20 +243,16 @@ class TrackListFragment : Fragment() {
 		return true
 	}
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?) = content {
-		JellyfinTheme { TrackList() }
-	}
-
 	@Composable
-	private fun TrackList() {
+	override fun Content() {
 		val toolbar = remember { ToolbarFocus() }
 		val inTracks by remember { derivedStateOf { focus.index.intValue > 0 } }
 		val bar = animateFloatAsState(if (inTracks) 0f else 1f, tween(BAR_FADE_MS))
 		val state by model.state.collectAsState()
 
 		Box(modifier = Modifier.fillMaxSize().onKeyEvent { onMediaKey(it.nativeKeyEvent) }) {
-			val shown = state
-			if (shown != null) Page(shown, toolbar) else Loading()
+			val loaded = state
+			if (loaded != null) Tracks(loaded, toolbar) else Loading()
 			TvHeaderBar(
 				modifier = Modifier
 					.align(Alignment.TopEnd)
@@ -302,7 +278,7 @@ class TrackListFragment : Fragment() {
 	}
 
 	@Composable
-	private fun Page(state: TrackListState, toolbar: ToolbarFocus) {
+	private fun Tracks(state: TrackListState, toolbar: ToolbarFocus) {
 		val header = headerRow(state)
 		val keys = remember(header.buttons) { header.buttons.shown.anchorKeys { it.action } }
 		val headerFocus = rememberFocusAnchorHost(focusMemory.rows[DETAIL_HEADER], keys)
@@ -349,13 +325,8 @@ class TrackListFragment : Fragment() {
 	}
 
 	private fun poster(state: TrackListState, density: Density): DetailPoster {
-		val url = if (state.isFavorites) "android.resource://${requireContext().packageName}/${R.drawable.favorites}"
+		val url = if (state.isFavorites) "android.resource://${context.packageName}/${R.drawable.favorites}"
 		else imageHelper.getPrimaryImageUrl(state.item, false, null, with(density) { POSTER_HEIGHT.dp.roundToPx() })
 		return DetailPoster(url, POSTER_HEIGHT, placeholder = R.drawable.ic_album)
-	}
-
-	companion object {
-		const val EXTRA_ITEM = "ItemId"
-		const val EXTRA_FAVORITES_OF = "ParentId"
 	}
 }

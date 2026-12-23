@@ -13,10 +13,10 @@ import kotlin.time.Duration.Companion.seconds
 class StartView(
 	private val userPreferences: UserPreferences,
 	private val userViewsRepository: UserViewsRepository,
-	private val openLibrary: suspend (BaseItemDto) -> Destination.Fragment,
+	private val openLibrary: suspend (BaseItemDto) -> Destination,
 ) {
 	/** Null for the home screen, also when the library is gone, belongs to another user or does not answer in time. */
-	suspend fun destination(): Destination.Fragment? = when (val key = userPreferences[UserPreferences.startView]) {
+	suspend fun destination(): Destination? = when (val key = userPreferences[UserPreferences.startView]) {
 		HOME -> null
 		FAVORITES -> Destinations.favorites
 		else -> try {

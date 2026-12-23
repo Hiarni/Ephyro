@@ -1,8 +1,5 @@
 package org.jellyfin.androidtv.ui.tv.library
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -15,11 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.unit.Density
-import androidx.fragment.app.Fragment
-import androidx.fragment.app.viewModels
-import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -33,11 +26,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.CardTitles
 import org.jellyfin.androidtv.constant.CustomMessage
-import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
@@ -47,6 +38,8 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
+import org.jellyfin.androidtv.ui.navigation.page.Page
+import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModel
@@ -68,8 +61,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
-import org.koin.android.ext.android.inject
-import org.koin.androidx.viewmodel.ext.android.viewModel
+import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 
 /** Height of the header and footer around the grid in dp, as the leanback grid reckons it. */
@@ -77,9 +69,6 @@ private const val GRID_CHROME_DP = 146.6f
 
 /** The settings dialog's window stays a moment after closing (DialogBase fades its scrim for 1 s). */
 private const val DIALOG_GONE_MS = 1_100L
-
-/** Saved state: this library was shown and resumed before the fragment was created anew (activity.recreate()). */
-private const val STATE_RESUMED = "library_resumed"
 
 private val squarePosterTypes = setOf(
 	BaseItemKind.AUDIO,
@@ -115,12 +104,17 @@ private class GridLayout(val geometry: LibraryGridGeometry, val prefetch: LinePr
 /**
  * Library grid in Compose (every library: movies, shows, collections, music albums, artists, album artists, folders,
  * photo albums). A thin shell around [LibraryBrowseViewModel], which holds query, pages, selection and preferences;
- * this fragment turns them into texts, the card layout, the backdrop and the overlays (sort, genre, letter, settings).
+ * this page turns them into texts, the card layout, the backdrop and the overlays (sort, genre, letter, settings).
  * The focused card and the grid position live in [TvFocusViewModel], so they survive the trip to a details page and
  * back (the view is built anew).
  */
 @OptIn(ExperimentalFoundationApi::class)
-class TvLibraryFragment : Fragment() {
+class TvLibraryPage(
+	host: PageHost,
+	private val folder: BaseItemDto,
+	/** Artists or album artists of a music library (music overview), null for item grids. */
+	private val includeType: String?,
+) : Page(host) {
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
 	private val motionSettings by inject<MotionSettings>()
@@ -130,15 +124,8 @@ class TvLibraryFragment : Fragment() {
 	private val keyProcessor by inject<KeyProcessor>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
 	private val imageLoader by inject<ImageLoader>()
-	private val focusMemory by viewModels<TvFocusViewModel>()
-	private val menus by lazy { TvItemMenus(keyProcessor, requireActivity()) }
-
-	private val folder by lazy {
-		Json.decodeFromString(BaseItemDto.serializer(), requireNotNull(requireArguments().getString(Extras.Folder)))
-	}
-
-	// Artists or album artists of a music library (music overview), null for item grids
-	private val includeType by lazy { requireArguments().getString(Extras.IncludeType) }
+	private val focusMemory by memory<TvFocusViewModel>()
+	private val menus by lazy { TvItemMenus(keyProcessor, activity) }
 
 	private val viewModel: LibraryBrowseViewModel by viewModel { parametersOf(folder, includeType) }
 
@@ -168,18 +155,17 @@ class TvLibraryFragment : Fragment() {
 	// A query changed from the chips: its first page leaves the focus on the chip
 	private var chipQueryPending = false
 
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
+	override fun onCreate() {
 		header.value = LibraryHeader(folder.name.orEmpty(), null)
-		imagePrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
-		jumpPrefetcher = CardImagePrefetcher(requireContext().applicationContext, imageLoader)
+		imagePrefetcher = CardImagePrefetcher(context.applicationContext, imageLoader)
+		jumpPrefetcher = CardImagePrefetcher(context.applicationContext, imageLoader)
 		// Created anew while the view model stayed (UI scale or theme changed): coming back checks deletions and the
 		// focused item as after any other trip away
-		resumedBefore = savedInstanceState?.getBoolean(STATE_RESUMED) == true && viewModel.settings.value != null
+		resumedBefore = focusMemory.wasOnShow && viewModel.settings.value != null
 
 		// The grid's shape needs the preferences; the first layout starts the query (see LibraryBrowseViewModel). Its
 		// values come from the store the settings dialog changes, which may be newer than the loaded ones (the view model
-		// outlived an earlier fragment) or hold local changes while the preferences can't be loaded
+		// outlived an earlier page) or hold local changes while the preferences can't be loaded
 		lifecycleScope.launch {
 			val settings = viewModel.settings.filterNotNull().first()
 			val current = settingsAccess.current(viewModel.preferencesId) ?: settings
@@ -191,7 +177,7 @@ class TvLibraryFragment : Fragment() {
 		lifecycleScope.launch {
 			viewModel.settingsState.first { it != LibrarySettingsState.LOADING }
 			if (viewModel.takeSettingsFailedHint()) {
-				Toast.makeText(requireContext(), R.string.library_settings_unavailable, Toast.LENGTH_SHORT).show()
+				Toast.makeText(context, R.string.library_settings_unavailable, Toast.LENGTH_SHORT).show()
 			}
 		}
 
@@ -223,14 +209,8 @@ class TvLibraryFragment : Fragment() {
 			.launchIn(lifecycleScope)
 	}
 
-	override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): ComposeView {
-		// Back from a details page the view is built anew: it starts in the current shape, so a direction changed on the
-		// settings pages meanwhile never replaces the grid under a focused card
-		if (resumedBefore) refreshLayout()
-		return libraryView()
-	}
-
-	private fun libraryView() = content {
+	@Composable
+	override fun Content() {
 		val current by layout.collectAsState()
 		JellyfinTheme {
 			ProvideCardEnvironment {
@@ -243,25 +223,18 @@ class TvLibraryFragment : Fragment() {
 	}
 
 	override fun onResume() {
-		super.onResume()
 		viewModel.onResumed(firstTime = !resumedBefore)
 		// Back from elsewhere: cover spacing or the library's display preferences may have changed
 		if (resumedBefore) refreshLayout()
 		resumedBefore = true
-	}
-
-	override fun onSaveInstanceState(outState: Bundle) {
-		super.onSaveInstanceState(outState)
-		outState.putBoolean(STATE_RESUMED, resumedBefore)
+		focusMemory.wasOnShow = true
 	}
 
 	override fun onPause() {
-		super.onPause()
 		viewModel.onPaused()
 	}
 
-	override fun onDestroyView() {
-		super.onDestroyView()
+	override fun onHide() {
 		// The grid state refers to the layout of the view that is gone: holding it from the back stack would keep the
 		// whole old screen with its cards and images in memory. The new view saves its position again; until then the
 		// memory holds the position the old grid saved when it went away
@@ -269,7 +242,6 @@ class TvLibraryFragment : Fragment() {
 	}
 
 	override fun onDestroy() {
-		super.onDestroy()
 		imagePrefetcher?.cancel()
 		jumpPrefetcher?.cancel()
 	}
@@ -420,7 +392,7 @@ class TvLibraryFragment : Fragment() {
 		val entry = selection.entry
 		if (!selection.settled) {
 			// While moving on only the short name; the info row waits until the selection rests
-			val title = if (entry != null) entry.row.getName(requireContext()).orEmpty() else header.value.title
+			val title = if (entry != null) entry.row.getName(context).orEmpty() else header.value.title
 			header.value = LibraryHeader(title, null)
 			return
 		}
@@ -432,7 +404,7 @@ class TvLibraryFragment : Fragment() {
 		if (HomeBackdrop.isLibraryEnabled(userPreferences, folder.id)) backgroundService.setBackground(entry.item)
 		else backgroundService.clearBackgrounds()
 		val item = entry.item
-		header.value = LibraryHeader(entry.row.getFullName(requireContext()).orEmpty(), item) {
+		header.value = LibraryHeader(entry.row.getFullName(context).orEmpty(), item) {
 			headerMedia.value?.takeIf { it.itemId == item.id }?.source ?: item.mediaSources?.firstOrNull()
 		}
 	}
@@ -441,7 +413,7 @@ class TvLibraryFragment : Fragment() {
 		val entry = entry(index) ?: return
 		// Music plays the loaded items from here on, photos follow the sort order of the grid
 		val launchContext = viewModel.launchContext(index) ?: return
-		itemLauncher.launch(entry.row, launchContext, requireContext(), viewLifecycleOwner)
+		itemLauncher.launch(entry.row, launchContext, context, shown)
 	}
 
 	private fun entry(index: Int) = viewModel.page.value.entries.getOrNull(index)
@@ -462,11 +434,11 @@ class TvLibraryFragment : Fragment() {
 	// The genres of the library, loaded anew with every press (the old grid did the same)
 	private fun openGenres() {
 		if (genreJob?.isActive == true) return
-		genreJob = viewLifecycleOwner.lifecycleScope.launch {
+		genreJob = shown.lifecycleScope.launch {
 			val genres = loadLibraryGenres(api, folder.id)
 			val offer = libraryGenreOffer(genres, viewModel.chips.value.genre, getString(R.string.genre_filter_all))
 			when (offer) {
-				is LibraryGenreOffer.None -> Toast.makeText(requireContext(), offer.message, Toast.LENGTH_SHORT).show()
+				is LibraryGenreOffer.None -> Toast.makeText(context, offer.message, Toast.LENGTH_SHORT).show()
 				is LibraryGenreOffer.Menu -> overlay.value = LibraryOverlay.Genre(offer)
 			}
 		}
@@ -520,7 +492,7 @@ class TvLibraryFragment : Fragment() {
 
 	private fun cardFactory(cards: CardKey): LibraryEntryFactory {
 		val factory = CardModelFactory(
-			context = requireContext().applicationContext,
+			context = context.applicationContext,
 			api = api,
 			settings = cards.settings,
 		)
@@ -613,7 +585,7 @@ class TvLibraryFragment : Fragment() {
 
 		return LibraryGridGeometryCalculator.calculate(
 			vertical = vertical,
-			lines = UiScale.scaleCount(requireContext(), lines),
+			lines = UiScale.scaleCount(context, lines),
 			posterScale = settings.posterScale,
 			imageType = imageType,
 			squarePosters = square,

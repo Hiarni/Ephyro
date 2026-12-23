@@ -290,7 +290,7 @@ class LibraryGridGeometryTests : FunSpec({
 	/**
 	 * The interface size changes the density (UiScale.wrap), the 1080p screen keeps its 1920 x 1080 px: at 120 % it has
 	 * density 2.4 and 800 x 450 dp, the grid round(450 - 146.6) = 303 dp; at 80 % density 1.6 and 1200 x 675 dp, the grid
-	 * round(675 - 146.6) = 528 dp. The lines come from UiScale.scaleCount, as in TvLibraryFragment.calculateGeometry.
+	 * round(675 - 146.6) = 528 dp. The lines come from UiScale.scaleCount, as in TvLibraryPage.calculateGeometry.
 	 */
 	context("interface size") {
 		fun scaleCount(percent: Int, count: Int): Int {

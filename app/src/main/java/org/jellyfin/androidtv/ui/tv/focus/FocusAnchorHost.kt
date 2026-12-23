@@ -205,7 +205,7 @@ class FocusAnchorHost internal constructor(
 			return@withTimeoutOrNull false
 		}
 
-		// The screen may still be on its way in (fragment transaction, focus leaving the old screen): try for a few
+		// The screen may still be on its way in (focus leaving the old screen): try for a few
 		// frames until the focus is really there
 		var landed = false
 		for (attempt in 1..FOCUS_ATTEMPTS) {
