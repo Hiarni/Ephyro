@@ -67,6 +67,9 @@ interface PlayerBackend {
 		onResult: (TrackSelectionResult) -> Unit,
 	)
 
+	/** The options of the player were changed while it plays: take over what needs no new player. */
+	fun applyOptions()
+
 	fun setTimedEvents(timedEvents: List<TimedEvent>)
 }
 

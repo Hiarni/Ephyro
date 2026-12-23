@@ -74,8 +74,10 @@ class TrackSelectionService(
 			return
 		}
 
-		val audio = stream.tracks.filterIsInstance<MediaStreamAudioTrack>()
-		val subtitles = stream.tracks.filterIsInstance<MediaStreamSubtitleTrack>()
+		// A live channel the server did not look into has tracks without a number (-1). Nobody can ask for those, the player finds
+		// them by itself
+		val audio = stream.tracks.filterIsInstance<MediaStreamAudioTrack>().filter { it.index >= 0 }
+		val subtitles = stream.tracks.filterIsInstance<MediaStreamSubtitleTrack>().filter { it.index >= 0 }
 		_tracks.value = PlaybackTracks(
 			entry = stream.queueEntry,
 			audio = audio,
@@ -84,7 +86,8 @@ class TrackSelectionService(
 			selectedSubtitle = chooseSubtitleTrack(subtitles, options.subtitleStreamIndex, languages.subtitleLanguage, stream.subtitleIndex),
 		)
 		// The stream starts only now: a resume position may not have reached the player yet
-		applySelection(stream, options, startPosition = state.positionInfo.active.takeIf { it > Duration.ZERO } ?: options.startTicks?.ticks)
+		val startPosition = state.positionInfo.active.takeIf { it > Duration.ZERO } ?: options.startTicks?.ticks
+		applySelection(stream, options, startPosition, starts = true)
 	}
 
 	/** The start position counts once: going back to an entry plays it from its beginning, also when it needs a new stream. */
@@ -140,8 +143,16 @@ class TrackSelectionService(
 		_tracks.value.entry === stream.queueEntry && manager.queue.entry.value === stream.queueEntry
 	}
 
-	/** Bring [stream] in line with the selection in [tracks]: in the player, or with one new stream for everything it can't do. */
-	private fun applySelection(stream: PlayableMediaStream, options: StreamOptions, startPosition: Duration? = null) {
+	/**
+	 * Bring [stream] in line with the selection in [tracks]: in the player, or with one new stream for everything it can't do.
+	 * [starts] when the stream is the answer to [options], not when the user just changed them.
+	 */
+	private fun applySelection(
+		stream: PlayableMediaStream,
+		options: StreamOptions,
+		startPosition: Duration? = null,
+		starts: Boolean = false,
+	) {
 		val selection = _tracks.value
 		val audio = selection.audio.firstOrNull { it.index == selection.selectedAudio }
 		val subtitle = selection.subtitles.firstOrNull { it.index == selection.selectedSubtitle }
@@ -155,10 +166,17 @@ class TrackSelectionService(
 			turnOffSubtitles()
 		}
 
-		val restartAudio = audioAction == TrackAction.RE_RESOLVE
+		// The server was asked for this track and sent the original file without it: only a converted one is left to ask for, once
+		val refused = starts && audio != null && options.audioStreamIndex == audio.index
+		val restartAudio = audioAction == TrackAction.RE_RESOLVE && !(refused && !options.enableDirectPlay)
 		val restartSubtitle = subtitleAction == TrackAction.RE_RESOLVE || subtitleAction == TrackAction.BURN_IN
 		if (restartAudio || restartSubtitle) {
-			restart(stream, startPosition) { it.copy(audioStreamIndex = audio?.index ?: it.audioStreamIndex) }
+			restart(stream, startPosition) {
+				it.copy(
+					audioStreamIndex = audio?.index ?: it.audioStreamIndex,
+					enableDirectPlay = it.enableDirectPlay && !(restartAudio && refused),
+				)
+			}
 			return
 		}
 
@@ -166,7 +184,7 @@ class TrackSelectionService(
 		// the player, others must not cover them
 		val oneAudioTrack = stream.conversionMethod != MediaConversionMethod.None || selection.audio.size == 1
 		manager.backend.selectTracks(
-			audio = audio.takeUnless { oneAudioTrack || audioAction == TrackAction.UNAVAILABLE },
+			audio = audio.takeUnless { oneAudioTrack || audioAction != TrackAction.IN_PLACE },
 			subtitle = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE || it?.index == stream.burnedInSubtitleIndex },
 		) { result -> onSelectionResult(stream, audio, subtitle, result) }
 	}

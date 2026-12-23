@@ -103,7 +103,8 @@ class LiveTvPlayerService(
 		} else {
 			val speed = speedBeforeLive ?: return
 			speedBeforeLive = null
-			if (player.speed.value != speed) player.setSpeed(speed)
+			// Playback ended: whatever plays next sets its own, and music none
+			if (entry != null && player.speed.value != speed) player.setSpeed(speed)
 		}
 	}
 

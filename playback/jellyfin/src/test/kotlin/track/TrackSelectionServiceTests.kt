@@ -256,6 +256,33 @@ class TrackSelectionServiceTests : FunSpec({
 		first.streamOptions?.startTicks shouldBe 0
 	}
 
+	test("tracks without a number, like those of a channel the server did not look into, are left to the player") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "ger"
+		setup.play(audio = -1, tracks = listOf(audioTrack(-1, null, containerIndex = null)))
+
+		setup.player.refreshes.shouldBeEmpty()
+		setup.selected shouldBe (null to SUBTITLES_OFF)
+		setup.selections.single().audio.shouldBeNull()
+	}
+
+	test("a separate audio file the server does not send although asked is asked for once more, not forever") {
+		val setup = Setup().started()
+		val tracks = allTracks + audioTrack(7, "fre", containerIndex = null)
+		val entry = setup.play(tracks = tracks).queueEntry
+		setup.service.selectAudio(7) shouldBe true
+		setup.player.refreshes.last().done.complete(true)
+
+		setup.play(entry, audio = 7, tracks = tracks, identifier = "second")
+		entry.streamOptions?.enableDirectPlay shouldBe false
+		setup.player.refreshes shouldHaveSize 2
+		setup.player.refreshes.last().done.complete(true)
+
+		setup.play(entry, audio = 7, tracks = tracks, identifier = "third")
+		setup.player.refreshes shouldHaveSize 2
+		setup.selections.last().audio.shouldBeNull()
+	}
+
 	test("music has no track choice") {
 		val setup = Setup().started()
 		setup.play(videoEntry(options = null))

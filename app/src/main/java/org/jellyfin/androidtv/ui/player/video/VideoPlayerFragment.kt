@@ -9,12 +9,14 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.BaseScreen
 import org.jellyfin.androidtv.ui.livetv.TvManager
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.VideoQueueStart
 import org.jellyfin.androidtv.ui.playback.awaitStartStream
@@ -53,6 +55,7 @@ class VideoPlayerFragment : Fragment() {
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
 	private val navigationRepository by inject<NavigationRepository>()
+	private val playbackControllerContainer by inject<PlaybackControllerContainer>()
 
 	private var leaving = false
 
@@ -66,6 +69,7 @@ class VideoPlayerFragment : Fragment() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		playbackControllerContainer.openPlayers++
 		releaseImageMemory()
 
 		// Create a queue from the items added to the legacy video queue, starting at the chosen item. A live channel gets the other
@@ -113,6 +117,7 @@ class VideoPlayerFragment : Fragment() {
 		// Shuffle belongs to music, which sets it for each queue: left on, next would jump to any episode or channel
 		playbackManager.state.setPlaybackOrder(PlaybackOrder.DEFAULT)
 		playbackManager.queue.clear()
+		playbackManager.state.setSpeed(VideoSpeed.selected)
 		playbackManager.queue.addSupplier(queueSupplier, start.startIndex)
 
 		// Keep the legacy queue position on the playing entry, as long as the queue is still this one. The channels around a live
@@ -128,6 +133,17 @@ class VideoPlayerFragment : Fragment() {
 		// Main.immediate runs this right away, so it listens before anything plays
 		lifecycleScope.launch {
 			playbackManager.getService<EndOfItemService>()?.events?.collect { event -> onEndOfItem(event, launched.items) }
+		}
+
+		// Stopped from outside, for example with the phone: nothing is left to look at
+		lifecycleScope.launch {
+			playbackManager.queue.entry.dropWhile { it == null }.collect { entry ->
+				// Not right away: the end of an item stops playback too and says after that which screen follows
+				if (entry == null) view?.post {
+					val stopped = playbackManager.queue.getSuppliers().isEmpty()
+					if (stopped && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) closePlayer()
+				}
+			}
 		}
 
 		// Pause player until the initial resume
@@ -213,26 +229,43 @@ class VideoPlayerFragment : Fragment() {
 		savedInstanceState: Bundle?
 	) = content {
 		BaseScreen {
-			VideoPlayerScreen()
+			VideoPlayerScreen(onClose = ::closePlayer)
 		}
+	}
+
+	override fun onStart() {
+		super.onStart()
+
+		// Back on the screen after all: it must be possible to leave it
+		leaving = false
 	}
 
 	override fun onPause() {
 		super.onPause()
 
-		playbackManager.state.pause()
+		// Another player may already have taken over
+		if (ownsQueue) playbackManager.state.pause()
 	}
 
 	override fun onResume() {
 		super.onResume()
 
-		playbackManager.state.unpause()
+		// Left with the home button or put to sleep: that ended playback, and the screen below says where to go on
+		if (!ownsQueue) view?.post(::closePlayer)
+		else playbackManager.state.unpause()
 	}
 
 	override fun onStop() {
 		super.onStop()
 
 		eventHandler?.dismissDialog()
-		playbackManager.state.stop()
+		// Music plays as it is. A video player that follows sets its own speed after this
+		playbackManager.state.setSpeed(1f)
+		if (ownsQueue) playbackManager.state.stop()
+	}
+
+	override fun onDestroy() {
+		super.onDestroy()
+		playbackControllerContainer.openPlayers--
 	}
 }

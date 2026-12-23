@@ -64,7 +64,12 @@ class NavigationRepositoryImpl(
 ) : NavigationRepository {
 	private val fragmentHistory = Stack<Destination.Fragment>()
 
-	private val _currentAction = MutableSharedFlow<NavigationAction>(1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+	private val _currentAction = MutableSharedFlow<NavigationAction>(
+		replay = 1,
+		// Two in one step, like closing the player and opening the music, must both arrive
+		extraBufferCapacity = 15,
+		onBufferOverflow = BufferOverflow.DROP_OLDEST,
+	)
 	override val currentAction = _currentAction.asSharedFlow()
 
 	override fun navigate(destination: Destination, replace: Boolean) {

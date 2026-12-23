@@ -23,6 +23,12 @@ import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
 import org.jellyfin.androidtv.preference.constant.HEVCLevel
 import org.jellyfin.androidtv.preference.constant.HdrOverrideMode
 import org.jellyfin.androidtv.preference.constant.NextUpBehavior
+import org.jellyfin.androidtv.preference.constant.PlayerChapterMarks
+import org.jellyfin.androidtv.preference.constant.PlayerControlsStyle
+import org.jellyfin.androidtv.preference.constant.PlayerDim
+import org.jellyfin.androidtv.preference.constant.PlayerEndTime
+import org.jellyfin.androidtv.preference.constant.PlayerHideAfter
+import org.jellyfin.androidtv.preference.constant.PlayerPauseView
 import org.jellyfin.androidtv.preference.constant.RefreshRateSwitchingBehavior
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
 import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
@@ -234,9 +240,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var debuggingEnabled = booleanPreference("pref_enable_debug", false)
 
 		/**
-		 * Use playback rewrite module for video
+		 * Play videos with the old player. Not in the settings, a way back while the new one is young
 		 */
-		var playbackRewriteVideoEnabled = booleanPreference("playback_new", false)
+		var legacyPlayerFallback = booleanPreference("player_legacy_fallback", false)
 
 		/**
 		 * When to show the clock.
@@ -363,6 +369,22 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Preferred behavior for player aspect ratio (zoom mode).
 		 */
 		var playerZoomMode = enumPreference("player_zoom_mode", ZoomMode.FIT)
+
+		/**
+		 * Controls of the video player. The names of the buttons are those of PlayerButton; "shown" is empty for the default set
+		 * and "-" for none.
+		 */
+		var playerControlsStyle = enumPreference("player_controls_style", PlayerControlsStyle.INFO)
+		var playerPauseView = enumPreference("player_pause_view", PlayerPauseView.STYLE)
+		var playerHideAfter = enumPreference("player_hide_after", PlayerHideAfter.MEDIUM)
+		var playerStayWhilePaused = booleanPreference("player_stay_while_paused", true)
+		var playerDim = enumPreference("player_dim", PlayerDim.MEDIUM)
+		var playerEndTime = enumPreference("player_end_time", PlayerEndTime.REMAINING)
+		var playerClock = booleanPreference("player_clock", true)
+		var playerChapterMarks = enumPreference("player_chapter_marks", PlayerChapterMarks.NOTCHES_PREVIEW)
+		var playerSeekPreview = booleanPreference("player_seek_preview", true)
+		var playerButtonsOrder = stringPreference("player_buttons_order", "")
+		var playerButtonsShown = stringPreference("player_buttons_shown", "")
 
 		/**
 		 * Enable libass.

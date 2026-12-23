@@ -199,7 +199,9 @@ class SocketHandler(
 				val playbackController = playbackControllerContainer.playbackController
 				when (message.data?.command) {
 					PlaystateCommand.STOP -> playbackController?.endPlayback(true)
-					PlaystateCommand.PAUSE, PlaystateCommand.UNPAUSE, PlaystateCommand.PLAY_PAUSE -> playbackController?.playPause()
+					PlaystateCommand.PAUSE -> if (playbackController?.isPaused == false) playbackController.playPause()
+					PlaystateCommand.UNPAUSE -> if (playbackController?.isPaused == true) playbackController.playPause()
+					PlaystateCommand.PLAY_PAUSE -> playbackController?.playPause()
 					PlaystateCommand.NEXT_TRACK -> playbackController?.next()
 					PlaystateCommand.PREVIOUS_TRACK -> playbackController?.prev()
 					PlaystateCommand.SEEK -> playbackController?.seek(
@@ -218,7 +220,8 @@ class SocketHandler(
 	private suspend fun onDisplayContent(itemId: UUID, itemKind: BaseItemKind) = withContext(Dispatchers.Main) {
 		val playbackController = playbackControllerContainer.playbackController
 
-		if (playbackController?.isPlaying == true || playbackController?.isPaused == true) {
+		val legacyPlaying = playbackController?.isPlaying == true || playbackController?.isPaused == true
+		if (legacyPlaying || playbackControllerContainer.openPlayers > 0) {
 			Timber.i("Not launching $itemId: playback in progress")
 			return@withContext
 		}

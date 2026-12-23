@@ -81,6 +81,10 @@ import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackResume
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackTranscodeBehaviorScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackZoomModeScreen
+import org.jellyfin.androidtv.ui.settings.screen.playback.PlayerControlSetting
+import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlayerButtonsScreen
+import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlayerControlScreen
+import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlayerControlsScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.mediasegment.SettingsPlaybackMediaSegmentScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.mediasegment.SettingsPlaybackMediaSegmentsScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.nextup.SettingsPlaybackNextUpBehaviorScreen
@@ -148,6 +152,9 @@ object Routes {
 	const val LIVETV_GUIDE_CHANNEL_ORDER = "/livetv/guide/channel-order"
 	const val PLAYBACK = "/playback"
 	const val PLAYBACK_PLAYER = "/playback/player"
+	const val PLAYBACK_CONTROLS = "/playback/controls"
+	const val PLAYBACK_CONTROL = "/playback/controls/choice/{setting}"
+	const val PLAYBACK_CONTROL_BUTTONS = "/playback/controls/buttons"
 	const val PLAYBACK_PHOTO_PLAYER = "/playback/photo-player"
 	const val PLAYBACK_NEXT_UP = "/playback/next-up"
 	const val PLAYBACK_NEXT_UP_BEHAVIOR = "/playback/next-up/behavior"
@@ -353,6 +360,17 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.PLAYBACK_PLAYER to {
 		SettingsPlaybackPlayerScreen()
+	},
+	Routes.PLAYBACK_CONTROLS to {
+		SettingsPlayerControlsScreen()
+	},
+	Routes.PLAYBACK_CONTROL to { context ->
+		SettingsPlayerControlScreen(
+			setting = PlayerControlSetting.entries.first { it.key == context.parameters["setting"] },
+		)
+	},
+	Routes.PLAYBACK_CONTROL_BUTTONS to {
+		SettingsPlayerButtonsScreen()
 	},
 	Routes.PLAYBACK_PHOTO_PLAYER to {
 		SettingsPlaybackPhotoPlayerScreen()

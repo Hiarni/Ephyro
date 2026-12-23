@@ -3,15 +3,19 @@ package org.jellyfin.playback.jellyfin.mediastream
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.verify
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.jellyfin.TestPlayer
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.playback.jellyfin.testStream
 import org.jellyfin.playback.jellyfin.videoEntry
 import org.jellyfin.sdk.model.extensions.inWholeTicks
-import kotlin.time.Duration.Companion.minutes
 
 class StreamRestartServiceTests : FunSpec({
 	lateinit var job: Job
@@ -65,6 +69,21 @@ class StreamRestartServiceTests : FunSpec({
 		restarts.moveTo(entry, 40.minutes)
 
 		player.refreshes.single().seekTo() shouldBe 40.minutes
+	}
+
+	test("a paused video stays paused with its new stream, one that waits for data plays on") {
+		for (buffering in listOf(false, true)) {
+			val (player, restarts) = setup()
+			every { player.state.playState } returns MutableStateFlow(PlayState.PAUSED)
+			every { player.state.buffering } returns MutableStateFlow(buffering)
+			val entry = videoEntry()
+			player.play(testStream(entry))
+
+			restarts.restart(entry) { it }
+			player.refreshes.single().seekTo()
+			player.refreshes.single().done.complete(true)
+			verify(exactly = if (buffering) 0 else 1) { player.state.pause() }
+		}
 	}
 
 	test("nothing happens for an entry that is not current, or music") {

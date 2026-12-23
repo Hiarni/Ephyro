@@ -23,6 +23,9 @@ import kotlin.time.Duration
 interface PlayerState {
 	val volume: PlayerVolumeState
 	val playState: StateFlow<PlayState>
+
+	/** Playback waits for data and goes on by itself. [playState] is PAUSED then too, only without this somebody paused it. */
+	val buffering: StateFlow<Boolean>
 	val speed: StateFlow<Float>
 	val videoSize: StateFlow<VideoSize>
 	val playbackOrder: StateFlow<PlaybackOrder>
@@ -76,6 +79,9 @@ class MutablePlayerState(
 	private val _playState = MutableStateFlow(PlayState.STOPPED)
 	override val playState: StateFlow<PlayState> get() = _playState.asStateFlow()
 
+	private val _buffering = MutableStateFlow(false)
+	override val buffering: StateFlow<Boolean> get() = _buffering.asStateFlow()
+
 	private val _speed = MutableStateFlow(1f)
 	override val speed: StateFlow<Float> get() = _speed.asStateFlow()
 
@@ -105,6 +111,10 @@ class MutablePlayerState(
 				_playState.value = state
 
 				_backendEvents.tryEmit(PlayerBackendEvent.PlayStateChanged(state, stream, position))
+			}
+
+			override fun onBufferingChange(buffering: Boolean) {
+				_buffering.value = buffering
 			}
 
 			override fun onVideoSizeChange(width: Int, height: Int, pixelRatio: Float) {

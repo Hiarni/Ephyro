@@ -29,6 +29,8 @@ data class ExoPlayerOptions(
 	val tunneling: Boolean = false,
 	/** Night mode: quiet speech louder, loud parts quieter (video only, dynamics processing on the audio session). */
 	val audioNightMode: Boolean = false,
+	/** Read whenever a player opens; null leaves the look to the player. */
+	val subtitleLook: SubtitleLook? = null,
 )
 
 /** What a new playback session needs when its options differ from those of the running player. */

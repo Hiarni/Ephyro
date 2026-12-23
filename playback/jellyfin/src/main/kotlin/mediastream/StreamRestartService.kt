@@ -1,9 +1,12 @@
 package org.jellyfin.playback.jellyfin.mediastream
 
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import org.jellyfin.playback.core.mediastream.MediaStreamService
+import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
@@ -12,7 +15,6 @@ import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import timber.log.Timber
-import kotlin.time.Duration
 
 /**
  * Requests the stream of the playing entry again with other [StreamOptions] and goes on where it was: after an error, for other
@@ -57,8 +59,15 @@ class StreamRestartService(
 		this.restart = restart
 		coroutineScope.launch(mainDispatcher) {
 			try {
-				mediaStreamService.refreshStream(entry) {
+				var paused = false
+				val restarted = mediaStreamService.refreshStream(entry) {
+					paused = state.playState.value == PlayState.PAUSED && !state.buffering.value
 					if (live) null else restart.position ?: state.positionInfo.active
+				}
+				// The backend plays what it gets, in the step after this one: a paused video stays paused
+				if (restarted && paused) {
+					yield()
+					if (manager.queue.entry.value === entry) state.pause()
 				}
 			} finally {
 				if (this@StreamRestartService.restart === restart) this@StreamRestartService.restart = null

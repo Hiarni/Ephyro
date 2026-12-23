@@ -98,8 +98,9 @@ private val HeaderTop = 60.dp
 private val HeaderBottom = 8.dp
 private val LogoWidth = 380.dp
 private val LogoHeight = 96.dp
-private val PosterEnd = 50.dp
-private val PosterGap = 4.dp
+// In line with the clock above it
+private val PosterEnd = 48.dp
+private val PosterGap = 20.dp
 private val PosterWidth = 170.dp
 private val ButtonWidth = 96.dp
 private val PillWidth = 70.dp
@@ -217,6 +218,7 @@ fun DetailHeader(
 		}
 		row.poster?.let { poster ->
 			Box(
+				contentAlignment = Alignment.TopEnd,
 				modifier = Modifier
 					.align(Alignment.TopEnd)
 					.offset { IntOffset(0, (anchors.barBottom.intValue + PosterGap.roundToPx() - HeaderTop.roundToPx()).coerceAtLeast(0)) }

@@ -67,6 +67,16 @@ fun SettingsPlaybackScreen() {
 
 		item {
 			ListButton(
+				leadingContent = { Icon(painterResource(R.drawable.ic_control_select), contentDescription = null) },
+				headingContent = { Text(stringResource(R.string.pref_player_controls)) },
+				captionContent = { Text(stringResource(R.string.pref_player_controls_description)) },
+				onClick = { router.push(Routes.PLAYBACK_CONTROLS) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_CONTROLS)
+			)
+		}
+
+		item {
+			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_photo), contentDescription = null) },
 				headingContent = { Text(stringResource(R.string.photo_player)) },
 				onClick = { router.push(Routes.PLAYBACK_PHOTO_PLAYER) },

@@ -261,8 +261,17 @@ class LiveTvPlayerServiceTests : FunSpec({
 			setup.play(entry(channel()))
 			setup.speed.value shouldBe 1f
 
-			setup.play(null)
+			setup.play(entry(BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE)))
 			setup.speed.value shouldBe 1.5f
+		}
+	}
+
+	test("after live TV the speed of a film before it is not left to music") {
+		runTest {
+			val setup = Setup(this, speed = 1.5f)
+			setup.play(entry(channel()))
+			setup.play(null)
+			setup.speed.value shouldBe 1f
 		}
 	}
 

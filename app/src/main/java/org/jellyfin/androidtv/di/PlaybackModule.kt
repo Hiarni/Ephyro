@@ -34,6 +34,7 @@ import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
 import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
+import org.jellyfin.playback.media3.exoplayer.SubtitleLook
 import org.jellyfin.playback.media3.exoplayer.exoPlayerPlugin
 import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
@@ -103,7 +104,15 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			// Applied to videos only by the player, and not to those of the music path
 			audioNightMode = newPlayerNightMode(
 				nightModeEnabled = userPreferences[UserPreferences.audioNightMode],
-				newVideoPlayerEnabled = userPreferences[UserPreferences.playbackRewriteVideoEnabled],
+				newVideoPlayerEnabled = !userPreferences[UserPreferences.legacyPlayerFallback],
+			),
+			subtitleLook = SubtitleLook(
+				textColor = userPreferences[UserPreferences.subtitlesTextColor].toInt(),
+				backgroundColor = userPreferences[UserPreferences.subtitlesBackgroundColor].toInt(),
+				outlineColor = userPreferences[UserPreferences.subtitleTextStrokeColor].toInt(),
+				weight = userPreferences[UserPreferences.subtitlesTextWeight],
+				size = userPreferences[UserPreferences.subtitlesTextSize],
+				bottom = userPreferences[UserPreferences.subtitlesOffsetPosition],
 			),
 		)
 	})

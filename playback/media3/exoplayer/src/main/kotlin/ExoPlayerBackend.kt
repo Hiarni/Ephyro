@@ -278,7 +278,11 @@ class ExoPlayerBackend(
 				player.playbackState == Player.STATE_IDLE || player.playbackState == Player.STATE_ENDED -> PlayState.STOPPED
 				else -> PlayState.PAUSED
 			}
+			// Known before the pause it causes and gone after it: nobody sees a pause that is none
+			val buffering = isBuffering(player)
+			if (buffering) listener?.onBufferingChange(true)
 			reportPlayState(player, state)
+			if (!buffering) listener?.onBufferingChange(false)
 		}
 
 		override fun onPlayerError(error: PlaybackException) {
@@ -302,8 +306,11 @@ class ExoPlayerBackend(
 		}
 
 		override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-			if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) {
-				endedStream = currentStream
+			val ended = reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM
+			if (ended) endedStream = currentStream
+			// Pausing while it buffers changes nothing else
+			listener?.onBufferingChange(isBuffering(player))
+			if (ended) {
 				listener?.onMediaStreamEnd(requireNotNull(currentStream), player.currentPosition.milliseconds)
 			}
 		}
@@ -358,6 +365,8 @@ class ExoPlayerBackend(
 	private fun attachSubtitleView(container: PlayerSubtitleView, instance: PlayerInstance) {
 		if (subtitleView == null) {
 			subtitleView = SubtitleView(container.context).apply {
+				// Not that of the running session: the user may have changed it since
+				runCatching(optionsProvider).getOrNull()?.subtitleLook?.let { apply(it, container.context) }
 				instance.assHandler?.let { assHandler -> addView(AssSubtitleView(container.context, assHandler)) }
 			}
 		}
@@ -600,6 +609,20 @@ class ExoPlayerBackend(
 		val player = exoPlayer
 		this.timedEvents = timedEvents
 		timedEventState.setTimedEvents(player, timedEvents)
+	}
+
+	/** Also at the end of an item: the queue goes on or stops, nobody paused. */
+	private fun isBuffering(player: ExoPlayer): Boolean {
+		val ended = endedStream != null && endedStream === currentStream && player.playbackState != Player.STATE_IDLE
+		return ended || (player.playWhenReady && player.playbackState == Player.STATE_BUFFERING)
+	}
+
+	override fun applyOptions() {
+		val current = options ?: return
+		val changed = runCatching(optionsProvider).getOrNull() ?: return
+		options = current.copy(audioNightMode = changed.audioNightMode)
+		val entry = instance?.player?.currentMediaItem?.localConfiguration?.tag as? QueueEntry ?: return
+		audioPipeline.setItem(changed.audioNightMode, entry.mediaType == MediaType.Video)
 	}
 
 	private fun reportPlayState(player: ExoPlayer, state: PlayState) {

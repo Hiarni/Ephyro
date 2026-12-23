@@ -10,4 +10,6 @@ abstract class BasePlayerBackend : PlayerBackend {
 	override fun setListener(eventListener: PlayerBackendEventListener?) {
 		_listener = eventListener
 	}
+
+	override fun applyOptions() = Unit
 }

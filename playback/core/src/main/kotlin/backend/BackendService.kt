@@ -88,6 +88,10 @@ class BackendService {
 			callListeners { onPlayStateChange(state, stream, position) }
 		}
 
+		override fun onBufferingChange(buffering: Boolean) {
+			callListeners { onBufferingChange(buffering) }
+		}
+
 		override fun onVideoSizeChange(width: Int, height: Int, pixelRatio: Float) {
 			callListeners { onVideoSizeChange(width, height, pixelRatio) }
 		}

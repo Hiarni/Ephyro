@@ -17,8 +17,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackend
@@ -105,7 +107,7 @@ private class GatedStopReporter : MediaStreamStopReporter() {
 }
 
 private class Player(
-	job: Job,
+	private val job: Job,
 	preloadDuration: Duration = Duration.ZERO,
 	entryEndInterceptor: EntryEndInterceptor? = null,
 ) {
@@ -139,6 +141,9 @@ private class Player(
 		entries.subscriptionCount.first { it > 0 }
 		// The first (empty) entry stops the backend
 		verify(timeout = 5_000) { backend.stop() }
+		// The thread that started the service is still busy with that entry for a moment: it would take the next one as well, at a time
+		// of its own. Once it is done, only the job that watches the queue is left
+		withTimeout(5.seconds) { while (job.children.count() > 1) delay(1) }
 	}
 
 	/** Reach the preload point of [entry], the current one, with [next] after it. */
