@@ -18,7 +18,7 @@ const val FOCUS_FRAME_HUE_MAX = 359
 @Immutable
 data class FocusFrameLook(val style: FocusFrameStyle, val color: Color) {
 	companion object {
-		val Default = FocusFrameLook(FocusFrameStyle.MOONGLOW, focusFrameColor(FocusFrameColor.MOON_WHITE, 0))
+		val Default = FocusFrameLook(FocusFrameStyle.HALO, focusFrameColor(FocusFrameColor.LAVENDER, 0))
 	}
 }
 

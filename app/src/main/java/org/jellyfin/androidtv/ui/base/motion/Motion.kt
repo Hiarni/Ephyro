@@ -11,7 +11,7 @@ import org.koin.compose.koinInject
 
 /** Zoom of the selected cover in percent: not at all up to so much that it still stays clear of the row's title. */
 val CARD_ZOOM_RANGE = 100..125
-const val CARD_ZOOM_DEFAULT = 115
+const val CARD_ZOOM_DEFAULT = 120
 
 /** How much moves on the screens. */
 @Immutable

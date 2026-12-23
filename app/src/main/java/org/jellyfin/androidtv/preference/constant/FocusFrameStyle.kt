@@ -8,10 +8,10 @@ enum class FocusFrameStyle(
 	override val nameRes: Int,
 	val descriptionRes: Int,
 ) : PreferenceEnum {
-	/** A hairline edge with a soft shimmer around the cover (default). */
+	/** A hairline edge with a soft shimmer around the cover. */
 	MOONGLOW(R.string.pref_focus_frame_moonglow, R.string.pref_focus_frame_moonglow_description),
 
-	/** No edge, a wide halo that fades out in two steps. */
+	/** No edge, a wide halo that fades out in two steps (default). */
 	HALO(R.string.pref_focus_frame_halo, R.string.pref_focus_frame_halo_description),
 
 	/** Light falling from the edge into the cover, only a breath of it outside. */

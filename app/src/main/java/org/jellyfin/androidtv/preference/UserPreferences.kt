@@ -75,7 +75,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Size of the selected cover in percent and whether pages and pictures change softly (see MotionSettings)
 		 */
-		var cardZoom = intPreference("card_zoom_percent", 115)
+		var cardZoom = intPreference("card_zoom_percent", 120)
 		var transitionsEnabled = booleanPreference("transitions_enabled", true)
 
 		/**
@@ -269,17 +269,17 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 			date = booleanPreference("clock_date", true),
 			seconds = booleanPreference("clock_seconds", false),
 			hours = enumPreference("clock_hours", ClockHours.DEVICE),
-			size = intPreference("clock_size", CLOCK_SIZE_DEFAULT),
+			size = intPreference("clock_size", 110),
 			color = enumPreference("clock_color", FocusFrameColor.GOLD),
 			hue = intPreference("clock_hue", CLOCK_HUE_DEFAULT),
 		)
 		val screensaverClockLook = ClockPreferences(
 			style = enumPreference("screensaver_clock_style", ClockStyle.PLAIN),
-			date = booleanPreference("screensaver_clock_date", false),
+			date = booleanPreference("screensaver_clock_date", true),
 			seconds = booleanPreference("screensaver_clock_seconds", false),
 			hours = enumPreference("screensaver_clock_hours", ClockHours.DEVICE),
-			size = intPreference("screensaver_clock_size", CLOCK_SIZE_DEFAULT),
-			color = enumPreference("screensaver_clock_color", FocusFrameColor.MOON_WHITE),
+			size = intPreference("screensaver_clock_size", 200),
+			color = enumPreference("screensaver_clock_color", FocusFrameColor.GOLD),
 			hue = intPreference("screensaver_clock_hue", CLOCK_HUE_DEFAULT),
 		)
 
@@ -426,7 +426,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Size of the whole interface in percent, see [org.jellyfin.androidtv.util.UiScale].
 		 */
-		var uiScalePercent = intPreference("ui_scale_percent", 80)
+		var uiScalePercent = intPreference("ui_scale_percent", 75)
 
 		/**
 		 * Rounded corners on covers, off draws plain rectangular covers
@@ -452,8 +452,8 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Chapters row on details pages, and the height of its cards in dp
 		 */
-		var chaptersEnabled = booleanPreference("details_chapters_enabled", false)
-		var chapterSize = intPreference("details_chapter_size_dp", 120)
+		var chaptersEnabled = booleanPreference("details_chapters_enabled", true)
+		var chapterSize = intPreference("details_chapter_size_dp", 95)
 
 		/**
 		 * Height of the cards of similar titles on details pages in dp
@@ -473,8 +473,8 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Look of the frame around the focused card, its colour and the hue of the custom colour (0–359)
 		 */
-		var focusFrameStyle = enumPreference("focus_frame_style", FocusFrameStyle.MOONGLOW)
-		var focusFrameColor = enumPreference("focus_frame_color", FocusFrameColor.MOON_WHITE)
+		var focusFrameStyle = enumPreference("focus_frame_style", FocusFrameStyle.HALO)
+		var focusFrameColor = enumPreference("focus_frame_color", FocusFrameColor.LAVENDER)
 		var focusFrameHue = intPreference("focus_frame_hue", 255)
 
 		/**
@@ -483,8 +483,8 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var cardBadgeShape = enumPreference("card_badge_shape", CardBadgeShape.GLASS)
 		var cardBadgeSize = enumPreference("card_badge_size", CardBadgeSize.MEDIUM)
 		var cardBadgePosition = enumPreference("card_badge_position", CardBadgePosition.TOP_END)
-		var cardBadgeOpacity = enumPreference("card_badge_opacity", CardBadgeOpacity.FULL)
-		var cardBadgeCountFrom = enumPreference("card_badge_count_from", CardBadgeCountFrom.ONE)
+		var cardBadgeOpacity = enumPreference("card_badge_opacity", CardBadgeOpacity.HIGH)
+		var cardBadgeCountFrom = enumPreference("card_badge_count_from", CardBadgeCountFrom.TWO)
 		var cardBadgeCountCapped = booleanPreference("card_badge_count_capped", false)
 
 		/**
@@ -517,7 +517,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Size and shape of the covers of single home rows, see HomeRowLooks
 		 */
-		var homeRowLooks = stringPreference("home_row_looks", "")
+		var homeRowLooks = stringPreference("home_row_looks", "resume=85/AUTO,nextup=75/AUTO")
 
 		/**
 		 * Size of the covers of single rows of the music libraries, stored as [homeRowLooks] is, see MusicRow
@@ -601,11 +601,21 @@ private val WATCHED_ON_EPISODES_ONLY = CardBadgeCategory.entries
 	.fold(CardBadgeHidden.Default) { hidden, category -> hidden.with(category, CardBadgeKind.WATCHED, shown = false) }
 	.serialize()
 
-/** The defaults up to 0.7.0 that 1.0.0 changed. */
+/** What 1.0.0 looked like before its new defaults, for updates from 0.7.0. */
 private val FORMER_DEFAULTS: Map<String, Any> = mapOf(
 	UserPreferences.clockLook.style.key to ClockStyle.PLAIN.name,
 	UserPreferences.clockLook.date.key to false,
 	UserPreferences.clockLook.color.key to FocusFrameColor.MOON_WHITE.name,
+	UserPreferences.clockLook.size.key to CLOCK_SIZE_DEFAULT,
+	UserPreferences.screensaverClockLook.date.key to false,
+	UserPreferences.screensaverClockLook.color.key to FocusFrameColor.MOON_WHITE.name,
+	UserPreferences.screensaverClockLook.size.key to CLOCK_SIZE_DEFAULT,
+	UserPreferences.focusFrameStyle.key to FocusFrameStyle.MOONGLOW.name,
+	UserPreferences.focusFrameColor.key to FocusFrameColor.MOON_WHITE.name,
+	UserPreferences.cardZoom.key to 115,
+	UserPreferences.cardBadgeOpacity.key to CardBadgeOpacity.FULL.name,
+	UserPreferences.cardBadgeCountFrom.key to CardBadgeCountFrom.ONE.name,
+	UserPreferences.homeRowLooks.key to "",
 	UserPreferences.screensaverAgeRatingMax.key to 13,
 	UserPreferences.mediaSegmentActions.key to mapOf(
 		MediaSegmentType.INTRO to MediaSegmentAction.ASK_TO_SKIP,
@@ -615,7 +625,7 @@ private val FORMER_DEFAULTS: Map<String, Any> = mapOf(
 	UserPreferences.coverRoundedCorners.key to true,
 	UserPreferences.castEnabled.key to true,
 	UserPreferences.castSize.key to 130,
-	UserPreferences.chaptersEnabled.key to true,
+	UserPreferences.chapterSize.key to 120,
 )
 
 /** The new defaults are for fresh installs: an update writes down the former one of every setting never changed. */

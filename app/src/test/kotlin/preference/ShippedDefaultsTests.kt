@@ -9,19 +9,33 @@ import io.mockk.mockk
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.preference.constant.ClockStyle
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
+import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
+import org.jellyfin.androidtv.ui.base.motion.CARD_ZOOM_DEFAULT
+import org.jellyfin.androidtv.ui.tv.home.HomeRowLook
+import org.jellyfin.androidtv.ui.tv.home.HomeRowLooks
 import org.jellyfin.androidtv.util.UiScale
 
 private val FORMER = mapOf(
 	"clock_style" to "PLAIN",
 	"clock_date" to false,
 	"clock_color" to "MOON_WHITE",
+	"clock_size" to 100,
+	"screensaver_clock_date" to false,
+	"screensaver_clock_color" to "MOON_WHITE",
+	"screensaver_clock_size" to 100,
+	"focus_frame_style" to "MOONGLOW",
+	"focus_frame_color" to "MOON_WHITE",
+	"card_zoom_percent" to 115,
+	"card_badge_opacity" to "FULL",
+	"card_badge_count_from" to "ONE",
+	"home_row_looks" to "",
 	"screensaver_agerating_max" to 13,
 	"media_segment_actions" to "Intro=ASK_TO_SKIP,Outro=ASK_TO_SKIP",
 	"ui_scale_percent" to 100,
 	"cover_rounded_corners" to true,
 	"details_cast_enabled" to true,
 	"details_cast_size_dp" to 130,
-	"details_chapters_enabled" to true,
+	"details_chapter_size_dp" to 120,
 )
 
 class ShippedDefaultsTests : FunSpec({
@@ -48,14 +62,17 @@ class ShippedDefaultsTests : FunSpec({
 	}
 
 	test("a fresh install starts with the look Ephyro ships") {
-		UserPreferences.uiScalePercent.defaultValue shouldBe 80
+		UserPreferences.uiScalePercent.defaultValue shouldBe 75
 		(UserPreferences.uiScalePercent.defaultValue in UiScale.options) shouldBe true
 		UserPreferences.coverRoundedCorners.defaultValue shouldBe false
 		UserPreferences.clockLook.style.defaultValue shouldBe ClockStyle.BOLD
 		UserPreferences.clockLook.color.defaultValue shouldBe FocusFrameColor.GOLD
 		UserPreferences.clockLook.date.defaultValue shouldBe true
 		UserPreferences.castEnabled.defaultValue shouldBe false
-		UserPreferences.chaptersEnabled.defaultValue shouldBe false
+		UserPreferences.chaptersEnabled.defaultValue shouldBe true
+		UserPreferences.focusFrameStyle.defaultValue shouldBe FocusFrameStyle.HALO
+		UserPreferences.cardZoom.defaultValue shouldBe CARD_ZOOM_DEFAULT
+		HomeRowLooks.Default shouldBe mapOf("resume" to HomeRowLook(85), "nextup" to HomeRowLook(75))
 	}
 
 	test("the home screen starts with new media, then what to go on with") {

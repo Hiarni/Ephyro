@@ -68,9 +68,9 @@
 	<string name="pref_focus_frame_summary">%1$s · %2$s</string>
 	<string name="pref_focus_frame_default">Default</string>
 	<string name="pref_focus_frame_moonglow">Moonglow</string>
-	<string name="pref_focus_frame_moonglow_description">Hairline edge with a soft shimmer around the cover (default)</string>
+	<string name="pref_focus_frame_moonglow_description">Hairline edge with a soft shimmer around the cover</string>
 	<string name="pref_focus_frame_halo">Halo</string>
-	<string name="pref_focus_frame_halo_description">No edge, a wide halo of light that fades out gently</string>
+	<string name="pref_focus_frame_halo_description">No edge, a wide halo of light that fades out gently (default)</string>
 	<string name="pref_focus_frame_inner_glow">Inner glow</string>
 	<string name="pref_focus_frame_inner_glow_description">Light falls from the edge into the cover, only a breath of it outside</string>
 	<string name="pref_focus_frame_line">Line</string>

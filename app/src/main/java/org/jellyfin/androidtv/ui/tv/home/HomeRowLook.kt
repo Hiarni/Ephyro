@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.home
 
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.tv.card.CardShape
 
 val HOME_ROW_SIZE_RANGE = 60..150
@@ -15,6 +16,9 @@ data class HomeRowLook(
 
 /** The looks of all home rows, stored as "row=size/shape,…"; only rows that differ from the default are kept. */
 object HomeRowLooks {
+	/** The looks Ephyro ships. */
+	val Default: Map<String, HomeRowLook> = parse(UserPreferences.homeRowLooks.defaultValue)
+
 	fun parse(value: String): Map<String, HomeRowLook> = value.split(',').mapNotNull { entry ->
 		val key = entry.substringBeforeLast('=', "")
 		val parts = entry.substringAfterLast('=').split('/')

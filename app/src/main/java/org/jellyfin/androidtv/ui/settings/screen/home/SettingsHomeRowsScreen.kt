@@ -19,7 +19,6 @@ import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.PercentSlider
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.ui.tv.card.CardShape
-import org.jellyfin.androidtv.ui.tv.home.HOME_ROW_SIZE_DEFAULT
 import org.jellyfin.androidtv.ui.tv.home.HOME_ROW_SIZE_RANGE
 import org.jellyfin.androidtv.ui.tv.home.HomeRowLook
 import org.jellyfin.androidtv.ui.tv.home.HomeRowLooks
@@ -81,7 +80,7 @@ fun SettingsHomeRowScreen(key: String) {
 			PercentSlider(
 				value = look.size,
 				range = HOME_ROW_SIZE_RANGE,
-				default = HOME_ROW_SIZE_DEFAULT,
+				default = (HomeRowLooks.Default[key] ?: HomeRowLook()).size,
 				onChange = { change(look.copy(size = it)) },
 				headingContent = { Text(stringResource(R.string.lbl_image_size)) },
 				modifier = Modifier.focusKey("home_row_size", initialFocus = true),

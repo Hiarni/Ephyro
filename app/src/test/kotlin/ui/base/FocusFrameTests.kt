@@ -68,11 +68,11 @@ class FocusFrameTests : FunSpec({
 	}
 
 	context("settings") {
-		test("defaults are moonglow in moon white, the custom hue lavender") {
-			UserPreferences.focusFrameStyle.defaultValue shouldBe FocusFrameStyle.MOONGLOW
-			UserPreferences.focusFrameColor.defaultValue shouldBe FocusFrameColor.MOON_WHITE
+		test("defaults are the halo in lavender, the custom hue lavender too") {
+			UserPreferences.focusFrameStyle.defaultValue shouldBe FocusFrameStyle.HALO
+			UserPreferences.focusFrameColor.defaultValue shouldBe FocusFrameColor.LAVENDER
 			UserPreferences.focusFrameHue.defaultValue shouldBe 255
-			FocusFrameLook.Default shouldBe FocusFrameLook(FocusFrameStyle.MOONGLOW, Color(0xFFF4F1FF))
+			FocusFrameLook.Default shouldBe FocusFrameLook(FocusFrameStyle.HALO, focusFrameColor(FocusFrameColor.LAVENDER, 0))
 		}
 
 		test("moon white is the colour of the frame so far") {
@@ -290,6 +290,6 @@ class FocusFrameTests : FunSpec({
 		val first = FocusFramePainters.get(look, WIDTH, HEIGHT, RADIUS, DENSITY)
 		FocusFramePainters.get(look, WIDTH, HEIGHT, RADIUS, DENSITY) shouldBeSameInstanceAs first
 		(FocusFramePainters.get(look, WIDTH + 1, HEIGHT, RADIUS, DENSITY) === first) shouldBe false
-		(FocusFramePainters.get(look.copy(style = FocusFrameStyle.HALO), WIDTH, HEIGHT, RADIUS, DENSITY) === first) shouldBe false
+		(FocusFramePainters.get(look.copy(style = FocusFrameStyle.MOONGLOW), WIDTH, HEIGHT, RADIUS, DENSITY) === first) shouldBe false
 	}
 })

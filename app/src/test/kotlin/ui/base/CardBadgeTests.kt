@@ -23,7 +23,6 @@ import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_CAPPED_KEY
 import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_NUMBER_CACHE
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeCategory
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeChoice
-import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeGlassGround
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeHidden
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
@@ -96,12 +95,12 @@ class CardBadgeTests : FunSpec({
 	}
 
 	context("defaults") {
-		test("glass, medium, top right, fully opaque, every number, no 9+") {
+		test("glass, medium, top right, high opacity, numbers from two on, no 9+") {
 			UserPreferences.cardBadgeShape.defaultValue shouldBe CardBadgeShape.GLASS
 			UserPreferences.cardBadgeSize.defaultValue shouldBe CardBadgeSize.MEDIUM
 			UserPreferences.cardBadgePosition.defaultValue shouldBe CardBadgePosition.TOP_END
-			UserPreferences.cardBadgeOpacity.defaultValue shouldBe CardBadgeOpacity.FULL
-			UserPreferences.cardBadgeCountFrom.defaultValue shouldBe CardBadgeCountFrom.ONE
+			UserPreferences.cardBadgeOpacity.defaultValue shouldBe CardBadgeOpacity.HIGH
+			UserPreferences.cardBadgeCountFrom.defaultValue shouldBe CardBadgeCountFrom.TWO
 			UserPreferences.cardBadgeCountCapped.defaultValue shouldBe false
 		}
 
@@ -113,8 +112,8 @@ class CardBadgeTests : FunSpec({
 			look.countColor shouldBe colorScheme().badge
 			look.progressColor shouldBe colorScheme().rangeControlFill
 			look.favoriteColor shouldBe Color(0xFFFF9EC7)
-			look.alpha shouldBe 1f
-			look.countFrom shouldBe 1
+			look.alpha shouldBe 0.85f
+			look.countFrom shouldBe 2
 		}
 
 		test("every kind is shown, the medium size is the 24 dp badge of earlier versions") {

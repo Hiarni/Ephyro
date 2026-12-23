@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.ClockHours
 import org.jellyfin.androidtv.preference.constant.ClockStyle
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
@@ -33,9 +34,9 @@ import org.jellyfin.androidtv.ui.base.clock.ClockPlace
 import org.jellyfin.androidtv.ui.base.clock.ClockSettings
 import org.jellyfin.androidtv.ui.base.focus.focusFrameColor
 import org.jellyfin.androidtv.ui.base.form.Checkbox
+import org.jellyfin.androidtv.ui.base.form.ColorSwatch
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.form.RangeControl
-import org.jellyfin.androidtv.ui.base.form.ColorSwatch
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -132,6 +133,8 @@ fun SettingsCustomizationClockLookScreen(place: ClockPlace) {
 fun SettingsCustomizationClockColorScreen(place: ClockPlace) {
 	val settings = koinInject<ClockSettings>()
 	val look by settings.look(place)
+	val defaults = if (place == ClockPlace.APP) UserPreferences.clockLook else UserPreferences.screensaverClockLook
+	val defaultColor = defaults.color.defaultValue
 
 	SettingsColumn {
 		item { ClockHeading(place, R.string.pref_focus_frame_color) }
@@ -141,7 +144,7 @@ fun SettingsCustomizationClockColorScreen(place: ClockPlace) {
 			ListButton(
 				leadingContent = { ColorSwatch(color = focusFrameColor(color, look.hue), modifier = Modifier.size(18.dp)) },
 				headingContent = { Text(stringResource(color.nameRes)) },
-				captionContent = if (color == FocusFrameColor.MOON_WHITE) {
+				captionContent = if (color == defaultColor) {
 					{ Text(stringResource(R.string.pref_focus_frame_default)) }
 				} else null,
 				trailingContent = { RadioButton(checked = look.color == color) },

@@ -106,7 +106,7 @@ fun SettingsCustomizationFocusFrameScreen() {
 			ListButton(
 				leadingContent = { ColorSwatch(color = focusFrameColor(color, choice.hue), modifier = Modifier.size(18.dp)) },
 				headingContent = { Text(stringResource(color.nameRes)) },
-				captionContent = if (color == FocusFrameColor.MOON_WHITE) {
+				captionContent = if (color == UserPreferences.focusFrameColor.defaultValue) {
 					{ Text(stringResource(R.string.pref_focus_frame_default)) }
 				} else null,
 				trailingContent = { RadioButton(checked = choice.color == color) },
