@@ -1,0 +1,71 @@
+package org.jellyfin.androidtv.ui.tv
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import org.jellyfin.androidtv.constant.ChangeTriggerType
+import org.jellyfin.androidtv.constant.HomeSectionType
+import org.jellyfin.androidtv.ui.tv.home.HomeRowDef
+import org.jellyfin.androidtv.ui.tv.home.HomeRowDefs
+import org.jellyfin.androidtv.ui.tv.home.HomeRowQuery
+import org.jellyfin.androidtv.ui.tv.home.HomeRowSettings
+import org.jellyfin.androidtv.ui.tv.rows.RowPrefetcher
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.CollectionType
+import java.util.UUID
+
+class HomeRowDefsTests : FunSpec({
+	fun library(type: CollectionType?, name: String = type.toString()) =
+		BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, collectionType = type, name = name)
+
+	test("rows keep the order of the sections, latest gets one row per library") {
+		val movies = library(CollectionType.MOVIES)
+		val shows = library(CollectionType.TVSHOWS)
+		val rows = HomeRowDefs.of(
+			HomeRowSettings(listOf(HomeSectionType.RESUME, HomeSectionType.LATEST_MEDIA, HomeSectionType.NEXT_UP)),
+			listOf(movies, shows),
+		)
+		rows.map { it.key } shouldBe listOf("resume", "latestmedia:${movies.id}", "latestmedia:${shows.id}", "nextup")
+		rows[1].libraryName shouldBe movies.name
+		rows[1].triggers shouldBe setOf(ChangeTriggerType.LibraryUpdated)
+	}
+
+	test("latest leaves out unsupported libraries and those excluded on the server") {
+		val movies = library(CollectionType.MOVIES)
+		val excluded = library(CollectionType.TVSHOWS)
+		val libraries = listOf(movies, excluded) +
+			listOf(CollectionType.PLAYLISTS, CollectionType.LIVETV, CollectionType.BOXSETS, CollectionType.BOOKS).map { library(it) }
+		HomeRowDefs.latestLibraries(libraries, listOf(excluded.id)) shouldBe listOf(movies)
+	}
+
+	test("tiles only show when turned on, small and large the other way round than on the server") {
+		val sections = listOf(HomeSectionType.LIBRARY_TILES_SMALL, HomeSectionType.LIBRARY_BUTTONS)
+		HomeRowDefs.of(HomeRowSettings(sections), emptyList()).shouldBeEmpty()
+		HomeRowDefs.of(HomeRowSettings(sections, libraryTiles = true), emptyList()).map { it.cardHeight } shouldBe
+			listOf(HomeRowDef.LARGE_TILE_HEIGHT, HomeRowDef.SMALL_TILE_HEIGHT)
+	}
+
+	test("Live TV needs access and brings the buttons above the programs") {
+		val sections = listOf(HomeSectionType.LIVE_TV)
+		HomeRowDefs.of(HomeRowSettings(sections), emptyList()).shouldBeEmpty()
+		HomeRowDefs.of(HomeRowSettings(sections, liveTvAccess = true, manageRecordings = true), emptyList()).map { it.query } shouldBe
+			listOf(HomeRowQuery.LiveTvButtons(manage = true), HomeRowQuery.OnNow)
+	}
+
+	test("a section chosen twice keeps unique keys, books and none have no row") {
+		val sections = listOf(HomeSectionType.RESUME, HomeSectionType.RESUME, HomeSectionType.RESUME_BOOK, HomeSectionType.NONE)
+		HomeRowDefs.of(HomeRowSettings(sections), emptyList()).map { it.key } shouldBe listOf("resume", "resume#2")
+	}
+
+	test("cache names never hold a time, so next up is found again on the next start") {
+		HomeRowQuery.NextUp(30).cacheName shouldBe "nextup-30"
+		HomeRowQuery.OnNow.cacheName shouldBe null
+	}
+
+	test("covers load ahead in the direction of the selection, within the rows") {
+		RowPrefetcher.prefetchRows(index = 0, count = 4, forward = true) shouldBe listOf(1, 2)
+		RowPrefetcher.prefetchRows(index = 3, count = 4, forward = true).shouldBeEmpty()
+		RowPrefetcher.prefetchRows(index = 1, count = 4, forward = false) shouldBe listOf(0)
+	}
+})

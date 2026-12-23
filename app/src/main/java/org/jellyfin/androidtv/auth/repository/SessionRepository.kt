@@ -33,6 +33,9 @@ data class Session(
 	val accessToken: String,
 )
 
+/** Names the server and user for lists kept on disk (ItemListStore). */
+val Session.listOwner: String get() = "$serverId|$userId"
+
 enum class SessionRepositoryState {
 	READY,
 	RESTORING_SESSION,

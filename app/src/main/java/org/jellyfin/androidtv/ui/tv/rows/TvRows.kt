@@ -1,4 +1,4 @@
-package org.jellyfin.androidtv.ui.tv.home
+package org.jellyfin.androidtv.ui.tv.rows
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -16,9 +16,9 @@ import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableIntState
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -55,12 +55,12 @@ import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 
-/** Zoom of the focused card in home rows: leanback's medium zoom (114 %). */
-private const val HOME_FOCUS_SCALE = 1.14f
+/** Zoom of the focused card in rows: leanback's medium zoom (114 %). */
+private const val ROW_FOCUS_SCALE = 1.14f
 
 /** The selected row's header sits this far below the top of the rows area, as in the leanback home screen. */
 private val RowAlignTop = 36.dp
-private val RowPaddingStart = 56.dp
+val RowPaddingStart = 56.dp
 // Built outside the visible part (fraction of the viewport): about one row ahead, and two or three cards in a row
 private const val ROWS_AHEAD = 0.5f
 private const val ROWS_BEHIND = 0.25f
@@ -73,43 +73,79 @@ private val NoBringIntoViewSpec = object : BringIntoViewSpec {
 	override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
 
-class HomeRowActions(
-	val onFocused: (row: Int, index: Int) -> Unit,
-	val onClick: (row: Int, index: Int) -> Unit,
-	val onMenu: (row: Int, index: Int, anchor: TvMenuAnchorSource) -> Unit,
-	val onPlay: (row: Int, index: Int, anchor: TvMenuAnchorSource) -> Unit,
-	val takesPlay: (row: Int, index: Int) -> Boolean,
-	/** A notification card got the focus: nothing is selected for the header and the backdrop. */
-	val onNotificationFocused: (row: Int) -> Unit,
-	val onNotificationClick: (NotificationCard) -> Unit,
-)
+/** What the cards of [TvRows] do; rows and cards are named by their keys, which stay right while rows come and go. */
+@Stable
+interface TvRowActions {
+	/** A card got the focus; [key] null: something in the row that is no item (a notification). */
+	fun onFocused(rowKey: String, key: String?)
+	fun onClick(rowKey: String, key: String)
+	fun onMenu(rowKey: String, key: String, anchor: TvMenuAnchorSource)
+	fun onPlay(rowKey: String, key: String, anchor: TvMenuAnchorSource)
+	fun takesPlay(rowKey: String, key: String): Boolean
+}
+
+/** Focus and position of a screen of rows; the memories live in the screen's TvFocusViewModel. */
+@Stable
+class TvRowsState(
+	/** The focused row and the position of the column. */
+	val column: FocusMemory,
+	/** The focused card and the position of every row. */
+	val rows: FocusMemories,
+) {
+	/** On the rows: asks for the focus on the remembered card. */
+	val focusRequester = FocusRequester()
+
+	/** Index of the row with the focus. */
+	val focusedRow = mutableIntStateOf(-1)
+
+	/** Turns true with the first key pressed in the rows, see [TvRows]. */
+	val moved = mutableStateOf(false)
+}
+
+/** What a row of its own ([TvRows] otherRow) needs to take part in the focus of the column. */
+@Stable
+class TvRowScope internal constructor(
+	val rowIndex: Int,
+	val gap: Int,
+	val memory: FocusMemory,
+	private val state: TvRowsState,
+) {
+	/** A card of the row [rowKey] got the focus. */
+	fun focused(rowKey: String, cardKey: Any, index: Int) {
+		memory.anchor = FocusAnchor(cardKey, index)
+		state.column.anchor = FocusAnchor(rowKey, rowIndex)
+		state.focusedRow.intValue = rowIndex
+	}
+}
 
 /**
- * The rows of the home screen in Compose: one lazy column of lazy rows of [TvCard]s. Moving the focus changes the
- * selected row index (scrolls the column) and nothing else of the screen.
+ * A screen of rows in Compose (home, favorites, search): one lazy column of lazy rows of [TvCard]s. Moving the focus
+ * changes the selected row index (scrolls the column) and nothing else of the screen.
  *
- * [column] remembers the focused row and the column's position, [rowMemories] the focused card and position of every
- * row, so a row scrolled out of view and the whole screen back from a details page start where they were left.
- * [moved] turns true with the first key pressed in the rows: until then the first row is the start, as in leanback,
- * also when rows arrive above the one focused first (the recently added rows load after resume and next up).
- * [fallbackFocus] moves the focus out of the rows when the last one goes away while it has the focus, and says whether
- * it is there; once it is, rows arriving later leave it there.
+ * [state] remembers the focused row and the column's position, the focused card and position of every row, so a row
+ * scrolled out of view and the whole screen back from a details page start where they were left.
+ * [TvRowsState.moved] turns true with the first key pressed in the rows: until then the first row is the start, as in
+ * leanback, also when rows arrive above the one focused first (the recently added rows load after resume and next up).
+ * [takeFocus] false leaves the first focus where it is (the search field). [fallbackFocus] moves the focus out of the
+ * rows when the last one goes away while it has the focus, and says whether it is there; once it is, rows arriving later
+ * leave it there. [otherRow] draws the rows that are no [ItemRow].
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
-fun TvHomeRows(
-	rows: List<HomeColumnRow>,
-	focusedRow: MutableIntState,
+fun TvRows(
+	rows: List<TvColumnRow>,
+	state: TvRowsState,
 	gap: Int,
-	actions: HomeRowActions,
-	focusRequester: FocusRequester,
-	column: FocusMemory,
-	rowMemories: FocusMemories,
-	moved: MutableState<Boolean>,
+	actions: TvRowActions,
 	menus: TvItemMenus,
 	fallbackFocus: () -> Boolean,
 	modifier: Modifier = Modifier,
+	takeFocus: Boolean = true,
+	otherRow: @Composable TvRowScope.(TvColumnRow) -> Unit = {},
 ) {
+	val column = state.column
+	val focusedRow = state.focusedRow
+	val moved = state.moved
 	val scope = rememberCoroutineScope()
 	// By the keys only: a section update brings a new list with the same rows, and new keys would start the focus
 	// handover below over (its focused row is gone by then, so it would give up)
@@ -121,7 +157,7 @@ fun TvHomeRows(
 	}
 	val focus = rememberFocusAnchorHost(column, listState)
 	column.KeepScrollPosition(listState, rowKeys)
-	val firstFocus = remember { HomeFirstFocus() }
+	val firstFocus = remember(takeFocus) { FirstRowFocus(takeFocus) }
 	// The focused row went away (it has nothing left to show): the row now at its place takes the focus, or with no row
 	// left (the last notification dismissed on a server without sections) [fallbackFocus]
 	val handOut = remember(firstFocus, fallbackFocus) { { firstFocus.handOut(fallbackFocus) } }
@@ -136,7 +172,7 @@ fun TvHomeRows(
 				// Room above for the selected row and below so the last row can move up to the same place
 				contentPadding = PaddingValues(top = RowAlignTop, bottom = viewport),
 				modifier = Modifier
-					.focusRequester(focusRequester)
+					.focusRequester(state.focusRequester)
 					// Coming down from the toolbar (or back from a details page) lands on the row that had the focus
 					.focusAnchorHost(focus, rowKeys)
 					.onPreviewKeyEvent { event ->
@@ -149,26 +185,9 @@ fun TvHomeRows(
 					),
 			) {
 				itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.contentType }) { rowIndex, row ->
-					val memory = remember(row.key) { rowMemories[row.key] }
-					when (row) {
-						is HomeRowUi -> HomeRow(
-							rowIndex = rowIndex,
-							row = row,
-							gap = gap,
-							actions = actions,
-							column = column,
-							memory = memory,
-						)
-
-						is HomeNotificationsRow -> NotificationsRow(
-							rowIndex = rowIndex,
-							row = row,
-							gap = gap,
-							actions = actions,
-							column = column,
-							memory = memory,
-						)
-					}
+					val memory = remember(row.key) { state.rows[row.key] }
+					val scope = remember(state, rowIndex, gap, memory) { TvRowScope(rowIndex, gap, memory, state) }
+					if (row is ItemRow) scope.CardRow(row, actions) else scope.otherRow(row)
 				}
 			}
 		}
@@ -220,19 +239,15 @@ fun TvHomeRows(
 	}
 }
 
-private val HomeColumnRow.contentType: Int
-	get() = when (this) {
-		is HomeRowUi -> 0
-		is HomeNotificationsRow -> 1
-	}
+private val TvColumnRow.contentType: Any get() = this::class
 
 /**
  * Whether the focus still has to be put into the rows after they arrive: the first time, and again only when the last
  * row went away with the focus and nothing outside took it over. A focus handed to the toolbar stays there when the
  * sections arrive later, the user may be moving in it by then. Plain field, only touched by effects.
  */
-internal class HomeFirstFocus {
-	var pending = true
+internal class FirstRowFocus(pending: Boolean = true) {
+	var pending = pending
 		private set
 
 	fun done() {
@@ -245,14 +260,7 @@ internal class HomeFirstFocus {
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun HomeRow(
-	rowIndex: Int,
-	row: HomeRowUi,
-	gap: Int,
-	actions: HomeRowActions,
-	column: FocusMemory,
-	memory: FocusMemory,
-) {
+private fun TvRowScope.CardRow(row: ItemRow, actions: TvRowActions) {
 	val keys = remember(row.entries) { row.entries.anchorKeys { it.model.key } }
 	// A row coming back into view, or with the screen back from a details page, starts where it was left
 	val rowState = remember(memory) {
@@ -264,6 +272,7 @@ private fun HomeRow(
 	// A refreshed row that lost the focused card hands the focus to its neighbour
 	focus.FollowFocusOnRemoval(keys)
 	val focusedIndex = remember { mutableIntStateOf(-1) }
+	val rowScope = this
 	// Only strings captured by the cards' callbacks: a refreshed row (new row object) does not recompose its cards
 	val rowKey = row.key
 
@@ -296,65 +305,18 @@ private fun HomeRow(
 					val cardKey = entry.model.key
 					TvCard(
 						model = entry.model,
-						focusScale = HOME_FOCUS_SCALE,
-						onClick = { actions.onClick(rowIndex, index) },
+						focusScale = ROW_FOCUS_SCALE,
+						onClick = { actions.onClick(rowKey, cardKey) },
 						onFocused = {
 							focusedIndex.intValue = index
-							memory.anchor = FocusAnchor(cardKey, index)
-							column.anchor = FocusAnchor(rowKey, rowIndex)
-							actions.onFocused(rowIndex, index)
+							rowScope.focused(rowKey, cardKey, index)
+							actions.onFocused(rowKey, cardKey)
 						},
-						onMenu = { anchor -> actions.onMenu(rowIndex, index, anchor) },
-						onPlay = { anchor -> actions.onPlay(rowIndex, index, anchor) },
-						takesPlay = { actions.takesPlay(rowIndex, index) },
+						onMenu = { anchor -> actions.onMenu(rowKey, cardKey, anchor) },
+						onPlay = { anchor -> actions.onPlay(rowKey, cardKey, anchor) },
+						takesPlay = { actions.takesPlay(rowKey, cardKey) },
 					)
 				}
-			}
-		}
-	}
-}
-
-/** The notifications above the sections, without a header as in leanback; same focus handling as a section row. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun NotificationsRow(
-	rowIndex: Int,
-	row: HomeNotificationsRow,
-	gap: Int,
-	actions: HomeRowActions,
-	column: FocusMemory,
-	memory: FocusMemory,
-) {
-	val keys = remember(row.cards) { row.cards.anchorKeys { it.key } }
-	val rowState = remember(memory) {
-		val position = memory.initialPosition(keys)
-		LazyListState(position.index, position.offset)
-	}
-	val focus = rememberFocusAnchorHost(memory, rowState)
-	memory.KeepScrollPosition(rowState, keys)
-	// A dismissed card hands the focus to the one now at its place
-	focus.FollowFocusOnRemoval(keys)
-	val rowKey = row.key
-
-	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
-		LazyRow(
-			state = rowState,
-			contentPadding = PaddingValues(horizontal = RowPaddingStart, vertical = 8.dp),
-			horizontalArrangement = Arrangement.spacedBy(gap.dp),
-			modifier = Modifier
-				.focusAnchor(rowKey)
-				.focusAnchorHost(focus, keys),
-		) {
-			itemsIndexed(row.cards, key = { _, card -> card.key }) { index, card ->
-				HomeNotificationCard(
-					card = card,
-					onFocused = {
-						memory.anchor = FocusAnchor(card.key, index)
-						column.anchor = FocusAnchor(rowKey, rowIndex)
-						actions.onNotificationFocused(rowIndex)
-					},
-					onClick = { actions.onNotificationClick(card) },
-				)
 			}
 		}
 	}

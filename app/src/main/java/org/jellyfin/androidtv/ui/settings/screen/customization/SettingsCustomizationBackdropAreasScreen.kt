@@ -20,9 +20,9 @@ import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
-import org.jellyfin.androidtv.ui.home.HomeFragmentLatestRow
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.tv.home.HomeRowDefs
 import org.koin.compose.koinInject
 
 private data class HomeRowEntry(val key: String, val title: String)
@@ -38,7 +38,9 @@ fun SettingsCustomizationBackdropAreasScreen() {
 	val userViewsRepository = koinInject<UserViewsRepository>()
 	val views by userViewsRepository.views.collectAsState(initial = emptyList())
 
-	val latestViews = remember(views) { HomeFragmentLatestRow.includedViews(userRepository, views) }
+	val latestViews = remember(views) {
+		HomeRowDefs.latestLibraries(views, userRepository.currentUser.value?.configuration?.latestItemsExcludes.orEmpty())
+	}
 	val latestKeys = latestViews.map { HomeBackdrop.latestKey(it.id) }
 	val latestTitles = latestViews.map { stringResource(R.string.lbl_latest_in, it.name.orEmpty()) }
 	val sections = userSettingPreferences.activeHomesections.distinct().filter { it != HomeSectionType.NONE }

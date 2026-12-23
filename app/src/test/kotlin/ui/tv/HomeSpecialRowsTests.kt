@@ -7,20 +7,18 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.kotest.matchers.types.shouldNotBeSameInstanceAs
-import io.mockk.every
-import io.mockk.mockk
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.data.model.AppNotification
-import org.jellyfin.androidtv.ui.tv.home.HomeColumnRow
 import org.jellyfin.androidtv.ui.tv.home.HomeNotifications
-import org.jellyfin.androidtv.ui.tv.home.HomeRowUi
 import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRow.NOTIFICATIONS
 import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRow.NOW_PLAYING
 import org.jellyfin.androidtv.ui.tv.home.HomeSpecialRows
+import org.jellyfin.androidtv.ui.tv.rows.ItemRow
+import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 
 class HomeSpecialRowsTests : FunSpec({
 	fun notification(message: String, dismissable: Boolean = true) = AppNotification(message, {}, public = false, dismissable)
@@ -79,11 +77,11 @@ class HomeSpecialRowsTests : FunSpec({
 	}
 
 	test("a section update keeps the notifications row, only a change of the notifications builds it anew") {
-		fun section(key: String) = mockk<HomeRowUi> { every { this@mockk.key } returns key }
+		fun section(key: String) = ItemRow(key, null, emptyList())
 		runTest {
-			val sections = MutableStateFlow<List<HomeColumnRow>>(emptyList())
+			val sections = MutableStateFlow<List<TvColumnRow>>(emptyList())
 			val notifications = MutableStateFlow(listOf(notification("beta")))
-			val emitted = mutableListOf<List<HomeColumnRow>>()
+			val emitted = mutableListOf<List<TvColumnRow>>()
 			backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
 				HomeNotifications.columnRows(sections, notifications).toList(emitted)
 			}

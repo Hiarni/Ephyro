@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
@@ -184,7 +185,9 @@ private suspend fun applyToAllLibraries(
 ): Int {
 	var count = 0
 	try {
-		for (view in userViewsRepository.views.first()) {
+		// Never waits forever without the server (the list then comes from the last start or not at all)
+		val views = withTimeoutOrNull(LIBRARIES_TIMEOUT_MS) { userViewsRepository.views.first() }.orEmpty()
+		for (view in views) {
 			val id = view.displayPreferencesId ?: continue
 			if (!userViewsRepository.allowGridView(view.collectionType)) continue
 			val preferences = preferencesRepository.loadLibraryPreferencesOrNull(id) ?: continue
@@ -197,3 +200,5 @@ private suspend fun applyToAllLibraries(
 	}
 	return count
 }
+
+private const val LIBRARIES_TIMEOUT_MS = 10_000L

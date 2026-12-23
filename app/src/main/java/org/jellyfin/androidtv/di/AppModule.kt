@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.di
 
 import android.content.Context
+import java.io.File
+import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -16,6 +18,8 @@ import org.jellyfin.androidtv.util.coil.imageMemoryCache
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
 import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.repository.listOwner
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.auth.repository.UserRepositoryImpl
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
@@ -23,12 +27,14 @@ import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.repository.CustomMessageRepositoryImpl
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
+import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemMutationRepositoryImpl
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepositoryImpl
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
+import org.jellyfin.androidtv.data.repository.apiUserViewsLoader
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
@@ -59,6 +65,13 @@ import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesScreen
 import org.jellyfin.androidtv.ui.startup.ServerAddViewModel
 import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.ui.startup.UserLoginViewModel
+import org.jellyfin.androidtv.preference.PreferencesRepository
+import org.jellyfin.androidtv.ui.tv.home.DataRefreshHomeSignals
+import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
+import org.jellyfin.androidtv.ui.tv.home.apiHomeRowLoader
+import org.jellyfin.androidtv.ui.tv.home.homeRowSettings
+import org.jellyfin.androidtv.ui.tv.home.homeServerChanges
+import org.jellyfin.androidtv.ui.tv.home.nowPlayingTracks
 import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
@@ -159,7 +172,22 @@ val appModule = module {
 	single { InteractionTrackerViewModel(get(), get(), get()) }
 
 	single<UserRepository> { UserRepositoryImpl() }
-	single<UserViewsRepository> { UserViewsRepositoryImpl(get()) }
+	// Lists of the home rows and the libraries on disk, for the next start and without the server
+	single {
+		val sessions = get<SessionRepository>()
+		val context = androidContext()
+		ItemListStore(
+			directory = { File(context.cacheDir, "item-lists") },
+			owner = { sessions.currentSession.value?.listOwner },
+		)
+	}
+	single<UserViewsRepository> {
+		UserViewsRepositoryImpl(
+			loader = apiUserViewsLoader(get()),
+			store = get(),
+			owner = get<SessionRepository>().currentSession.map { it?.listOwner },
+		)
+	}
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
@@ -183,6 +211,23 @@ val appModule = module {
 	viewModel { PhotoPlayerViewModel(get(), get()) }
 	viewModel { SearchViewModel(get()) }
 	viewModel { FavoritesViewModel(get()) }
+	viewModel {
+		HomeViewModel(
+			settings = homeRowSettings(get(), get(), get()),
+			userViews = get(),
+			loader = apiHomeRowLoader(get()),
+			store = get(),
+			signals = DataRefreshHomeSignals(get()),
+			itemLoader = apiLibraryItemLoader(get()),
+			serverChanges = homeServerChanges(get()),
+			nowPlaying = nowPlayingTracks(get()),
+			notifications = get<NotificationsRepository>().notifications,
+			onLibraries = { libraries ->
+				// Opening a library later doesn't wait for its display preferences
+				get<PreferencesRepository>().prefetchLibraryPreferences(libraries.mapNotNull { it.displayPreferencesId })
+			},
+		)
+	}
 	viewModel { DreamViewModel(get(), get(), get(), get(), get()) }
 	viewModel { SettingsViewModel() }
 	viewModel { SettingsLibrariesScreenViewModel(get()) }

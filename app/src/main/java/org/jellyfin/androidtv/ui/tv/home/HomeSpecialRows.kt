@@ -5,8 +5,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.jellyfin.androidtv.data.model.AppNotification
+import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 
 /** The rows the home screen shows above its sections while they have something to show, in the order they are built. */
 enum class HomeSpecialRow {
@@ -37,7 +39,7 @@ class NotificationCard(
 
 /** The notifications row of the home screen; it is only there while there are notifications. */
 @Immutable
-class HomeNotificationsRow(override val key: String, val cards: List<NotificationCard>) : HomeColumnRow
+class HomeNotificationsRow(override val key: String, val cards: List<NotificationCard>) : TvColumnRow
 
 object HomeNotifications {
 	const val ROW_KEY = "notifications"
@@ -61,18 +63,18 @@ object HomeNotifications {
 	 * keeps the very same row object, so its cards are not recomposed and a focus handover after OK is not cut short.
 	 */
 	fun columnRows(
-		sections: Flow<List<HomeColumnRow>>,
+		sections: Flow<List<TvColumnRow>>,
 		notifications: Flow<List<AppNotification>>,
-	): Flow<List<HomeColumnRow>> = flow {
+		nowPlaying: Flow<TvColumnRow?> = flowOf(null),
+	): Flow<List<TvColumnRow>> = flow {
 		var order = emptyList<HomeSpecialRow>()
-		emitAll(combine(sections, notifications.map(::row)) { sectionRows, notificationsRow ->
-			val present = if (notificationsRow != null) setOf(HomeSpecialRow.NOTIFICATIONS) else emptySet()
-			order = HomeSpecialRows.order(order, present)
-			column(
-				order = order,
-				specialRows = { special -> if (special == HomeSpecialRow.NOTIFICATIONS) notificationsRow else null },
-				sections = sectionRows,
-			)
+		emitAll(combine(sections, notifications.map(::row), nowPlaying) { sectionRows, notificationsRow, playingRow ->
+			val specialRows = buildMap<HomeSpecialRow, TvColumnRow> {
+				if (playingRow != null) put(HomeSpecialRow.NOW_PLAYING, playingRow)
+				if (notificationsRow != null) put(HomeSpecialRow.NOTIFICATIONS, notificationsRow)
+			}
+			order = HomeSpecialRows.order(order, specialRows.keys)
+			column(order, specialRows::get, sectionRows)
 		})
 	}
 

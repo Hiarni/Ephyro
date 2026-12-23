@@ -1,0 +1,189 @@
+package org.jellyfin.androidtv.ui.tv.home
+
+import org.jellyfin.androidtv.constant.ChangeTriggerType
+import org.jellyfin.androidtv.constant.HomeSectionType
+import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.ui.home.HomeBackdrop
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.MediaType
+import java.util.UUID
+
+/** What a home row asks the server for. Plain values, so equal rows are recognised when the settings change. */
+sealed interface HomeRowQuery {
+	/** Name of the row in the cache on disk: stable over days and app versions; null for rows never shown from it. */
+	val cacheName: String?
+
+	data class Resume(val mediaType: MediaType) : HomeRowQuery {
+		override val cacheName get() = "resume-${mediaType.serialName}"
+	}
+
+	/** [maxDays] 0: no limit. The date itself is worked out when the row loads, so it is never part of the cache name. */
+	data class NextUp(val maxDays: Int) : HomeRowQuery {
+		override val cacheName get() = "nextup-$maxDays"
+	}
+
+	data class Latest(val libraryId: UUID) : HomeRowQuery {
+		override val cacheName get() = "latest-$libraryId"
+	}
+
+	/** The libraries as tiles; they come from UserViewsRepository, which keeps them on disk itself. */
+	data object Views : HomeRowQuery {
+		override val cacheName get() = null
+	}
+
+	data object Recordings : HomeRowQuery {
+		// Old recordings and programs would be wrong, not just stale
+		override val cacheName get() = null
+	}
+
+	data object OnNow : HomeRowQuery {
+		override val cacheName get() = null
+	}
+
+	/** The Live TV buttons, no request; [manage] adds the ones for users who may manage recordings. */
+	data class LiveTvButtons(val manage: Boolean) : HomeRowQuery {
+		override val cacheName get() = null
+	}
+}
+
+/** One row of the home screen as the settings ask for it. */
+data class HomeRowDef(
+	/** Stable key of the row in the list and for its focus memory. */
+	val key: String,
+	val section: HomeSectionType,
+	val query: HomeRowQuery,
+	/** Name of the library of a "Latest in …" row. */
+	val libraryName: String? = null,
+	val backdropKey: String,
+	val cardHeight: Int = CARD_HEIGHT,
+	val preferParentThumb: Boolean = false,
+	/** The row loads again on the way back when one of these happened since. */
+	val triggers: Set<ChangeTriggerType> = emptySet(),
+) {
+	val queryType: QueryType? = when (query) {
+		is HomeRowQuery.Resume -> QueryType.Resume
+		is HomeRowQuery.NextUp -> QueryType.NextUp
+		is HomeRowQuery.Latest -> QueryType.LatestItems
+		HomeRowQuery.Views -> QueryType.Views
+		HomeRowQuery.Recordings -> QueryType.LiveTvRecording
+		HomeRowQuery.OnNow -> QueryType.LiveTvProgram
+		is HomeRowQuery.LiveTvButtons -> null
+	}
+
+	companion object {
+		const val CARD_HEIGHT = 150
+		const val BUTTON_HEIGHT = 140
+		const val LARGE_TILE_HEIGHT = 126
+		const val SMALL_TILE_HEIGHT = 75
+	}
+}
+
+/** Everything besides the libraries that decides which rows the home screen has. */
+data class HomeRowSettings(
+	val sections: List<HomeSectionType>,
+	val libraryTiles: Boolean = false,
+	val nextUpMaxDays: Int = 0,
+	val seriesThumbnails: Boolean = true,
+	val liveTvAccess: Boolean = false,
+	val manageRecordings: Boolean = false,
+	/** Libraries the user excluded from "Latest" on the server. */
+	val latestExcludes: Collection<UUID> = emptyList(),
+)
+
+object HomeRowDefs {
+	// Collections excluded from latest rows based on app support and common sense
+	private val latestExcludedTypes = setOf(
+		CollectionType.PLAYLISTS,
+		CollectionType.LIVETV,
+		CollectionType.BOXSETS,
+		CollectionType.BOOKS,
+	)
+
+	/** Libraries that get a "Latest in …" row: all but the excluded types and those the user excluded on the server. */
+	fun latestLibraries(libraries: Collection<BaseItemDto>, excludes: Collection<UUID>): List<BaseItemDto> =
+		libraries.filterNot { it.collectionType in latestExcludedTypes || it.id in excludes }
+
+	/** The rows in the order of the sections; [libraries] null while they are not known yet (no "Latest" rows then). */
+	fun of(settings: HomeRowSettings, libraries: Collection<BaseItemDto>?): List<HomeRowDef> {
+		val rows = settings.sections.flatMap { section -> rows(section, settings, libraries.orEmpty()) }
+		// The same section can be chosen twice on the server
+		val keys = HashMap<String, Int>()
+		return rows.map { row ->
+			val count = keys.merge(row.key, 1, Int::plus) ?: 1
+			if (count == 1) row else row.copy(key = "${row.key}#$count")
+		}
+	}
+
+	@Suppress("CyclomaticComplexMethod")
+	private fun rows(section: HomeSectionType, settings: HomeRowSettings, libraries: Collection<BaseItemDto>): List<HomeRowDef> {
+		fun row(
+			query: HomeRowQuery,
+			cardHeight: Int = HomeRowDef.CARD_HEIGHT,
+			preferParentThumb: Boolean = false,
+			vararg triggers: ChangeTriggerType,
+		) = HomeRowDef(
+			key = if (query is HomeRowQuery.LiveTvButtons) "${section.serializedName}-buttons" else section.serializedName,
+			section = section,
+			query = query,
+			backdropKey = HomeBackdrop.homeKey(section),
+			cardHeight = cardHeight,
+			preferParentThumb = preferParentThumb,
+			triggers = triggers.toSet(),
+		)
+
+		return when (section) {
+			HomeSectionType.LATEST_MEDIA -> latestLibraries(libraries, settings.latestExcludes).map { library ->
+				HomeRowDef(
+					key = HomeBackdrop.latestKey(library.id),
+					section = section,
+					query = HomeRowQuery.Latest(library.id),
+					libraryName = library.name.orEmpty(),
+					backdropKey = HomeBackdrop.latestKey(library.id),
+					preferParentThumb = settings.seriesThumbnails,
+					triggers = setOf(ChangeTriggerType.LibraryUpdated),
+				)
+			}
+
+			// The libraries are in the toolbar at the top, so the tile row only shows when the user turned it on. The names
+			// are the other way round on the server: its "small" tiles are the large ones here
+			HomeSectionType.LIBRARY_TILES_SMALL ->
+				if (settings.libraryTiles) listOf(row(HomeRowQuery.Views, HomeRowDef.LARGE_TILE_HEIGHT)) else emptyList()
+
+			HomeSectionType.LIBRARY_BUTTONS ->
+				if (settings.libraryTiles) listOf(row(HomeRowQuery.Views, HomeRowDef.SMALL_TILE_HEIGHT)) else emptyList()
+
+			HomeSectionType.RESUME -> listOf(
+				row(
+					HomeRowQuery.Resume(MediaType.VIDEO),
+					triggers = arrayOf(ChangeTriggerType.TvPlayback, ChangeTriggerType.MoviePlayback),
+				)
+			)
+
+			HomeSectionType.RESUME_AUDIO -> listOf(
+				row(
+					HomeRowQuery.Resume(MediaType.AUDIO),
+					triggers = arrayOf(ChangeTriggerType.TvPlayback, ChangeTriggerType.MoviePlayback),
+				)
+			)
+
+			HomeSectionType.ACTIVE_RECORDINGS -> listOf(row(HomeRowQuery.Recordings))
+			HomeSectionType.NEXT_UP -> listOf(
+				row(
+					HomeRowQuery.NextUp(settings.nextUpMaxDays.coerceAtLeast(0)),
+					preferParentThumb = settings.seriesThumbnails,
+					triggers = arrayOf(ChangeTriggerType.TvPlayback),
+				)
+			)
+
+			HomeSectionType.LIVE_TV -> if (settings.liveTvAccess) listOf(
+				row(HomeRowQuery.LiveTvButtons(settings.manageRecordings), HomeRowDef.BUTTON_HEIGHT),
+				row(HomeRowQuery.OnNow),
+			) else emptyList()
+
+			// Books are not (yet) supported
+			HomeSectionType.RESUME_BOOK,
+			HomeSectionType.NONE -> emptyList()
+		}
+	}
+}
