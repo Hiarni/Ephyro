@@ -1,0 +1,168 @@
+package org.jellyfin.playback.jellyfin.playsession
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.model.PlaybackOrder
+import org.jellyfin.playback.core.model.PositionInfo
+import org.jellyfin.playback.core.model.RepeatMode
+import org.jellyfin.playback.core.model.VideoSize
+import org.jellyfin.playback.jellyfin.TestPlayer
+import org.jellyfin.playback.jellyfin.testStream
+import org.jellyfin.playback.jellyfin.track.TrackSelectionService
+import org.jellyfin.playback.jellyfin.videoEntry
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.Response
+import org.jellyfin.sdk.api.operations.PlayStateApi
+import org.jellyfin.sdk.model.api.PlaybackProgressInfo
+import org.jellyfin.sdk.model.api.PlaybackStartInfo
+import org.jellyfin.sdk.model.api.PlaybackStopInfo
+import org.jellyfin.sdk.model.extensions.ticks
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class PlaySessionServiceTests : FunSpec({
+	class Setup(val scope: TestScope, job: Job) {
+		val reports = mutableListOf<String>()
+
+		/** Holds up the answer to a progress. */
+		var wait: CompletableDeferred<Unit>? = null
+		val playState = MutableStateFlow(PlayState.STOPPED)
+		val player = TestPlayer(job)
+		private val answer = Response(Unit, 204, emptyMap())
+		private val playStateApi = mockk<PlayStateApi> {
+			coEvery { reportPlaybackStart(any()) } answers {
+				reports += "start ${firstArg<PlaybackStartInfo>().positionTicks?.ticks}"
+				answer
+			}
+			coEvery { reportPlaybackProgress(any()) } coAnswers {
+				val info = firstArg<PlaybackProgressInfo>()
+				wait?.await()
+				reports += "${if (info.isPaused) "paused" else "playing"} ${info.positionTicks?.ticks}"
+				answer
+			}
+			coEvery { reportPlaybackStopped(any()) } answers {
+				reports += "stop ${firstArg<PlaybackStopInfo>().positionTicks?.ticks}"
+				answer
+			}
+		}
+		private val api = mockk<ApiClient> {
+			every { getOrCreateApi(PlayStateApi::class, any()) } returns playStateApi
+		}
+		val service: PlaySessionService
+
+		init {
+			every { player.state.playState } returns playState
+			every { player.state.videoSize } returns MutableStateFlow(VideoSize.EMPTY)
+			every { player.state.repeatMode } returns MutableStateFlow(RepeatMode.NONE)
+			every { player.state.playbackOrder } returns MutableStateFlow(PlaybackOrder.DEFAULT)
+			every { player.manager.getService(TrackSelectionService::class) } returns null
+			coEvery { player.queue.peekNext(any<Int>()) } returns emptyList()
+			val dispatcher = StandardTestDispatcher(scope.testScheduler)
+			service = player.start(PlaySessionService(api, dispatcher, dispatcher))
+		}
+
+		fun at(position: Duration) {
+			player.position = PositionInfo(active = position, buffer = Duration.ZERO, duration = 90.minutes)
+		}
+
+		fun change(state: PlayState, stream: PlayableMediaStream, position: Duration) {
+			at(position)
+			playState.value = state
+			player.events.tryEmit(PlayerBackendEvent.PlayStateChanged(state, stream, position))
+			scope.runCurrent()
+		}
+
+		fun pass(time: Duration) {
+			scope.testScheduler.advanceTimeBy(time)
+			scope.runCurrent()
+		}
+	}
+
+	fun session(block: suspend Setup.() -> Unit) = runTest {
+		val job = Job()
+		try {
+			Setup(this, job).apply { player.awaitEventCollector() }.block()
+		} finally {
+			job.cancel()
+		}
+	}
+
+	test("the position is reported while it plays, and less often in a pause") {
+		session {
+			val stream = testStream(videoEntry())
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			at(5.seconds)
+			pass(PROGRESS_INTERVAL)
+			at(10.seconds)
+			pass(PROGRESS_INTERVAL)
+			change(PlayState.PAUSED, stream, 12.seconds)
+			pass(PAUSED_PROGRESS_INTERVAL)
+
+			reports shouldContainExactly listOf("start 0s", "playing 5s", "playing 10s", "paused 12s", "paused 12s")
+		}
+	}
+
+	test("nothing is reported before the start and after the stop") {
+		session {
+			val stream = testStream(videoEntry())
+			player.play(stream)
+			playState.value = PlayState.PLAYING
+			pass(1.minutes)
+			reports.shouldBeEmpty()
+
+			change(PlayState.PLAYING, stream, 1.minutes)
+			change(PlayState.STOPPED, stream, 1.minutes)
+			service.sendUpdateIfActive()
+			pass(10.minutes)
+			reports shouldContainExactly listOf("start 1m", "stop 1m")
+		}
+	}
+
+	test("the next entry is not reported under the one before it") {
+		session {
+			val stream = testStream(videoEntry())
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			player.play(testStream(videoEntry(), identifier = "next"))
+			at(1.seconds)
+			pass(PROGRESS_INTERVAL)
+
+			reports shouldContainExactly listOf("start 0s")
+		}
+	}
+
+	test("a stop waits for the progress before it") {
+		session {
+			val stream = testStream(videoEntry())
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			val answer = CompletableDeferred<Unit>().also { wait = it }
+			at(5.seconds)
+			pass(PROGRESS_INTERVAL)
+			change(PlayState.STOPPED, stream, 6.seconds)
+			reports shouldContainExactly listOf("start 0s")
+
+			answer.complete(Unit)
+			scope.runCurrent()
+			reports shouldContainExactly listOf("start 0s", "playing 5s", "stop 6s")
+		}
+	}
+})

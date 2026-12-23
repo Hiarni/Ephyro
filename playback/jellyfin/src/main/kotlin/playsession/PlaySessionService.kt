@@ -1,11 +1,18 @@
 package org.jellyfin.playback.jellyfin.playsession
 
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
@@ -26,15 +33,26 @@ import org.jellyfin.sdk.model.api.PlaybackProgressInfo
 import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.QueueItem
+import org.jellyfin.sdk.model.api.RepeatMode as SdkRepeatMode
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import timber.log.Timber
 import kotlin.math.roundToInt
 import kotlin.time.Duration
-import org.jellyfin.sdk.model.api.RepeatMode as SdkRepeatMode
+import kotlin.time.Duration.Companion.seconds
+
+/** The server only stores the position it was told: this much is lost when the TV loses its power. */
+internal val PROGRESS_INTERVAL = 5.seconds
+
+/** Keeps the session, and with it a transcode, alive: the server ends both without a report for a few minutes. */
+internal val PAUSED_PROGRESS_INTERVAL = 15.seconds
 
 class PlaySessionService(
 	private val api: ApiClient,
+	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+	private val reportDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : MediaStreamStopReporter() {
+	/** One report at a time: a progress that arrives after the stop would start the session on the server again. */
+	private val reports = Mutex()
 	private var lastReportedStream: PlayableMediaStream? = null
 	private var lastReportedPlayState: PlayState? = null
 	private val stoppedStream = MutableStateFlow<PlayableMediaStream?>(null)
@@ -44,26 +62,57 @@ class PlaySessionService(
 	}
 
 	override suspend fun onInitialize() {
+		coroutineScope.launch(reportDispatcher) { reportProgressRegularly() }
+
 		state.backendEvents
-			.onEach { event ->
-				when (event) {
-					is PlayerBackendEvent.PlayStateChanged -> {
-						val stream = event.stream ?: return@onEach
-						val position = event.position ?: return@onEach
+			.onEach { event -> reports.withLock { report(event) } }
+			.launchIn(coroutineScope + reportDispatcher)
+	}
 
-						when (event.state) {
-							PlayState.PLAYING -> onPlayStatePlaying(stream, position)
-							PlayState.PAUSED -> onPlayStatePaused(stream, position)
-							PlayState.STOPPED, PlayState.ERROR -> sendStreamStop(stream, position)
-						}
-					}
+	private suspend fun report(event: PlayerBackendEvent) {
+		when (event) {
+			is PlayerBackendEvent.PlayStateChanged -> {
+				val stream = event.stream ?: return
+				val position = event.position ?: return
 
-					is PlayerBackendEvent.MediaStreamEnded -> sendStreamStop(event.stream, event.position)
-					is PlayerBackendEvent.MediaStreamReplaced -> sendStreamStop(event.stream, event.position)
-					is PlayerBackendEvent.VideoSizeChanged -> Unit
+				when (event.state) {
+					PlayState.PLAYING -> onPlayStatePlaying(stream, position)
+					PlayState.PAUSED -> onPlayStatePaused(stream, position)
+					PlayState.STOPPED, PlayState.ERROR -> sendStreamStop(stream, position)
 				}
 			}
-			.launchIn(coroutineScope)
+
+			is PlayerBackendEvent.MediaStreamEnded -> sendStreamStop(event.stream, event.position)
+			is PlayerBackendEvent.MediaStreamReplaced -> sendStreamStop(event.stream, event.position)
+			is PlayerBackendEvent.VideoSizeChanged -> Unit
+		}
+	}
+
+	private suspend fun reportProgressRegularly(): Unit = state.playState.collectLatest { playState ->
+		val interval = when (playState) {
+			PlayState.PLAYING -> PROGRESS_INTERVAL
+			PlayState.PAUSED -> PAUSED_PROGRESS_INTERVAL
+			PlayState.STOPPED, PlayState.ERROR -> return@collectLatest
+		}
+
+		while (true) {
+			delay(interval)
+			// A report on its way is finished, so that the next one waits for it
+			withContext(NonCancellable) { sendProgress() }
+		}
+	}
+
+	/** Report where the playing stream is. Nothing is reported before its start or after its stop. */
+	private suspend fun sendProgress() = reports.withLock {
+		if (lastReportedPlayState != PlayState.PLAYING && lastReportedPlayState != PlayState.PAUSED) return@withLock
+
+		val (stream, position, playState) = withContext(mainDispatcher) {
+			Triple(manager.queue.entry.value?.mediaStream, state.positionInfo.active, state.playState.value)
+		}
+		if (stream == null || stream !== lastReportedStream) return@withLock
+		if (playState != PlayState.PLAYING && playState != PlayState.PAUSED) return@withLock
+
+		sendStreamUpdate(stream, position, paused = playState == PlayState.PAUSED)
 	}
 
 	private suspend fun onPlayStatePlaying(stream: PlayableMediaStream, position: Duration) {
@@ -96,22 +145,14 @@ class PlaySessionService(
 		}
 
 	suspend fun sendUpdateIfActive() {
-		coroutineScope.launch {
-			manager.queue.entry.value?.mediaStream?.let { stream ->
-				sendStreamUpdate(
-					stream = stream,
-					position = withContext(Dispatchers.Main) { state.positionInfo.active },
-					paused = state.playState.value != PlayState.PLAYING
-				)
-			}
-		}
+		coroutineScope.launch(reportDispatcher) { sendProgress() }
 	}
 
 	/** The playing tracks of [stream], null for music and for a stream that is no longer the playing one. */
 	private fun tracksOf(stream: PlayableMediaStream): PlaybackTracks? =
 		manager.getService<TrackSelectionService>()?.tracks?.value?.takeIf { it.entry === stream.queueEntry }
 
-	private suspend fun getQueue(): List<QueueItem> = withContext(Dispatchers.Main) {
+	private suspend fun getQueue(): List<QueueItem> = withContext(mainDispatcher) {
 		// The queues are lazy loaded so we only load a small amount of items to set as queue on the
 		// backend. Peeking can load entries into the queue, which is only changed on the main thread.
 		manager.queue
