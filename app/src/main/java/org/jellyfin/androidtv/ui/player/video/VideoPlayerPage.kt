@@ -17,7 +17,7 @@ import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.VideoQueueStart
-import org.jellyfin.androidtv.ui.playback.awaitStartStream
+import org.jellyfin.androidtv.ui.playback.atStartStream
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemEvent
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
 import org.jellyfin.androidtv.ui.playback.rewrite.VideoQueueSupplier
@@ -109,11 +109,13 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 		// first frame. Started before the queue is filled, its first run comes after onCreate, so the cleared queue is not matched.
 		startPosition?.let { position ->
 			lifecycleScope.launch(Dispatchers.Main) {
-				awaitStartStream(playbackManager.queue.entry) {
-					playbackManager.queue.entryIndex.value == start.startIndex &&
-						playbackManager.queue.getSuppliers().any { it === queueSupplier }
-				}
-				playbackManager.state.seek(position)
+				atStartStream(
+					currentEntry = playbackManager.queue.entry,
+					isStartEntry = {
+						playbackManager.queue.entryIndex.value == start.startIndex &&
+							playbackManager.queue.getSuppliers().any { it === queueSupplier }
+					},
+				) { playbackManager.state.seek(position) }
 			}
 		}
 

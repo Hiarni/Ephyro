@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
@@ -90,4 +91,13 @@ fun VideoQueueManager.syncCurrentMediaPosition(items: List<BaseItemDto>, entryIn
 suspend fun awaitStartStream(currentEntry: Flow<QueueEntry?>, isStartEntry: (QueueEntry) -> Boolean): PlayableMediaStream {
 	val entry = currentEntry.filterNotNull().first { entry -> isStartEntry(entry) }
 	return entry.mediaStream ?: entry.mediaStreamFlow.filterNotNull().first()
+}
+
+/**
+ * Runs [action] once the start entry has its stream ([awaitStartStream]), unless the user went on to another entry meanwhile: the
+ * start position belongs to the start entry only.
+ */
+suspend fun atStartStream(currentEntry: StateFlow<QueueEntry?>, isStartEntry: (QueueEntry) -> Boolean, action: () -> Unit) {
+	val stream = awaitStartStream(currentEntry, isStartEntry)
+	if (currentEntry.value === stream.queueEntry) action()
 }

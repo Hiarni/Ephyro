@@ -8,6 +8,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
@@ -104,5 +105,23 @@ class VideoQueueBridgeTests : FunSpec({
 		start.mediaStream = stream
 		waiter.isCompleted shouldBe true
 		waiter.await() shouldBeSameInstanceAs stream
+	}
+
+	test("the start position is for the start entry only, not for the one the user went on to") {
+		val start = QueueEntry()
+		val next = QueueEntry()
+		val entries = MutableStateFlow<QueueEntry?>(start)
+		var seeks = 0
+		fun begin() = CoroutineScope(Dispatchers.Unconfined).launch { atStartStream(entries, { it === start }) { seeks++ } }
+
+		val skipped = begin()
+		entries.value = next
+		start.mediaStream = streamOf(start)
+		skipped.isCompleted shouldBe true
+		seeks shouldBe 0
+
+		entries.value = start
+		begin().isCompleted shouldBe true
+		seeks shouldBe 1
 	}
 })
