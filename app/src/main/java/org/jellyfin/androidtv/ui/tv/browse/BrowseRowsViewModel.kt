@@ -11,7 +11,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemPersonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.ChapterItemInfoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.SeriesTimerInfoDtoBaseRowItem
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
@@ -121,6 +123,10 @@ class BrowseRowsViewModel(
 	private val _onlyButtons = MutableStateFlow(false)
 	val onlyButtons: StateFlow<Boolean> = _onlyButtons.asStateFlow()
 
+	/** No row is waited for anymore: what follows below the rows keeps its place. */
+	private val _settled = MutableStateFlow(false)
+	val settled: StateFlow<Boolean> = _settled.asStateFlow()
+
 	val selector = RowSelector(viewModelScope, column)
 
 	init {
@@ -134,8 +140,16 @@ class BrowseRowsViewModel(
 		if (first) {
 			source.initial?.let(::apply)
 			loadRows()
-		} else rows?.forEach { row -> if (row.contents != null) show(row) }
+		}
+		// On the first call these are rows of [setRows] that were answered before
+		rows?.forEach { row -> if (row.contents != null) show(row) }
 	}
+
+	/** The rows of a screen that finds out by itself which there are (details); unchanged ones stay as they are. */
+	fun setRows(specs: List<BrowseRowSpec>) = apply(specs)
+
+	/** Something changed on the screen itself: loads the rows again that depend on it. */
+	fun reloadOutdated() = rows.orEmpty().filter { it.spec.query.known == null && isOutdated(it) }.forEach(::load)
 
 	/** Asks which rows there are; the known ones stay until then. */
 	private fun loadRows() {
@@ -287,6 +301,8 @@ class BrowseRowsViewModel(
 	private fun BrowseContent.isShownBy(row: BaseRowItem) = when (this) {
 		is BrowseContent.Item -> row.baseItem == item
 		is BrowseContent.Timer -> (row as? SeriesTimerInfoDtoBaseRowItem)?.seriesTimerInfo == timer
+		is BrowseContent.Person -> (row as? BaseItemPersonBaseRowItem)?.person == person
+		is BrowseContent.Chapter -> (row as? ChapterItemInfoBaseRowItem)?.chapterInfo == chapter
 		is BrowseContent.Button -> (row as? GridButtonBaseRowItem)?.gridButton?.id == button.id
 	}
 
@@ -307,6 +323,7 @@ class BrowseRowsViewModel(
 				).also { row.shown = it }
 			}
 		_column.value = shown
+		_settled.value = rows != null && rows.none { it.isAwaited }
 
 		_onlyButtons.value = rows != null && shown.isNotEmpty() &&
 			rows.all { it.isEmpty || it.spec.query == BrowseRowQuery.Buttons }

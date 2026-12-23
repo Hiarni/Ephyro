@@ -101,6 +101,16 @@ private class ListAnchorLayout(private val state: LazyListState) : AnchorLayout 
 	override suspend fun scrollToItem(index: Int) = state.scrollToItem(index)
 }
 
+/** A group that is no lazy list: everything in it is always there. */
+private class FixedAnchorLayout : AnchorLayout {
+	var keys: AnchorKeys = AnchorKeys.Empty
+
+	override val itemCount get() = keys.size
+	override fun isPlaced(key: Any) = FocusAnchors.indexOf(keys, key, 0) >= 0
+	override fun nearestPlacedKey(index: Int): Any? = if (keys.size == 0) null else keys.keyAt(index.coerceIn(0, keys.size - 1))
+	override suspend fun scrollToItem(index: Int) = Unit
+}
+
 /**
  * Focus by key for the items of one lazy list or grid, instead of a FocusRequester per item: the host finds the
  * composed item with a key among its descendants, only when it is asked to. Entering the list from outside (D-pad, or a
@@ -224,6 +234,14 @@ fun rememberFocusAnchorHost(memory: FocusMemory, state: LazyGridState): FocusAnc
 @Composable
 fun rememberFocusAnchorHost(memory: FocusMemory, state: LazyListState): FocusAnchorHost =
 	remember(memory, state) { FocusAnchorHost(memory, ListAnchorLayout(state)) }
+
+/** For a plain group (a row of buttons) with the items [keys], all of them composed. */
+@Composable
+fun rememberFocusAnchorHost(memory: FocusMemory, keys: AnchorKeys): FocusAnchorHost {
+	val layout = remember(memory) { FixedAnchorLayout() }
+	layout.keys = keys
+	return remember(memory, layout) { FocusAnchorHost(memory, layout) }
+}
 
 /**
  * Makes [host] work on this lazy list or grid: put it on the list's own modifier, [keys] being the keys of the list's

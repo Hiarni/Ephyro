@@ -224,4 +224,5 @@
 	<string name="time_zone_indian_ocean">Indian Ocean</string>
 	<string name="time_zone_pacific">Pacific</string>
 	<string name="time_zone_antarctica">Antarctica</string>
+	<string name="recording_change_failed">Couldn\'t change the recording</string>
 </resources>

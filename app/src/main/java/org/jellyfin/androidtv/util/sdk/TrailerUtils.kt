@@ -7,6 +7,8 @@ import androidx.core.net.toUri
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.java.KoinJavaComponent
+import java.net.URI
+import java.net.URISyntaxException
 
 object TrailerUtils {
 	private const val YOUTUBE_HOST = "youtube.com"
@@ -18,17 +20,26 @@ object TrailerUtils {
 	private const val FIRE_TV_INTENT_SUPPORT = "com.amazon.tv.intentsupport"
 
 	@JvmStatic
-	fun getExternalTrailerIntent(src: String): Intent {
-		val uri = src.toUri()
+	fun getExternalTrailerIntent(src: String): Intent = Intent(Intent.ACTION_VIEW, trailerUrl(src).toUri())
 
-		// Recreate YouTube urls
-		if (uri.host?.endsWith(YOUTUBE_HOST) == true) {
-			val id = uri.getQueryParameter(YOUTUBE_ID_PARAMETER).orEmpty()
-			if (id.length == YOUTUBE_ID_LENGTH) return Intent(Intent.ACTION_VIEW, "$YOUTUBE_URL$id".toUri())
+	/** Addresses of YouTube in the one form every app knows, all others as they are. */
+	internal fun trailerUrl(src: String): String {
+		val uri = try {
+			URI(src)
+		} catch (_: URISyntaxException) {
+			return src
 		}
-
-		return Intent(Intent.ACTION_VIEW, uri)
+		val host = uri.host?.lowercase() ?: return src
+		if (host != YOUTUBE_HOST && !host.endsWith(".$YOUTUBE_HOST")) return src
+		val id = uri.rawQuery.orEmpty().split('&')
+			.firstOrNull { it.startsWith("$YOUTUBE_ID_PARAMETER=") }
+			?.substringAfter('=')
+		return if (id?.length == YOUTUBE_ID_LENGTH) "$YOUTUBE_URL$id" else src
 	}
+
+	/** The app of the setting [player], null for the default app: none chosen, or no longer installed. */
+	internal fun chosenPlayer(player: String, installed: List<TrailerPlayer>): String? =
+		player.takeIf { it.isNotEmpty() && it != PLAYER_ASK && installed.any { app -> app.packageName == it } }
 
 	/** Trailer player setting: ask every time instead of using the default app */
 	const val PLAYER_ASK = "ask"
@@ -48,11 +59,9 @@ object TrailerUtils {
 
 		// The app chosen in the settings, if it is still installed and can open the trailer
 		val player = KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java)[UserPreferences.trailerPlayer]
-		return when {
-			player == PLAYER_ASK -> Intent.createChooser(intent, null)
-			player.isNotEmpty() && trailerPlayers(context, intent).any { it.packageName == player } -> Intent(intent).setPackage(player)
-			else -> intent
-		}
+		if (player == PLAYER_ASK) return Intent.createChooser(intent, null)
+		if (player.isEmpty()) return intent
+		return chosenPlayer(player, trailerPlayers(context, intent))?.let { Intent(intent).setPackage(it) } ?: intent
 	}
 
 	data class TrailerPlayer(val packageName: String, val label: String)

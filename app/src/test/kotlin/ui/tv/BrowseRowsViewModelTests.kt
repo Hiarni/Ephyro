@@ -23,6 +23,8 @@ import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemPersonBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.ChapterItemInfoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.SeriesTimerInfoDtoBaseRowItem
 import org.jellyfin.androidtv.ui.tv.browse.BROWSE_ROWS_AHEAD
@@ -60,6 +62,8 @@ private object BrowseCards : BrowseRowFactory {
 		val row = when (content) {
 			is BrowseContent.Item -> BaseItemDtoBaseRowItem(content.item)
 			is BrowseContent.Timer -> SeriesTimerInfoDtoBaseRowItem(content.timer)
+			is BrowseContent.Person -> BaseItemPersonBaseRowItem(content.person)
+			is BrowseContent.Chapter -> ChapterItemInfoBaseRowItem(content.chapter)
 			is BrowseContent.Button -> GridButtonBaseRowItem(GridButton(content.button.id, content.button.name))
 		}
 		return RowEntry(row, CardModel(key, row.itemId, null, null, null, null, 0f, 0f, 0))
@@ -491,6 +495,73 @@ class BrowseRowsViewModelTests : FunSpec({
 			model.onItemChanged(item.id)
 			settle()
 			row("a").entries.map { it.model.widthDp } shouldBe listOf(2f, 2f)
+		}
+	}
+
+	test("rows given to the screen later: unchanged ones stay, new ones come, dropped ones go") {
+		browse(BrowseRowsSource(initial = null)) {
+			for (key in listOf("a", "b", "c")) server[key] = listOf(movie(key))
+			start()
+			model.settled.value shouldBe false
+			model.status.value shouldBe RowsStatus.LOADING
+
+			model.setRows(listOf(spec("a"), spec("b")))
+			settle()
+			shown() shouldBe listOf("a", "b")
+			val a = row("a")
+
+			model.setRows(listOf(spec("a"), spec("c")))
+			settle()
+			shown() shouldBe listOf("a", "c")
+			row("a") shouldBeSameInstanceAs a
+			loaded() shouldBe listOf("a", "b", "c")
+		}
+	}
+
+	test("rows that were answered before the cards could be built show with the first factory") {
+		browse(BrowseRowsSource(initial = null)) {
+			server["a"] = listOf(movie("A"))
+			model.setRows(listOf(spec("a")))
+			settle()
+			shown().shouldBeEmpty()
+			start()
+			names("a") shouldBe listOf("A")
+			loaded() shouldBe listOf("a")
+		}
+	}
+
+	test("the screen is settled once no row is waited for, also when all are empty") {
+		browse(BrowseRowsSource(initial = null)) {
+			val answer = CompletableDeferred<Unit>()
+			before["b"] = { answer.await() }
+			start()
+			model.setRows(listOf(spec("a"), spec("b")))
+			settle()
+			model.settled.value shouldBe false
+			answer.complete(Unit)
+			settle()
+			model.settled.value shouldBe true
+			shown().shouldBeEmpty()
+
+			model.setRows(emptyList())
+			model.settled.value shouldBe true
+		}
+	}
+
+	test("a change on the screen itself loads only the rows that depend on it") {
+		browse(rows(spec("a", triggers = setOf(ChangeTriggerType.MoviePlayback)), spec("b"))) {
+			server["a"] = listOf(movie("A"))
+			server["b"] = listOf(movie("B"))
+			start()
+			model.reloadOutdated()
+			settle()
+			loaded() shouldBe listOf("a", "b")
+
+			happened[ChangeTriggerType.MoviePlayback] = now.plusMillis(1)
+			settle()
+			model.reloadOutdated()
+			settle()
+			loaded() shouldBe listOf("a", "b", "a")
 		}
 	}
 })

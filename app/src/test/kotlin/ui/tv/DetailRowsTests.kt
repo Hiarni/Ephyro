@@ -1,0 +1,95 @@
+package org.jellyfin.androidtv.ui.tv
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.test.runTest
+import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.ui.tv.browse.BrowseContent
+import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
+import org.jellyfin.androidtv.ui.tv.browse.following
+import org.jellyfin.androidtv.ui.tv.browse.withFollowing
+import org.jellyfin.androidtv.ui.tv.details.DetailRowSettings
+import org.jellyfin.androidtv.ui.tv.details.DetailRows
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.BaseItemPerson
+import org.jellyfin.sdk.model.api.ChapterInfo
+import org.jellyfin.sdk.model.api.PersonKind
+import java.time.LocalDateTime
+import java.util.UUID
+
+private fun person(name: String, kind: PersonKind) = BaseItemPerson(id = UUID.randomUUID(), name = name, type = kind)
+private fun chapter(ticks: Long) = ChapterInfo(startPositionTicks = ticks, name = "$ticks", imageDateModified = LocalDateTime.MIN)
+
+class DetailRowsTests : FunSpec({
+	val settings = DetailRowSettings()
+	val people = listOf(person("a", PersonKind.ACTOR), person("g", PersonKind.GUEST_STAR))
+	fun keys(item: BaseItemDto, with: DetailRowSettings = settings) = DetailRows.of(item, with).map { it.key }
+
+	test("a film shows only the rows that have something") {
+		val movie = detailItem(BaseItemKind.MOVIE)
+		keys(movie) shouldContainExactly listOf("similar")
+		val full = movie.copy(
+			partCount = 2, people = people, specialFeatureCount = 1, localTrailerCount = 2, chapters = listOf(chapter(0)),
+		)
+		keys(full) shouldContainExactly listOf("parts", "cast", "specials", "trailers", "chapters", "similar")
+		// One trailer has its button
+		keys(movie.copy(localTrailerCount = 1)) shouldContainExactly listOf("similar")
+	}
+
+	test("the settings hide cast and chapters and size the pictures of people") {
+		val movie = detailItem(BaseItemKind.MOVIE).copy(people = people, chapters = listOf(chapter(0)))
+		keys(movie, settings.copy(cast = false, chapters = false)) shouldContainExactly listOf("similar")
+		DetailRows.of(movie, settings.copy(castSize = 170)).first().cards.height shouldBe 170
+	}
+
+	test("the rows of a series in their order") {
+		keys(detailItem(BaseItemKind.SERIES).copy(people = people, specialFeatureCount = 1)) shouldContainExactly
+			listOf("nextup", "seasons", "specials", "upcoming", "cast", "similar")
+		DetailRows.of(detailItem(BaseItemKind.SERIES), settings).last().query.queryType shouldBe QueryType.SimilarSeries
+	}
+
+	test("an episode shows what follows and its guest stars only") {
+		val rows = DetailRows.of(detailItem(BaseItemKind.EPISODE).copy(seasonId = UUID.randomUUID(), people = people), settings)
+		rows.map { it.key } shouldContainExactly listOf("next", "guests")
+		(rows.last().query as BrowseRowQuery.People).people.map { it.name } shouldContainExactly listOf("g")
+	}
+
+	test("people, artists and everything else") {
+		keys(detailItem(BaseItemKind.PERSON)) shouldContainExactly listOf("movies", "series", "episodes")
+		keys(detailItem(BaseItemKind.MUSIC_ARTIST)) shouldContainExactly listOf("albums")
+		keys(detailItem(BaseItemKind.TRAILER)) shouldContainExactly listOf("similar")
+		keys(detailItem(BaseItemKind.SEASON)).shouldBeEmpty()
+	}
+
+	test("an unchanged title has equal rows, so nothing loads again") {
+		val movie = detailItem(BaseItemKind.MOVIE).copy(people = people)
+		DetailRows.of(movie, settings) shouldBe DetailRows.of(movie.copy(userData = detailUserData(minutes = 3)), settings)
+	}
+
+	test("cast and chapters came with the title and are not asked for") {
+		val movie = detailItem(BaseItemKind.MOVIE).copy(people = people, chapters = listOf(chapter(0), chapter(5)))
+		val rows = DetailRows.of(movie, settings)
+		rows.first { it.key == "cast" }.query.known?.map { (it as BrowseContent.Person).person.name } shouldBe listOf("a", "g")
+		rows.first { it.key == "chapters" }.query.known?.map { it.id } shouldBe listOf("chapter-0", "chapter-5")
+	}
+
+	test("only what follows an episode, and nothing when it is not in its season") {
+		val season = List(5) { detailItem(BaseItemKind.EPISODE, "$it") }
+		season.following(season[1].id, 2).map { it.name } shouldBe listOf("2", "3")
+		season.following(season.last().id, 2).shouldBeEmpty()
+		season.following(UUID.randomUUID(), 2).shouldBeEmpty()
+	}
+
+	test("a single next episode brings the rest of its season, once") {
+		runTest {
+			val season = List(3) { detailItem(BaseItemKind.EPISODE, "$it").copy(seasonId = UUID.randomUUID()) }
+			withFollowing(listOf(season[0])) { season }.map { it.name } shouldBe listOf("0", "1", "2")
+			withFollowing(season.take(2)) { error("not asked") } shouldBe season.take(2)
+			withFollowing(listOf(season[0].copy(seasonId = null))) { error("not asked") }.size shouldBe 1
+			withFollowing(emptyList()) { error("not asked") }.shouldBeEmpty()
+		}
+	}
+})

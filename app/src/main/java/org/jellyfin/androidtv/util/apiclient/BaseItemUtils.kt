@@ -20,26 +20,26 @@ fun SeriesTimerInfoDto.getSeriesOverview(context: Context) = buildString {
 	appendLine()
 
 	when {
-		prePaddingSeconds!! > 0 -> when {
-			postPaddingSeconds!! > 0 -> append(
+		(prePaddingSeconds ?: 0) > 0 -> when {
+			(postPaddingSeconds ?: 0) > 0 -> append(
 				context.getString(
 					R.string.lbl_starting_early_ending_after,
-					TimeUtils.formatSeconds(context, prePaddingSeconds!!),
-					TimeUtils.formatSeconds(context, postPaddingSeconds!!)
+					TimeUtils.formatSeconds(context, (prePaddingSeconds ?: 0)),
+					TimeUtils.formatSeconds(context, (postPaddingSeconds ?: 0))
 				)
 			)
 			else -> append(
 				context.getString(
 					R.string.lbl_starting_early_ending_on_schedule,
-					TimeUtils.formatSeconds(context, prePaddingSeconds!!)
+					TimeUtils.formatSeconds(context, (prePaddingSeconds ?: 0))
 				)
 			)
 		}
 		else -> when {
-			postPaddingSeconds!! > 0 -> append(
+			(postPaddingSeconds ?: 0) > 0 -> append(
 				context.getString(
 					R.string.lbl_starting_on_schedule_ending_after,
-					TimeUtils.formatSeconds(context, postPaddingSeconds!!)
+					TimeUtils.formatSeconds(context, (postPaddingSeconds ?: 0))
 				)
 			)
 			else -> append(context.getString(R.string.lbl_start_end_on_schedule))

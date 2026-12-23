@@ -1,0 +1,185 @@
+package org.jellyfin.androidtv.ui.tv.details
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.androidtv.util.sdk.compat.canResume
+import org.jellyfin.androidtv.util.sdk.isLiveTv
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import java.time.LocalDateTime
+import kotlin.time.Duration
+
+/** The buttons of a details page, in the order they stand in. */
+enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, val iconPadding: Int = 0) {
+	RESUME(R.string.lbl_play_next_up, R.drawable.ic_resume, 2),
+	PLAY(R.string.lbl_play, R.drawable.ic_play, 2),
+	QUEUE(R.string.lbl_add_to_queue, R.drawable.ic_add, 2),
+	SHUFFLE(R.string.lbl_shuffle_all, R.drawable.ic_shuffle, 2),
+	INSTANT_MIX(R.string.lbl_instant_mix, R.drawable.ic_mix),
+	VERSIONS(R.string.select_version, R.drawable.ic_guide),
+	TRAILER(R.string.lbl_play_trailers, R.drawable.ic_trailer),
+	RECORD(R.string.lbl_record, R.drawable.ic_record, 4),
+	RECORD_SERIES(R.string.lbl_record_series, R.drawable.ic_record_series, 4),
+	SERIES_SETTINGS(R.string.lbl_series_settings, R.drawable.ic_settings, 2),
+	WATCHED(R.string.lbl_watched, R.drawable.ic_watch),
+	FAVORITE(R.string.lbl_favorite, R.drawable.ic_heart, 2),
+	PREVIOUS_EPISODE(R.string.lbl_previous_episode, R.drawable.ic_previous_episode, 3),
+	GO_TO_SERIES(R.string.lbl_goto_series, R.drawable.ic_tv),
+	DELETE(R.string.lbl_delete, R.drawable.ic_delete),
+	CANCEL_SERIES(R.string.lbl_cancel_series, R.drawable.ic_trash),
+	MORE(R.string.lbl_other_options, R.drawable.ic_more),
+}
+
+/** What the wide button in front says. */
+sealed interface ResumeLabel {
+	data class Episode(val season: Int, val episode: Int) : ResumeLabel
+	data object NextUp : ResumeLabel
+	data class Position(val position: Duration) : ResumeLabel
+}
+
+data class DetailButton(
+	val action: DetailAction,
+	/** Lit: recorded, watched, favorite. */
+	val active: Boolean = false,
+	@StringRes val text: Int = action.text,
+	/** Only on the resume button. */
+	val resume: ResumeLabel? = null,
+)
+
+/** The buttons in the row, and those that only the menu of "more" offers. */
+data class DetailButtons(val shown: List<DetailButton>, val menu: List<DetailButton>)
+
+/** What the buttons depend on besides the title itself. */
+data class DetailRights(
+	/** The user may plan and delete recordings. */
+	val manageRecordings: Boolean,
+	/** There is a trailer, on the server or in an app that is installed. */
+	val trailer: Boolean,
+	val preroll: Duration = Duration.ZERO,
+)
+
+object DetailActions {
+	private const val MAX_BUTTONS = 5
+
+	/** The wide resume button takes the room of one more button. */
+	private const val MAX_BUTTONS_RESUME = 4
+
+	/** The buttons that move into the menu when there are too many, the first one first. */
+	private val collapsible = listOf(
+		DetailAction.GO_TO_SERIES,
+		DetailAction.FAVORITE,
+		DetailAction.SHUFFLE,
+		DetailAction.TRAILER,
+		DetailAction.QUEUE,
+	)
+	private val menuOrder = listOf(
+		DetailAction.QUEUE,
+		DetailAction.SHUFFLE,
+		DetailAction.TRAILER,
+		DetailAction.FAVORITE,
+		DetailAction.GO_TO_SERIES,
+	)
+
+	fun buttons(state: DetailState, rights: DetailRights, now: LocalDateTime): DetailButtons =
+		overflow(all(state, rights, now))
+
+	/** Every button the title has. */
+	fun all(state: DetailState, rights: DetailRights, now: LocalDateTime): List<DetailButton> = buildList {
+		playback(state, rights)
+		if (state.seriesTimer != null) {
+			add(DetailButton(DetailAction.SERIES_SETTINGS))
+			add(DetailButton(DetailAction.CANCEL_SERIES))
+			return@buildList
+		}
+		if (state.versions.size > 1) add(DetailButton(DetailAction.VERSIONS))
+		if (rights.trailer) add(DetailButton(DetailAction.TRAILER))
+		if (rights.manageRecordings) recording(state, now)
+		userData(state)
+		if (state.item.type == BaseItemKind.EPISODE && state.item.seriesId != null) {
+			if (state.previous != null) add(DetailButton(DetailAction.PREVIOUS_EPISODE))
+			add(DetailButton(DetailAction.GO_TO_SERIES))
+		}
+		val mayDelete = state.item.canDelete == true && (state.item.type != BaseItemKind.RECORDING || rights.manageRecordings)
+		if (mayDelete) add(DetailButton(DetailAction.DELETE))
+	}
+
+	private fun MutableList<DetailButton>.playback(state: DetailState, rights: DetailRights) {
+		val item = state.item
+		// The page of a series recording has nothing to play, what it shows only looks like a folder
+		if (state.seriesTimer != null || !item.canPlay()) return
+		val isFolder = item.isFolder == true
+		val isArtist = item.type == BaseItemKind.MUSIC_ARTIST
+		if (canResume(state)) add(DetailButton(DetailAction.RESUME, resume = resumeLabel(state, rights.preroll)))
+		val play = when {
+			item.isLiveTv() -> R.string.lbl_tune_to_channel
+			isFolder -> R.string.lbl_play_all
+			else -> R.string.lbl_play
+		}
+		add(DetailButton(DetailAction.PLAY, text = play))
+		if (isMusic(state)) add(DetailButton(DetailAction.QUEUE))
+		if (isFolder || isArtist) add(DetailButton(DetailAction.SHUFFLE))
+		if (isArtist) add(DetailButton(DetailAction.INSTANT_MIX))
+	}
+
+	private fun isMusic(state: DetailState) = when (state.item.type) {
+		BaseItemKind.MUSIC_ALBUM, BaseItemKind.MUSIC_ARTIST, BaseItemKind.AUDIO -> true
+		BaseItemKind.PLAYLIST -> state.item.mediaType == MediaType.AUDIO
+		else -> false
+	}
+
+	/** A started series that is not finished, or a title with a saved position. */
+	fun canResume(state: DetailState): Boolean {
+		val item = state.item
+		if (item.canResume) return true
+		if (item.type != BaseItemKind.SERIES || item.userData?.played == true) return false
+		return (item.userData?.playedPercentage ?: 0.0) > 0 || state.nextUp?.canResume == true
+	}
+
+	private fun resumeLabel(state: DetailState, preroll: Duration): ResumeLabel {
+		if (state.item.type != BaseItemKind.SERIES) return ResumeLabel.Position(resumePosition(state.item, preroll))
+		val season = state.nextUp?.parentIndexNumber
+		val episode = state.nextUp?.indexNumber
+		return if (season != null && episode != null) ResumeLabel.Episode(season, episode) else ResumeLabel.NextUp
+	}
+
+	private fun MutableList<DetailButton>.recording(state: DetailState, now: LocalDateTime) {
+		val program = state.program ?: return
+		val end = state.item.endDate ?: program.endDate
+		if (end != null && end.isAfter(now)) add(DetailButton(DetailAction.RECORD, active = program.timerId != null))
+		if (program.isSeries != true) return
+		add(DetailButton(DetailAction.RECORD_SERIES, active = program.seriesTimerId != null))
+		if (program.seriesTimerId != null) add(DetailButton(DetailAction.SERIES_SETTINGS))
+	}
+
+	private fun MutableList<DetailButton>.userData(state: DetailState) {
+		val userData = state.item.userData ?: return
+		if (state.program != null) return
+		if (state.item.type != BaseItemKind.MUSIC_ARTIST && !state.isPerson) {
+			add(DetailButton(DetailAction.WATCHED, active = userData.played))
+		}
+		add(DetailButton(DetailAction.FAVORITE, active = userData.isFavorite))
+	}
+
+	/** Moves the least important buttons into a menu until the rest and the button of the menu fit. */
+	internal fun overflow(all: List<DetailButton>): DetailButtons {
+		val max = if (all.any { it.action == DetailAction.RESUME }) MAX_BUTTONS_RESUME else MAX_BUTTONS
+		val shown = all.toMutableList()
+		val hidden = mutableListOf<DetailButton>()
+		for (action in collapsible) {
+			// Once something moved, the button that opens the menu needs a place as well
+			val menu = if (hidden.isEmpty()) 0 else 1
+			if (shown.size + menu <= max) break
+			val button = shown.firstOrNull { it.action == action } ?: continue
+			shown.remove(button)
+			hidden.add(button)
+		}
+		if (hidden.isEmpty()) return DetailButtons(shown, emptyList())
+		val menu = hidden.sortedBy { menuOrder.indexOf(it.action) }.map { button ->
+			if (button.action != DetailAction.FAVORITE) button
+			else button.copy(text = if (button.active) R.string.lbl_remove_favorite else R.string.lbl_add_favorite)
+		}
+		return DetailButtons(shown + DetailButton(DetailAction.MORE), menu)
+	}
+}

@@ -97,6 +97,12 @@ import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsSource
+import org.jellyfin.androidtv.ui.tv.details.ApiDetailServer
+import org.jellyfin.androidtv.ui.tv.details.DETAIL_ROWS
+import org.jellyfin.androidtv.ui.tv.details.DetailArguments
+import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
+import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -264,6 +270,23 @@ val appModule = module {
 			loader = apiBrowseRowLoader(get()),
 			signals = DataRefreshRowSignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
+		)
+	}
+
+	viewModel(named(DETAIL_ROWS)) {
+		BrowseRowsViewModel(
+			source = BrowseRowsSource(initial = null),
+			loader = apiBrowseRowLoader(get()),
+			signals = DataRefreshRowSignals(get()),
+			itemLoader = apiLibraryItemLoader(get()),
+		)
+	}
+	viewModel { (arguments: DetailArguments) ->
+		ItemDetailsViewModel(
+			arguments = arguments,
+			server = ApiDetailServer(get(), get()),
+			refresh = get(),
+			seriesOverview = { timer -> timer.getSeriesOverview(androidContext()) },
 		)
 	}
 

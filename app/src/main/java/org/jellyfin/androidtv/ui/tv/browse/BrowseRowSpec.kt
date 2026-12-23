@@ -7,7 +7,9 @@ import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.LiveTvOption
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.data.model.ChapterItemInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
@@ -15,7 +17,9 @@ import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
 import org.jellyfin.sdk.model.api.request.GetRecordingsRequest
+import org.jellyfin.sdk.model.api.request.GetSeasonsRequest
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
+import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import java.time.LocalDateTime
 import java.util.UUID
@@ -40,8 +44,47 @@ sealed interface BrowseRowQuery {
 		override val queryType get() = QueryType.LatestItems
 	}
 
-	data class Similar(val request: GetSimilarItemsRequest) : BrowseRowQuery {
-		override val queryType get() = QueryType.SimilarMovies
+	data class Similar(
+		val request: GetSimilarItemsRequest,
+		override val queryType: QueryType = QueryType.SimilarMovies,
+	) : BrowseRowQuery
+
+	data class AdditionalParts(val itemId: UUID) : BrowseRowQuery {
+		override val queryType get() = QueryType.AdditionalParts
+	}
+
+	data class LocalTrailers(val itemId: UUID) : BrowseRowQuery {
+		override val queryType get() = QueryType.Trailers
+	}
+
+	data class Seasons(val request: GetSeasonsRequest) : BrowseRowQuery {
+		override val queryType get() = QueryType.Season
+	}
+
+	data class Upcoming(val request: GetUpcomingEpisodesRequest) : BrowseRowQuery {
+		override val queryType get() = QueryType.Upcoming
+	}
+
+	/** The next episode of a series and what follows it in its season. */
+	data class SeriesNextUp(val request: GetNextUpRequest) : BrowseRowQuery {
+		override val queryType get() = QueryType.NextUp
+	}
+
+	/** At most [limit] items of [request] after [itemId], which is one of them. */
+	data class Following(val request: GetItemsRequest, val itemId: UUID, val limit: Int) : BrowseRowQuery {
+		override val queryType get() = QueryType.Items
+	}
+
+	/** The cast of an item, which came with it. */
+	data class People(val people: List<BaseItemPerson>) : BrowseRowQuery {
+		override val queryType get() = QueryType.StaticPeople
+		override val known get() = people.map { BrowseContent.Person(it) }
+	}
+
+	/** The chapters of an item, which came with it. */
+	data class Chapters(val chapters: List<ChapterItemInfo>) : BrowseRowQuery {
+		override val queryType get() = QueryType.StaticChapters
+		override val known get() = chapters.map { BrowseContent.Chapter(it) }
 	}
 
 	data class Specials(val itemId: UUID) : BrowseRowQuery {
@@ -93,6 +136,18 @@ sealed interface BrowseContent {
 	data class Timer(val timer: SeriesTimerInfoDto) : BrowseContent {
 		override val id get() = "timer-${timer.id}"
 		override val itemId get() = timer.id?.toUUIDOrNull()
+	}
+
+	data class Person(val person: BaseItemPerson) : BrowseContent {
+		override val id get() = "person-${person.id}"
+		override val itemId get() = person.id
+	}
+
+	data class Chapter(val chapter: ChapterItemInfo) : BrowseContent {
+		override val id get() = "chapter-${chapter.startPositionTicks}"
+
+		// The film itself is not deleted from its own page
+		override val itemId get() = null
 	}
 
 	data class Button(val button: BrowseButton) : BrowseContent {

@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.ui.unit.Density
 import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemPersonBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.ChapterItemInfoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.SeriesTimerInfoDtoBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
@@ -41,6 +43,12 @@ class CardBrowseRowFactory(
 
 			is BrowseContent.Timer ->
 				SeriesTimerInfoDtoBaseRowItem(content.timer).let { RowEntry(it, cards.create(it, list, key)) }
+
+			is BrowseContent.Person ->
+				BaseItemPersonBaseRowItem(content.person).let { RowEntry(it, cards.create(it, list, key)) }
+
+			is BrowseContent.Chapter ->
+				ChapterItemInfoBaseRowItem(content.chapter).let { RowEntry(it, cards.create(it, list, key)) }
 
 			is BrowseContent.Button -> with(content.button) {
 				GridButtonBaseRowItem(GridButton(id, context.getString(text), image)).let { RowEntry(it, cards.button(it, key)) }

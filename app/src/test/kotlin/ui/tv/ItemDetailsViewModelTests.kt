@@ -1,0 +1,435 @@
+package org.jellyfin.androidtv.ui.tv
+
+import androidx.lifecycle.viewModelScope
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
+import org.jellyfin.androidtv.ui.tv.details.DetailArguments
+import org.jellyfin.androidtv.ui.tv.details.DetailEvent
+import org.jellyfin.androidtv.ui.tv.details.DetailServer
+import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
+import org.jellyfin.androidtv.ui.tv.details.SCHEDULE_DELAY_MS
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
+import org.jellyfin.sdk.model.api.TimerInfoDto
+import org.jellyfin.sdk.model.api.UserItemDataDto
+import java.io.IOException
+import java.time.Instant
+import java.time.LocalDateTime
+import java.util.UUID
+
+private class FakeServer : DetailServer {
+	val items = mutableMapOf<UUID, BaseItemDto>()
+	val requests = mutableListOf<String>()
+	var fail = false
+	var wait: CompletableDeferred<Unit>? = null
+	var current: BaseItemDto? = null
+	var next: BaseItemDto? = null
+	var before: UUID? = null
+	var trailers = emptyList<BaseItemDto>()
+	var timer = SeriesTimerInfoDto(id = UUID.randomUUID().toString(), name = "Serie")
+	var planned = emptyList<TimerInfoDto>()
+
+	private suspend fun ask(what: String) {
+		requests += what
+		wait?.await()
+		if (fail) throw IOException(what)
+	}
+
+	fun put(item: BaseItemDto) = item.also { items[it.id] = it }
+
+	override suspend fun item(id: UUID): BaseItemDto {
+		ask("item")
+		return items[id] ?: throw IOException("no item")
+	}
+
+	override suspend fun currentProgram(id: UUID) = current.also { ask("channel") }
+	override suspend fun program(id: UUID): BaseItemDto {
+		ask("program")
+		return items.getValue(id)
+	}
+
+	override suspend fun nextUp(series: UUID): BaseItemDto? {
+		ask("next")
+		return next
+	}
+
+	override suspend fun previousEpisode(series: UUID, episode: UUID) = before.also { ask("previous") }
+	override suspend fun localTrailers(id: UUID) = trailers.also { ask("trailers") }
+	override suspend fun setFavorite(id: UUID, favorite: Boolean): UserItemDataDto {
+		ask("favorite $favorite")
+		return detailUserData(favorite = favorite)
+	}
+
+	override suspend fun setPlayed(id: UUID, played: Boolean): UserItemDataDto {
+		ask("played $played")
+		return detailUserData(played = played)
+	}
+
+	override suspend fun delete(id: UUID) = ask("delete")
+	override suspend fun seriesTimer(id: String): SeriesTimerInfoDto {
+		ask("timer")
+		return timer
+	}
+
+	override suspend fun timers(seriesTimer: String) = planned.also { ask("timers") }
+	override suspend fun record(program: UUID) = ask("record")
+	override suspend fun recordSeries(program: UUID) = ask("recordSeries")
+	override suspend fun cancelTimer(id: String) = ask("cancel $id")
+	override suspend fun cancelSeriesTimer(id: String) = ask("cancelSeries $id")
+	override suspend fun saveSeriesTimer(timer: SeriesTimerInfoDto) {
+		ask("save")
+		this.timer = timer
+	}
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ItemDetailsViewModelTests : FunSpec({
+	class Page(val scope: TestScope, val server: FakeServer, arguments: DetailArguments) {
+		val refresh = DataRefreshService()
+		val now: Instant get() = Instant.ofEpochMilli(scope.testScheduler.currentTime)
+		val model = ItemDetailsViewModel(arguments, server, refresh, { "Text ${it.prePaddingSeconds}" }, { now })
+		val events = mutableListOf<DetailEvent>()
+
+		init {
+			model.viewModelScope.launch { model.events.collect { events += it } }
+			settle()
+		}
+
+		val state get() = requireNotNull(model.state.value)
+		val item get() = state.item
+
+		fun settle(ms: Long = 100) {
+			scope.testScheduler.advanceTimeBy(ms)
+			scope.testScheduler.runCurrent()
+		}
+
+		fun comeBack() {
+			model.onResumed()
+			settle(DETAIL_RETURN_DELAY_MS + 100)
+		}
+
+		/** [block] on the server, then what the player reports. */
+		fun play(last: BaseItemDto? = null) {
+			settle(60_000)
+			refresh.lastPlayback = now
+			refresh.lastPlayedItem = last
+			server.requests.clear()
+			settle(5_000)
+		}
+	}
+
+	fun page(arguments: FakeServer.() -> DetailArguments, block: Page.() -> Unit) = runTest {
+		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+		val server = FakeServer()
+		val page = Page(this, server, server.arguments())
+		try {
+			page.block()
+		} finally {
+			page.model.viewModelScope.cancel()
+			Dispatchers.resetMain()
+		}
+	}
+
+	fun page(item: BaseItemDto, block: Page.() -> Unit) = page({ DetailArguments(put(item).id) }, block)
+
+	val movie = detailItem(BaseItemKind.MOVIE)
+	val series = detailItem(BaseItemKind.SERIES)
+	val episode = detailItem(BaseItemKind.EPISODE, "1").copy(seriesId = series.id)
+
+	test("a title that cannot be loaded leads back at once") {
+		page({ DetailArguments(UUID.randomUUID()) }) {
+			model.state.value.shouldBeNull()
+			events shouldContainExactly listOf(DetailEvent.Leave)
+		}
+	}
+
+	test("albums and playlists open their own page") {
+		val album = detailItem(BaseItemKind.MUSIC_ALBUM)
+		page(album) {
+			model.state.value.shouldBeNull()
+			events shouldContainExactly listOf(DetailEvent.OpenTrackList(album.id))
+		}
+	}
+
+	test("the title does not wait for the next episode") {
+		page({
+			next = episode
+			DetailArguments(put(series).id)
+		}) {
+			state.nextUp shouldBe episode
+			server.requests shouldContainExactly listOf("item", "next")
+		}
+	}
+
+	test("the episode before is found") {
+		val before = UUID.randomUUID()
+		page({
+			this.before = before
+			DetailArguments(put(episode).id)
+		}) { state.previous shouldBe before }
+	}
+
+	test("a channel shows what is on, with the times of the guide") {
+		val channel = UUID.randomUUID()
+		val start = LocalDateTime.of(2026, 12, 23, 20, 15)
+		val program = detailItem(BaseItemKind.PROGRAM).copy(startDate = start, endDate = start.plusHours(1), runTimeTicks = 5)
+		page({
+			put(program.copy(startDate = null, endDate = null, runTimeTicks = null))
+			current = program
+			DetailArguments(null, channelId = channel)
+		}) {
+			item.parentId shouldBe channel
+			item.endDate shouldBe start.plusHours(1)
+			item.runTimeTicks shouldBe 5
+			state.program shouldBe program
+		}
+	}
+
+	test("a channel without anything on leads back instead of crashing") {
+		page({ DetailArguments(null, channelId = UUID.randomUUID()) }) { events shouldContainExactly listOf(DetailEvent.Leave) }
+	}
+
+	test("back from the player the position is new and the button gets the focus") {
+		page(movie) {
+			play()
+			server.put(movie.copy(userData = detailUserData(minutes = 7)))
+			comeBack()
+			item.userData?.playbackPositionTicks shouldBe 7 * TICKS_PER_MINUTE
+			events shouldContainExactly listOf(DetailEvent.FocusPlayback)
+		}
+	}
+
+	test("without a playback in between nothing is loaded") {
+		page(movie) {
+			server.requests.clear()
+			comeBack()
+			server.requests.shouldBeEmpty()
+			events.shouldBeEmpty()
+		}
+	}
+
+	test("after several episodes the page shows the last one, once") {
+		val later = detailItem(BaseItemKind.EPISODE, "3").copy(seriesId = series.id)
+		page(episode) {
+			server.put(later)
+			play(last = later)
+			comeBack()
+			item.name shouldBe "3"
+			refresh.lastPlayedItem.shouldBeNull()
+		}
+	}
+
+	test("a playback stays unanswered while the server is away, and the page keeps what it has") {
+		page(movie) {
+			play()
+			server.fail = true
+			comeBack()
+			item shouldBe movie
+		}
+	}
+
+	test("the marks follow the server and tell the lists") {
+		page(movie) {
+			model.toggleFavorite()
+			settle()
+			item.userData?.isFavorite shouldBe true
+			refresh.lastFavoriteUpdate shouldBe now.minusMillis(100)
+			model.togglePlayed()
+			settle()
+			item.userData?.played shouldBe true
+			refresh.lastMoviePlayback shouldBe now.minusMillis(100)
+			events shouldContainExactly listOf(DetailEvent.ReloadRows)
+		}
+	}
+
+	test("a failed change keeps the mark, a second press does not send twice") {
+		page(movie) {
+			server.fail = true
+			model.toggleFavorite()
+			settle()
+			item.userData?.isFavorite shouldBe false
+			refresh.lastFavoriteUpdate.shouldBeNull()
+
+			server.fail = false
+			server.requests.clear()
+			val wait = CompletableDeferred<Unit>()
+			server.wait = wait
+			model.toggleFavorite()
+			settle()
+			model.toggleFavorite()
+			settle()
+			wait.complete(Unit)
+			settle()
+			server.requests shouldContainExactly listOf("favorite true")
+		}
+	}
+
+	test("a marked series asks for its next episode again") {
+		page(series) {
+			server.requests.clear()
+			model.togglePlayed()
+			settle()
+			server.requests shouldContainExactly listOf("played true", "next")
+		}
+	}
+
+	test("a film goes on by itself, a series with the episode the server says") {
+		page(movie) {
+			model.resume()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Resume(movie))
+		}
+		page(series) {
+			server.next = episode
+			model.resume()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Resume(episode))
+			server.next = null
+			model.resume()
+			settle()
+			events.last() shouldBe DetailEvent.Message(R.string.msg_video_playback_error)
+		}
+	}
+
+	test("the chosen version brings its own position, a refused one changes nothing") {
+		val other = detailItem(BaseItemKind.MOVIE, "4K", userData = detailUserData(minutes = 9))
+		val a = detailSource(movie.id.toString())
+		val b = detailSource(other.id.toString())
+		page(movie.copy(mediaSources = listOf(a, b))) {
+			model.chooseVersion(1)
+			settle()
+			state.version shouldBe 0
+			server.put(other.copy(mediaSources = listOf(b, a)))
+			model.chooseVersion(1)
+			settle()
+			state.version shouldBe 1
+			state.versions shouldContainExactly listOf(a, b)
+			state.mediaSource shouldBe b
+			item.userData?.playbackPositionTicks shouldBe 9 * TICKS_PER_MINUTE
+		}
+	}
+
+	test("a deletion leads back, a failed one stays and says so") {
+		page(movie) {
+			server.fail = true
+			model.delete()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.item_deletion_failed, "MOVIE"))
+			refresh.lastDeletedItemId.shouldBeNull()
+			server.fail = false
+			model.delete()
+			settle()
+			events.last() shouldBe DetailEvent.Leave
+			refresh.lastDeletedItemId shouldBe movie.id
+		}
+	}
+
+	test("a broadcast is recorded once, and a series is ended as a series") {
+		val program = detailItem(BaseItemKind.PROGRAM).copy(isSeries = true)
+		page({ DetailArguments(put(program).id, channelId = UUID.randomUUID(), program = program) }) {
+			server.requests.clear()
+			server.put(program.copy(timerId = "t"))
+			model.toggleRecording()
+			settle()
+			server.requests shouldContainExactly listOf("record", "program")
+			state.program?.timerId shouldBe "t"
+			events.last() shouldBe DetailEvent.Message(R.string.msg_set_to_record)
+
+			server.put(program.copy(timerId = "t", seriesTimerId = "s"))
+			model.toggleSeriesRecording()
+			settle()
+			state.program?.seriesTimerId shouldBe "s"
+
+			server.requests.clear()
+			server.put(program)
+			model.toggleSeriesRecording()
+			settle()
+			server.requests shouldContainExactly listOf("cancelSeries s", "program")
+			state.program?.timerId.shouldBeNull()
+			refresh.lastDeletedItemId shouldBe program.id
+			events.last() shouldBe DetailEvent.Message(R.string.msg_recording_cancelled)
+		}
+	}
+
+	test("a recording the server refuses is not shown as planned") {
+		val program = detailItem(BaseItemKind.PROGRAM)
+		page({ DetailArguments(put(program).id, channelId = UUID.randomUUID(), program = program) }) {
+			server.fail = true
+			model.toggleRecording()
+			settle()
+			state.program?.timerId.shouldBeNull()
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.recording_change_failed))
+		}
+	}
+
+	test("a series recording shows its days and takes over new options") {
+		fun planned() = TimerInfoDto(
+			id = UUID.randomUUID().toString(),
+			name = "Folge",
+			startDate = LocalDateTime.of(2026, 12, 24, 20, 0),
+			channelId = UUID.randomUUID(),
+		)
+		page({
+			planned = listOf(planned())
+			DetailArguments(null, seriesTimer = timer)
+		}) {
+			item.name shouldBe "Serie"
+			item.overview shouldBe "Text null"
+			model.schedule.value.size shouldBe 1
+
+			server.planned = emptyList()
+			model.saveSeriesTimer(server.timer.copy(prePaddingSeconds = 60))
+			settle()
+			item.overview shouldBe "Text 60"
+			model.schedule.value.size shouldBe 1
+			settle(SCHEDULE_DELAY_MS)
+			model.schedule.value.shouldBeEmpty()
+		}
+	}
+
+	test("the end of a series recording leads back") {
+		page({ DetailArguments(null, seriesTimer = timer) }) {
+			model.cancelSeries()
+			settle()
+			server.requests shouldContain "cancelSeries ${server.timer.id}"
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.msg_recording_cancelled), DetailEvent.Leave)
+		}
+	}
+
+	test("a series recording without a usable id leads back") {
+		page({ DetailArguments(null, seriesTimer = timer.copy(id = "x")) }) { events shouldContainExactly listOf(DetailEvent.Leave) }
+	}
+
+	test("a card's menu changed this title: it is loaded again, another one is not") {
+		page(movie) {
+			server.requests.clear()
+			model.onItemChanged(UUID.randomUUID())
+			settle()
+			server.requests.shouldBeEmpty()
+			server.put(movie.copy(userData = detailUserData(played = true)))
+			model.onItemChanged(movie.id)
+			settle()
+			item.userData?.played shouldBe true
+			events shouldNotContain DetailEvent.FocusPlayback
+		}
+	}
+})

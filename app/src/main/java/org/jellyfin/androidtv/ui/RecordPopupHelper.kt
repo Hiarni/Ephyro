@@ -73,11 +73,25 @@ fun RecordPopup.updateTimer(
 	}
 }
 
+/**
+ * The recording of one broadcast from the server's defaults for it. The server asks for the service that records and
+ * takes channel, times and texts from here: without them it refuses the recording.
+ */
 fun createProgramTimerInfo(
 	programId: UUID,
 	options: SeriesTimerInfoDto,
 ) = TimerInfoDto(
 	programId = programId.toString(),
+	externalProgramId = options.externalProgramId,
+	serviceName = options.serviceName,
+	channelId = options.channelId,
+	channelName = options.channelName,
+	externalChannelId = options.externalChannelId,
+	name = options.name,
+	overview = options.overview,
+	startDate = options.startDate,
+	endDate = options.endDate,
+	priority = options.priority,
 	prePaddingSeconds = options.prePaddingSeconds,
 	postPaddingSeconds = options.postPaddingSeconds,
 	isPrePaddingRequired = options.isPrePaddingRequired,

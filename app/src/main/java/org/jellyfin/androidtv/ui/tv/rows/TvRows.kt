@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -65,6 +66,10 @@ private const val ROW_FOCUS_SCALE = 1.14f
 /** The selected row's header sits this far below the top of the rows area, as in the leanback home screen. */
 private val RowAlignTop = 36.dp
 val RowPaddingStart = 56.dp
+
+/** Below a header that is a row itself (details page) the selected row leaves room for the buttons of the header. */
+private val RowAlignBelowHeader = 130.dp
+
 // Built outside the visible part (fraction of the viewport): about one row ahead, and two or three cards in a row
 private const val ROWS_AHEAD = 0.5f
 private const val ROWS_BEHIND = 0.25f
@@ -135,7 +140,8 @@ class TvRowScope internal constructor(
  * leanback, also when rows arrive above the one focused first (the recently added rows load after resume and next up).
  * [takeFocus] false leaves the first focus where it is (the search field). [fallbackFocus] moves the focus out of the
  * rows when the last one goes away while it has the focus, and says whether it is there; once it is, rows arriving later
- * leave it there. [rowGap] is more room between the rows. [otherRow] draws the rows that are no [ItemRow].
+ * leave it there. [rowGap] is more room between the rows. [otherRow] draws the rows that are no [ItemRow]. With
+ * [headerRow] the first row is the header of the page: it starts at the very top and scrolls away with the rows.
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -149,6 +155,7 @@ fun TvRows(
 	modifier: Modifier = Modifier,
 	takeFocus: Boolean = true,
 	rowGap: Dp = 0.dp,
+	headerRow: Boolean = false,
 	otherRow: @Composable TvRowScope.(TvColumnRow) -> Unit = {},
 ) {
 	val column = state.column
@@ -183,7 +190,7 @@ fun TvRows(
 			LazyColumn(
 				state = listState,
 				// Room above for the selected row and below so the last row can move up to the same place
-				contentPadding = PaddingValues(top = RowAlignTop, bottom = viewport),
+				contentPadding = PaddingValues(top = if (headerRow) 0.dp else RowAlignTop, bottom = viewport),
 				verticalArrangement = Arrangement.spacedBy(rowGap),
 				modifier = Modifier
 					.focusRequester(state.focusRequester)
@@ -242,6 +249,7 @@ fun TvRows(
 	TvItemMenu(menus, onClosed = { scope.launch { focus.restoreFocus(rowKeys) } })
 
 	// The selected row moves to its place below the header
+	val alignBelowHeader = with(LocalDensity.current) { RowAlignBelowHeader.roundToPx() }
 	LaunchedEffect(listState) {
 		// The selected row outlives the view, but rows above it may have come or gone while a details page was open: its
 		// old index would scroll the column away from the restored position and back once the card has the focus again
@@ -249,7 +257,10 @@ fun TvRows(
 		snapshotFlow { focusedRow.intValue }
 			.filter { it >= 0 }
 			.distinctUntilChanged()
-			.collect { row -> scope.launch { listState.animateScrollToItem(row) } }
+			.collect { row ->
+				val offset = if (headerRow && row > 0) -alignBelowHeader else 0
+				scope.launch { listState.animateScrollToItem(row, offset) }
+			}
 	}
 }
 

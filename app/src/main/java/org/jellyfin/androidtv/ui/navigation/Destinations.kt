@@ -5,7 +5,6 @@ import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
 import org.jellyfin.androidtv.ui.home.HomeFragment
-import org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
 import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
@@ -19,6 +18,7 @@ import org.jellyfin.androidtv.ui.search.SearchFragment
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePage
 import org.jellyfin.androidtv.ui.tv.browse.TvBrowseFragment
 import org.jellyfin.androidtv.ui.tv.library.TvLibraryFragment
+import org.jellyfin.androidtv.ui.tv.details.ItemDetailsFragment
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -78,13 +78,13 @@ object Destinations {
 		}
 
 	// Item details
-	fun itemDetails(item: UUID) = fragmentDestination<FullDetailsFragment> {
+	fun itemDetails(item: UUID) = fragmentDestination<ItemDetailsFragment> {
 		putString("ItemId", item.toString())
 	}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun channelDetails(item: UUID, channel: UUID, programInfo: BaseItemDto) =
-		fragmentDestination<FullDetailsFragment> {
+		fragmentDestination<ItemDetailsFragment> {
 			putString("ItemId", item.toString())
 			putString("ChannelId", channel.toString())
 			putString("ProgramInfo", Json.encodeToString(programInfo))
@@ -92,7 +92,7 @@ object Destinations {
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun seriesTimerDetails(item: UUID, seriesTimer: SeriesTimerInfoDto) =
-		fragmentDestination<FullDetailsFragment> {
+		fragmentDestination<ItemDetailsFragment> {
 			putString("ItemId", item.toString())
 			putString("SeriesTimer", Json.encodeToString(seriesTimer))
 		}
