@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -15,6 +14,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.preference.LibraryPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
+import org.jellyfin.androidtv.ui.settings.compat.StoredState
 import org.jellyfin.preference.Preference
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -46,28 +46,24 @@ fun rememberLibraryPreferences(displayPreferencesId: String): LibraryPreferences
 @Composable
 fun <T : Any> rememberLibraryPreference(preferences: LibraryPreferences, preference: Preference<T>): MutableState<T> {
 	val preferencesRepository = koinInject<PreferencesRepository>()
-	val state = remember(preferences) { mutableStateOf(preferences[preference]) }
-	LaunchedEffect(preferences, state.value) {
-		if (preferences[preference] != state.value) {
-			preferences[preference] = state.value
+	return remember(preferences) {
+		StoredState(mutableStateOf(preferences[preference])) {
+			preferences[preference] = it
 			preferencesRepository.commitLibraryPreferences(preferences)
 		}
 	}
-	return state
 }
 
 @Composable
 @JvmName("rememberLibraryEnumPreference")
 fun <T : Enum<T>> rememberLibraryPreference(preferences: LibraryPreferences, preference: Preference<T>): MutableState<T> {
 	val preferencesRepository = koinInject<PreferencesRepository>()
-	val state = remember(preferences) { mutableStateOf(preferences[preference]) }
-	LaunchedEffect(preferences, state.value) {
-		if (preferences[preference] != state.value) {
-			preferences[preference] = state.value
+	return remember(preferences) {
+		StoredState(mutableStateOf(preferences[preference])) {
+			preferences[preference] = it
 			preferencesRepository.commitLibraryPreferences(preferences)
 		}
 	}
-	return state
 }
 
 @Composable
