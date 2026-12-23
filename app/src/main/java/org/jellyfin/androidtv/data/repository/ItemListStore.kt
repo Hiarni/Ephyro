@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.data.repository
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -9,6 +10,7 @@ import timber.log.Timber
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.coroutines.CoroutineContext
 
 /**
  * Keeps short item lists on disk (home rows, the libraries), so the app can show them right away on the next start or
@@ -19,6 +21,7 @@ class ItemListStore(
 	private val directory: () -> File,
 	private val owner: () -> String?,
 	private val now: () -> Long = System::currentTimeMillis,
+	private val ioContext: CoroutineContext = Dispatchers.IO,
 ) {
 	private val json = Json {
 		ignoreUnknownKeys = true
@@ -36,7 +39,7 @@ class ItemListStore(
 
 	suspend fun read(key: String): List<BaseItemDto>? {
 		memory[key]?.let { return it }
-		return withContext(Dispatchers.IO) {
+		return withContext(ioContext) {
 			val file = file(key)
 			if (!file.exists()) return@withContext null
 			runCatching { json.decodeFromString(serializer, file.readText()) }
@@ -49,7 +52,8 @@ class ItemListStore(
 		val limited = items.take(MAX_ITEMS)
 		if (memory.put(key, limited) == limited) return
 
-		withContext(Dispatchers.IO) {
+		// To the end also when the screen is left meanwhile: the list in memory already counts as stored
+		withContext(NonCancellable + ioContext) {
 			runCatching {
 				val file = file(key)
 				file.parentFile?.mkdirs()
@@ -65,7 +69,7 @@ class ItemListStore(
 	}
 
 	/** Deletes lists nobody updated for a month: rows no longer shown, libraries and users that are gone. */
-	suspend fun prune() = withContext(Dispatchers.IO) {
+	suspend fun prune() = withContext(ioContext) {
 		val limit = now() - MAX_AGE_MS
 		directory().listFiles()?.filter { it.lastModified() < limit }?.forEach { it.delete() }
 	}

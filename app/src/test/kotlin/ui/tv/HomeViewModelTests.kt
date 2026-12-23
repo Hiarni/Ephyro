@@ -33,7 +33,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.home.HOME_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.home.HOME_SERVER_CHANGE_DEBOUNCE_MS
-import org.jellyfin.androidtv.ui.tv.home.HOME_SETTLE_MS
+import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
 import org.jellyfin.androidtv.ui.tv.home.HomeRefreshSignals
 import org.jellyfin.androidtv.ui.tv.home.HomeRowDef
 import org.jellyfin.androidtv.ui.tv.home.HomeRowFactory
@@ -94,7 +94,7 @@ class HomeViewModelTests : FunSpec({
 				override fun allowGridView(collectionType: CollectionType?) = true
 			},
 			loader = { query -> requests += query; answers[query]?.invoke().orEmpty() },
-			store = ItemListStore({ directory }, { user }),
+			store = ItemListStore({ directory }, { user }, ioContext = StandardTestDispatcher(scope.testScheduler)),
 			signals = object : HomeRefreshSignals {
 				override fun deletedItemId() = deleted
 				override fun deletionHandled() { deleted = null }
@@ -113,11 +113,9 @@ class HomeViewModelTests : FunSpec({
 			settle()
 		}
 
-		/** Lets everything finish that takes no virtual time; the store reads on a real thread. */
-		fun settle(ms: Long = 600) = repeat(12) {
-			scope.testScheduler.advanceTimeBy(ms / 12)
+		fun settle(ms: Long = 600) {
+			scope.testScheduler.advanceTimeBy(ms)
 			scope.testScheduler.runCurrent()
-			Thread.sleep(5)
 		}
 
 		fun rows() = model.column.value.filterIsInstance<ItemRow>()
@@ -277,14 +275,14 @@ class HomeViewModelTests : FunSpec({
 			answers[resume] = { listOf(item) }
 			answers[nextUp] = { listOf(item, film("Other")) }
 			start()
-			model.onFocused("resume", item.id.toString())
-			settle(HOME_SETTLE_MS * 2)
+			model.selector.onFocused("resume", item.id.toString())
+			settle(SELECTION_SETTLE_MS * 2)
 			items[item.id] = { item.copy(name = "Renamed") }
 			model.onItemChanged(item.id)
 			settle()
 			names("resume") shouldBe listOf("Renamed")
 			names("nextup") shouldBe listOf("Renamed", "Other")
-			model.selection.value?.entry?.row?.baseItem?.name shouldBe "Renamed"
+			model.selector.selection.value?.entry?.row?.baseItem?.name shouldBe "Renamed"
 
 			items[item.id] = { throw InvalidStatusException(404) }
 			model.onItemChanged(item.id)
@@ -299,11 +297,11 @@ class HomeViewModelTests : FunSpec({
 			val films = List(3) { film("Film $it") }
 			answers[resume] = { films }
 			start()
-			model.selection.value.shouldBeNull()
-			films.forEach { model.onFocused("resume", it.id.toString()); settle(HOME_SETTLE_MS / 2) }
-			model.selection.value.shouldBeNull()
-			settle(HOME_SETTLE_MS * 2)
-			model.selection.value.shouldNotBeNull().entry?.row?.itemId shouldBe films.last().id
+			model.selector.selection.value.shouldBeNull()
+			films.forEach { model.selector.onFocused("resume", it.id.toString()); settle(SELECTION_SETTLE_MS / 2) }
+			model.selector.selection.value.shouldBeNull()
+			settle(SELECTION_SETTLE_MS * 2)
+			model.selector.selection.value.shouldNotBeNull().entry?.row?.itemId shouldBe films.last().id
 		}
 	}
 

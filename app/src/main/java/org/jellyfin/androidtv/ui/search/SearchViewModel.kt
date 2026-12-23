@@ -2,22 +2,46 @@ package org.jellyfin.androidtv.ui.search
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.rows.GroupRowFactory
+import org.jellyfin.androidtv.ui.tv.rows.ItemRow
+import org.jellyfin.androidtv.ui.tv.rows.RowSelector
+import org.jellyfin.androidtv.ui.tv.rows.buildGroupRows
+import org.jellyfin.androidtv.ui.tv.rows.replaceItem
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import timber.log.Timber
+import java.util.UUID
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
+/**
+ * The rows found for [query] (trimmed), blank before the first search. Every search has a new [generation]; [failed]:
+ * the server did not answer, so there may be more.
+ */
+class SearchResults(val query: String, val generation: Int, val rows: List<ItemRow>, val failed: Boolean = false)
+
 class SearchViewModel(
-	private val searchRepository: SearchRepository
+	private val searchRepository: SearchRepository,
+	private val itemLoader: LibraryItemLoader,
+	private val workContext: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
 	companion object {
+		private const val NOT_FOUND = 404
 		private val debounceDuration = 600.milliseconds
 
 		private val groups = mapOf(
@@ -38,40 +62,104 @@ class SearchViewModel(
 		)
 	}
 
-	private var searchJob: Job? = null
+	private class Found(val query: String, val generation: Int, val groups: List<SearchResultGroup>, val failed: Boolean = false)
 
+	private var factory: GroupRowFactory? = null
+	private var searchJob: Job? = null
 	private var previousQuery: String? = null
 
-	private val _searchResultsFlow = MutableStateFlow<Collection<SearchResultGroup>>(emptyList())
-	val searchResultsFlow = _searchResultsFlow.asStateFlow()
+	/** The pause of [previousQuery] is over, the server was asked. */
+	private var started = false
+	private var found = Found("", 0, emptyList())
+	private var build = 0
+
+	private val _results = MutableStateFlow(SearchResults("", 0, emptyList()))
+	val results = _results.asStateFlow()
+	val selector = RowSelector(viewModelScope, results.map { it.rows })
+
+	/** The cards are built with [factory]; a new one builds them again. */
+	fun setFactory(factory: GroupRowFactory) {
+		this.factory = factory
+		show(found, reuse = false)
+	}
 
 	fun searchImmediately(query: String) = searchDebounced(query, 0.milliseconds)
 
+	/** Searches after [debounce] without another change; false when [query] is the one searched last. */
 	fun searchDebounced(query: String, debounce: Duration = debounceDuration): Boolean {
 		val trimmed = query.trim()
-		if (trimmed == previousQuery) return false
+		if (trimmed == previousQuery) {
+			// Submitted while the pause still runs, or again after the server did not answer: search now
+			val failed = found.query == trimmed && found.failed
+			if (debounce > Duration.ZERO || trimmed.isBlank() || (started && !failed)) return false
+		}
 		previousQuery = trimmed
+		started = false
 
 		searchJob?.cancel()
 
 		if (trimmed.isBlank()) {
-			_searchResultsFlow.value = emptyList()
+			show(Found(trimmed, found.generation + 1, emptyList()))
 			return true
 		}
 
 		searchJob = viewModelScope.launch {
 			delay(debounce)
+			started = true
 
-			_searchResultsFlow.value = groups.map { (stringRes, itemKinds) ->
-				async {
-					val result = searchRepository.search(trimmed, itemKinds)
-					val items = result.getOrNull().orEmpty()
-
-					SearchResultGroup(stringRes, items)
-				}
+			val results = groups.map { (stringRes, itemKinds) ->
+				async { stringRes to searchRepository.search(trimmed, itemKinds) }
 			}.awaitAll()
+			show(
+				Found(
+					query = trimmed,
+					generation = found.generation + 1,
+					groups = results.map { (stringRes, result) -> SearchResultGroup(stringRes, result.getOrNull().orEmpty()) },
+					failed = results.any { (_, result) -> result.isFailure },
+				)
+			)
 		}
 
 		return true
+	}
+
+	private fun show(found: Found, reuse: Boolean = true) {
+		this.found = found
+		val factory = factory ?: return
+		val current = ++build
+		val previous = if (reuse) _results.value.rows else emptyList()
+		viewModelScope.launch {
+			val rows = withContext(workContext) { buildGroupRows(found.groups, previous, factory, found.generation) }
+			if (build == current) _results.value = SearchResults(found.query, found.generation, rows, found.failed)
+		}
+	}
+
+	private fun replace(id: UUID, item: BaseItemDto?) =
+		show(Found(found.query, found.generation, found.groups.replaceItem(id, item), found.failed))
+
+	private fun contains(id: UUID) = found.groups.any { group -> group.items.any { it.id == id } }
+
+	/** Back from a page that deleted the item [id]. */
+	fun onItemDeleted(id: UUID) {
+		if (contains(id)) replace(id, null)
+	}
+
+	/** Played or favorite changed in the menu. */
+	fun onItemChanged(id: UUID) {
+		viewModelScope.launch {
+			if (!contains(id)) return@launch
+			val item = try {
+				itemLoader.load(id)
+			} catch (error: CancellationException) {
+				throw error
+			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+				if ((error as? InvalidStatusException)?.status != NOT_FOUND) {
+					Timber.w(error, "Unable to refresh a search result")
+					return@launch
+				}
+				null
+			}
+			replace(id, item)
+		}
 	}
 }

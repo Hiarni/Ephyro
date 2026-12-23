@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.di
 
-import android.content.Context
 import java.io.File
 import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -56,7 +55,7 @@ import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepositoryImpl
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingViewModel
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerViewModel
 import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
-import org.jellyfin.androidtv.ui.search.SearchFragmentDelegate
+import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchRepositoryImpl
 import org.jellyfin.androidtv.ui.search.SearchViewModel
@@ -209,8 +208,8 @@ val appModule = module {
 	viewModel { NextUpViewModel(get(), get(), get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(get(), get()) }
-	viewModel { SearchViewModel(get()) }
-	viewModel { FavoritesViewModel(get()) }
+	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get())) }
+	viewModel { FavoritesViewModel(apiFavoritesLoader(get()), apiLibraryItemLoader(get())) }
 	viewModel {
 		HomeViewModel(
 			settings = homeRowSettings(get(), get(), get()),
@@ -254,6 +253,4 @@ val appModule = module {
 	single { KeyProcessor(get()) }
 	single { ReportingHelper(get(), get()) }
 	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get()) }
-
-	factory { (context: Context) -> SearchFragmentDelegate(context, get(), get()) }
 }

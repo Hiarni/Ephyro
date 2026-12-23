@@ -9,12 +9,14 @@ import org.jellyfin.androidtv.ui.tv.focus.FocusMemories
  */
 class RowPrefetcher(private val prefetcher: CardImagePrefetcher, private val memories: FocusMemories) {
 	private var last = -1
+	private var lastKey: String? = null
 
 	fun onRow(rows: List<TvColumnRow>, rowKey: String) {
 		val index = rows.indexOfFirst { it.key == rowKey }
-		if (index < 0 || index == last) return
+		if (index < 0 || rowKey == lastKey) return
 		val forward = index > last
 		last = index
+		lastKey = rowKey
 		val models = prefetchRows(index, rows.size, forward).flatMap { ahead ->
 			val row = rows[ahead] as? ItemRow ?: return@flatMap emptyList()
 			// A row left scrolled comes back where it was
@@ -26,6 +28,7 @@ class RowPrefetcher(private val prefetcher: CardImagePrefetcher, private val mem
 
 	fun cancel() {
 		last = -1
+		lastKey = null
 		prefetcher.cancel()
 	}
 

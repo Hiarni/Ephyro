@@ -3,17 +3,28 @@ package org.jellyfin.androidtv.ui.favorites
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.search.SearchResultGroup
+import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.rows.GroupRowFactory
+import org.jellyfin.androidtv.ui.tv.rows.ItemRow
+import org.jellyfin.androidtv.ui.tv.rows.RowSelector
+import org.jellyfin.androidtv.ui.tv.rows.buildGroupRows
+import org.jellyfin.androidtv.ui.tv.rows.replaceItem
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -22,15 +33,142 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetPersonsRequest
 import timber.log.Timber
+import java.util.UUID
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.cancellation.CancellationException
 
-/** Everything the user marked with the heart, one row per kind. */
+/** Loads the favorites of one kind. */
+fun interface FavoritesLoader {
+	suspend fun load(kind: BaseItemKind): List<BaseItemDto>
+}
+
+private const val ROW_LIMIT = 100
+
+fun apiFavoritesLoader(api: ApiClient) = FavoritesLoader { kind ->
+	withContext(Dispatchers.IO) {
+		if (kind == BaseItemKind.PERSON) api.personsApi.getPersons(
+			GetPersonsRequest(
+				isFavorite = true,
+				limit = ROW_LIMIT,
+				fields = ItemRepository.itemFields,
+			)
+		).content.items
+		else api.itemsApi.getItems(
+			GetItemsRequest(
+				isFavorite = true,
+				includeItemTypes = setOf(kind),
+				recursive = true,
+				sortBy = setOf(ItemSortBy.SORT_NAME),
+				limit = ROW_LIMIT,
+				imageTypeLimit = 1,
+				fields = ItemRepository.itemFields,
+				enableTotalRecordCount = false,
+			)
+		).content.items
+	}
+}
+
+/** The rows of the favorites; [rows] null while nothing is known yet, [unreachable] when the server did not answer. */
+class FavoritesState(val rows: List<ItemRow>?, val unreachable: Boolean = false)
+
+/**
+ * Everything the user marked with the heart, one row per kind. Loaded on every visit, so a heart set on a details page
+ * shows up when coming back; what is known already stays on the screen meanwhile and when the server does not answer.
+ */
 class FavoritesViewModel(
-	private val apiClient: ApiClient,
+	private val loader: FavoritesLoader,
+	private val itemLoader: LibraryItemLoader,
+	private val workContext: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
-	companion object {
-		private const val ROW_LIMIT = 100
+	private var factory: GroupRowFactory? = null
+	private var groups: List<SearchResultGroup>? = null
+	private var job: Job? = null
+	private var build = 0
+	private val visible = MutableStateFlow(false)
 
-		private val groups = listOf(
+	private val _state = MutableStateFlow(FavoritesState(rows = null))
+	val state = _state.asStateFlow()
+	val selector = RowSelector(viewModelScope, state.map { it.rows.orEmpty() })
+
+	/** The cards are built with [factory]; a new one builds them again. */
+	fun setFactory(factory: GroupRowFactory) {
+		this.factory = factory
+		groups?.let { show(it, unreachable = _state.value.unreachable, reuse = false) }
+	}
+
+	fun onResumed() {
+		visible.value = true
+		load()
+	}
+
+	fun onPaused() {
+		visible.value = false
+	}
+
+	private fun load() {
+		job?.cancel()
+		job = viewModelScope.launch {
+			var failures = 0
+			while (true) {
+				val before = groups.orEmpty().associateBy { it.labelRes }
+				val answers = coroutineScope { kinds.map { (_, kind) -> async { request(kind) } }.awaitAll() }
+				val failed = answers.any { it == null }
+				val loaded = kinds.zip(answers) { (label, _), items -> SearchResultGroup(label, items ?: before[label]?.items.orEmpty()) }
+				groups = loaded
+				show(loaded, unreachable = failed)
+				if (!failed) return@launch
+				delay(RETRY_DELAYS_MS[failures.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
+				failures++
+				visible.first { it }
+			}
+		}
+	}
+
+	private suspend fun request(kind: BaseItemKind): List<BaseItemDto>? = try {
+		loader.load(kind)
+	} catch (error: CancellationException) {
+		throw error
+	} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+		Timber.w(error, "Failed to load favourite %s", kind)
+		null
+	}
+
+	private fun show(groups: List<SearchResultGroup>, unreachable: Boolean, reuse: Boolean = true) {
+		val factory = factory ?: return
+		val current = ++build
+		val previous = if (reuse) _state.value.rows.orEmpty() else emptyList()
+		viewModelScope.launch {
+			val rows = withContext(workContext) { buildGroupRows(groups, previous, factory) }
+			if (build == current) _state.value = FavoritesState(rows, unreachable)
+		}
+	}
+
+	/** Played or favorite changed in the menu: refreshes the card; without the heart it leaves the page. */
+	fun onItemChanged(id: UUID) {
+		viewModelScope.launch {
+			if (groups.orEmpty().none { group -> group.items.any { it.id == id } }) return@launch
+			val item = try {
+				itemLoader.load(id).takeIf { it.userData?.isFavorite == true }
+			} catch (error: CancellationException) {
+				throw error
+			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+				if ((error as? InvalidStatusException)?.status != NOT_FOUND) {
+					Timber.w(error, "Unable to refresh a favourite")
+					return@launch
+				}
+				null
+			}
+			val changed = groups.orEmpty().replaceItem(id, item)
+			groups = changed
+			show(changed, unreachable = _state.value.unreachable)
+		}
+	}
+
+	companion object {
+		private const val NOT_FOUND = 404
+		val RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
+
+		private val kinds = listOf(
 			R.string.lbl_movies to BaseItemKind.MOVIE,
 			R.string.lbl_series to BaseItemKind.SERIES,
 			R.string.lbl_episodes to BaseItemKind.EPISODE,
@@ -42,56 +180,7 @@ class FavoritesViewModel(
 			R.string.lbl_albums to BaseItemKind.MUSIC_ALBUM,
 			R.string.lbl_songs to BaseItemKind.AUDIO,
 			R.string.photos to BaseItemKind.PHOTO,
+			R.string.lbl_people to BaseItemKind.PERSON,
 		)
-	}
-
-	private val _groups = MutableStateFlow<List<SearchResultGroup>?>(null)
-
-	/** null while loading, then the rows that have at least one favourite */
-	val favorites = _groups.asStateFlow()
-
-	fun load() {
-		viewModelScope.launch {
-			val rows = groups.map { (label, kind) ->
-				async { SearchResultGroup(label, loadItems(kind)) }
-			} + async { SearchResultGroup(R.string.lbl_people, loadPeople()) }
-
-			_groups.value = rows.awaitAll().filter { it.items.isNotEmpty() }
-		}
-	}
-
-	private suspend fun loadItems(kind: BaseItemKind): List<BaseItemDto> = try {
-		withContext(Dispatchers.IO) {
-			apiClient.itemsApi.getItems(
-				GetItemsRequest(
-					isFavorite = true,
-					includeItemTypes = setOf(kind),
-					recursive = true,
-					sortBy = setOf(ItemSortBy.SORT_NAME),
-					limit = ROW_LIMIT,
-					imageTypeLimit = 1,
-					fields = ItemRepository.itemFields,
-					enableTotalRecordCount = false,
-				)
-			).content.items
-		}
-	} catch (e: ApiClientException) {
-		Timber.w(e, "Failed to load favourite %s", kind)
-		emptyList()
-	}
-
-	private suspend fun loadPeople(): List<BaseItemDto> = try {
-		withContext(Dispatchers.IO) {
-			apiClient.personsApi.getPersons(
-				GetPersonsRequest(
-					isFavorite = true,
-					limit = ROW_LIMIT,
-					fields = ItemRepository.itemFields,
-				)
-			).content.items
-		}
-	} catch (e: ApiClientException) {
-		Timber.w(e, "Failed to load favourite people")
-		emptyList()
 	}
 }

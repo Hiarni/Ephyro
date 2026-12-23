@@ -4,69 +4,120 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.Fragment
-import androidx.fragment.compose.AndroidFragment
 import androidx.fragment.compose.content
-import androidx.leanback.app.RowsSupportFragment
-import androidx.lifecycle.Lifecycle
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.base.EphyroColors
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.search.composable.SearchTextInput
 import org.jellyfin.androidtv.ui.search.composable.SearchVoiceInput
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
+import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
+import org.jellyfin.androidtv.ui.tv.rows.CardGroupRowFactory
+import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
+import org.jellyfin.androidtv.ui.tv.rows.TvRows
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
+import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.androidtv.util.speech.rememberSpeechRecognizerAvailability
-import org.koin.androidx.compose.koinViewModel
-import org.koin.compose.koinInject
-import org.koin.core.parameter.parametersOf
+import org.jellyfin.sdk.api.client.ApiClient
+import org.koin.android.ext.android.inject
+import org.koin.androidx.viewmodel.ext.android.viewModel
+import java.util.UUID
 
-class SearchFragment : Fragment() {
+class SearchFragment : TvRowsFragment() {
 	companion object {
 		const val EXTRA_QUERY = "query"
+	}
+
+	private val api by inject<ApiClient>()
+	private val dataRefreshService by inject<DataRefreshService>()
+	private val viewModel by viewModel<SearchViewModel>()
+
+	override val rows: List<TvColumnRow> get() = viewModel.results.value.rows
+	override val selector get() = viewModel.selector
+
+	override fun createCards(density: Density, lightMode: Boolean) =
+		viewModel.setFactory(CardGroupRowFactory(requireContext(), api, density, lightMode))
+
+	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
+
+	override fun onResume() {
+		super.onResume()
+		// Left in the service: the screens further back drop the item as well
+		dataRefreshService.lastDeletedItemId?.let(viewModel::onItemDeleted)
 	}
 
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
 		savedInstanceState: Bundle?
-	) = content {
-		val viewModel = koinViewModel<SearchViewModel>()
-		val searchFragmentDelegate = koinInject<SearchFragmentDelegate> { parametersOf(requireContext()) }
-		var query by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+	) = content { Search() }
+
+	@Composable
+	private fun Search() {
+		val results by viewModel.results.collectAsState()
+		var query by rememberSaveable { mutableStateOf(arguments?.getString(EXTRA_QUERY).orEmpty()) }
 		val textInputFocusRequester = remember { FocusRequester() }
-		val resultFocusRequester = remember { FocusRequester() }
+		val waitingFocusRequester = remember { FocusRequester() }
 		val speechRecognizerAvailability = rememberSpeechRecognizerAvailability()
 
-		LaunchedEffect(Unit) {
-			val extraQuery = arguments?.getString(EXTRA_QUERY)
-			if (!extraQuery.isNullOrBlank()) {
-				query = query.copy(text = extraQuery)
-				viewModel.searchImmediately(extraQuery)
-				resultFocusRequester.requestFocus()
-			} else {
-				textInputFocusRequester.requestFocus()
-			}
+		// Every search has a position of its own, so new results start at the top
+		val rowsState = remember(results.generation) { TvRowsState(focusMemory.rows["search-${results.generation}"], focusMemory.rows) }
+		// Whether the focus belongs into the results: after submitting, and back from one of them
+		var intoResults by remember { mutableStateOf(query.isNotBlank()) }
+		// The results are not there yet: something else has to hold the focus until then
+		var waiting by remember { mutableStateOf(false) }
 
-			viewModel.searchResultsFlow.collect { results ->
-				searchFragmentDelegate.showResults(results)
+		fun submit() {
+			viewModel.searchImmediately(query)
+			intoResults = true
+			// Note: We MUST change the focus to somewhere else when the keyboard is submitted because some vendors (like Amazon)
+			// will otherwise just keep showing a (fullscreen) keyboard, soft-locking the app.
+			if (results.query == query.trim() && results.rows.isNotEmpty()) {
+				rowsState.focusRequester.requestFocus()
+			} else {
+				waiting = true
+				waitingFocusRequester.requestFocus()
+			}
+		}
+
+		LaunchedEffect(Unit) {
+			// Opened with a query (voice search of the launcher), or restored after the app was ended; nothing new otherwise
+			viewModel.searchImmediately(query)
+			when {
+				!intoResults -> textInputFocusRequester.requestFocus()
+				results.rows.isEmpty() -> {
+					waiting = true
+					waitingFocusRequester.requestFocus()
+				}
 			}
 		}
 
@@ -77,68 +128,64 @@ class SearchFragment : Fragment() {
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 				verticalAlignment = Alignment.CenterVertically,
 				modifier = Modifier
-					.focusRestorer()
+					.focusRestorer(textInputFocusRequester)
 					.focusGroup()
 					.padding(horizontal = 48.dp)
 			) {
 				if (speechRecognizerAvailability) {
 					SearchVoiceInput(
-						onQueryChange = { query = query.copy(text = it) },
-						onQuerySubmit = {
-							viewModel.searchImmediately(query.text)
-							resultFocusRequester.requestFocus()
-						}
+						onQueryChange = { query = it },
+						onQuerySubmit = ::submit,
 					)
 				}
 
 				SearchTextInput(
-					query = query.text,
+					query = query,
 					onQueryChange = {
-						query = query.copy(text = it)
-						viewModel.searchDebounced(query.text)
+						query = it
+						// Results of typing leave the focus in the text field
+						intoResults = false
+						viewModel.searchDebounced(it)
 					},
-					onQuerySubmit = {
-						viewModel.searchImmediately(query.text)
-						// Note: We MUST change the focus to somewhere else when the keyboard is submitted because some vendors (like Amazon)
-						// will otherwise just keep showing a (fullscreen) keyboard, soft-locking the app.
-						resultFocusRequester.requestFocus()
-					},
+					onQuerySubmit = ::submit,
 					modifier = Modifier
 						.weight(1f)
 						.focusRequester(textInputFocusRequester),
 				)
 			}
 
-			// The leanback code has its own awful focus handling that doesn't work properly with Compose view inteop to workaround this
-			// issue we add custom behavior that only allows focus exit when the current selected row is the first one. Additionally when
-			// we do switch the focus, we reset the leanback state so it won't cause weird behavior when focus is regained
-			var rowsSupportFragment by remember { mutableStateOf<RowsSupportFragment?>(null) }
-
-			AndroidFragment<RowsSupportFragment>(
-				modifier = Modifier
-					.focusGroup()
-					.focusRequester(resultFocusRequester)
-					.focusProperties {
-						onExit = {
-							val isFirstRowSelected = rowsSupportFragment?.selectedPosition?.let { it <= 0 } ?: false
-							if (requestedFocusDirection != FocusDirection.Up || !isFirstRowSelected) {
-								cancelFocusChange()
-							} else {
-								rowsSupportFragment?.selectedPosition = 0
-								rowsSupportFragment?.verticalGridView?.clearFocus()
-							}
-						}
-					}
-					.padding(top = 5.dp)
-					.fillMaxSize(),
-				maxLifecycle = Lifecycle.State.RESUMED,
-				onUpdate = { fragment ->
-					rowsSupportFragment = fragment
-					fragment.adapter = searchFragmentDelegate.rowsAdapter
-					fragment.onItemViewClickedListener = searchFragmentDelegate.onItemViewClickedListener
-					fragment.onItemViewSelectedListener = searchFragmentDelegate.onItemViewSelectedListener
+			Box(modifier = Modifier.fillMaxSize()) {
+				Box(
+					contentAlignment = Alignment.Center,
+					modifier = Modifier
+						.fillMaxSize()
+						.focusRequester(waitingFocusRequester)
+						.focusProperties { canFocus = waiting }
+						.onFocusChanged { if (!it.isFocused) waiting = false }
+						.focusable()
+				) {
+					if (results.rows.isEmpty() && results.query.isNotEmpty() && results.query == query.trim()) Text(
+						text = stringResource(if (results.failed) R.string.server_connection_failed else R.string.lbl_no_items),
+						style = JellyfinTheme.typography.default,
+						color = EphyroColors.TextSecondary,
+					)
 				}
-			)
+
+				ProvideCardEnvironment {
+					key(results.generation) {
+						TvRows(
+							rows = results.rows,
+							state = rowsState,
+							gap = gap.intValue,
+							actions = actions,
+							menus = menus,
+							fallbackFocus = { textInputFocusRequester.requestFocus() },
+							modifier = Modifier.fillMaxSize(),
+							takeFocus = intoResults,
+						)
+					}
+				}
+			}
 		}
 	}
 }

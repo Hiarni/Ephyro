@@ -20,7 +20,7 @@ import androidx.lifecycle.Lifecycle
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.debounce
-import org.jellyfin.androidtv.ui.tv.home.HOME_SETTLE_MS
+import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
 
 /** The leanback rows, which the developer switch "home off" still opens until stage 2 is measured. */
 @Composable
@@ -29,7 +29,7 @@ fun LeanbackHome() {
 	LaunchedEffect(rowsFocusRequester) { runCatching { rowsFocusRequester.requestFocus() } }
 	var fragment by remember { mutableStateOf<HomeRowsFragment?>(null) }
 	val items = remember(fragment) {
-		(fragment?.selectedItem ?: MutableStateFlow(null)).debounce { if (it == null) 0L else HOME_SETTLE_MS }
+		(fragment?.selectedItem ?: MutableStateFlow(null)).debounce { if (it == null) 0L else SELECTION_SETTLE_MS }
 	}
 	HomeFrame(items = items, onReload = { fragment?.reloadRows() }) {
 		HomeRowsHost(rowsFocusRequester) { fragment = it }

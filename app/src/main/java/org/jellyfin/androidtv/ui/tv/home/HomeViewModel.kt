@@ -35,6 +35,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowEntry
+import org.jellyfin.androidtv.ui.tv.rows.RowSelector
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.buildRowEntries
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
@@ -76,21 +77,9 @@ enum class HomeStatus {
 	UNREACHABLE,
 }
 
-/** What the header and the backdrop show: the card the focus rests on. */
-class HomeSelection(val entry: RowEntry?, val backdropKey: String?) {
-	override fun equals(other: Any?) = other is HomeSelection && other.entry === entry && other.backdropKey == backdropKey
-	override fun hashCode() = System.identityHashCode(entry) * 31 + backdropKey.hashCode()
-
-	companion object {
-		val None = HomeSelection(null, null)
-	}
-}
-
 /** How long a row waits before it asks again after a failure; the last one repeats. */
 val HOME_RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
 
-/** The header and the backdrop follow the focus once it rests this long, not every card a held key passes. */
-const val HOME_SETTLE_MS = 120L
 
 /** Rows reload this long after coming back, so the way in stays smooth. */
 const val HOME_RETURN_DELAY_MS = 1_500L
@@ -185,25 +174,7 @@ class HomeViewModel(
 	val column: StateFlow<List<TvColumnRow>> = HomeNotifications.columnRows(sections, notifications, nowPlayingRow)
 		.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-	private class Focus(val rowKey: String, val key: String?)
-
-	private val focus = MutableStateFlow<Focus?>(null)
-
-	/**
-	 * The card with the focus as its row shows it now, so a refreshed item also refreshes the header; null until a card
-	 * had the focus.
-	 */
-	val selection: StateFlow<HomeSelection?> = combine(focus, column) { focus, rows ->
-		if (focus == null) return@combine null
-		if (focus.key == null) return@combine HomeSelection.None
-		HomeSelection(
-			entry = rows.findEntry(focus.rowKey, focus.key),
-			backdropKey = (rows.firstOrNull { it.key == focus.rowKey } as? ItemRow)?.backdropKey,
-		)
-	}
-		.distinctUntilChanged()
-		.debounce(HOME_SETTLE_MS)
-		.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+	val selector = RowSelector(viewModelScope, column)
 
 	/** Starts the screen with [factory], or builds all cards again with it (other screen density, light mode). */
 	fun setFactory(factory: HomeRowFactory) {
@@ -386,11 +357,6 @@ class HomeViewModel(
 
 	private fun reloadRows() = rows.forEach(::load)
 
-	/** A card got the focus; [key] null: something in the row [rowKey] that is no item (a notification). */
-	fun onFocused(rowKey: String, key: String?) {
-		focus.value = Focus(rowKey, key)
-	}
-
 	/** The screen is shown (again): shows deletions, refreshes the focused card and the rows whose content changed. */
 	fun onResumed() {
 		val first = !visible.value && returnJob == null
@@ -411,7 +377,7 @@ class HomeViewModel(
 	}
 
 	private fun focusedItem(): UUID? {
-		val focus = focus.value ?: return null
+		val focus = selector.focus ?: return null
 		val key = focus.key ?: return null
 		return sections.value.findEntry(focus.rowKey, key)?.row?.itemId
 	}
