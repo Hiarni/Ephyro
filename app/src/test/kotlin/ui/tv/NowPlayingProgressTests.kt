@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.tv
 
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,6 +10,9 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeCategory
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeLook
 import org.jellyfin.androidtv.ui.tv.card.nowPlayingProgress
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamContainer
@@ -104,5 +108,9 @@ class NowPlayingProgressTests : FunSpec({
 			runCurrent()
 			player.seen.last() shouldBe (null to Float.NaN)
 		}
+	}
+
+	test("the badge settings let the card of a song show its progress") {
+		CardBadgeLook.Default.colorFor(CardBadgeKind.PROGRESS, CardBadgeCategory.MUSIC).shouldNotBeNull()
 	}
 })

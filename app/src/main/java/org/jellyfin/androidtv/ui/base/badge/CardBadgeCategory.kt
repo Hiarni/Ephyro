@@ -29,7 +29,8 @@ enum class CardBadgeCategory(
 	MUSIC(
 		"music",
 		R.string.pref_card_badges_music,
-		setOf(CardBadgeKind.WATCHED, CardBadgeKind.FAVORITE),
+		// The progress is that of the song playing right now
+		setOf(CardBadgeKind.WATCHED, CardBadgeKind.FAVORITE, CardBadgeKind.PROGRESS),
 		hiddenByDefault = setOf(CardBadgeKind.WATCHED),
 	),
 	PHOTOS(
