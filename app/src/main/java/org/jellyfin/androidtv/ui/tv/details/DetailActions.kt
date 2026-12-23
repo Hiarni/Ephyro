@@ -15,7 +15,7 @@ import kotlin.time.Duration
 enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, val iconPadding: Int = 0) {
 	RESUME(R.string.lbl_play_next_up, R.drawable.ic_resume, 2),
 	PLAY(R.string.lbl_play, R.drawable.ic_play, 2),
-	QUEUE(R.string.lbl_add_to_queue, R.drawable.ic_add, 2),
+	QUEUE(R.string.button_queue, R.drawable.ic_add, 2),
 	SHUFFLE(R.string.lbl_shuffle_all, R.drawable.ic_shuffle, 2),
 	INSTANT_MIX(R.string.lbl_instant_mix, R.drawable.ic_mix),
 	VERSIONS(R.string.select_version, R.drawable.ic_guide),
@@ -27,6 +27,7 @@ enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, va
 	FAVORITE(R.string.lbl_favorite, R.drawable.ic_heart, 2),
 	PREVIOUS_EPISODE(R.string.lbl_previous_episode, R.drawable.ic_previous_episode, 3),
 	GO_TO_SERIES(R.string.lbl_goto_series, R.drawable.ic_tv),
+	OPEN_ARTIST(R.string.lbl_open_artist, R.drawable.ic_user, 4),
 	DELETE(R.string.lbl_delete, R.drawable.ic_delete),
 	CANCEL_SERIES(R.string.lbl_cancel_series, R.drawable.ic_trash),
 	MORE(R.string.lbl_other_options, R.drawable.ic_more),
@@ -177,8 +178,12 @@ object DetailActions {
 		}
 		if (hidden.isEmpty()) return DetailButtons(shown, emptyList())
 		val menu = hidden.sortedBy { menuOrder.indexOf(it.action) }.map { button ->
-			if (button.action != DetailAction.FAVORITE) button
-			else button.copy(text = if (button.active) R.string.lbl_remove_favorite else R.string.lbl_add_favorite)
+			// More room than below a button: the menu says it in full
+			when (button.action) {
+				DetailAction.QUEUE -> button.copy(text = R.string.lbl_add_to_queue)
+				DetailAction.FAVORITE -> button.copy(text = if (button.active) R.string.lbl_remove_favorite else R.string.lbl_add_favorite)
+				else -> button
+			}
 		}
 		return DetailButtons(shown + DetailButton(DetailAction.MORE), menu)
 	}

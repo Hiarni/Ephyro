@@ -163,4 +163,24 @@ class TvItemMenusTests : FunSpec({
 		menus.open.shouldBeNull()
 		menus.onScreenKey(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_DOWN) shouldBe false
 	}
+
+	test("a menu of the screen itself asks the screen first, then does the same as on a card") {
+		val row = ItemTestItems.row(ItemTestItems.item(BaseItemKind.AUDIO))
+		val keys = mockk<KeyProcessor>()
+		every { keys.perform(any(), row, any()) } returns true
+		val menus = menus(keys)
+		val asked = mutableListOf<ItemMenuAction>()
+
+		entries.take(2).forEachIndexed { index, entry ->
+			menus.show(row, entries, card) { action ->
+				asked += action
+				index == 0
+			}
+			menus.pick(entry)
+			menus.open.shouldBeNull()
+		}
+
+		asked shouldBe entries.take(2).map { it.action }
+		verify(exactly = 1) { keys.perform(any(), row, any()) }
+	}
 })

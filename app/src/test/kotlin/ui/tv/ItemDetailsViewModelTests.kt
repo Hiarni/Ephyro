@@ -40,6 +40,9 @@ private class FakeServer : DetailServer {
 	val items = mutableMapOf<UUID, BaseItemDto>()
 	val requests = mutableListOf<String>()
 	var fail = false
+
+	/** Only this request fails. */
+	var failing: String? = null
 	var wait: CompletableDeferred<Unit>? = null
 	var current: BaseItemDto? = null
 	var next: BaseItemDto? = null
@@ -51,7 +54,7 @@ private class FakeServer : DetailServer {
 	private suspend fun ask(what: String) {
 		requests += what
 		wait?.await()
-		if (fail) throw IOException(what)
+		if (fail || what == failing) throw IOException(what)
 	}
 
 	fun put(item: BaseItemDto) = item.also { items[it.id] = it }
@@ -244,6 +247,46 @@ class ItemDetailsViewModelTests : FunSpec({
 			server.fail = true
 			comeBack()
 			item shouldBe movie
+
+			server.fail = false
+			server.put(movie.copy(userData = detailUserData(minutes = 7)))
+			settle(60_000)
+			comeBack()
+			item.userData?.playbackPositionTicks shouldBe 7 * TICKS_PER_MINUTE
+		}
+	}
+
+	test("the page of the played episode keeps the pages below it as they are") {
+		page(episode) {
+			play(last = episode)
+			comeBack()
+			refresh.lastPlayedItem.shouldBeNull()
+		}
+	}
+
+	test("the button of a started next episode asks for the focus when it comes") {
+		page({
+			next = episode.copy(userData = detailUserData(minutes = 3))
+			DetailArguments(put(series).id)
+		}) {
+			events shouldContainExactly listOf(DetailEvent.OfferResume)
+		}
+	}
+
+	test("what was pressed does not start the player after the page was left") {
+		page(series) {
+			val wait = CompletableDeferred<Unit>()
+			server.next = episode
+			server.wait = wait
+			model.resume()
+			settle()
+			model.onPaused()
+			wait.complete(Unit)
+			settle()
+			events.shouldBeEmpty()
+			model.resume()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Resume(episode))
 		}
 	}
 
@@ -325,6 +368,12 @@ class ItemDetailsViewModelTests : FunSpec({
 			state.versions shouldContainExactly listOf(a, b)
 			state.mediaSource shouldBe b
 			item.userData?.playbackPositionTicks shouldBe 9 * TICKS_PER_MINUTE
+			state.title.id shouldBe movie.id
+			model.toggleFavorite()
+			settle()
+			item.id shouldBe other.id
+			item.userData?.isFavorite shouldBe true
+			state.title.userData?.isFavorite shouldBe false
 		}
 	}
 
@@ -355,18 +404,38 @@ class ItemDetailsViewModelTests : FunSpec({
 			events.last() shouldBe DetailEvent.Message(R.string.msg_set_to_record)
 
 			server.put(program.copy(timerId = "t", seriesTimerId = "s"))
-			model.toggleSeriesRecording()
+			model.recordSeries()
 			settle()
 			state.program?.seriesTimerId shouldBe "s"
 
 			server.requests.clear()
 			server.put(program)
-			model.toggleSeriesRecording()
+			model.recordSeries()
+			settle()
+			model.cancelSeriesRecording("s")
 			settle()
 			server.requests shouldContainExactly listOf("cancelSeries s", "program")
 			state.program?.timerId.shouldBeNull()
 			refresh.lastDeletedItemId shouldBe program.id
 			events.last() shouldBe DetailEvent.Message(R.string.msg_recording_cancelled)
+		}
+	}
+
+	test("the button of a recording waits until the server says what is planned") {
+		val program = detailItem(BaseItemKind.PROGRAM)
+		page({ DetailArguments(put(program).id, channelId = UUID.randomUUID(), program = program) }) {
+			server.put(program.copy(timerId = "t"))
+			server.failing = "program"
+			model.toggleRecording()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.msg_set_to_record))
+			server.requests.clear()
+			model.toggleRecording()
+			settle()
+			server.requests.shouldBeEmpty()
+			server.failing = null
+			settle(2_000)
+			state.program?.timerId shouldBe "t"
 		}
 	}
 
@@ -430,6 +499,15 @@ class ItemDetailsViewModelTests : FunSpec({
 			settle()
 			item.userData?.played shouldBe true
 			events shouldNotContain DetailEvent.FocusPlayback
+		}
+	}
+
+	test("on the page of a series the menu of any card may have changed what comes next") {
+		page(series) {
+			server.requests.clear()
+			model.onItemChanged(UUID.randomUUID())
+			settle()
+			server.requests shouldContainExactly listOf("item", "next")
 		}
 	}
 })

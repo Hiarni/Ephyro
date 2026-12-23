@@ -24,6 +24,9 @@ enum class ItemMenuAction(val id: Int) {
 	InstantMix(11),
 	ClearQueue(12),
 	ShuffleQueue(13),
+
+	/** Only in track lists, on titles with a page of their own. */
+	Open(14),
 	;
 
 	companion object {

@@ -114,7 +114,7 @@ fun DataRefreshService.applyChanges(changes: PlaybackRefreshChanges) {
 /**
  * Write the markers for every event in [scope]. On a dispatcher that does not post (Main.immediate on the main thread) they are set
  * while the backend reports the event, e.g. still inside the stop in the player's onStop, before the screen below resumes and reads
- * them (ItemListFragment checks lastPlayback right in onResume), like the old player did.
+ * them (the pages check lastPlayback when they come back), like the old player did.
  */
 internal fun Flow<PlayerBackendEvent>.launchRefreshMarkers(
 	scope: CoroutineScope,

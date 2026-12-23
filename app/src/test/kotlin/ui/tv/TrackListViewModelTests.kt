@@ -1,0 +1,236 @@
+package org.jellyfin.androidtv.ui.tv
+
+import androidx.lifecycle.viewModelScope
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListEvent
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListServer
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListViewModel
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import java.io.IOException
+import java.time.Instant
+import java.util.UUID
+
+private class FakeTrackServer(var list: BaseItemDto, var tracks: List<BaseItemDto>) : TrackListServer {
+	val requests = mutableListOf<String>()
+	var failItem = false
+	var failTracks = false
+	var wait: CompletableDeferred<Unit>? = null
+
+	private fun ask(what: String, fail: Boolean) {
+		requests += what
+		if (fail) throw IOException(what)
+	}
+
+	override suspend fun item(id: UUID): BaseItemDto {
+		ask("item", failItem)
+		return (tracks + list).first { it.id == id }
+	}
+
+	override suspend fun tracks(list: BaseItemDto): List<BaseItemDto> {
+		wait?.await()
+		ask("tracks", failTracks)
+		return tracks
+	}
+
+	override suspend fun favoriteSongs(parent: UUID): List<BaseItemDto> {
+		ask("favorites", failTracks)
+		return tracks
+	}
+
+	override suspend fun setFavorite(id: UUID, favorite: Boolean) = detailUserData(favorite = favorite).also { ask("favorite $favorite", failItem) }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class TrackListViewModelTests : FunSpec({
+	class Page(val scope: TestScope, val server: FakeTrackServer, arguments: TrackListArguments) {
+		val refresh = DataRefreshService()
+		val now: Instant get() = Instant.ofEpochMilli(scope.testScheduler.currentTime)
+		val model = TrackListViewModel(arguments, server, refresh, { detailItem(BaseItemKind.FOLDER, "Favoriten", it) }, now = { now })
+		val events = mutableListOf<TrackListEvent>()
+		val state get() = requireNotNull(model.state.value)
+		val names get() = state.tracks.map { it.item.name }
+
+		init {
+			model.viewModelScope.launch { model.events.collect { events += it } }
+			settle()
+		}
+
+		fun settle(ms: Long = 100) {
+			scope.testScheduler.advanceTimeBy(ms)
+			scope.testScheduler.runCurrent()
+		}
+
+		fun comeBack() {
+			model.onResumed()
+			settle(DETAIL_RETURN_DELAY_MS + 100)
+		}
+	}
+
+	val songs = listOf("Eins", "Zwei", "Drei").map { detailItem(BaseItemKind.AUDIO, it, userData = detailUserData(favorite = true)).copy(mediaType = MediaType.AUDIO) }
+	val videos = listOf("Film", "Folge").map { detailItem(BaseItemKind.MOVIE, it).copy(mediaType = MediaType.VIDEO) }
+
+	fun page(
+		tracks: List<BaseItemDto> = songs,
+		list: BaseItemDto = detailItem(BaseItemKind.MUSIC_ALBUM),
+		favorites: Boolean = false,
+		prepare: FakeTrackServer.() -> Unit = {},
+		block: Page.() -> Unit,
+	) = runTest {
+		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+		val server = FakeTrackServer(list, tracks).apply(prepare)
+		val page = Page(this, server, if (favorites) TrackListArguments(null, list.id) else TrackListArguments(list.id))
+		try {
+			page.block()
+		} finally {
+			page.model.viewModelScope.cancel()
+			Dispatchers.resetMain()
+		}
+	}
+
+	test("the header is there before the titles, and an early PLAY waits for them") {
+		val wait = CompletableDeferred<Unit>()
+		page(prepare = { this.wait = wait }) {
+			state.loaded shouldBe false
+			model.play()
+			model.play()
+			settle()
+			events.shouldBeEmpty()
+			wait.complete(Unit)
+			settle()
+			names shouldContainExactly listOf("Eins", "Zwei", "Drei")
+			events shouldContainExactly listOf(TrackListEvent.Play(songs, 0, false))
+		}
+	}
+
+	test("a list that cannot be loaded leads back") {
+		page(prepare = { failItem = true }) {
+			model.state.value.shouldBeNull()
+			events shouldContainExactly listOf(TrackListEvent.Leave)
+		}
+	}
+
+	test("titles that cannot be loaded are said so and asked for again on the way back") {
+		page(prepare = { failTracks = true }) {
+			state.loaded shouldBe true
+			events shouldContainExactly listOf(TrackListEvent.Message(R.string.server_connection_failed))
+			model.play()
+			settle()
+			events.last() shouldBe TrackListEvent.Message(R.string.msg_no_playable_items)
+			server.failTracks = false
+			comeBack()
+			names.size shouldBe 3
+		}
+	}
+
+	test("a playlist of videos is loaded again after a playback, only then") {
+		page(tracks = videos, list = detailItem(BaseItemKind.PLAYLIST)) {
+			settle(60_000)
+			server.requests.clear()
+			comeBack()
+			server.requests.shouldBeEmpty()
+			refresh.lastPlayback = now
+			comeBack()
+			server.requests shouldContainExactly listOf("tracks")
+			comeBack()
+			server.requests shouldContainExactly listOf("tracks")
+		}
+	}
+
+	test("songs stay as they are after a playback") {
+		page(favorites = true) {
+			state.isFavorites shouldBe true
+			settle(60_000)
+			refresh.lastPlayback = now
+			server.requests.clear()
+			comeBack()
+			server.requests.shouldBeEmpty()
+			names.size shouldBe 3
+		}
+	}
+
+	test("the backdrop is that of the list, else that of a title, and stays") {
+		page(list = detailItem(BaseItemKind.MUSIC_ALBUM).copy(backdropImageTags = listOf("a"))) { state.backdrop?.id shouldBe server.list.id }
+		page {
+			val backdrop = state.backdrop?.id
+			songs.any { it.id == backdrop } shouldBe true
+			model.onItemChanged(songs[0].id)
+			settle()
+			state.backdrop?.id shouldBe backdrop
+		}
+	}
+
+	test("a changed title is shown anew; one that is no favorite any longer leaves the favorite songs") {
+		val changed = songs[1].copy(userData = detailUserData())
+		page(prepare = { this.tracks = listOf(songs[0], changed, songs[2]) }) {
+			model.onItemChanged(changed.id)
+			settle()
+			state.tracks[1].item shouldBe changed
+		}
+		page(favorites = true, prepare = { this.tracks = listOf(songs[0], changed, songs[2]) }) {
+			model.onItemChanged(changed.id)
+			settle()
+			names shouldContainExactly listOf("Eins", "Drei")
+			model.onItemChanged(UUID.randomUUID())
+			settle()
+			names.size shouldBe 2
+		}
+	}
+
+	test("the heart of the list") {
+		page {
+			model.toggleFavorite()
+			settle()
+			state.item.userData?.isFavorite shouldBe true
+			(refresh.lastFavoriteUpdate != null) shouldBe true
+			server.failItem = true
+			model.toggleFavorite()
+			settle()
+			state.item.userData?.isFavorite shouldBe true
+		}
+	}
+
+	test("playing from a line on, shuffled, and adding to the queue") {
+		page {
+			model.play(2)
+			settle()
+			model.play(shuffle = true)
+			settle()
+			model.queue()
+			settle()
+			events shouldContainExactly listOf(TrackListEvent.Play(songs, 2, false), TrackListEvent.Play(songs, 0, true), TrackListEvent.Queue(songs))
+		}
+	}
+
+	test("what was pressed before the titles came does not start the player after the page was left") {
+		val wait = CompletableDeferred<Unit>()
+		page(prepare = { this.wait = wait }) {
+			model.play()
+			settle()
+			model.onPaused()
+			wait.complete(Unit)
+			settle()
+			names.size shouldBe 3
+			events.shouldBeEmpty()
+		}
+	}
+})

@@ -73,5 +73,6 @@ fun ItemMenuAction.icon(): Int = when (this) {
 	ItemMenuAction.MarkFavorite, ItemMenuAction.UnmarkFavorite -> R.drawable.ic_heart
 	ItemMenuAction.GoToNowPlaying -> R.drawable.ic_music_album
 	ItemMenuAction.RemoveFromQueue -> R.drawable.ic_delete
+	ItemMenuAction.Open -> R.drawable.ic_guide
 	ItemMenuAction.ClearQueue -> R.drawable.ic_trash
 }

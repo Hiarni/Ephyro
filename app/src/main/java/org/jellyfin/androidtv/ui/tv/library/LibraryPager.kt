@@ -278,7 +278,7 @@ class LibraryPager(
 
 	/**
 	 * Loads the first page of the running query again and merges it by id into the loaded cards, as the leanback grid
-	 * did when the user came back to it (ItemRowAdapter.Retrieve and setItems): a card whose item is still there keeps
+	 * did when the user came back to it: a card whose item is still there keeps
 	 * its key (and its entry when the item did not change), cards of the first page that are no longer on it leave, new
 	 * items come in at their place and the total is taken over. Later pages stay as they are. Nothing shows while it
 	 * loads and a failure keeps the grid as it is. Returns the ids of the first page, or null when nothing was merged

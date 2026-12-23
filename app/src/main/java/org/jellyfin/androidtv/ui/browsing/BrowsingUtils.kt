@@ -167,7 +167,7 @@ object BrowsingUtils {
 
 	@JvmStatic
 	// The whole season in episode order; the row keeps only what follows the current episode (see
-	// ItemRowAdapter.setStartAfterItem). Skipping by episode number broke with absolute numbering or gaps.
+	// the start item of the row). Skipping by episode number broke with absolute numbering or gaps.
 	fun createNextEpisodesRequest(seasonId: UUID) = GetItemsRequest(
 		fields = ItemRepository.itemFields,
 		parentId = seasonId,

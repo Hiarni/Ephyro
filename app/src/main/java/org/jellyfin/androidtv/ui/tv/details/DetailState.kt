@@ -32,29 +32,37 @@ data class DetailState(
 	val nextUp: BaseItemDto? = null,
 	/** The episode before this one. */
 	val previous: UUID? = null,
+	/**
+	 * The title the page was opened for: header, backdrop and rows stay with it. Only what is played, its position, its
+	 * marks and its length belong to the chosen version, [item].
+	 */
+	val title: BaseItemDto = item,
 ) {
 	/** The file the technical badges of the header describe. */
 	val mediaSource: MediaSourceInfo?
 		get() = versions.getOrNull(version)?.let { chosen -> item.mediaSources?.firstOrNull { it.id == chosen.id } ?: chosen }
 			?: item.mediaSources?.firstOrNull()
 
+	/** The state with a newer [item]; it is the title too, unless another version is chosen. */
+	fun with(item: BaseItemDto) = copy(item = item, title = if (item.id == title.id) item else title)
+
 	val isPerson get() = item.type == BaseItemKind.PERSON
 	val summaryLines get() = if (isPerson) SUMMARY_LINES_PERSON else SUMMARY_LINES
 
 	/** People have no genres that say anything. */
-	val genres: List<String> get() = if (isPerson) emptyList() else item.genres.orEmpty()
+	val genres: List<String> get() = if (isPerson) emptyList() else title.genres.orEmpty()
 
 	val director: String?
 		get() = when (item.type) {
 			BaseItemKind.PERSON, BaseItemKind.MUSIC_ARTIST, BaseItemKind.SERIES -> null
-			else -> item.getFirstPerson(PersonKind.DIRECTOR)?.name?.takeIf { it.isNotBlank() }
+			else -> title.getFirstPerson(PersonKind.DIRECTOR)?.name?.takeIf { it.isNotBlank() }
 		}
 
 	/** Seasons of a series. */
 	val seasons: Int? get() = item.childCount?.takeIf { item.type == BaseItemKind.SERIES && it > 0 }
 
 	/** The logo of the series says nothing about the episode or season: its own name has to stand below. */
-	val isLogoOfParent: Boolean get() = item.imageTags?.containsKey(ImageType.LOGO) != true
+	val isLogoOfParent: Boolean get() = title.imageTags?.containsKey(ImageType.LOGO) != true
 
 	/** When it would be over if it was started (or resumed) [now]; a broadcast ends when it ends. */
 	fun endsAt(now: LocalDateTime): LocalDateTime? {

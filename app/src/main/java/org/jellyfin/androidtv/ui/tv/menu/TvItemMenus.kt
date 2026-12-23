@@ -11,6 +11,7 @@ import androidx.fragment.app.FragmentActivity
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemKeyResult
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
 import org.jellyfin.androidtv.util.KeyProcessor
 
@@ -22,6 +23,8 @@ class OpenItemMenu(
 	val entries: List<ItemMenuEntry>,
 	val anchor: TvMenuAnchor,
 	val source: TvMenuAnchorSource,
+	/** Asked first for the picked entry; false leaves it to the rules of the cards. */
+	val onPick: (ItemMenuAction) -> Boolean = { false },
 )
 
 /**
@@ -66,7 +69,13 @@ class TvItemMenus(
 	fun pick(entry: ItemMenuEntry) {
 		val menu = open ?: return
 		open = null
-		keyProcessor.perform(entry, menu.rowItem, activity)
+		if (!menu.onPick(entry.action)) keyProcessor.perform(entry, menu.rowItem, activity)
+	}
+
+	/** Opens a menu the screen puts together itself; what [onPick] does not take (false) does the same as on a card. */
+	fun show(rowItem: BaseRowItem, entries: List<ItemMenuEntry>, source: TvMenuAnchorSource, onPick: (ItemMenuAction) -> Boolean) {
+		val anchor = source.measure() ?: return
+		open = OpenItemMenu(rowItem, header(rowItem), entries, anchor, source, onPick)
 	}
 
 	fun dismiss() {

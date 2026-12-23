@@ -53,6 +53,7 @@ import org.jellyfin.androidtv.ui.playback.nextup.NextUpViewModel
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepositoryImpl
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingViewModel
+import org.jellyfin.androidtv.ui.player.photo.ApiPhotoServer
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerViewModel
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchRepositoryImpl
@@ -102,7 +103,13 @@ import org.jellyfin.androidtv.ui.tv.details.ApiDetailServer
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_ROWS
 import org.jellyfin.androidtv.ui.tv.details.DetailArguments
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
+import org.jellyfin.androidtv.ui.tv.tracks.ApiTrackListServer
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListViewModel
 import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
+import org.jellyfin.androidtv.R
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
@@ -219,7 +226,7 @@ val appModule = module {
 	viewModel { ServerAddViewModel(get()) }
 	viewModel { NextUpViewModel(get(), get(), get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
-	viewModel { PhotoPlayerViewModel(get(), get()) }
+	viewModel { PhotoPlayerViewModel(ApiPhotoServer(get()), get()) }
 	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get())) }
 	viewModel { FavoritesViewModel(apiFavoritesLoader(get()), apiLibraryItemLoader(get())) }
 	viewModel {
@@ -287,6 +294,23 @@ val appModule = module {
 			server = ApiDetailServer(get(), get()),
 			refresh = get(),
 			seriesOverview = { timer -> timer.getSeriesOverview(androidContext()) },
+		)
+	}
+
+	viewModel { (arguments: TrackListArguments) ->
+		TrackListViewModel(
+			arguments = arguments,
+			server = ApiTrackListServer(get(), get()),
+			refresh = get(),
+			favorites = { library ->
+				BaseItemDto(
+					id = library,
+					type = BaseItemKind.FOLDER,
+					mediaType = MediaType.AUDIO,
+					name = androidContext().getString(R.string.lbl_favorites),
+					overview = androidContext().getString(R.string.desc_automatic_fav_songs),
+				)
+			},
 		)
 	}
 

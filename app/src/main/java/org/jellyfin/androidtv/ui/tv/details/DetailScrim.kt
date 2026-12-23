@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.details
 
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
+import android.os.Build
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -36,6 +37,15 @@ fun Modifier.detailScrim(dim: () -> Float): Modifier = drawWithCache {
 		colors = listOf(alpha(0.55f), alpha(0f), alpha(0f), color, color),
 		colorStops = listOf(0f, 0.18f, 0.5f, 0.85f, 1f),
 	)
+	if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+		// The graphics chip combines two gradients in one pass only from Android 9 on
+		val layers = listOf(ShaderBrush(vertical), ShaderBrush(left))
+		return@drawWithCache onDrawBehind {
+			layers.forEach { drawRect(it) }
+			val amount = dim().coerceIn(0f, 1f) * DIM_ALPHA
+			if (amount > 0f) drawRect(color, alpha = amount)
+		}
+	}
 	val scrim = ShaderBrush(ComposeShader(left, vertical, PorterDuff.Mode.SRC_OVER))
 	onDrawBehind { drawRect(scrim, colorFilter = dimFilter(color, dim())) }
 }

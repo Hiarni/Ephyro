@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.home
 
 import android.graphics.ComposeShader
 import android.graphics.PorterDuff
+import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,8 +54,10 @@ fun HomeFrame(
 					colors = listOf(Color.Transparent, Color.Transparent, HeroScrim, HeroScrim),
 					colorStops = listOf(0f, 0.3f, 0.6f, 1f),
 				)
-				val scrim = ShaderBrush(ComposeShader(bottom, left, PorterDuff.Mode.SRC_OVER))
-				onDrawBehind { drawRect(scrim) }
+				// The graphics chip combines two gradients in one pass only from Android 9 on
+				val scrims = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) listOf(ShaderBrush(bottom), ShaderBrush(left))
+				else listOf(ShaderBrush(ComposeShader(bottom, left, PorterDuff.Mode.SRC_OVER)))
+				onDrawBehind { scrims.forEach { drawRect(it) } }
 			}
 	)
 

@@ -34,9 +34,9 @@ class ItemMenuModelTests : FunSpec({
 	fun actions(item: BaseItemDto) = ItemMenuModel.itemMenu(item, item.userData).map { it.action }
 
 	test("the menu ids stay those of the old KeyProcessor constants") {
-		ItemMenuAction.entries.map { it.id } shouldBe (0..13).toList()
+		ItemMenuAction.entries.map { it.id } shouldBe (0..14).toList()
 		ItemMenuAction.fromId(8) shouldBe PlayFromHere
-		ItemMenuAction.fromId(14) shouldBe null
+		ItemMenuAction.fromId(15) shouldBe null
 	}
 
 	test("a movie offers play, mark played and favorite") {

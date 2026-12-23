@@ -18,10 +18,8 @@ import org.jellyfin.sdk.model.api.TimerInfoDto
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.android.ext.android.inject
-import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
-import timber.log.Timber
 
 fun BaseItemDto.copyWithLastPlayedDate(
 	lastPlayedDate: LocalDateTime,
@@ -88,39 +86,6 @@ fun getPrograms(
 			onSuccess = { programs -> callback(programs) },
 			onFailure = { error ->
 				if (error is CancellationException) throw error
-				callback(null)
-			},
-		)
-	}
-}
-
-fun getScheduleRows(
-	fragment: Fragment,
-	seriesTimerId: String?,
-	callback: (timers: Map<LocalDate, List<BaseItemDto>>?) -> Unit,
-) {
-	val api by fragment.inject<ApiClient>()
-
-	fragment.lifecycleScope.launch {
-		runCatching {
-			withContext(Dispatchers.IO) {
-				api.liveTvApi.getTimers(
-					seriesTimerId = seriesTimerId,
-				).content.items
-			}
-		}.fold(
-			onSuccess = { timers ->
-				val groupedTimers = timers
-					.filterNot { it.startDate == null }
-					.mapNotNull { it.toProgram() }
-					.filterNot { it.startDate == null }
-					.groupBy { it.startDate!!.toLocalDate() }
-
-				callback(groupedTimers)
-			},
-			onFailure = { err ->
-				if (err is CancellationException) throw err
-				Timber.w(err, "Unable to load scheduled recordings")
 				callback(null)
 			},
 		)

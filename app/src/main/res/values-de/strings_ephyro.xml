@@ -225,4 +225,5 @@
 	<string name="time_zone_pacific">Pazifik</string>
 	<string name="time_zone_antarctica">Antarktis</string>
 	<string name="recording_change_failed">Die Aufnahme konnte nicht geändert werden</string>
+    <string name="button_queue">Warteschlange</string>
 </resources>

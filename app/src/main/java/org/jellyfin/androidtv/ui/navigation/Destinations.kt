@@ -5,8 +5,6 @@ import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
 import org.jellyfin.androidtv.ui.home.HomeFragment
-import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
-import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
 import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
 import org.jellyfin.androidtv.ui.playback.AudioNowPlayingFragment
 import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
@@ -19,6 +17,7 @@ import org.jellyfin.androidtv.ui.tv.browse.BrowsePage
 import org.jellyfin.androidtv.ui.tv.browse.TvBrowseFragment
 import org.jellyfin.androidtv.ui.tv.library.TvLibraryFragment
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsFragment
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListFragment
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -97,11 +96,11 @@ object Destinations {
 			putString("SeriesTimer", Json.encodeToString(seriesTimer))
 		}
 
-	fun itemList(item: UUID) = fragmentDestination<ItemListFragment> {
+	fun itemList(item: UUID) = fragmentDestination<TrackListFragment> {
 		putString("ItemId", item.toString())
 	}
 
-	fun musicFavorites(parent: UUID) = fragmentDestination<MusicFavoritesListFragment> {
+	fun musicFavorites(parent: UUID) = fragmentDestination<TrackListFragment> {
 		putString("ParentId", parent.toString())
 	}
 

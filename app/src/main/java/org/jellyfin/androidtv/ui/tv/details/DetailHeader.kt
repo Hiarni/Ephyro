@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.details
 
 import android.content.Context
 import android.view.KeyEvent
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -39,6 +40,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -118,7 +120,12 @@ data class DetailHeaderRow(
 }
 
 @Immutable
-data class DetailPoster(val url: String, val height: Int)
+data class DetailPoster(
+	val url: String?,
+	val height: Int,
+	/** Shown without a picture. */
+	@DrawableRes val placeholder: Int? = null,
+)
 
 /** Where the buttons are, for the menus that open below them. */
 @Stable
@@ -205,6 +212,7 @@ fun DetailHeader(
 			) {
 				RemoteImage(
 					url = poster.url,
+					placeholder = poster.placeholder?.let { rememberVectorPainter(ImageVector.vectorResource(it)) },
 					modifier = Modifier
 						.widthIn(max = PosterWidth)
 						.heightIn(max = poster.height.dp)
@@ -224,20 +232,25 @@ fun Modifier.playKeys(actions: DetailHeaderActions): Modifier = onKeyEvent { eve
 	true
 }
 
+/** The name of a page without a logo. */
+@Composable
+fun DetailTitleText(text: String, modifier: Modifier = Modifier) = Text(
+	text = text,
+	fontSize = 32.sp,
+	fontFamily = FontFamily.SansSerif,
+	fontWeight = FontWeight.Medium,
+	color = EphyroColors.Text,
+	maxLines = 2,
+	overflow = TextOverflow.Ellipsis,
+	style = paddedTextStyle(),
+	modifier = modifier,
+)
+
 @Composable
 private fun DetailTitle(row: DetailHeaderRow) {
-	val item = row.state.item
+	val item = row.state.title
 	if (row.logo == null) {
-		Text(
-			text = item.name.orEmpty(),
-			fontSize = 32.sp,
-			fontFamily = FontFamily.SansSerif,
-			fontWeight = FontWeight.Medium,
-			color = EphyroColors.Text,
-			maxLines = 2,
-			overflow = TextOverflow.Ellipsis,
-			style = paddedTextStyle(),
-		)
+		DetailTitleText(item.name.orEmpty())
 		return
 	}
 	// The place is kept free, so nothing below moves when the logo arrives

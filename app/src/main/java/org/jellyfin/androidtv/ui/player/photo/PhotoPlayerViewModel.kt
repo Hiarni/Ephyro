@@ -13,17 +13,41 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
+import timber.log.Timber
 import java.util.UUID
 import kotlin.time.Duration.Companion.milliseconds
 
+/** What the photo player asks of the server; every call fails with an exception. */
+interface PhotoServer {
+	suspend fun photo(id: UUID): BaseItemDto
+
+	/** The photos next to [photo], in the order the list it was opened from shows them. */
+	suspend fun album(photo: BaseItemDto, sortBy: Collection<ItemSortBy>, sortOrder: SortOrder): List<BaseItemDto>
+}
+
+class ApiPhotoServer(private val api: ApiClient) : PhotoServer {
+	override suspend fun photo(id: UUID) = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }
+
+	override suspend fun album(photo: BaseItemDto, sortBy: Collection<ItemSortBy>, sortOrder: SortOrder) = withContext(Dispatchers.IO) {
+		api.itemsApi.getItems(
+			parentId = photo.parentId,
+			includeItemTypes = setOf(BaseItemKind.PHOTO),
+			fields = ItemRepository.itemFields,
+			sortBy = sortBy,
+			sortOrder = listOf(sortOrder),
+		).content.items
+	}
+}
+
 class PhotoPlayerViewModel(
-	private val api: ApiClient,
+	private val server: PhotoServer,
 	private val userPreferences: UserPreferences,
 ) : ViewModel() {
 	private var album: List<BaseItemDto> = emptyList()
@@ -35,31 +59,25 @@ class PhotoPlayerViewModel(
 	private val _settingsVisible = MutableStateFlow(false)
 	val settingsVisible = _settingsVisible.asStateFlow()
 
-	suspend fun loadItem(id: UUID, sortBy: Collection<ItemSortBy>, sortOrder: SortOrder) {
-		// Load requested item
-		val itemResponse = withContext(Dispatchers.IO) {
-			api.userLibraryApi.getItem(itemId = id).content
-		}
-		_currentItem.value = itemResponse
+	/** Shows the photo [id] and gets its album; false when the photo cannot be loaded. */
+	suspend fun loadItem(id: UUID, sortBy: Collection<ItemSortBy>, sortOrder: SortOrder): Boolean {
+		// Built anew (a change of the display): the photo it was on stays
+		if (album.isNotEmpty()) return true
+		val photo = attempt { server.photo(id) } ?: return false
+		_currentItem.value = photo
 
-		val albumResponse = withContext(Dispatchers.IO) {
-			api.itemsApi.getItems(
-				parentId = itemResponse.parentId,
-				includeItemTypes = setOf(BaseItemKind.PHOTO),
-				fields = ItemRepository.itemFields,
-				sortBy = sortBy,
-				sortOrder = listOf(sortOrder),
-			).content
-		}
-		album = albumResponse.items
+		// The album may be missing the photo, or be empty when the server takes its files for invalid
+		val photos = attempt { server.album(photo, sortBy, sortOrder) }.orEmpty()
+		album = if (photos.any { it.id == id }) photos else listOf(photo) + photos
 		albumIndex = album.indexOfFirst { it.id == id }
+		return true
+	}
 
-		// In some rare cases the album of the image might be empty when the
-		// files are considered invalid by the server
-		if (album.isEmpty()) {
-			album = listOf(itemResponse)
-			albumIndex = 0
-		}
+	private suspend fun <T : Any> attempt(request: suspend () -> T): T? = try {
+		request()
+	} catch (error: ApiClientException) {
+		Timber.w(error, "Unable to load a photo or its album")
+		null
 	}
 
 	// Album actions
@@ -67,8 +85,7 @@ class PhotoPlayerViewModel(
 	fun showNext() {
 		if (album.isEmpty()) return
 
-		albumIndex++
-		if (albumIndex == album.size) albumIndex = 0
+		albumIndex = (albumIndex + 1) % album.size
 
 		_currentItem.value = album[albumIndex]
 		restartPresentation()
@@ -77,8 +94,7 @@ class PhotoPlayerViewModel(
 	fun showPrevious() {
 		if (album.isEmpty()) return
 
-		albumIndex--
-		if (albumIndex == -1) albumIndex = album.size - 1
+		albumIndex = (albumIndex - 1).mod(album.size)
 
 		_currentItem.value = album[albumIndex]
 		restartPresentation()
@@ -90,13 +106,22 @@ class PhotoPlayerViewModel(
 	private val _presentationActive = MutableStateFlow(false)
 	val presentationActive = _presentationActive.asStateFlow()
 
-	fun createPresentationJob() = viewModelScope.launch(Dispatchers.IO) {
+	private fun createPresentationJob() = viewModelScope.launch {
 		val photoPlayerPresentationDelay = userPreferences[UserPreferences.photoPlayerPresentationDelay].milliseconds
 
 		while (isActive) {
 			delay(photoPlayerPresentationDelay)
 			showNext()
 		}
+	}
+
+	private var autoPlayed = false
+
+	/** Starts the slideshow the player was opened for, once: built anew it stays as the user left it. */
+	fun autoPlay() {
+		if (autoPlayed) return
+		autoPlayed = true
+		startPresentation()
 	}
 
 	fun startPresentation() {

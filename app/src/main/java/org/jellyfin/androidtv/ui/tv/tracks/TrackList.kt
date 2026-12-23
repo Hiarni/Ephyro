@@ -1,0 +1,110 @@
+package org.jellyfin.androidtv.ui.tv.tracks
+
+import androidx.compose.runtime.Immutable
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
+import org.jellyfin.androidtv.ui.tv.details.DetailAction
+import org.jellyfin.androidtv.ui.tv.details.DetailButton
+import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import java.util.UUID
+
+/** One line of a track list. A playlist can hold the same title twice, so [key] also counts how often it came before. */
+@Immutable
+data class Track(val key: String, val item: BaseItemDto)
+
+/** The lines for [items], with keys that stay the same when the list is loaded again. */
+fun tracksOf(items: List<BaseItemDto>): List<Track> {
+	val seen = HashMap<UUID, Int>()
+	return items.map { item ->
+		val before = seen[item.id] ?: 0
+		seen[item.id] = before + 1
+		Track("${item.id}:$before", item)
+	}
+}
+
+/** An album, a playlist or the favorite songs, with what is on it. */
+data class TrackListState(
+	/** Made up for the favorite songs, the server has no title for them. */
+	val item: BaseItemDto,
+	val isFavorites: Boolean = false,
+	val tracks: List<Track> = emptyList(),
+	/** The server answered, or won't. */
+	val loaded: Boolean = false,
+	/** Whose backdrop is shown: that of the list, else that of one of its titles. */
+	val backdrop: BaseItemDto? = null,
+)
+
+/** What a line says. */
+@Immutable
+data class TrackText(val title: String, val subtitle: String?, val watched: Boolean) {
+	companion object {
+		/** A song with its artist, an episode with its series, everything else by its name; [fullName] names the episode. */
+		fun of(item: BaseItemDto, fullName: (BaseItemDto) -> String?): TrackText {
+			val name = item.name.orEmpty()
+			if (item.type == BaseItemKind.AUDIO) {
+				val artist = item.artists?.firstOrNull()?.ifBlank { null } ?: item.albumArtist?.ifBlank { null }
+				return TrackText(name, artist, watched = false)
+			}
+			val watched = item.mediaType == MediaType.VIDEO && item.userData?.played == true
+			val series = item.seriesName?.let { fullName(item) }?.ifBlank { null }
+			return if (series != null) TrackText(series, name, watched) else TrackText(name, null, watched)
+		}
+	}
+}
+
+object TrackListActions {
+	/** The buttons of the header. With a music queue an album goes to its end first, playing it would replace the queue. */
+	fun buttons(state: TrackListState, hasQueue: Boolean): List<DetailButton> = buildList {
+		val item = state.item
+		val isAlbum = item.type == BaseItemKind.MUSIC_ALBUM
+		val isList = state.isFavorites || item.isFolder == true
+		if (state.isFavorites || item.canPlay()) {
+			if (isAlbum && hasQueue) add(DetailButton(DetailAction.QUEUE))
+			add(DetailButton(DetailAction.PLAY, text = if (isList) R.string.lbl_play_all else R.string.lbl_play))
+			if (isList) add(DetailButton(DetailAction.SHUFFLE))
+		}
+		if (state.isFavorites) return@buildList
+		if (isAlbum) add(DetailButton(DetailAction.INSTANT_MIX))
+		add(DetailButton(DetailAction.FAVORITE, active = item.userData?.isFavorite == true))
+		if (!item.albumArtists.isNullOrEmpty()) add(DetailButton(DetailAction.OPEN_ARTIST))
+	}
+
+	/** The menu of a line. */
+	fun menu(item: BaseItemDto): List<ItemMenuEntry> = buildList {
+		val isSong = item.type == BaseItemKind.AUDIO
+		if (!isSong) add(ItemMenuEntry(ItemMenuAction.Open, R.string.lbl_open))
+		add(ItemMenuEntry(ItemMenuAction.PlayFromHere, R.string.lbl_play_from_here))
+		add(ItemMenuEntry(ItemMenuAction.Play, R.string.lbl_play))
+		if (isSong) {
+			add(ItemMenuEntry(ItemMenuAction.AddToQueue, R.string.lbl_add_to_queue))
+			add(ItemMenuEntry(ItemMenuAction.InstantMix, R.string.lbl_instant_mix))
+		}
+		val userData = item.userData ?: return@buildList
+		if (!isSong) add(
+			if (userData.played) ItemMenuEntry(ItemMenuAction.UnmarkPlayed, R.string.lbl_mark_unplayed)
+			else ItemMenuEntry(ItemMenuAction.MarkPlayed, R.string.lbl_mark_played)
+		)
+		add(
+			if (userData.isFavorite) ItemMenuEntry(ItemMenuAction.UnmarkFavorite, R.string.lbl_remove_favorite)
+			else ItemMenuEntry(ItemMenuAction.MarkFavorite, R.string.lbl_add_favorite)
+		)
+	}
+}
+
+/** Where the lines of the list may stand, as parts of the height of the screen. */
+private const val HIGHEST = 0.25f
+private const val LOWEST = 0.6f
+
+/**
+ * How far to scroll for a line at [offset] in a list of [height]: only once it would leave the middle of the screen, so
+ * there is always something to see in both directions.
+ */
+fun trackScrollDistance(offset: Float, height: Float): Float = when {
+	offset < height * HIGHEST -> offset - height * HIGHEST
+	offset > height * LOWEST -> offset - height * LOWEST
+	else -> 0f
+}

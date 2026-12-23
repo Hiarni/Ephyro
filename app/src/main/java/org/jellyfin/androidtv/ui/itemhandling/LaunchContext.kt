@@ -30,32 +30,15 @@ data class LaunchContext(
 ) {
 	companion object {
 		/** The leanback way: the adapter of the clicked row stands for the context (until stage 7). */
-		fun fromAdapter(rowItem: BaseRowItem, adapter: MutableObjectAdapter<Any>?): LaunchContext {
-			val rowAdapter = adapter as? ItemRowAdapter
-			return fromRow(
-				rowItem = rowItem,
-				rowItems = adapter?.toList().orEmpty(),
-				queryType = rowAdapter?.queryType,
-				sortBy = rowAdapter?.sortBy,
-				sortOrder = rowAdapter?.sortOrder,
-			)
-		}
+		fun fromAdapter(rowItem: BaseRowItem, adapter: MutableObjectAdapter<Any>?): LaunchContext =
+			fromRow(rowItem, adapter?.toList().orEmpty())
 
-		internal fun fromRow(
-			rowItem: BaseRowItem,
-			rowItems: List<Any>,
-			queryType: QueryType?,
-			sortBy: ItemSortBy?,
-			sortOrder: SortOrder?,
-		): LaunchContext {
+		internal fun fromRow(rowItem: BaseRowItem, rowItems: List<Any>): LaunchContext {
 			// Position by equality like adapter.indexOf before: cards are equal when their item ids are
 			val index = rowItems.indexOf(rowItem)
 			return LaunchContext(
 				items = rowItems.filterIsInstance<BaseRowItem>(),
 				index = index,
-				queryType = queryType,
-				sortBy = sortBy,
-				sortOrder = sortOrder,
 				audioQueue = (rowItem as? AudioQueueBaseRowItem)?.let { AudioQueue(it.queueEntry, index) },
 			)
 		}

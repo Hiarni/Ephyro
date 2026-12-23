@@ -106,7 +106,7 @@ private sealed interface DetailOverlay {
 	data object Delete : DetailOverlay
 
 	/** From the page of a broadcast. */
-	data object CancelRecordings : DetailOverlay
+	data class CancelRecordings(val timer: String) : DetailOverlay
 
 	/** From the page of the series recording. */
 	data object CancelSeries : DetailOverlay
@@ -137,6 +137,12 @@ class ItemDetailsFragment : TvRowsFragment() {
 
 	/** Counts up when the button to go on with takes the focus. */
 	private val focusPlayback = mutableIntStateOf(0)
+
+	/** Counts up when it only takes the focus from the play button. */
+	private val offerResume = mutableIntStateOf(0)
+
+	/** The header had the focus: from then on it is the user's. */
+	private var headerFocused = false
 
 	private data class Settings(
 		val rows: DetailRowSettings,
@@ -191,7 +197,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 	/** The backdrop belongs to the title, whatever has the focus. */
 	override fun showBackdrop(selection: RowSelection) = Unit
 
-	private fun showBackdrop(state: DetailState) = backgroundService.setBackground(state.item, sharp = true, vivid = true)
+	private fun showBackdrop(state: DetailState) = backgroundService.setBackground(state.title, sharp = true, vivid = true)
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -199,12 +205,12 @@ class ItemDetailsFragment : TvRowsFragment() {
 
 		lifecycleScope.launch {
 			combine(model.state.filterNotNull(), model.schedule, settings.filterNotNull()) { state, schedule, settings ->
-				if (state.seriesTimer != null) schedule else DetailRows.of(state.item, settings.rows)
+				if (state.seriesTimer != null) schedule else DetailRows.of(state.title, settings.rows)
 			}.distinctUntilChanged().collect { rowsModel.setRows(it) }
 		}
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
-				model.state.filterNotNull().distinctUntilChanged { old, new -> old.item.id == new.item.id }.collect(::showBackdrop)
+				model.state.filterNotNull().distinctUntilChanged { old, new -> old.title.id == new.title.id }.collect(::showBackdrop)
 			}
 		}
 		lifecycleScope.launch {
@@ -221,6 +227,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 	override fun onPause() {
 		super.onPause()
 		rowsModel.onPaused()
+		model.onPaused()
 	}
 
 	private fun onEvent(event: DetailEvent) {
@@ -234,6 +241,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 				Toast.makeText(requireContext(), getString(event.text, event.argument), Toast.LENGTH_LONG).show()
 
 			DetailEvent.FocusPlayback -> focusPlayback.intValue++
+			DetailEvent.OfferResume -> offerResume.intValue++
 			is DetailEvent.Play -> playbackLauncher.launch(requireContext(), event.items, 0)
 			is DetailEvent.Resume -> resume(event.item)
 			DetailEvent.ReloadRows -> rowsModel.reloadOutdated()
@@ -300,6 +308,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 		override fun onFocused(action: DetailAction?, index: Int) {
 			// The last button is remembered, the summary is not: down from the bar and up from the rows lead to a button
 			if (action != null) focusMemory.rows[DETAIL_HEADER].anchor = FocusAnchor(action, index)
+			headerFocused = true
 			focusMemory.list.anchor = FocusAnchor(DETAIL_HEADER, 0)
 			rowsState.focusedRow.intValue = 0
 			selector.onFocused(DETAIL_HEADER, null)
@@ -320,7 +329,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 			DetailAction.TRAILER -> playTrailers(item)
 			DetailAction.RECORD -> model.toggleRecording()
 			DetailAction.RECORD_SERIES ->
-				if (state.program?.seriesTimerId == null) model.toggleSeriesRecording() else overlay = DetailOverlay.CancelRecordings
+				state.program?.seriesTimerId.let { if (it == null) model.recordSeries() else overlay = DetailOverlay.CancelRecordings(it) }
 
 			DetailAction.SERIES_SETTINGS -> lifecycleScope.launch {
 				model.seriesTimer()?.let { overlay = DetailOverlay.Options(it) }
@@ -330,6 +339,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 			DetailAction.FAVORITE -> model.toggleFavorite()
 			DetailAction.PREVIOUS_EPISODE -> state.previous?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.GO_TO_SERIES -> item.seriesId?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
+			DetailAction.OPEN_ARTIST -> item.albumArtists?.firstOrNull()?.let { navigationRepository.navigate(Destinations.itemDetails(it.id)) }
 			DetailAction.DELETE -> overlay = DetailOverlay.Delete
 			DetailAction.CANCEL_SERIES -> overlay = DetailOverlay.CancelSeries
 			DetailAction.MORE -> overlay = DetailOverlay.More
@@ -409,10 +419,23 @@ class ItemDetailsFragment : TvRowsFragment() {
 		}
 
 		LaunchedEffect(focusPlayback.intValue) {
-			if (focusPlayback.intValue == 0 || rowsState.focusedRow.intValue > 0) return@LaunchedEffect
-			focusMemory.rows[DETAIL_HEADER].anchor = null
-			focus.restoreFocus(keys, force = true)
+			if (focusPlayback.intValue == 0) return@LaunchedEffect
+			if (rowsState.focusedRow.intValue == 0) {
+				focusMemory.rows[DETAIL_HEADER].anchor = null
+				focus.restoreFocus(keys, force = true)
+			}
+			// Also when the rows keep the focus: on a later return it would be stale
 			focusPlayback.intValue = 0
+		}
+		LaunchedEffect(offerResume.intValue) {
+			if (offerResume.intValue == 0) return@LaunchedEffect
+			val memory = focusMemory.rows[DETAIL_HEADER]
+			val onPlay = focus.hasFocus && memory.anchor?.key == DetailAction.PLAY
+			if (rowsState.focusedRow.intValue == 0 && (onPlay || !headerFocused)) {
+				memory.anchor = null
+				focus.restoreFocus(keys, force = true)
+			}
+			offerResume.intValue = 0
 		}
 
 		val scope = rememberCoroutineScope()
@@ -425,7 +448,7 @@ class ItemDetailsFragment : TvRowsFragment() {
 
 	@Composable
 	private fun headerRow(state: DetailState, settings: Settings): DetailHeaderRow {
-		val item = state.item
+		val item = state.title
 		val rights = remember(item.id, item.remoteTrailers, item.localTrailerCount, settings) {
 			DetailRights(
 				manageRecordings = Utils.canManageRecordings(userRepository.currentUser.value),
@@ -494,12 +517,12 @@ class ItemDetailsFragment : TvRowsFragment() {
 				onClose = onClose,
 			)
 
-			DetailOverlay.CancelRecordings -> ConfirmDialog(
+			is DetailOverlay.CancelRecordings -> ConfirmDialog(
 				title = stringResource(R.string.lbl_cancel_series),
 				message = stringResource(R.string.msg_cancel_entire_series),
 				confirm = stringResource(R.string.lbl_yes),
 				dismiss = stringResource(R.string.lbl_no),
-				onConfirm = model::toggleSeriesRecording,
+				onConfirm = { model.cancelSeriesRecording(open.timer) },
 				onClose = onClose,
 			)
 

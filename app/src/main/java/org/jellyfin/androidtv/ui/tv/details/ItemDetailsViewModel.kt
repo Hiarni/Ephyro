@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.details
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -48,6 +49,9 @@ sealed interface DetailEvent {
 
 	/** Back from the player: the button to go on with takes the focus, unless it is in the rows. */
 	data object FocusPlayback : DetailEvent
+
+	/** The button to go on with came late: it takes the focus from the play button, if that still has it. */
+	data object OfferResume : DetailEvent
 	data class Play(val items: List<BaseItemDto>) : DetailEvent
 	data class Resume(val item: BaseItemDto) : DetailEvent
 
@@ -63,6 +67,10 @@ private const val PLAYBACK_OVERLAP_MS = 2_000L
 
 /** The server plans the recordings of a changed series anew. */
 const val SCHEDULE_DELAY_MS = 1_500L
+
+/** How often a broadcast is asked for after its recording was changed. */
+private const val PROGRAM_ATTEMPTS = 3
+private const val PROGRAM_RETRY_MS = 1_000L
 
 /**
  * One details page: the title with everything its header needs, the rows it has, and what its buttons do on the server.
@@ -98,6 +106,9 @@ class ItemDetailsViewModel(
 	private var scheduleJob: Job? = null
 	private var versionJob: Job? = null
 
+	/** Something that starts the player once the server answered. */
+	private var playJob: Job? = null
+
 	/** Buttons that change something: a second press waits for nothing and is dropped. */
 	private val running = HashSet<DetailAction>()
 
@@ -109,6 +120,8 @@ class ItemDetailsViewModel(
 		loadJob?.cancel()
 		loadJob = viewModelScope.launch {
 			loadedAt = now()
+			// What was played before belongs to another page
+			refresh.lastPlayedItem = null
 			val timer = arguments.seriesTimer
 			if (timer != null) {
 				showTimer(timer)
@@ -141,7 +154,7 @@ class ItemDetailsViewModel(
 
 	private fun show(state: DetailState) {
 		_state.value = state
-		loadExtras(state.item)
+		loadExtras(state.title)
 	}
 
 	/** The next episode of a series and the one before an episode; the page does not wait for them. */
@@ -151,7 +164,7 @@ class ItemDetailsViewModel(
 			val series = item.seriesId
 			when {
 				item.type == BaseItemKind.SERIES -> attempt("the next episode") { NextUp(server.nextUp(item.id)) }
-					?.let { answer -> update(item.id) { it.copy(nextUp = answer.item) } }
+					?.let { answer -> showNextUp(item.id, answer.item) }
 
 				item.type == BaseItemKind.EPISODE && series != null -> attempt("the episode before") {
 					Previous(server.previousEpisode(series, item.id))
@@ -160,13 +173,25 @@ class ItemDetailsViewModel(
 		}
 	}
 
+	private fun showNextUp(series: UUID, episode: BaseItemDto?) {
+		val before = _state.value ?: return
+		update(series) { it.copy(nextUp = episode) }
+		val after = _state.value ?: return
+		if (!DetailActions.canResume(before) && DetailActions.canResume(after)) _events.trySend(DetailEvent.OfferResume)
+	}
+
 	private class NextUp(val item: BaseItemDto?)
 	private class Previous(val id: UUID?)
 
-	/** Changes what is shown, if it is still the title with [id]. */
+	/** Changes what is shown, if it is still the title (or its version) with [id]. */
 	private fun update(id: UUID, change: (DetailState) -> DetailState) {
 		val state = _state.value ?: return
-		if (state.item.id == id) _state.value = change(state)
+		if (state.item.id == id || state.title.id == id) _state.value = change(state)
+	}
+
+	/** The screen is left: what was pressed there does not start the player on the way back. */
+	fun onPaused() {
+		playJob?.cancel()
 	}
 
 	/** The screen is shown (again). */
@@ -192,32 +217,37 @@ class ItemDetailsViewModel(
 	private suspend fun afterPlayback(state: DetailState) {
 		val last = refresh.lastPlayedItem
 		val other = last?.takeIf {
-			state.item.type == BaseItemKind.EPISODE && it.type == BaseItemKind.EPISODE && it.id != state.item.id
+			state.item.type == BaseItemKind.EPISODE && it.type == BaseItemKind.EPISODE &&
+				it.id != state.item.id && it.id != state.title.id
 		}
-		loadedAt = now()
+		val start = now()
 		if (other != null) {
 			// Several episodes in a row: the page goes along. The ones below it in the history do not
 			val item = attempt("the last episode") { server.item(other.id) } ?: return
-			refresh.lastPlayedItem = null
 			show(DetailState(item))
-		} else {
-			reloadItem()
+			loadedAt = start
+		} else if (reloadItem()) {
+			// Without an answer the next return tries again
+			loadedAt = start
 		}
+		refresh.lastPlayedItem = null
 		_events.trySend(DetailEvent.FocusPlayback)
 	}
 
 	/** Loads the title anew; what is known besides stays. */
-	private suspend fun reloadItem() {
-		val shown = _state.value ?: return
-		val item = attempt("the title") { server.item(shown.item.id) } ?: return
-		update(item.id) { it.copy(item = item) }
-		loadExtras(item)
+	private suspend fun reloadItem(): Boolean {
+		val shown = _state.value ?: return false
+		val item = attempt("the title") { server.item(shown.item.id) } ?: return false
+		val state = _state.value?.takeIf { it.item.id == item.id } ?: return true
+		show(state.with(item))
+		return true
 	}
 
-	/** Changed in the menu of a card that shows the same title. */
+	/** Changed in the menu of a card: this title itself, or on the page of a series maybe one of its episodes. */
 	fun onItemChanged(id: UUID) {
 		val state = _state.value ?: return
-		if (state.item.id == id && state.seriesTimer == null && state.program == null) viewModelScope.launch { reloadItem() }
+		val concerned = state.item.id == id || state.item.type == BaseItemKind.SERIES
+		if (concerned && state.seriesTimer == null && state.program == null) viewModelScope.launch { reloadItem() }
 	}
 
 	fun chooseVersion(index: Int) {
@@ -234,9 +264,10 @@ class ItemDetailsViewModel(
 		}
 	}
 
-	private fun change(action: DetailAction, block: suspend () -> Unit) {
-		if (!running.add(action)) return
-		viewModelScope.launch {
+	private fun change(action: DetailAction, block: suspend () -> Unit): Job? {
+		if (!running.add(action)) return null
+		// At once: cancelled before it started, it would never give the action free again
+		return viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
 			try {
 				block()
 			} finally {
@@ -245,18 +276,22 @@ class ItemDetailsViewModel(
 		}
 	}
 
-	fun toggleFavorite() = change(DetailAction.FAVORITE) {
-		val item = _state.value?.item ?: return@change
+	private fun run(action: DetailAction, block: suspend () -> Unit) {
+		change(action, block)
+	}
+
+	fun toggleFavorite(): Unit = run(DetailAction.FAVORITE) {
+		val item = _state.value?.item ?: return@run
 		val favorite = item.userData?.isFavorite != true
-		val userData = attempt("the favorite") { server.setFavorite(item.id, favorite) } ?: return@change
+		val userData = attempt("the favorite") { server.setFavorite(item.id, favorite) } ?: return@run
 		setUserData(item.id, userData)
 		refresh.lastFavoriteUpdate = now()
 	}
 
-	fun togglePlayed() = change(DetailAction.WATCHED) {
-		val item = _state.value?.item ?: return@change
+	fun togglePlayed(): Unit = run(DetailAction.WATCHED) {
+		val item = _state.value?.item ?: return@run
 		val played = item.userData?.played != true
-		val userData = attempt("the played mark") { server.setPlayed(item.id, played) } ?: return@change
+		val userData = attempt("the played mark") { server.setPlayed(item.id, played) } ?: return@run
 		setUserData(item.id, userData)
 		// Lists elsewhere load anew on the way back
 		refresh.lastPlayback = now()
@@ -267,12 +302,12 @@ class ItemDetailsViewModel(
 		}
 		// This change is known here, it is no playback to come back from
 		loadedAt = now()
-		if (item.type == BaseItemKind.SERIES) _state.value?.let { loadExtras(it.item) }
+		if (item.type == BaseItemKind.SERIES) _state.value?.let { loadExtras(it.title) }
 		_events.trySend(DetailEvent.ReloadRows)
 	}
 
 	private fun setUserData(id: UUID, userData: UserItemDataDto) =
-		update(id) { it.copy(item = it.item.copy(userData = userData)) }
+		update(id) { if (it.item.id == id) it.with(it.item.copy(userData = userData)) else it }
 
 	/** The wide button: goes on with the title, or with the next episode of a series. */
 	fun resume() {
@@ -281,26 +316,28 @@ class ItemDetailsViewModel(
 			_events.trySend(DetailEvent.Resume(item))
 			return
 		}
-		change(DetailAction.RESUME) {
+		playJob = change(DetailAction.RESUME) {
 			// Asked again: the known one may have been watched on another device
 			val next = attempt("the next episode") { server.nextUp(item.id) }
 			_events.trySend(if (next == null) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Resume(next))
-		}
+		} ?: playJob
 	}
 
-	fun playLocalTrailers() = change(DetailAction.TRAILER) {
-		val item = _state.value?.item ?: return@change
-		val trailers = attempt("the trailers") { server.localTrailers(item.id) }
-		_events.trySend(
-			if (trailers.isNullOrEmpty()) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Play(trailers)
-		)
+	fun playLocalTrailers() {
+		playJob = change(DetailAction.TRAILER) {
+			val item = _state.value?.title ?: return@change
+			val trailers = attempt("the trailers") { server.localTrailers(item.id) }
+			_events.trySend(
+				if (trailers.isNullOrEmpty()) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Play(trailers)
+			)
+		} ?: playJob
 	}
 
-	fun delete() = change(DetailAction.DELETE) {
-		val item = _state.value?.item ?: return@change
+	fun delete(): Unit = run(DetailAction.DELETE) {
+		val item = _state.value?.item ?: return@run
 		if (attempt("the deletion") { server.delete(item.id) } == null) {
 			_events.trySend(DetailEvent.Message(R.string.item_deletion_failed, item.name.orEmpty()))
-			return@change
+			return@run
 		}
 		refresh.lastDeletedItemId = item.id
 		_events.trySend(DetailEvent.Message(R.string.item_deleted, item.name.orEmpty()))
@@ -308,21 +345,24 @@ class ItemDetailsViewModel(
 	}
 
 	/** Records the broadcast, or no longer. */
-	fun toggleRecording() = change(DetailAction.RECORD) {
-		val program = _state.value?.program ?: return@change
+	fun toggleRecording(): Unit = run(DetailAction.RECORD) {
+		val program = _state.value?.program ?: return@run
 		val timer = program.timerId
 		record(program, cancel = timer != null) {
 			if (timer == null) server.record(program.id) else server.cancelTimer(timer)
 		}
 	}
 
-	/** Records every broadcast of the series, or no longer. */
-	fun toggleSeriesRecording() = change(DetailAction.RECORD_SERIES) {
-		val program = _state.value?.program ?: return@change
-		val timer = program.seriesTimerId
-		record(program, cancel = timer != null) {
-			if (timer == null) server.recordSeries(program.id) else server.cancelSeriesTimer(timer)
-		}
+	/** Records every broadcast of the series. */
+	fun recordSeries(): Unit = run(DetailAction.RECORD_SERIES) {
+		val program = _state.value?.program?.takeIf { it.seriesTimerId == null } ?: return@run
+		record(program, cancel = false) { server.recordSeries(program.id) }
+	}
+
+	/** Ends the recording of the series the user was asked about, whatever the page shows by now. */
+	fun cancelSeriesRecording(timer: String): Unit = run(DetailAction.RECORD_SERIES) {
+		val program = _state.value?.program ?: return@run
+		record(program, cancel = true) { server.cancelSeriesTimer(timer) }
 	}
 
 	private suspend fun record(program: BaseItemDto, cancel: Boolean, request: suspend () -> Unit) {
@@ -331,15 +371,20 @@ class ItemDetailsViewModel(
 			return
 		}
 		if (cancel) refresh.lastDeletedItemId = program.id
-		// Which timers there are now only the server knows: a series also plans this broadcast
-		refreshProgram()
 		_events.trySend(DetailEvent.Message(if (cancel) R.string.msg_recording_cancelled else R.string.msg_set_to_record))
+		// Which timers there are now only the server knows: a series also plans this broadcast. The button waits for it, a
+		// press on the old state would do the wrong thing
+		repeat(PROGRAM_ATTEMPTS) { attempt ->
+			if (attempt > 0) delay(PROGRAM_RETRY_MS)
+			if (refreshProgram()) return
+		}
 	}
 
-	private suspend fun refreshProgram() {
-		val id = _state.value?.program?.id ?: return
-		val program = attempt("the broadcast") { server.program(id) } ?: return
-		_state.value = _state.value?.takeIf { it.program?.id == id }?.copy(program = program) ?: return
+	private suspend fun refreshProgram(): Boolean {
+		val id = _state.value?.program?.id ?: return true
+		val program = attempt("the broadcast") { server.program(id) } ?: return false
+		_state.value?.takeIf { it.program?.id == id }?.let { _state.value = it.copy(program = program) }
+		return true
 	}
 
 	private val seriesTimerId get() = _state.value?.let { it.seriesTimer?.id ?: it.program?.seriesTimerId }
@@ -352,24 +397,24 @@ class ItemDetailsViewModel(
 		return timer
 	}
 
-	fun saveSeriesTimer(timer: SeriesTimerInfoDto) = change(DetailAction.SERIES_SETTINGS) {
+	fun saveSeriesTimer(timer: SeriesTimerInfoDto): Unit = run(DetailAction.SERIES_SETTINGS) {
 		if (attempt("the series recording") { server.saveSeriesTimer(timer) } == null) {
 			_events.trySend(DetailEvent.Message(R.string.recording_change_failed))
-			return@change
+			return@run
 		}
 		_events.trySend(DetailEvent.Message(R.string.msg_settings_updated))
-		if (_state.value?.seriesTimer == null) return@change
+		if (_state.value?.seriesTimer == null) return@run
 		val saved = attempt("the series recording") { server.seriesTimer(requireNotNull(timer.id)) } ?: timer
 		_state.value = timerState(saved)
 		delay(SCHEDULE_DELAY_MS)
 		loadSchedule(saved)
 	}
 
-	fun cancelSeries() = change(DetailAction.CANCEL_SERIES) {
-		val timer = _state.value?.seriesTimer?.id ?: return@change
+	fun cancelSeries(): Unit = run(DetailAction.CANCEL_SERIES) {
+		val timer = _state.value?.seriesTimer?.id ?: return@run
 		if (attempt("the series recording") { server.cancelSeriesTimer(timer) } == null) {
 			_events.trySend(DetailEvent.Message(R.string.recording_change_failed))
-			return@change
+			return@run
 		}
 		refresh.lastDeletedItemId = timer.toUUIDOrNull()
 		_events.trySend(DetailEvent.Message(R.string.msg_recording_cancelled))
