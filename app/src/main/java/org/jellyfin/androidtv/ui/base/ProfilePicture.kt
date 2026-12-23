@@ -9,19 +9,28 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.vectorResource
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
-import coil3.compose.rememberConstraintsSizeResolver
 import coil3.request.ImageRequest
+import coil3.request.allowConversionToBitmap
+import coil3.request.transformations
+import kotlin.math.min
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.util.coil.SmoothSquareTransformation
+
+/** Large enough to average from, small enough for a TV with little memory. */
+private const val DECODE_SIZE = 1024
 
 @Composable
 fun ProfilePicture(
@@ -30,15 +39,23 @@ fun ProfilePicture(
 	contentDescription: String? = null,
 	iconPadding: PaddingValues = PaddingValues.Zero,
 ) {
-	// Decoded in the size it is shown in: the server sends the picture as uploaded, and the graphics chip shrinking a large
-	// one to the size of a button skips most of its pixels, which looks jagged
-	val size = rememberConstraintsSizeResolver()
+	// The server sends the picture as uploaded: averaged down to the size it is shown in, see SmoothSquareTransformation
+	var side by remember { mutableIntStateOf(0) }
 	val context = LocalContext.current
 	Box(
-		modifier = modifier.then(size)
+		modifier = modifier.onSizeChanged { side = min(it.width, it.height) }
 	) {
 		val userImagePainter = rememberAsyncImagePainter(
-			model = remember(context, url, size) { ImageRequest.Builder(context).data(url).size(size).build() },
+			model = remember(context, url, side) {
+				ImageRequest.Builder(context)
+					// Nothing to load before the size is known
+					.data(url.takeIf { side > 0 })
+					.size(DECODE_SIZE)
+					.transformations(SmoothSquareTransformation(side))
+					// Animated pictures keep moving, the transformation leaves them alone
+					.allowConversionToBitmap(false)
+					.build()
+			},
 			contentScale = ContentScale.Crop,
 			filterQuality = FilterQuality.High,
 		)
