@@ -360,4 +360,7 @@
 	<string name="github_issues_caption">Or tell us what you would like</string>
 	<string name="github_license">License</string>
 	<string name="github_license_caption">GPL-2.0, based on Jellyfin for Android TV</string>
+    <string name="pref_music_rows_description">Size of the covers in each row of the music page</string>
+    <string name="pref_music_lists">Lists</string>
+    <string name="pref_music_lists_description">Image size, image type, direction and titles</string>
 </resources>

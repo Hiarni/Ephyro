@@ -426,11 +426,12 @@ object BrowsePages {
 		includeType: String?,
 		manage: Boolean,
 		letters: String,
+		musicSizes: Map<String, Int> = emptyMap(),
 	): BrowseRowsSource = when (page) {
 		BrowsePage.OVERVIEW -> when (folder?.collectionType) {
 			CollectionType.MOVIES -> BrowseRowsSource(movies(folder))
 			CollectionType.TVSHOWS -> BrowseRowsSource(shows(folder))
-			CollectionType.MUSIC -> BrowseRowsSource(music(folder))
+			CollectionType.MUSIC -> BrowseRowsSource(music(folder).withSizes(musicSizes))
 			CollectionType.LIVETV -> liveTv(manage).let { rows ->
 				BrowseRowsSource(rows, changing = true) {
 					coroutineScope {

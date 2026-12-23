@@ -35,7 +35,7 @@ private val NoBadges = CardBadgeData()
 private const val BUTTON_WIDTH = 140f
 private const val BUTTON_HEIGHT = 48f
 private const val BUTTON_PICTURE_WIDTH = 155f
-private const val BUTTON_PICTURE_HEIGHT = 140f
+private const val BUTTON_PICTURE_HEIGHT = 140
 
 /** How the cards of one list look: the settings that used to be read by every card. */
 data class CardListStyle(
@@ -157,7 +157,8 @@ class CardModelFactory(
 		if (style.recordings) cardBadgeData(CardBadgeCategory.RECORDINGS) else cardBadgeData()
 
 	/** The card of a button: a low field with its text, or a card with a picture behind the text. */
-	fun button(item: GridButtonBaseRowItem, key: String): CardModel {
+	/** A button with a picture is as high as the covers beside it, [pictureHeight]. */
+	fun button(item: GridButtonBaseRowItem, key: String, pictureHeight: Int = BUTTON_PICTURE_HEIGHT): CardModel {
 		val button = item.gridButton
 		val picture = button.imageRes != null
 		return CardModel(
@@ -167,8 +168,8 @@ class CardModelFactory(
 			subtitle = null,
 			imageUrl = null,
 			blurHash = null,
-			widthDp = if (picture) BUTTON_PICTURE_WIDTH else BUTTON_WIDTH,
-			heightDp = if (picture) BUTTON_PICTURE_HEIGHT else BUTTON_HEIGHT,
+			widthDp = if (picture) BUTTON_PICTURE_WIDTH * pictureHeight / BUTTON_PICTURE_HEIGHT else BUTTON_WIDTH,
+			heightDp = if (picture) pictureHeight.toFloat() else BUTTON_HEIGHT,
 			iconRes = 0,
 			buttonImageRes = button.imageRes,
 			buttonText = button.text,

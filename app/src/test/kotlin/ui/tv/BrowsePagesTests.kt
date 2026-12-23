@@ -15,6 +15,9 @@ import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowTitle
+import org.jellyfin.androidtv.ui.tv.browse.MusicRow
+import org.jellyfin.androidtv.ui.tv.browse.withSizes
+import org.jellyfin.androidtv.ui.tv.home.HomeRowLooks
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.KeepUntil
@@ -81,6 +84,18 @@ class BrowsePagesTests : FunSpec({
 		rows[1].triggers shouldBe setOf(ChangeTriggerType.MusicPlayback, ChangeTriggerType.LibraryUpdated)
 		rows[3].buttons shouldBe listOf(BrowseButton.FAVORITE_SONGS)
 		rows[3].keepWithoutItems shouldBe true
+	}
+
+	test("music: each row has a size of its own, for each library") {
+		val folder = folder()
+		val looks = HomeRowLooks.parse("${MusicRow.LATEST.lookKey(folder.id)}=150/AUTO,${MusicRow.PLAYLISTS.lookKey(UUID.randomUUID())}=60/AUTO")
+		val rows = BrowsePages.music(folder)
+		val sized = rows.withSizes(MusicRow.sizes(looks, folder.id))
+
+		sized.map { it.cards.height } shouldBe listOf(210, 140, 140, 140, 140)
+		// Unchanged rows are equal, they are not loaded again
+		sized.drop(1) shouldBe rows.drop(1)
+		rows.map { it.key }.containsAll(MusicRow.entries.map { it.key }) shouldBe true
 	}
 
 	test("live TV: schedule and series only for users who manage recordings") {

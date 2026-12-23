@@ -55,7 +55,7 @@ class CardBrowseRowFactory(
 				ChapterItemInfoBaseRowItem(content.chapter).let { RowEntry(it, cards.create(it, list, key)) }
 
 			is BrowseContent.Button -> with(content.button) {
-				GridButtonBaseRowItem(GridButton(id, context.getString(text), image)).let { RowEntry(it, cards.button(it, key)) }
+				GridButtonBaseRowItem(GridButton(id, context.getString(text), image)).let { RowEntry(it, cards.button(it, key, style.height)) }
 			}
 		}
 	}

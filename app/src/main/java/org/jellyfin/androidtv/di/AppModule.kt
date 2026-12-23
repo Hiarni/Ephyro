@@ -77,6 +77,7 @@ import org.jellyfin.androidtv.ui.tv.browse.BrowseArguments
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsSource
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsViewModel
+import org.jellyfin.androidtv.ui.tv.browse.MusicRow
 import org.jellyfin.androidtv.ui.tv.browse.apiBrowseRowLoader
 import org.jellyfin.androidtv.ui.tv.details.ApiDetailServer
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_ROWS
@@ -288,6 +289,7 @@ val appModule = module {
 				includeType = arguments.includeType,
 				manage = Utils.canManageRecordings(get<UserRepository>().currentUser.value),
 				letters = arguments.letters,
+				musicSizes = arguments.folder?.let { MusicRow.sizes(get<UserPreferences>(), it.id) }.orEmpty(),
 			),
 			loader = apiBrowseRowLoader(get()),
 			signals = DataRefreshRowSignals(get()),

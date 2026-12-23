@@ -520,6 +520,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var homeRowLooks = stringPreference("home_row_looks", "")
 
 		/**
+		 * Size of the covers of single rows of the music libraries, stored as [homeRowLooks] is, see MusicRow
+		 */
+		var musicRowLooks = stringPreference("music_row_looks", "")
+
+		/**
 		 * Order and hidden ones of the buttons and rows on the details pages, see DetailLayout. Cast and chapters have
 		 * their own switches
 		 */

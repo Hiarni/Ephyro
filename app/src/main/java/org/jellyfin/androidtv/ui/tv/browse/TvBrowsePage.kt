@@ -88,6 +88,14 @@ class TvBrowsePage(
 	override fun createCards(settings: CardSettings) =
 		viewModel.setFactory(CardBrowseRowFactory(context, api, settings))
 
+	override fun onSettingsClosed() {
+		val folder = folder ?: return
+		// Unchanged rows stay as they are
+		if (page == BrowsePage.OVERVIEW && folder.collectionType == CollectionType.MUSIC) {
+			viewModel.setRows(BrowsePages.music(folder).withSizes(MusicRow.sizes(userPreferences, folder.id)))
+		}
+	}
+
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 
 	override fun showBackdrop(selection: RowSelection) = super.showBackdrop(

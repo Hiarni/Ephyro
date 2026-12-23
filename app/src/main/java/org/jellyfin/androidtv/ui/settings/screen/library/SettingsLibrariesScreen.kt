@@ -106,6 +106,13 @@ fun SettingsLibrariesScreen() {
 					onClick = { router.push(Routes.LIVETV_GUIDE_OPTIONS) },
 					modifier = Modifier.focusKey(Routes.LIVETV_GUIDE_OPTIONS)
 				)
+			} else if (userView.collectionType == CollectionType.MUSIC) {
+				ListButton(
+					leadingContent = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+					headingContent = { Text(userView.name.orEmpty()) },
+					onClick = { router.push(Routes.LIBRARIES_MUSIC, mapOf("itemId" to userView.id.toString())) },
+					modifier = Modifier.focusKey("library_${userView.id}")
+				)
 			} else {
 				val canOpen = allowGridView && displayPreferencesId != null
 

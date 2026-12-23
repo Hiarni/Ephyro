@@ -56,6 +56,7 @@ import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesDispla
 import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesDisplayImageTypeScreen
 import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesDisplayScreen
 import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesDisplayTitlesScreen
+import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesMusicScreen
 import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesScreen
 import org.jellyfin.androidtv.ui.settings.screen.license.SettingsLicenseScreen
 import org.jellyfin.androidtv.ui.settings.screen.license.SettingsLicensesScreen
@@ -141,6 +142,7 @@ object Routes {
 	const val CUSTOMIZATION_SUBTITLES_BACKGROUND_COLOR = "/customization/subtitles/background-color"
 	const val CUSTOMIZATION_SUBTITLES_EDGE_COLOR = "/customization/subtitles/edge-color"
 	const val LIBRARIES = "/libraries"
+	const val LIBRARIES_MUSIC = "/libraries/music/{itemId}"
 	const val LIBRARIES_DISPLAY = "/libraries/display/{itemId}/{displayPreferencesId}"
 	const val LIBRARIES_DISPLAY_IMAGE_SIZE = "/libraries/display/{itemId}/{displayPreferencesId}/image-size"
 	const val LIBRARIES_DISPLAY_IMAGE_TYPE = "/libraries/display/{itemId}/{displayPreferencesId}/image-type"
@@ -320,6 +322,9 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.LIBRARIES to {
 		SettingsLibrariesScreen()
+	},
+	Routes.LIBRARIES_MUSIC to { context ->
+		SettingsLibrariesMusicScreen(context.parameters["itemId"]?.toUUIDOrNull()!!)
 	},
 	Routes.LIBRARIES_DISPLAY to { context ->
 		SettingsLibrariesDisplayScreen(context.parameters["itemId"]?.toUUIDOrNull()!!, context.parameters["displayPreferencesId"]!!)
