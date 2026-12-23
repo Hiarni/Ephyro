@@ -35,6 +35,15 @@ import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
+/**
+ * Where to start in the [found] titles when [index] of the [requested] ones is asked for: at that title, or at the first one
+ * when it is missing. Null when there is nothing to play.
+ */
+internal fun startIndexOf(requested: List<UUID>, found: List<UUID>, index: Int?): Int? {
+	if (found.isEmpty()) return null
+	return found.indexOf(requested.getOrNull(index ?: 0)).coerceAtLeast(0)
+}
+
 class SdkPlaybackHelper(
 	private val api: ApiClient,
 	private val userPreferences: UserPreferences,
@@ -302,7 +311,15 @@ class SdkPlaybackHelper(
 				response.items
 			}
 
-			val pos = position?.ticks ?: items[0].userData?.playbackPositionTicks?.ticks?.minus(
+			// A title deleted or hidden from the user is missing in the answer
+			val startIndex = startIndexOf(itemIds, items.map { it.id }, index)
+			if (startIndex == null) {
+				Timber.w("Nothing to play: none of the ${itemIds.size} items was found")
+				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
+				return@launchPlayback
+			}
+
+			val pos = position?.ticks ?: items[startIndex].userData?.playbackPositionTicks?.ticks?.minus(
 				resumeSubtractDuration
 			) ?: Duration.ZERO
 
@@ -311,7 +328,7 @@ class SdkPlaybackHelper(
 				items,
 				pos.inWholeMilliseconds.toInt(),
 				openVideoPlayers.any,
-				index ?: 0,
+				startIndex,
 				shuffle,
 			)
 		}
