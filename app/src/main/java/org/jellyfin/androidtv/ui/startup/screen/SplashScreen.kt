@@ -1,8 +1,5 @@
-package org.jellyfin.androidtv.ui.startup.fragment
+package org.jellyfin.androidtv.ui.startup.screen
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -17,13 +14,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.Fragment
-import androidx.fragment.compose.content
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
-import org.jellyfin.androidtv.ui.background.AppBackground
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.koin.compose.koinInject
 
 @Composable
@@ -33,15 +26,11 @@ fun SplashScreen() {
 	val currentServer by serverRepository.currentServer.collectAsState()
 
 	LaunchedEffect(currentServer) {
-		if (currentServer != null) backgroundService.setBackground(currentServer!!)
-		else backgroundService.clearBackgrounds()
+		currentServer?.let(backgroundService::setBackground) ?: backgroundService.clearBackgrounds()
 	}
 
-	AppBackground()
-
 	Box(
-		modifier = Modifier
-			.fillMaxSize(),
+		modifier = Modifier.fillMaxSize(),
 		contentAlignment = Alignment.Center,
 	) {
 		Image(
@@ -51,17 +40,5 @@ fun SplashScreen() {
 				.width(400.dp)
 				.fillMaxHeight(),
 		)
-	}
-}
-
-class SplashFragment : Fragment() {
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	) = content {
-		JellyfinTheme {
-			SplashScreen()
-		}
 	}
 }

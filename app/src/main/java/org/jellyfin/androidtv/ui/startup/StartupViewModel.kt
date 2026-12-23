@@ -3,16 +3,17 @@ package org.jellyfin.androidtv.ui.startup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.AuthenticationSortBy
 import org.jellyfin.androidtv.auth.model.AutomaticAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.LoginState
 import org.jellyfin.androidtv.auth.model.PrivateUser
+import org.jellyfin.androidtv.auth.model.PublicUser
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.User
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
@@ -21,17 +22,30 @@ import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import java.util.UUID
 
+/** The users of a server. [users] is null as long as there are none, but the server was not asked for its public ones yet. */
+data class ServerUsers(val serverId: UUID, val users: List<User>?)
+
 class StartupViewModel(
 	private val serverRepository: ServerRepository,
 	private val serverUserRepository: ServerUserRepository,
 	private val authenticationRepository: AuthenticationRepository,
 	private val authenticationPreferences: AuthenticationPreferences,
 ) : ViewModel() {
+	val pages = StartupStack()
+
 	val storedServers = serverRepository.storedServers
 	val discoveredServers = serverRepository.discoveredServers
 
-	private val _users = MutableStateFlow<List<User>>(emptyList())
+	private val _discovering = MutableStateFlow(false)
+
+	/** Whether the network is searched for servers right now. */
+	val discovering = _discovering.asStateFlow()
+
+	private val _users = MutableStateFlow<ServerUsers?>(null)
 	val users = _users.asStateFlow()
+
+	private var usersJob: Job? = null
+	private var discoveryJob: Job? = null
 
 	private val userComparator = compareByDescending<User> { user ->
 		if (
@@ -41,20 +55,21 @@ class StartupViewModel(
 		else null
 	}.thenBy { user -> user.name }
 
-	private val discoveryMutex = Mutex()
-
 	fun getServer(id: UUID) = serverRepository.storedServers.value
 		.find { it.id == id }
 
+	/** Shows the users known to this device at once and adds the public ones of the server. */
 	fun loadUsers(server: Server) {
-		viewModelScope.launch {
+		usersJob?.cancel()
+		usersJob = viewModelScope.launch {
 			val storedUsers = serverUserRepository.getStoredServerUsers(server)
-			_users.value = storedUsers.sortedWith(userComparator)
-
 			val storedUserIds = storedUsers.map { it.id }
-			val publicUsers = serverUserRepository.getPublicServerUsers(server)
-				.filterNot { it.id in storedUserIds }
-			_users.value = (storedUsers + publicUsers).sortedWith(userComparator)
+			fun with(publicUsers: List<User>) = (storedUsers + publicUsers.filterNot { it.id in storedUserIds }).sortedWith(userComparator)
+
+			// Loading again keeps the public ones, they would be gone for a moment
+			val known = users.value?.takeIf { it.serverId == server.id }?.users.orEmpty().filterIsInstance<PublicUser>()
+			_users.value = ServerUsers(server.id, with(known).ifEmpty { null })
+			_users.value = ServerUsers(server.id, with(serverUserRepository.getPublicServerUsers(server)))
 		}
 	}
 
@@ -70,13 +85,26 @@ class StartupViewModel(
 	fun getUserImage(server: Server, user: User): String? =
 		authenticationRepository.getUserImageUrl(server, user)
 
+	fun signOut(server: Server, user: User) {
+		authenticationRepository.logout(user)
+		loadUsers(server)
+	}
+
+	fun removeUser(server: Server, user: PrivateUser) {
+		serverUserRepository.deleteStoredUser(user)
+		loadUsers(server)
+	}
+
 	fun loadDiscoveryServers() {
 		// Only run one discovery process at a time
-		if (discoveryMutex.isLocked) return
+		if (discoveryJob?.isActive == true) return
 
-		viewModelScope.launch(Dispatchers.IO) {
-			discoveryMutex.withLock {
-				serverRepository.loadDiscoveryServers()
+		discoveryJob = viewModelScope.launch {
+			_discovering.value = true
+			try {
+				withContext(Dispatchers.IO) { serverRepository.loadDiscoveryServers() }
+			} finally {
+				_discovering.value = false
 			}
 		}
 	}
@@ -85,11 +113,19 @@ class StartupViewModel(
 		viewModelScope.launch { serverRepository.loadStoredServers() }
 	}
 
+	/** Reads the servers and the users on show again. */
+	fun reload() {
+		reloadStoredServers()
+		(pages.current as? StartupPage.Users)?.let { getServer(it.serverId) }?.let(::loadUsers)
+	}
+
 	suspend fun getLastServer(): Server? {
 		serverRepository.loadStoredServers()
 		return serverRepository.storedServers.value.maxByOrNull { it.dateLastAccessed }
 	}
 
-	suspend fun updateServer(server: Server): Boolean = serverRepository.updateServer(server)
+	/** Asks the server for its name, version and notice; what changed shows up in [storedServers]. */
+	suspend fun updateServer(server: Server) {
+		if (serverRepository.updateServer(server)) serverRepository.loadStoredServers()
+	}
 }
-

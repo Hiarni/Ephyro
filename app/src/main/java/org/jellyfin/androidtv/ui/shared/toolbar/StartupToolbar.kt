@@ -24,7 +24,8 @@ import org.jellyfin.androidtv.ui.settings.routes
 
 @Composable
 fun StartupToolbar(
-	openHelp: () -> Unit
+	openHelp: () -> Unit,
+	onSettingsClosed: () -> Unit = {},
 ) {
 	var settingsVisible by remember { mutableStateOf(false) }
 
@@ -56,7 +57,10 @@ fun StartupToolbar(
 	ProvideRouter(routes, Routes.AUTHENTICATION_FROM_LOGIN) {
 		SettingsDialog(
 			visible = settingsVisible,
-			onDismissRequest = { settingsVisible = false }
+			onDismissRequest = {
+				settingsVisible = false
+				onSettingsClosed()
+			}
 		) {
 			SettingsRouterContent()
 		}

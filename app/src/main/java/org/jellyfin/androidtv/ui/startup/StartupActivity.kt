@@ -6,12 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.isVisible
-import androidx.fragment.app.FragmentActivity
-import androidx.fragment.app.add
-import androidx.fragment.app.commit
-import androidx.fragment.app.replace
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.flowWithLifecycle
@@ -32,31 +29,25 @@ import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
-import org.jellyfin.androidtv.databinding.ActivityStartupBinding
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.ui.background.AppBackground
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.MediaManager
-import org.jellyfin.androidtv.ui.startup.fragment.SelectServerFragment
-import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
-import org.jellyfin.androidtv.ui.startup.fragment.SplashFragment
-import org.jellyfin.androidtv.ui.startup.fragment.StartupToolbarFragment
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.applyTheme
-import org.jellyfin.androidtv.util.createBundle
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
-import java.util.UUID
 
-class StartupActivity : FragmentActivity() {
+class StartupActivity : ComponentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
 
 	companion object {
@@ -66,6 +57,7 @@ class StartupActivity : FragmentActivity() {
 	}
 
 	private val startupViewModel: StartupViewModel by viewModel()
+	private val loginViewModel: UserLoginViewModel by viewModel()
 	private val api: ApiClient by inject()
 	private val mediaManager: MediaManager by inject()
 	private val sessionRepository: SessionRepository by inject()
@@ -74,8 +66,6 @@ class StartupActivity : FragmentActivity() {
 	private val startView: StartView by inject()
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
-
-	private lateinit var binding: ActivityStartupBinding
 
 	private val networkPermissionsRequester = registerForActivityResult(
 		ActivityResultContracts.RequestMultiplePermissions()
@@ -96,12 +86,16 @@ class StartupActivity : FragmentActivity() {
 
 		super.onCreate(savedInstanceState)
 
-		binding = ActivityStartupBinding.inflate(layoutInflater)
-		binding.background.setContent { AppBackground() }
-		binding.screensaver.isVisible = false
-		setContentView(binding.root)
+		setContent {
+			JellyfinTheme {
+				AppBackground()
+				StartupScreen(startupViewModel, loginViewModel)
+			}
+		}
 
-		if (!intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) showSplash()
+		if (startupViewModel.pages.current == null && !intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) {
+			startupViewModel.pages.reset(StartupPage.Splash)
+		}
 
 		// Ensure basic permissions
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
@@ -122,7 +116,7 @@ class StartupActivity : FragmentActivity() {
 			if (session != null) {
 				Timber.i("Found a session in the session repository, waiting for the currentUser in the application class.")
 
-				showSplash()
+				startupViewModel.pages.reset(StartupPage.Splash)
 
 				val currentUser = userRepository.currentUser.first { it != null }
 				Timber.i("CurrentUser changed to ${currentUser?.id} while waiting for startup.")
@@ -135,8 +129,10 @@ class StartupActivity : FragmentActivity() {
 				mediaManager.clearAudioQueue()
 
 				val server = startupViewModel.getLastServer()
-				if (server != null) showServer(server.id)
-				else showServerSelection()
+				// A new activity, for example after the language changed, stays on the page it was on
+				if (startupViewModel.pages.current.let { it == null || it == StartupPage.Splash }) {
+					startupViewModel.pages.reset(if (server != null) StartupPage.Users(server.id) else StartupPage.Servers)
+				}
 			}
 		}.launchIn(lifecycleScope)
 
@@ -192,30 +188,6 @@ class StartupActivity : FragmentActivity() {
 		Timber.i("Opening next activity $intent")
 		startActivity(intent)
 		finishAfterTransition()
-	}
-
-	// Fragment switching
-	private fun showSplash() {
-		// Prevent progress bar flashing
-		if (supportFragmentManager.findFragmentById(R.id.content_view) is SplashFragment) return
-
-		supportFragmentManager.commit {
-			replace<SplashFragment>(R.id.content_view)
-		}
-	}
-
-	private fun showServer(id: UUID) = supportFragmentManager.commit {
-		replace<StartupToolbarFragment>(R.id.content_view)
-		add<ServerFragment>(
-			R.id.content_view, null, createBundle {
-				putString(ServerFragment.ARG_SERVER_ID, id.toString())
-			}
-		)
-	}
-
-	private fun showServerSelection() = supportFragmentManager.commit {
-		replace<StartupToolbarFragment>(R.id.content_view)
-		add<SelectServerFragment>(R.id.content_view)
 	}
 
 	override fun onNewIntent(intent: Intent) {

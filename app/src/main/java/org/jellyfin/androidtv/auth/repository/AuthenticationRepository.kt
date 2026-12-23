@@ -31,6 +31,7 @@ import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.client.extensions.authenticateUserByName
 import org.jellyfin.sdk.api.client.extensions.authenticateWithQuickConnect
@@ -40,6 +41,7 @@ import org.jellyfin.sdk.model.api.AuthenticationResult
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.UserDto
 import timber.log.Timber
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.time.Instant
 
 /**
@@ -91,7 +93,9 @@ class AuthenticationRepositoryImpl(
 			return@flow
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to sign in as $username")
-			emit(ApiClientErrorLoginState(err))
+			// The server is there, it only does not accept the name or the password
+			val refused = (err as? InvalidStatusException)?.status == HTTP_UNAUTHORIZED
+			emit(if (refused) RequireSignInState else ApiClientErrorLoginState(err))
 			return@flow
 		}
 

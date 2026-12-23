@@ -16,12 +16,14 @@ import org.jellyfin.androidtv.preference.TelemetryPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.DISABLED
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.LAST_USER
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.SPECIFIC_USER
+import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
+import org.jellyfin.sdk.model.api.UserDto
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.util.UUID
@@ -151,6 +153,7 @@ class SessionRepositoryImpl(
 				}
 				userRepository.setCurrentUser(user)
 				serverRepository.setCurrentServer(server)
+				updateStoredUser(session, user)
 			} catch (err: ApiClientException) {
 				Timber.e(err, "Unable to authenticate: bad response when getting user info")
 				destroyCurrentSession()
@@ -170,6 +173,13 @@ class SessionRepositoryImpl(
 		_currentSession.value = session
 
 		return true
+	}
+
+	/** Name and picture may have changed since the last sign in, the list of users shows them without asking the server. */
+	private fun updateStoredUser(session: Session, user: UserDto) {
+		val stored = authenticationStore.getUser(session.serverId, session.userId) ?: return
+		val updated = stored.copy(name = user.name ?: stored.name, imageTag = user.primaryImage?.tag)
+		if (updated != stored) authenticationStore.putUser(session.serverId, session.userId, updated)
 	}
 
 	private fun createLastUserSession(): Session? {

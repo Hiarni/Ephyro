@@ -3,17 +3,16 @@ package org.jellyfin.androidtv.ui.startup
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.auth.model.AuthenticateMethod
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
-import org.jellyfin.androidtv.auth.model.AutomaticAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.ConnectedQuickConnectState
 import org.jellyfin.androidtv.auth.model.CredentialAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.LoginState
@@ -23,7 +22,6 @@ import org.jellyfin.androidtv.auth.model.QuickConnectState
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.auth.model.UnknownQuickConnectState
-import org.jellyfin.androidtv.auth.model.User
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.util.sdk.forUser
@@ -44,103 +42,73 @@ class UserLoginViewModel(
 	private val _loginState = MutableStateFlow<LoginState?>(null)
 	val loginState = _loginState.asStateFlow()
 
-	var forcedUsername: String? = null
-
 	private val _server = MutableStateFlow<Server?>(null)
 	val server = _server.asStateFlow()
 
 	private val quickConnectApi = jellyfin.createApi()
-	private var quickConnectSecret: String? = null
+	private var quickConnectJob: Job? = null
 	private val _quickConnectState = MutableStateFlow<QuickConnectState>(UnknownQuickConnectState)
 	val quickConnectState = _quickConnectState.asStateFlow()
-	fun authenticate(server: Server, user: User): Flow<LoginState> =
-		authenticationRepository.authenticate(server, AutomaticAuthenticateMethod(user))
 
-	fun login(username: String, password: String) {
-		val server = server.value ?: return
-		_loginState.value = AuthenticatingState
-		authenticationRepository.authenticate(server, CredentialAuthenticateMethod(username, password)).onEach {
-			_loginState.value = it
-		}.launchIn(viewModelScope)
+	/** Starts signing in to the server and asks it for a Quick Connect code. */
+	fun start(serverId: UUID) {
+		cancel()
+		val server = serverRepository.storedServers.value.firstOrNull { it.id == serverId }
+		_server.value = server
+		if (server != null) quickConnectJob = viewModelScope.launch { quickConnect(server) }
 	}
 
-	fun clearLoginState() {
+	/** The login screen is left: a code confirmed from now on signs nobody in. */
+	fun cancel() {
+		quickConnectJob?.cancel()
+		quickConnectJob = null
 		_loginState.value = null
 		_quickConnectState.value = UnknownQuickConnectState
 	}
 
-	/**
-	 * Start a new Quick Connect flow. Does nothing when already active.
-	 */
-	suspend fun initiateQuickconnect() {
-		// Already initialized
-		if (quickConnectState.value != UnknownQuickConnectState) return
-
+	fun login(username: String, password: String) {
 		val server = server.value ?: return
-		_quickConnectState.emit(UnknownQuickConnectState)
-		quickConnectSecret = null
+		_loginState.value = AuthenticatingState
+		authenticate(server, CredentialAuthenticateMethod(username, password))
+	}
 
+	/** Forgets why the last attempt failed, it has nothing to do with the other way to sign in. */
+	fun clearError() {
+		if (_loginState.value != AuthenticatingState) _loginState.value = null
+	}
+
+	/** Not a part of the Quick Connect job: that one ends with the screen, which is gone as soon as the session is there. */
+	private fun authenticate(server: Server, method: AuthenticateMethod) {
+		authenticationRepository.authenticate(server, method)
+			.onEach { _loginState.value = it }
+			.launchIn(viewModelScope)
+	}
+
+	/** Shows a code and asks the server every few seconds whether it was confirmed, until it was or Quick Connect is gone. */
+	private suspend fun quickConnect(server: Server) {
 		try {
-			val response = withContext(Dispatchers.IO) {
-				quickConnectApi.update(
-					baseUrl = server.address,
-					deviceInfo = defaultDeviceInfo.forUser(UUID.randomUUID()),
-				)
+			quickConnectApi.update(
+				baseUrl = server.address,
+				deviceInfo = defaultDeviceInfo.forUser(UUID.randomUUID()),
+			)
 
-				quickConnectApi.quickConnectApi.initiateQuickConnect().content
+			var state = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.initiateQuickConnect().content }
+			while (!state.authenticated) {
+				_quickConnectState.value = PendingQuickConnectState(state.code)
+				delay(POLL_INTERVAL)
+				val secret = state.secret
+				state = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.getQuickConnectState(secret = secret).content }
 			}
 
-			quickConnectSecret = response.secret
-			_quickConnectState.emit(PendingQuickConnectState(response.code))
+			_quickConnectState.value = ConnectedQuickConnectState
+			authenticate(server, QuickConnectAuthenticateMethod(state.secret))
 		} catch (err: ApiClientException) {
-			Timber.e(err, "Unable to initiate QuickConnect")
-			_quickConnectState.emit(UnavailableQuickConnectState)
-		}
-
-		// Update every 5 seconds until QuickConnect is inactive or the view model is cancelled
-		viewModelScope.launch {
-			while (isActive) {
-				delay(5.seconds)
-				if (!updateQuickConnectState()) break
-			}
+			Timber.e(err, "Quick Connect is not available")
+			_quickConnectState.value = UnavailableQuickConnectState
 		}
 	}
 
-	/**
-	 * Update the Quick Connect state.
-	 *
-	 * @return true when Quick Connect is active, false when inactive.
-	 */
-	private suspend fun updateQuickConnectState(): Boolean {
-		val server = server.value ?: return false
-		val secret = quickConnectSecret ?: return false
-
-		try {
-			val state = withContext(Dispatchers.IO) {
-				quickConnectApi.quickConnectApi.getQuickConnectState(secret = secret).content
-			}
-
-			if (state.authenticated) {
-				_quickConnectState.emit(ConnectedQuickConnectState)
-
-				authenticationRepository.authenticate(server, QuickConnectAuthenticateMethod(state.secret)).collect {
-					_loginState.emit(it)
-				}
-
-				return false
-			} else {
-				_quickConnectState.emit(PendingQuickConnectState(state.code))
-				return true
-			}
-		} catch (err: ApiClientException) {
-			Timber.e(err, "Unable to initiate QuickConnect")
-			_quickConnectState.emit(UnavailableQuickConnectState)
-			return false
-		}
-	}
-
-	fun setServer(id: UUID?) {
-		_server.value = serverRepository.storedServers.value
-			.firstOrNull { it.id == id }
+	private companion object {
+		val POLL_INTERVAL = 5.seconds
 	}
 }

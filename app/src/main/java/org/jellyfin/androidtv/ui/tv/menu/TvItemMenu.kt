@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.ui.tv.menu
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -43,10 +45,9 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.ButtonBase
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.popover.Popover
-import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
 
-private val MenuGap = 12.dp
-private val MenuMargin = 24.dp
+internal val MenuGap = 12.dp
+internal val MenuMargin = 24.dp
 private val MenuMinWidth = 220.dp
 private val MenuMaxWidth = 360.dp
 private val EntryShape = RoundedCornerShape(8.dp)
@@ -96,7 +97,10 @@ fun TvItemMenu(menus: TvItemMenus, onClosed: () -> Unit = {}) {
 			positionProvider = positionProvider,
 		) {
 			ItemMenuContent(
-				menu = menu,
+				header = menu.header,
+				lines = menu.entries,
+				label = { it.label },
+				icon = { it.action.icon() },
 				onPick = { entry ->
 					menus.pick(entry)
 					onClosed()
@@ -112,7 +116,7 @@ fun Modifier.itemMenuKeyGuard(menus: TvItemMenus): Modifier = onPreviewKeyEvent 
 	menus.onScreenKey(event.nativeKeyEvent.keyCode, event.nativeKeyEvent.action)
 }
 
-private class ItemMenuPositionProvider(
+internal class ItemMenuPositionProvider(
 	private val anchor: TvMenuAnchor,
 	private val gap: Int,
 	private val margin: Int,
@@ -126,8 +130,16 @@ private class ItemMenuPositionProvider(
 	) = ItemMenuPlacement.position(anchor, popupContentSize, windowSize, gap, margin)
 }
 
+/** Title and [lines] of a card menu, each with its [label] and [icon]. */
 @Composable
-private fun ItemMenuContent(menu: OpenItemMenu, onPick: (ItemMenuEntry) -> Unit, onClose: () -> Unit) {
+internal fun <T> ItemMenuContent(
+	header: ItemMenuHeader,
+	lines: List<T>,
+	label: (T) -> Int,
+	icon: (T) -> Int,
+	onPick: (T) -> Unit,
+	onClose: () -> Unit,
+) {
 	val keys = remember { ItemMenuKeys() }
 	Column(
 		modifier = Modifier
@@ -146,9 +158,9 @@ private fun ItemMenuContent(menu: OpenItemMenu, onPick: (ItemMenuEntry) -> Unit,
 			}
 			.padding(8.dp),
 	) {
-		ItemMenuTitle(menu.header)
+		ItemMenuTitle(header)
 		Spacer(Modifier.height(4.dp))
-		menu.entries.forEach { entry -> ItemMenuEntryRow(entry, onClick = { onPick(entry) }) }
+		lines.forEach { line -> ItemMenuEntryRow(label(line), icon(line), onClick = { onPick(line) }) }
 	}
 }
 
@@ -180,8 +192,7 @@ private fun ItemMenuTitle(header: ItemMenuHeader) {
 }
 
 @Composable
-private fun ItemMenuEntryRow(entry: ItemMenuEntry, onClick: () -> Unit) {
-	val label = stringResource(entry.label)
+private fun ItemMenuEntryRow(@StringRes label: Int, @DrawableRes icon: Int, onClick: () -> Unit) {
 	ButtonBase(
 		onClick = onClick,
 		modifier = Modifier.fillMaxWidth(),
@@ -199,12 +210,12 @@ private fun ItemMenuEntryRow(entry: ItemMenuEntry, onClick: () -> Unit) {
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Icon(
-				imageVector = ImageVector.vectorResource(entry.action.icon()),
+				imageVector = ImageVector.vectorResource(icon),
 				contentDescription = null,
 				modifier = Modifier.size(20.dp),
 			)
 			Text(
-				text = label,
+				text = stringResource(label),
 				fontSize = 15.sp,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,

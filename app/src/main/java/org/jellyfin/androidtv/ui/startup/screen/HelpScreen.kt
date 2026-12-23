@@ -1,8 +1,5 @@
-package org.jellyfin.androidtv.ui.startup.fragment
+package org.jellyfin.androidtv.ui.startup.screen
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.ViewGroup
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,14 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.fragment.app.Fragment
-import androidx.fragment.compose.content
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -40,16 +34,17 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
 import org.jellyfin.androidtv.ui.composable.modifier.overscan
 
+/** Explains that a server is needed, with a QR code for the way to one. */
 @Composable
-private fun ConnectHelpAlert(
+fun HelpScreen(
 	onClose: () -> Unit,
 ) {
 	val focusRequester = remember { FocusRequester() }
 
 	Box(
-		modifier = Modifier.background(colorResource(R.color.not_quite_black))
+		modifier = Modifier.background(JellyfinTheme.colorScheme.background)
 	) {
-		ProvideTextStyle(LocalTextStyle.current.copy(color = colorResource(R.color.white))) {
+		ProvideTextStyle(LocalTextStyle.current.copy(color = JellyfinTheme.colorScheme.onBackground)) {
 			Row(
 				modifier = Modifier
 					.fillMaxWidth()
@@ -93,7 +88,7 @@ private fun ConnectHelpAlert(
 
 				Image(
 					painter = painterResource(R.drawable.qr_jellyfin_docs),
-					contentDescription = stringResource(R.string.app_name),
+					contentDescription = null,
 					modifier = Modifier
 						.width(200.dp)
 						.align(Alignment.CenterVertically),
@@ -104,19 +99,5 @@ private fun ConnectHelpAlert(
 
 	LaunchedEffect(focusRequester) {
 		focusRequester.requestFocus()
-	}
-}
-
-class ConnectHelpAlertFragment : Fragment() {
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?
-	) = content {
-		JellyfinTheme {
-			ConnectHelpAlert(
-				onClose = { parentFragmentManager.popBackStack() },
-			)
-		}
 	}
 }
