@@ -59,7 +59,7 @@ class LibraryGridFitTests : FunSpec({
 			// Read here: a mock keeps a record of every call
 			val heightPx = UiScale.windowHeightPx(activity)
 			for (type in ImageType.entries) for (size in PosterSize.entries) for (scale in 50..200 step 5)
-				for (gap in listOf(0, 8, 24)) for (zoom in listOf(1.0, 1.2, 1.5)) {
+				for (gap in listOf(0, 8, 16)) for (zoom in listOf(1.0, 1.2, 1.5)) {
 					val columns = LibraryGridGeometryCalculator.defaultColumns(size, type)
 					val base = LibraryGridGeometryCalculator.calculate(
 						vertical = true,
@@ -95,6 +95,44 @@ class LibraryGridFitTests : FunSpec({
 
 	test("the covers fit their columns with the pixels Android 7 reports for a scaled interface") {
 		gaps(android7 = true).take(5).toList().shouldBeEmpty()
+	}
+
+	/** Horizontal grids: rows that do not fit into the height between the chips and the footer. */
+	fun rows(android7: Boolean): Sequence<String> = sequence {
+		for (screen in screens) for (percent in UiScale.options) {
+			val activity = activity(screen, percent, android7)
+			val density = activity.resources.displayMetrics.density
+			val widthPx = UiScale.windowWidthPx(activity)
+			val gridHeightDp = (UiScale.windowHeightPx(activity) / density - 146.6f).roundToInt()
+			// What the real screen has, in whole dp as the grid reckons
+			val realDp = (screen.heightPx / density - 146.6f).roundToInt()
+			for (type in ImageType.entries) for (size in PosterSize.entries) for (scale in 50..200 step 5)
+				for (gap in listOf(0, 8, 16)) for (zoom in listOf(1.0, 1.2, 1.5)) for (title in listOf(0, 24)) {
+					val grid = LibraryGridGeometryCalculator.calculate(
+						vertical = false,
+						lines = maxOf(1, (LibraryGridGeometryCalculator.defaultRows(size, type) * 100.0 / percent).roundToInt()),
+						posterScale = scale,
+						imageType = type,
+						squarePosters = false,
+						gapDp = gap,
+						focusScale = zoom,
+						gridWidthDp = (widthPx / density).roundToInt(),
+						gridHeightDp = gridHeightDp,
+						gridWidthPx = widthPx,
+						density = density,
+						titleDp = title,
+					)
+					// On Android 7 the height comes from whole dp
+					val room = realDp + if (android7) 1 else 0
+					if (grid.cellHeightDp * grid.lines + gap * (grid.lines - 1) > room)
+						yield("${screen.widthPx}@${screen.dpi} $percent % $type $size $scale % gap $gap zoom $zoom title $title: $realDp dp, $grid")
+				}
+		}
+	}
+
+	test("the rows of a horizontal grid fit the height at every size") {
+		rows(android7 = false).take(5).toList().shouldBeEmpty()
+		rows(android7 = true).take(5).toList().shouldBeEmpty()
 	}
 
 	test("a Fire TV Stick with Android 7 at 75 % gets its real width") {

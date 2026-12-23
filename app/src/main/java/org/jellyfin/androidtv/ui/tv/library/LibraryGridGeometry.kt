@@ -249,7 +249,10 @@ object LibraryGridGeometryCalculator {
 		var fixedCardWidth = -1.0
 
 		if (!vertical) {
-			rows = max(lines, 1)
+			// No more rows than fit with the smallest covers: many rows with titles in a small interface ran out of the screen
+			val smallest = MIN_CARD_HEIGHT_DP + titleDp
+			val most = floor((gridHeightDp + gap - smallest * growth) / (smallest + gap)).toInt()
+			rows = min(lines, most).coerceAtLeast(1)
 			if (customSize) {
 				val baseHeight = rowHeight(gridHeightDp, rows, gap, growth, titleDp)
 				val height = baseHeight * scale
