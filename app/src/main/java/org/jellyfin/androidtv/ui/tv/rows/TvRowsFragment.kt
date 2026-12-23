@@ -44,9 +44,6 @@ abstract class TvRowsFragment : Fragment() {
 	private val settingsViewModel by activityViewModel<SettingsViewModel>()
 	protected val focusMemory by viewModels<TvFocusViewModel>()
 
-	/** False: the screen does not show its Compose rows (developer switch), nothing in here runs. */
-	protected open val active: Boolean get() = true
-
 	protected abstract val rows: List<TvColumnRow>
 	protected abstract val selector: RowSelector
 
@@ -83,7 +80,6 @@ abstract class TvRowsFragment : Fragment() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		if (!active) return
 		applySettings()
 
 		// The settings lie over the screen: what changed there shows once they close
@@ -126,11 +122,11 @@ abstract class TvRowsFragment : Fragment() {
 
 	override fun onResume() {
 		super.onResume()
-		if (active) applySettings()
+		applySettings()
 	}
 
 	override fun onDestroyView() {
 		super.onDestroyView()
-		if (active) prefetcher.cancel()
+		prefetcher.cancel()
 	}
 }

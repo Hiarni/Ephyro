@@ -108,10 +108,10 @@ private class GridLayout(val geometry: LibraryGridGeometry, val prefetch: LinePr
 
 /**
  * Library grid in Compose (every library: movies, shows, collections, music albums, artists, album artists, folders,
- * photo albums), the successor of BrowseGridFragment, which the developer switch "library off" still opens. A thin shell
- * around [LibraryBrowseViewModel], which holds query, pages, selection and preferences; this fragment turns them into
- * texts, the card layout, the backdrop and the overlays (sort, genre, letter, settings). The focused card and the grid
- * position live in [TvFocusViewModel], so they survive the trip to a details page and back (the view is built anew).
+ * photo albums). A thin shell around [LibraryBrowseViewModel], which holds query, pages, selection and preferences;
+ * this fragment turns them into texts, the card layout, the backdrop and the overlays (sort, genre, letter, settings).
+ * The focused card and the grid position live in [TvFocusViewModel], so they survive the trip to a details page and
+ * back (the view is built anew).
  */
 @OptIn(ExperimentalFoundationApi::class)
 class TvLibraryFragment : Fragment() {

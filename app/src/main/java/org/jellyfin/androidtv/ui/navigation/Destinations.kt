@@ -1,10 +1,7 @@
 package org.jellyfin.androidtv.ui.navigation
 
 import kotlinx.serialization.json.Json
-import org.koin.java.KoinJavaComponent
 import org.jellyfin.androidtv.constant.Extras
-import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.ui.browsing.BrowseGridFragment
 import org.jellyfin.androidtv.ui.browsing.BrowseRecordingsFragment
 import org.jellyfin.androidtv.ui.browsing.BrowseScheduleFragment
 import org.jellyfin.androidtv.ui.browsing.BrowseViewFragment
@@ -45,14 +42,7 @@ object Destinations {
 	// Browsing
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun libraryBrowser(item: BaseItemDto, includeType: String? = null) =
-		// Every library grid (also the artists of a music library) is the Compose one; the developer switch
-		// "ephyro-dev library off" leads to the leanback grid instead, for comparing until it is removed
-		if (KoinJavaComponent.get<UserPreferences>(UserPreferences::class.java)[UserPreferences.composeLibraryEnabled]) {
-			fragmentDestination<TvLibraryFragment> {
-				putString(Extras.Folder, Json.encodeToString(item))
-				putString(Extras.IncludeType, includeType)
-			}
-		} else fragmentDestination<BrowseGridFragment> {
+		fragmentDestination<TvLibraryFragment> {
 			putString(Extras.Folder, Json.encodeToString(item))
 			putString(Extras.IncludeType, includeType)
 		}

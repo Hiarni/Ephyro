@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.browsing
 
-import androidx.preference.PreferenceManager
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -20,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -53,7 +51,6 @@ class MainActivity : FragmentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
-	private val userPreferences by inject<UserPreferences>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		applyTheme()
@@ -165,33 +162,12 @@ class MainActivity : FragmentActivity() {
 		onKeyEvent(keyCode, event) || super.onKeyUp(keyCode, event)
 
 	// Measuring scrolling on a real TV: adb shell dumpsys activity <this activity> ephyro-frames start|stop
-	// Switching rebuilt screens on and off there: ... ephyro-dev library on|off (on is the default, off the leanback grid)
 	// The times of the latest jump of the letter bar, the background loading and the header details: ... ephyro-dev jumptrace
 	override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
 		when (args?.firstOrNull()) {
 			"ephyro-frames" -> FrameRecorder.command(this, args.getOrNull(1), writer)
-			"ephyro-dev" -> developerSwitch(args.getOrNull(1), args.getOrNull(2), writer)
+			"ephyro-dev" -> if (args.getOrNull(1) == "jumptrace") JumpTrace.print(writer) else writer.println("usage: ephyro-dev jumptrace")
 			else -> super.dump(prefix, fd, writer, args)
 		}
-	}
-
-	private fun developerSwitch(name: String?, value: String?, writer: PrintWriter) {
-		if (name == "jumptrace") return JumpTrace.print(writer)
-		val preference = when (name) {
-			"library" -> UserPreferences.composeLibraryEnabled
-			"home" -> UserPreferences.composeHomeEnabled
-			else -> null
-		}
-		if (preference == null || (value != "on" && value != "off")) {
-			writer.println("usage: ephyro-dev library|home on|off, ephyro-dev jumptrace")
-			writer.println("  library on: Compose library grid (default), off: leanback library grid")
-			writer.println("  home on: Compose home rows, off: leanback home rows (default)")
-			writer.println("  jumptrace: times of the latest jump of the letter bar (key, target, requests, focus),")
-			writer.println("    of the background loading of the open library and of the media details of its header")
-			return
-		}
-		// Written at once (commit): the measuring script restarts the app right after switching
-		PreferenceManager.getDefaultSharedPreferences(this).edit().putBoolean(preference.key, value == "on").commit()
-		writer.println("$name ${if (userPreferences[preference]) "on" else "off"}")
 	}
 }

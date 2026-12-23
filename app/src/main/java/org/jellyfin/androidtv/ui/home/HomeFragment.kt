@@ -24,7 +24,6 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
-import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.home.CardHomeRowFactory
@@ -53,8 +52,6 @@ class HomeFragment : TvRowsFragment() {
 	private val viewModel by viewModel<HomeViewModel>()
 	private val rowsState by lazy { TvRowsState(focusMemory.list, focusMemory.rows) }
 
-	// Developer switch "home off": the leanback rows
-	override val active by lazy { userPreferences[UserPreferences.composeHomeEnabled] }
 	override val rows: List<TvColumnRow> get() = viewModel.column.value
 	override val selector get() = viewModel.selector
 
@@ -76,21 +73,19 @@ class HomeFragment : TvRowsFragment() {
 
 	override fun onResume() {
 		super.onResume()
-		if (active) viewModel.onResumed()
+		viewModel.onResumed()
 	}
 
 	override fun onPause() {
 		super.onPause()
-		if (active) viewModel.onPaused()
+		viewModel.onPaused()
 	}
 
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
 		savedInstanceState: Bundle?
-	) = content {
-		if (active) Home() else LeanbackHome()
-	}
+	) = content { Home() }
 
 	@Composable
 	private fun Home() {
