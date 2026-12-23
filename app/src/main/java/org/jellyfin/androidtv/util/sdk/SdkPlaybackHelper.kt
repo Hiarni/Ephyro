@@ -14,6 +14,7 @@ import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
+import org.jellyfin.androidtv.ui.tv.details.resumePosition
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.sdk.api.client.ApiClient
@@ -271,21 +272,17 @@ class SdkPlaybackHelper(
 		}
 	}
 
+	private val preroll get() = (userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0).seconds
+
 	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context) {
 		launchPlayback(context) {
-			val resumeSubtractDuration =
-				userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull()?.seconds
-					?: Duration.ZERO
-
 			val item = withContext(Dispatchers.IO) {
 				val response by api.userLibraryApi.getItem(itemId)
 				response
 			}
 
-			val pos = item.userData?.playbackPositionTicks?.ticks?.minus(resumeSubtractDuration) ?: Duration.ZERO
-
-			val allowIntros = pos == Duration.ZERO && item.type == BaseItemKind.MOVIE
-			val items = getItems(item, allowIntros, shuffle)
+			val pos = resumePosition(item, preroll)
+			val items = getItems(item, introsBefore(item, preroll), shuffle)
 
 			playbackLauncher.launch(
 				context,
@@ -300,10 +297,6 @@ class SdkPlaybackHelper(
 
 	override fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context) {
 		launchPlayback(context) {
-			val resumeSubtractDuration =
-				userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull()?.seconds
-					?: Duration.ZERO
-
 			val items = withContext(Dispatchers.IO) {
 				val response by api.itemsApi.getItems(
 					ids = itemIds,
@@ -320,9 +313,7 @@ class SdkPlaybackHelper(
 				return@launchPlayback
 			}
 
-			val pos = position?.ticks ?: items[startIndex].userData?.playbackPositionTicks?.ticks?.minus(
-				resumeSubtractDuration
-			) ?: Duration.ZERO
+			val pos = position?.ticks ?: resumePosition(items[startIndex], preroll)
 
 			playbackLauncher.launch(
 				context,
@@ -368,3 +359,7 @@ class SdkPlaybackHelper(
 		else -> ProcessLifecycleOwner.get().lifecycleScope
 	}
 }
+
+/** Intros only before films that start at the beginning, also when the [preroll] leads back there. */
+internal fun introsBefore(item: BaseItemDto, preroll: Duration): Boolean =
+	item.type == BaseItemKind.MOVIE && resumePosition(item, preroll) == Duration.ZERO
