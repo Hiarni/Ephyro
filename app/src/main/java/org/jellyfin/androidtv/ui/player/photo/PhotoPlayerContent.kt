@@ -7,8 +7,9 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import org.jellyfin.androidtv.ui.composable.RemoteImage
+import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.sdk.api.client.ApiClient
@@ -21,7 +22,7 @@ fun PhotoPlayerContent(
 	item: BaseItemDto?,
 ) {
 	val api = koinInject<ApiClient>()
-	val resources = LocalResources.current
+	val context = LocalContext.current
 
 	AnimatedContent(
 		targetState = item,
@@ -34,8 +35,8 @@ fun PhotoPlayerContent(
 		RemoteImage(
 			url = image?.getUrl(
 				api = api,
-				maxWidth = resources.displayMetrics.widthPixels,
-				maxHeight = resources.displayMetrics.heightPixels,
+				maxWidth = UiScale.windowWidthPx(context),
+				maxHeight = UiScale.windowHeightPx(context),
 			),
 			blurHash = image?.blurHash,
 			aspectRatio = image?.aspectRatio ?: 1f,

@@ -572,7 +572,8 @@ class TvLibraryPage(
 	}
 
 	private fun calculateGeometry(settings: LibrarySettings): LibraryGridGeometry {
-		val metrics = resources.displayMetrics
+		val density = resources.displayMetrics.density
+		val widthPx = UiScale.windowWidthPx(context)
 		val vertical = settings.gridDirection == GridDirection.VERTICAL
 		val imageType = settings.imageType
 		val size = settings.posterSize
@@ -589,10 +590,10 @@ class TvLibraryPage(
 			squarePosters = square,
 			gapDp = userPreferences[UserPreferences.coverSpacing],
 			focusScale = motionSettings.motion.value.cardZoom / 100.0,
-			gridWidthDp = Math.round(metrics.widthPixels / metrics.density),
-			gridHeightDp = Math.round(metrics.heightPixels / metrics.density - GRID_CHROME_DP),
-			gridWidthPx = metrics.widthPixels,
-			density = metrics.density,
+			gridWidthDp = Math.round(widthPx / density),
+			gridHeightDp = Math.round(UiScale.windowHeightPx(context) / density - GRID_CHROME_DP),
+			gridWidthPx = widthPx,
+			density = density,
 			titleDp = if (settings.titles == CardTitles.ALWAYS) titleBelowDp(resources.configuration.fontScale) else 0,
 		)
 	}

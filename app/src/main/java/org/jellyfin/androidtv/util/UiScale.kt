@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.util
 import android.content.Context
 import android.content.res.Configuration
 import org.jellyfin.androidtv.preference.UserPreferences
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -12,6 +13,9 @@ import kotlin.math.roundToInt
 object UiScale {
 	/** The size everything is designed for, not the one the app comes with ([UserPreferences.uiScalePercent]). */
 	const val DEFAULT = 100
+
+	/** How far pixels and dp may be apart from rounding alone, see [windowPx]. */
+	private const val ROUNDING = 0.02f
 
 	@Suppress("MagicNumber")
 	val options = (50..120 step 5).toList()
@@ -43,5 +47,29 @@ object UiScale {
 		config.screenHeightDp = (config.screenHeightDp / factor).roundToInt()
 		config.smallestScreenWidthDp = (config.smallestScreenWidthDp / factor).roundToInt()
 		return base.createConfigurationContext(config)
+	}
+
+	/**
+	 * Width of the window of an activity in pixels, also at another interface size. Not from the display metrics alone:
+	 * Android 7 works their pixels out from the scaled width in dp and the density without the scaling, 2560 instead of
+	 * 1920 at 75 %.
+	 */
+	fun windowWidthPx(context: Context): Int = with(context.resources) {
+		windowPx(displayMetrics.widthPixels, configuration.screenWidthDp, displayMetrics.density, current(context))
+	}
+
+	/** Height of the window of an activity in pixels, see [windowWidthPx]. */
+	fun windowHeightPx(context: Context): Int = with(context.resources) {
+		windowPx(displayMetrics.heightPixels, configuration.screenHeightDp, displayMetrics.density, current(context))
+	}
+
+	/**
+	 * The [reported] pixels when they fit [dp] at [density], else without the interface size of [percent] they contain.
+	 * Rounding of dp and density makes up to one percent, the smallest step of the interface size five.
+	 */
+	internal fun windowPx(reported: Int, dp: Int, density: Float, percent: Int): Int {
+		if (dp <= 0) return reported
+		val expected = dp * density
+		return if (abs(reported - expected) <= expected * ROUNDING) reported else (reported * percent / 100f).roundToInt()
 	}
 }
