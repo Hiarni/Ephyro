@@ -5,6 +5,7 @@ import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -19,7 +20,15 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.transformLatest
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeArt
@@ -30,8 +39,18 @@ import org.jellyfin.androidtv.ui.base.focus.FocusFrameLook
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.motion.Motion
 import org.jellyfin.androidtv.ui.base.motion.MotionSettings
+import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.mediastream.mediaStream
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.model.PositionInfo
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.core.queue.queue
+import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.sdk.model.api.MediaType
 import org.koin.compose.koinInject
 import java.util.UUID
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * What every card of a screen shares, read once per screen instead of once per card: the image loader, the cover
@@ -78,12 +97,46 @@ class CardArtwork(
 @Stable
 class NowPlayingState {
 	internal val playingId = mutableStateOf<UUID?>(null)
-	internal val progress = mutableFloatStateOf(0f)
+	internal val progress = mutableFloatStateOf(Float.NaN)
 
+	/** [progress] is NaN while it is not known. */
 	fun update(id: UUID?, progress: Float) {
 		if (playingId.value != id) playingId.value = id
 		this.progress.floatValue = progress
 	}
+}
+
+/** The song that plays right now and how far it is, every second while it plays; null and NaN without one. */
+@OptIn(ExperimentalCoroutinesApi::class)
+internal fun nowPlayingProgress(
+	entry: Flow<QueueEntry?>,
+	playState: Flow<PlayState>,
+	position: () -> PositionInfo,
+): Flow<Pair<UUID?, Float>> = combine(entry, playState, ::Pair).transformLatest { (entry, playState) ->
+	val song = entry?.baseItem?.takeIf { it.mediaType == MediaType.AUDIO && playState != PlayState.STOPPED }
+	do {
+		// Until the song has its stream the position is that of the one before
+		val info = if (song != null && entry.mediaStream != null) position() else PositionInfo.EMPTY
+		emit(song?.id to if (info.duration > Duration.ZERO) (info.active / info.duration).toFloat() else Float.NaN)
+		delay(NOW_PLAYING_POLL)
+	} while (song != null && playState == PlayState.PLAYING)
+}
+
+private val NOW_PLAYING_POLL = 1.seconds
+
+/** Follows the music while the screen is shown. */
+@Composable
+private fun rememberNowPlaying(): NowPlayingState {
+	val playbackManager = koinInject<PlaybackManager>()
+	val lifecycle = LocalLifecycleOwner.current.lifecycle
+	val state = remember { NowPlayingState() }
+	LaunchedEffect(playbackManager, lifecycle) {
+		lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+			nowPlayingProgress(playbackManager.queue.entry, playbackManager.state.playState) { playbackManager.state.positionInfo }
+				.collect { (id, progress) -> state.update(id, progress) }
+		}
+	}
+	return state
 }
 
 val LocalCardEnvironment = staticCompositionLocalOf {
@@ -99,7 +152,7 @@ val LocalCardEnvironment = staticCompositionLocalOf {
 /** Provides the [CardEnvironment] for the cards below, from the current settings. */
 @Composable
 fun ProvideCardEnvironment(
-	nowPlaying: NowPlayingState = remember { NowPlayingState() },
+	nowPlaying: NowPlayingState = rememberNowPlaying(),
 	content: @Composable () -> Unit,
 ) {
 	val context = LocalContext.current
