@@ -18,6 +18,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -91,6 +92,8 @@ class SearchFragment : TvRowsFragment() {
 
 		// Every search has a position of its own, so new results start at the top
 		val rowsState = remember(results.generation) { TvRowsState(focusMemory.rows["search-${results.generation}"], focusMemory.rows) }
+		// Read when submitting: the text field may hold on to a submit() from before the results came
+		val currentRowsState by rememberUpdatedState(rowsState)
 		// Whether the focus belongs into the results: after submitting, and back from one of them
 		var intoResults by remember { mutableStateOf(query.isNotBlank()) }
 		// The results are not there yet: something else has to hold the focus until then
@@ -102,7 +105,7 @@ class SearchFragment : TvRowsFragment() {
 			// Note: We MUST change the focus to somewhere else when the keyboard is submitted because some vendors (like Amazon)
 			// will otherwise just keep showing a (fullscreen) keyboard, soft-locking the app.
 			if (results.query == query.trim() && results.rows.isNotEmpty()) {
-				rowsState.focusRequester.requestFocus()
+				currentRowsState.focusRequester.requestFocus()
 			} else {
 				waiting = true
 				waitingFocusRequester.requestFocus()
@@ -161,7 +164,13 @@ class SearchFragment : TvRowsFragment() {
 						.fillMaxSize()
 						.focusRequester(waitingFocusRequester)
 						.focusProperties { canFocus = waiting }
-						.onFocusChanged { if (!it.isFocused) waiting = false }
+						.onFocusChanged {
+							// Moved on before the results came: they leave the focus alone then
+							if (waiting && !it.isFocused) {
+								waiting = false
+								intoResults = false
+							}
+						}
 						.focusable()
 				) {
 					if (results.rows.isEmpty() && results.query.isNotEmpty() && results.query == query.trim()) Text(

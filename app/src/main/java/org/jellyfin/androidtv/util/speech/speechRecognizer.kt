@@ -13,6 +13,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.google.accompanist.permissions.ExperimentalPermissionsApi
@@ -48,6 +49,10 @@ fun rememberSpeechRecognizer(
 ): SpeechRecognizerState {
 	val context = LocalContext.current
 	val available = rememberSpeechRecognizerAvailability(context)
+	// The listener below lives as long as the recognizer: call what was passed last
+	val currentOnResult by rememberUpdatedState(onResult)
+	val currentOnPartialResult by rememberUpdatedState(onPartialResult)
+	val currentOnError by rememberUpdatedState(onError)
 
 	var status by remember { mutableStateOf<SpeechRecognizerStatus>(SpeechRecognizerStatus.Idle) }
 	if (!available) status = SpeechRecognizerStatus.Unavailable
@@ -57,7 +62,7 @@ fun rememberSpeechRecognizer(
 	fun emitError(errorStatus: SpeechRecognizerStatus) {
 		Timber.w("Emitting error $errorStatus")
 		status = errorStatus
-		onError?.invoke(errorStatus)
+		currentOnError?.invoke(errorStatus)
 	}
 
 	DisposableEffect(speechRecognizer) {
@@ -71,7 +76,7 @@ fun rememberSpeechRecognizer(
 			}
 
 			override fun onPartialResults(partialResults: Bundle?) {
-				if (onPartialResult == null) return
+				val onPartialResult = currentOnPartialResult ?: return
 				val matches = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
 				matches?.firstOrNull()?.let(onPartialResult)
 			}
@@ -79,7 +84,7 @@ fun rememberSpeechRecognizer(
 			override fun onResults(results: Bundle?) {
 				status = SpeechRecognizerStatus.Idle
 				val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-				matches?.firstOrNull()?.let(onResult)
+				matches?.firstOrNull()?.let(currentOnResult)
 			}
 
 			override fun onError(error: Int) {
