@@ -5,12 +5,17 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.createProgramTimerInfo
+import org.jellyfin.playback.jellyfin.mediastream.createPlaybackInfoDto
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
+import org.jellyfin.sdk.api.client.extensions.mediaInfoApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
+import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
 import org.jellyfin.sdk.model.api.TimerInfoDto
 import org.jellyfin.sdk.model.api.UserItemDataDto
@@ -31,6 +36,9 @@ interface DetailServer {
 	suspend fun setPlayed(id: UUID, played: Boolean): UserItemDataDto
 	suspend fun delete(id: UUID)
 
+	/** How this device would play the file [source] of [item]; null when the server says nothing about it. */
+	suspend fun playback(item: BaseItemDto, source: String): FilePlayback?
+
 	suspend fun seriesTimer(id: String): SeriesTimerInfoDto
 
 	/** The planned recordings of a series. */
@@ -46,6 +54,9 @@ interface DetailServer {
 class ApiDetailServer(
 	private val api: ApiClient,
 	private val mutations: ItemMutationRepository,
+	/** What this device plays with the settings of now. */
+	private val deviceProfile: () -> DeviceProfile,
+	private val playbackOptions: (BaseItemDto) -> StreamOptions,
 ) : DetailServer {
 	private suspend fun <T> io(request: suspend () -> T): T = withContext(Dispatchers.IO) { request() }
 
@@ -68,6 +79,17 @@ class ApiDetailServer(
 
 	override suspend fun delete(id: UUID) {
 		io { api.libraryApi.deleteItem(id) }
+	}
+
+	override suspend fun playback(item: BaseItemDto, source: String) = io {
+		// Asked like the player does, but nothing is opened or started
+		val options = playbackOptions(item)
+		val request = createPlaybackInfoDto(item, options, source, deviceProfile()).copy(autoOpenLiveStream = false)
+		val answer = api.mediaInfoApi.getPostedPlaybackInfo(itemId = item.id, data = request).content
+		if (answer.errorCode != null) FilePlayback(FilePlaybackMethod.IMPOSSIBLE)
+		else answer.mediaSources.firstOrNull { it.id == source }?.let {
+			FilePlayback.of(it, bySetting = options.transcodePolicy == TranscodePolicy.ALWAYS)
+		}
 	}
 
 	override suspend fun seriesTimer(id: String) = io { api.liveTvApi.getSeriesTimer(id).content }

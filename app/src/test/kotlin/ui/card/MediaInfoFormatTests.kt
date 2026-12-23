@@ -5,6 +5,8 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.androidtv.ui.tv.detailSource
 import org.jellyfin.androidtv.ui.tv.detailStream
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -75,6 +77,55 @@ class MediaInfoFormatTests : FunSpec({
 		MediaInfoFormat.videoRange(VideoRangeType.DOVI_WITH_HDR10) shouldBe "Dolby Vision"
 		MediaInfoFormat.videoRange(VideoRangeType.HDR10) shouldBe "HDR10"
 		MediaInfoFormat.videoRange(VideoRangeType.UNKNOWN).shouldBeNull()
+	}
+
+	test("the picture range with the Dolby Vision profile") {
+		fun video(range: VideoRangeType, profile: Int? = null, kind: Int? = null) = detailStream(MediaStreamType.VIDEO)
+			.copy(videoRangeType = range, dvProfile = profile, dvBlSignalCompatibilityId = kind)
+		MediaInfoFormat.dynamicRange(video(VideoRangeType.DOVI_WITH_HDR10, 8, 1)) shouldBe "Dolby Vision 8.1"
+		MediaInfoFormat.dynamicRange(video(VideoRangeType.DOVI, 5, 0)) shouldBe "Dolby Vision 5"
+		MediaInfoFormat.dynamicRange(video(VideoRangeType.DOVI)) shouldBe "Dolby Vision"
+		MediaInfoFormat.dynamicRange(video(VideoRangeType.HDR10_PLUS)) shouldBe "HDR10"
+		MediaInfoFormat.dynamicRange(video(VideoRangeType.UNKNOWN)).shouldBeNull()
+		MediaInfoFormat.hasHdr10Plus(video(VideoRangeType.HDR10_PLUS)) shouldBe true
+		MediaInfoFormat.hasHdr10Plus(video(VideoRangeType.DOVI_WITH_HDR10_PLUS, 8, 1)) shouldBe true
+		MediaInfoFormat.hasHdr10Plus(video(VideoRangeType.HDR10)) shouldBe false
+	}
+
+	test("aspect ratios people know, also from odd numbers") {
+		MediaInfoFormat.aspectRatio("16:9", null, null) shouldBe "16:9"
+		MediaInfoFormat.aspectRatio("427:240", 854, 480) shouldBe "16:9"
+		MediaInfoFormat.aspectRatio("4:3", 720, 576) shouldBe "4:3"
+		MediaInfoFormat.aspectRatio("2.40:1", 1920, 800) shouldBe "2,4:1"
+		MediaInfoFormat.aspectRatio(null, 3840, 1608) shouldBe "2,39:1"
+		MediaInfoFormat.aspectRatio("0:1", null, null).shouldBeNull()
+	}
+
+	test("file name, runtime and size per hour") {
+		MediaInfoFormat.fileName("/media/Filme/Echo (2025).mkv") shouldBe "Echo (2025).mkv"
+		MediaInfoFormat.fileName("D:\\Filme\\Echo.mkv") shouldBe "Echo.mkv"
+		MediaInfoFormat.fileName(null).shouldBeNull()
+		MediaInfoFormat.duration(108.minutes + 7.seconds) shouldBe "1:48:07"
+		MediaInfoFormat.duration(42.minutes + 10.seconds) shouldBe "42:10"
+		MediaInfoFormat.bytesPerHour(3_000, 90.minutes) shouldBe 2_000
+		MediaInfoFormat.bytesPerHour(3_000, 5.seconds).shouldBeNull()
+		MediaInfoFormat.bytesPerHour(null, 90.minutes).shouldBeNull()
+	}
+
+	test("sound from above stands on its own") {
+		val atmos = audio("truehd", "Dolby TrueHD + Dolby Atmos")
+		MediaInfoFormat.audioBase(atmos) shouldBe "Dolby TrueHD"
+		MediaInfoFormat.spatialSound(atmos) shouldBe "Atmos"
+		val dtsx = audio("dts", "DTS-HD MA + DTS:X")
+		MediaInfoFormat.audioBase(dtsx) shouldBe "DTS-HD MA"
+		MediaInfoFormat.spatialSound(dtsx) shouldBe "DTS:X"
+		MediaInfoFormat.spatialSound(audio("ac3")).shouldBeNull()
+	}
+
+	test("colors by the name on the box") {
+		MediaInfoFormat.colorSpace("bt2020nc") shouldBe "BT.2020"
+		MediaInfoFormat.colorSpace("bt709") shouldBe "BT.709"
+		MediaInfoFormat.colorSpace("unknown").shouldBeNull()
 	}
 
 	test("channels by their layout, else by their number") {

@@ -394,9 +394,13 @@ class ItemDetailsFragment : TvRowsFragment() {
 		val column by rowsModel.column.collectAsState()
 		val settled by rowsModel.settled.collectAsState()
 		val header = headerRow(state, settings)
-		val technical = remember(state.versions, state.item.type, settings.technical) {
-			if (settings.technical && state.item.type.hasTechnicalDetails) DetailTechRow.of(requireContext(), state.versions)
-			else emptyList()
+		val showTechnical = settings.technical && state.item.type.hasTechnicalDetails
+		val playback by model.playback.collectAsState()
+		LaunchedEffect(showTechnical, settled, state.title.id, state.versions) {
+			if (showTechnical && settled) model.loadPlayback()
+		}
+		val technical = remember(state.versions, state.title, showTechnical, playback) {
+			if (showTechnical) DetailTechRow.of(requireContext(), state.title, state.versions, playback) else emptyList()
 		}
 		val rows = remember(header, column, technical, settled) {
 			// The technical details come last: they wait until no other row moves in above them

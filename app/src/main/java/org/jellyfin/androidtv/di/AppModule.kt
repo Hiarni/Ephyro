@@ -37,6 +37,7 @@ import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
 import org.jellyfin.androidtv.preference.LiveTvPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
 import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
@@ -65,6 +66,7 @@ import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepositoryImpl
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingViewModel
 import org.jellyfin.androidtv.ui.player.photo.ApiPhotoServer
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerViewModel
+import org.jellyfin.androidtv.ui.player.video.videoStreamOptions
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchRepositoryImpl
 import org.jellyfin.androidtv.ui.search.SearchViewModel
@@ -81,6 +83,7 @@ import org.jellyfin.androidtv.ui.tv.browse.apiBrowseRowLoader
 import org.jellyfin.androidtv.ui.tv.details.ApiDetailServer
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_ROWS
 import org.jellyfin.androidtv.ui.tv.details.DetailArguments
+import org.jellyfin.androidtv.ui.tv.details.DetailServer
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
 import org.jellyfin.androidtv.ui.tv.guide.GuideOptions
 import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuideViewModel
@@ -113,6 +116,7 @@ import org.jellyfin.androidtv.util.coil.CoilTimberLogger
 import org.jellyfin.androidtv.util.coil.createCoilConnectivityChecker
 import org.jellyfin.androidtv.util.coil.imageDiskCache
 import org.jellyfin.androidtv.util.coil.imageMemoryCache
+import org.jellyfin.androidtv.util.profile.createDeviceProfile
 import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
 import org.jellyfin.sdk.Jellyfin as JellyfinSdk
 import org.jellyfin.sdk.android.androidDevice
@@ -302,10 +306,18 @@ val appModule = module {
 			itemLoader = apiLibraryItemLoader(get()),
 		)
 	}
+	factory<DetailServer> {
+		ApiDetailServer(
+			api = get(),
+			mutations = get(),
+			deviceProfile = { createDeviceProfile(androidContext(), get(), get()) },
+			playbackOptions = { item -> get<UserPreferences>().videoStreamOptions(item) },
+		)
+	}
 	viewModel { (arguments: DetailArguments) ->
 		ItemDetailsViewModel(
 			arguments = arguments,
-			server = ApiDetailServer(get(), get()),
+			server = get<DetailServer>(),
 			refresh = get(),
 			seriesOverview = { timer -> timer.getSeriesOverview(androidContext()) },
 		)
@@ -316,7 +328,7 @@ val appModule = module {
 	viewModel {
 		LiveTvGuideViewModel(
 			repository = get(),
-			server = ApiDetailServer(get(), get()),
+			server = get<DetailServer>(),
 			refresh = get(),
 			options = { GuideOptions(get<LiveTvPreferences>(), GuideFilters(get())) },
 		)

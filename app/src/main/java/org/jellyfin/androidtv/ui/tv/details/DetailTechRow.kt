@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.tv.details
 
 import android.content.Context
+import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
@@ -37,9 +38,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.time.Duration
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
@@ -50,6 +55,7 @@ import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.card.MediaInfoCard
 import org.jellyfin.androidtv.ui.card.MediaInfoFormat
 import org.jellyfin.androidtv.ui.composable.modifier.drawZoom
+import org.jellyfin.androidtv.ui.playback.transcodeReasonResources
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
 import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
@@ -60,9 +66,13 @@ import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.rows.RowPaddingStart
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRowScope
+import org.jellyfin.androidtv.util.locale
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.extensions.ticks
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.compose.koinInject
 
 /** The texts of one card of the technical details. */
@@ -72,8 +82,19 @@ data class TechCard(
 	@DrawableRes val icon: Int,
 	val kind: String,
 	val title: String,
-	val lines: List<Pair<String, String>>,
-	val pills: List<String>,
+	val lines: List<TechLine>,
+	val pills: List<String> = emptyList(),
+	/** Something here costs quality or work. */
+	val warns: Boolean = false,
+)
+
+@Immutable
+data class TechLine(
+	val label: String,
+	val value: String,
+	val warns: Boolean = false,
+	/** A long label is cut instead of a long value. */
+	val labelGivesWay: Boolean = false,
 )
 
 /** The technical details of one version of the title. */
@@ -85,9 +106,16 @@ data class DetailTechRow(
 ) : TvColumnRow {
 	companion object {
 		/** One row per version that has tracks. */
-		fun of(context: Context, versions: List<MediaSourceInfo>): List<DetailTechRow> = versions.mapIndexedNotNull { index, source ->
-			val cards = MediaInfoFormat.cards(source).map { TechCards(context).of(it) }
-			if (cards.isEmpty()) null
+		fun of(
+			context: Context,
+			title: BaseItemDto,
+			versions: List<MediaSourceInfo>,
+			playback: Map<String, PlaybackAnswer>,
+		): List<DetailTechRow> = versions.mapIndexedNotNull { index, source ->
+			val texts = TechCards(context)
+			val tracks = MediaInfoFormat.cards(source).map { texts.of(it) }
+			val cards = listOf(texts.playback(source.id in playback, playback[source.id]?.playback)) + tracks + texts.file(title, source)
+			if (tracks.isEmpty()) null
 			else DetailTechRow("tech-$index", MediaInfoFormat.header(context, source, withName = versions.size > 1), cards)
 		}
 	}
@@ -106,6 +134,58 @@ private class TechCards(private val context: Context) {
 		}
 	}
 
+	fun playback(asked: Boolean, playback: FilePlayback?): TechCard {
+		val title = when (playback?.method) {
+			FilePlaybackMethod.DIRECT -> R.string.tech_playback_direct
+			FilePlaybackMethod.REPACKED -> R.string.tech_playback_repacked
+			FilePlaybackMethod.CONVERTED -> R.string.tech_playback_converted
+			FilePlaybackMethod.IMPOSSIBLE -> R.string.tech_playback_impossible
+			null -> if (asked) R.string.tech_playback_unknown else R.string.tech_playback_checking
+		}
+		val known = playback != null && playback.method != FilePlaybackMethod.IMPOSSIBLE && !playback.bySetting
+		val reason = when {
+			playback == null -> null
+			playback.bySetting -> string(R.string.transcode_reason_setting)
+			else -> transcodeReasonResources(playback.reasons).joinToString(", ") { string(it) }.ifEmpty { null }
+		}
+		return TechCard(
+			key = "playback",
+			icon = R.drawable.ic_play,
+			kind = string(R.string.tech_playback),
+			title = string(title),
+			lines = listOfNotNull(
+				if (known) track(R.string.tech_video, playback.videoConverted) else null,
+				if (known) track(R.string.tech_sound, playback.audioConverted) else null,
+				reason?.let { line(R.string.tech_reason, it) },
+			),
+			warns = playback?.method == FilePlaybackMethod.CONVERTED || playback?.method == FilePlaybackMethod.IMPOSSIBLE,
+		)
+	}
+
+	private fun track(label: Int, converted: Boolean) =
+		TechLine(string(label), string(if (converted) R.string.tech_converted else R.string.tech_original), warns = converted)
+
+	fun file(title: BaseItemDto, source: MediaSourceInfo): TechCard {
+		val runtime = source.runTimeTicks?.ticks?.takeIf { it > Duration.ZERO }
+		// Date and chapters are known of the title only, another version may have others
+		val isTitle = title.mediaSources.orEmpty().size <= 1 || source.id?.toUUIDOrNull() == title.id
+		return TechCard(
+			key = "file",
+			icon = R.drawable.ic_folder,
+			kind = string(R.string.tech_file),
+			title = MediaInfoFormat.fileName(source.path) ?: source.name ?: string(R.string.tech_file),
+			lines = listOfNotNull(
+				runtime?.let { line(R.string.tech_runtime, MediaInfoFormat.duration(it)) },
+				title.dateCreated?.takeIf { isTitle }?.let { line(R.string.tech_added, date.format(it)) },
+				MediaInfoFormat.bytesPerHour(source.size, runtime)
+					?.let { line(R.string.tech_size_per_hour, Formatter.formatShortFileSize(context, it)) },
+				title.chapters?.size?.takeIf { isTitle && it > 0 }?.let { line(R.string.chapters, it.toString()) },
+			),
+		)
+	}
+
+	private val date by lazy { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(context.locale) }
+
 	private fun video(number: Int, stream: MediaStream) = TechCard(
 		key = "video-$number",
 		icon = R.drawable.ic_movie,
@@ -114,12 +194,15 @@ private class TechCards(private val context: Context) {
 		lines = listOfNotNull(
 			if (stream.width != null && stream.height != null) line(R.string.tech_resolution, "${stream.width} × ${stream.height}") else null,
 			(stream.realFrameRate ?: stream.averageFrameRate)?.let { line(R.string.tech_framerate, MediaInfoFormat.frameRate(it)) },
-			join(stream.aspectRatio, MediaInfoFormat.videoRange(stream.videoRangeType))?.let { line(R.string.tech_format, it) },
+			MediaInfoFormat.aspectRatio(stream.aspectRatio, stream.width, stream.height)?.let { line(R.string.tech_aspect, it) },
+			MediaInfoFormat.dynamicRange(stream)?.let { line(R.string.tech_range, it) },
+			MediaInfoFormat.colorSpace(stream.colorPrimaries ?: stream.colorSpace)?.let { line(R.string.tech_colors, it) },
 			stream.bitRate?.takeIf { it > 0 }?.let { line(R.string.tech_bitrate, MediaInfoFormat.bitrate(it)) },
 		),
 		pills = listOfNotNull(
 			stream.profile?.takeIf { it.isNotBlank() },
 			stream.bitDepth?.takeIf { it > SDR_BITS }?.let { "$it Bit" },
+			if (MediaInfoFormat.hasHdr10Plus(stream)) "HDR10+" else null,
 			if (stream.isInterlaced) string(R.string.tech_interlaced) else null,
 		),
 	)
@@ -130,27 +213,30 @@ private class TechCards(private val context: Context) {
 		kind = string(R.string.tech_audio, number),
 		title = join(
 			MediaInfoFormat.language(context, stream.language) ?: string(R.string.tech_unknown_language),
-			join(MediaInfoFormat.audioCodec(stream), MediaInfoFormat.channels(stream), " "),
+			join(MediaInfoFormat.audioBase(stream), MediaInfoFormat.channels(stream), " "),
 		).orEmpty(),
 		lines = listOfNotNull(
+			stream.title?.takeIf { it.isNotBlank() }?.let { line(R.string.tech_track_name, it) },
 			stream.channels?.let { line(R.string.tech_channels, it.toString()) },
 			stream.sampleRate?.takeIf { it > 0 }?.let { line(R.string.tech_samplerate, MediaInfoFormat.sampleRate(it)) },
 			stream.bitDepth?.takeIf { it > 0 }?.let { line(R.string.tech_bitdepth, "$it Bit") },
 			stream.bitRate?.takeIf { it > 0 }?.let { line(R.string.tech_bitrate, MediaInfoFormat.bitrate(it)) },
 		),
-		pills = flags(stream),
+		pills = listOfNotNull(MediaInfoFormat.spatialSound(stream)) + flags(stream),
 	)
 
 	private fun subtitles(streams: List<MediaStream>): TechCard {
 		val first = streams.first()
 		val others = streams.drop(1)
-		val lines = others.take(MAX_SUBTITLES).map { subtitleName(it) to MediaInfoFormat.subtitleCodec(it.codec).orEmpty() }
+		val lines = others.take(MAX_SUBTITLES).map {
+			TechLine(subtitleName(it), MediaInfoFormat.subtitleCodec(it.codec).orEmpty(), labelGivesWay = true)
+		}
 		return TechCard(
 			key = "subtitles",
 			icon = R.drawable.ic_select_subtitle,
 			kind = string(R.string.tech_subtitles),
 			title = join(subtitleName(first), MediaInfoFormat.subtitleCodec(first.codec)).orEmpty(),
-			lines = if (others.size <= MAX_SUBTITLES) lines else lines + (string(R.string.tech_more, others.size - MAX_SUBTITLES) to ""),
+			lines = if (others.size <= MAX_SUBTITLES) lines else lines + TechLine(string(R.string.tech_more, others.size - MAX_SUBTITLES), ""),
 			pills = flags(first),
 		)
 	}
@@ -166,7 +252,7 @@ private class TechCards(private val context: Context) {
 		if (stream.isExternal) string(R.string.tech_external) else null,
 	)
 
-	private fun line(label: Int, value: String) = string(label) to value
+	private fun line(label: Int, value: String) = TechLine(string(label), value)
 
 	private fun join(a: String?, b: String?, separator: String = " · "): String? =
 		listOfNotNull(a?.takeIf { it.isNotBlank() }, b?.takeIf { it.isNotBlank() }).joinToString(separator).ifEmpty { null }
@@ -184,6 +270,7 @@ private val CardShape = RoundedCornerShape(12.dp)
 private val PillShape = RoundedCornerShape(6.dp)
 private val PillColor = Color(0x33A78BFA)
 private val KindColor = Color(0xFFC4B5FD)
+private val WarnColor = Color(0xFFF2C879)
 
 /** So far apart that the zoomed card does not touch its neighbours. */
 private val CardGap = 28.dp
@@ -261,7 +348,7 @@ private fun TechCardView(card: TechCard, onFocused: () -> Unit) {
 			Icon(
 				imageVector = ImageVector.vectorResource(card.icon),
 				contentDescription = null,
-				tint = KindColor,
+				tint = if (card.warns) WarnColor else KindColor,
 				modifier = Modifier.size(16.dp),
 			)
 			TechText(card.kind, EphyroColors.TextSecondary)
@@ -276,10 +363,15 @@ private fun TechCardView(card: TechCard, onFocused: () -> Unit) {
 			overflow = TextOverflow.Ellipsis,
 			modifier = Modifier.padding(vertical = 6.dp),
 		)
-		for ((label, value) in card.lines) {
-			Row(modifier = Modifier.fillMaxWidth()) {
-				TechText(label, EphyroColors.TextSecondary, Modifier.weight(1f))
-				TechText(value, EphyroColors.Text)
+		for (line in card.lines) {
+			Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+				TechText(line.label, EphyroColors.TextSecondary, if (line.labelGivesWay) Modifier.weight(1f) else Modifier)
+				TechText(
+					text = line.value,
+					color = if (line.warns) WarnColor else EphyroColors.Text,
+					modifier = if (line.labelGivesWay) Modifier else Modifier.weight(1f),
+					align = TextAlign.End,
+				)
 			}
 		}
 		if (card.pills.isNotEmpty()) {
@@ -299,8 +391,9 @@ private fun TechCardView(card: TechCard, onFocused: () -> Unit) {
 }
 
 @Composable
-private fun TechText(text: String, color: Color, modifier: Modifier = Modifier) = Text(
+private fun TechText(text: String, color: Color, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Unspecified) = Text(
 	text = text,
+	textAlign = align,
 	fontSize = 12.sp,
 	lineHeight = 17.sp,
 	fontFamily = FontFamily.SansSerif,

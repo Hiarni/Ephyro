@@ -11,7 +11,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
 import org.jellyfin.androidtv.ui.base.BaseScreen
 import org.jellyfin.androidtv.ui.livetv.TvManager
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -32,11 +31,9 @@ import org.jellyfin.playback.core.model.PlaybackOrder
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
-import org.jellyfin.playback.jellyfin.mediastream.videoStreamOptions
 import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEvent
 import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
-import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.api.client.ApiClient
@@ -189,17 +186,8 @@ class VideoPlayerFragment : Fragment() {
 	 * Stream options from the settings when the entry is created, like the legacy player reads them for each item: transcode
 	 * behavior, live TV direct play and burn-in. The bitrate cap stays in the device profile.
 	 */
-	private fun createStreamOptions(item: BaseItemDto, startTicks: Long?): StreamOptions = videoStreamOptions(
-		item = item,
-		startTicks = startTicks,
-		transcodePolicy = when (userPreferences[UserPreferences.transcodeBehavior]) {
-			TranscodeBehavior.AUTO -> TranscodePolicy.AUTO
-			TranscodeBehavior.NEVER -> TranscodePolicy.NEVER
-			TranscodeBehavior.ALWAYS -> TranscodePolicy.ALWAYS
-		},
-		liveDirect = userPreferences[UserPreferences.liveTvDirectPlayEnabled] && !liveDirectFailed,
-		burnInSubtitles = userPreferences[UserPreferences.subtitlesBurnDuringTranscode],
-	)
+	private fun createStreamOptions(item: BaseItemDto, startTicks: Long?): StreamOptions =
+		userPreferences.videoStreamOptions(item, startTicks, liveDirectAllowed = !liveDirectFailed)
 
 	/** For the channels the queue loads from now on, and those it has loaded ahead. */
 	private fun onLiveDirectFailed() {

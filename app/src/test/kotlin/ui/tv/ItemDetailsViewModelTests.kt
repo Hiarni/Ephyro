@@ -24,7 +24,10 @@ import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.details.DetailArguments
 import org.jellyfin.androidtv.ui.tv.details.DetailEvent
 import org.jellyfin.androidtv.ui.tv.details.DetailServer
+import org.jellyfin.androidtv.ui.tv.details.FilePlayback
+import org.jellyfin.androidtv.ui.tv.details.FilePlaybackMethod
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
+import org.jellyfin.androidtv.ui.tv.details.PlaybackAnswer
 import org.jellyfin.androidtv.ui.tv.details.SCHEDULE_DELAY_MS
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -55,6 +58,13 @@ internal class FakeServer : DetailServer {
 		requests += what
 		wait?.await()
 		if (fail || what == failing) throw IOException(what)
+	}
+
+	val playbacks = mutableMapOf<String, FilePlayback>()
+
+	override suspend fun playback(item: BaseItemDto, source: String): FilePlayback? {
+		ask("playback")
+		return playbacks[source]
 	}
 
 	fun put(item: BaseItemDto) = item.also { items[it.id] = it }
@@ -170,6 +180,32 @@ class ItemDetailsViewModelTests : FunSpec({
 		page(album) {
 			model.state.value.shouldBeNull()
 			events shouldContainExactly listOf(DetailEvent.OpenTrackList(album.id))
+		}
+	}
+
+	test("how the files play is only asked when it is shown, and again after a return") {
+		val versions = listOf(detailSource("a"), detailSource("b"))
+		page(movie.copy(mediaSources = versions)) {
+			server.playbacks["a"] = FilePlayback(FilePlaybackMethod.DIRECT)
+			server.requests shouldContainExactly listOf("item")
+			model.loadPlayback()
+			settle(100)
+			model.playback.value shouldBe mapOf(
+				"a" to PlaybackAnswer(FilePlayback(FilePlaybackMethod.DIRECT)),
+				"b" to PlaybackAnswer(null),
+			)
+			server.playbacks["b"] = FilePlayback(FilePlaybackMethod.REPACKED)
+			comeBack()
+			model.playback.value["b"] shouldBe PlaybackAnswer(FilePlayback(FilePlaybackMethod.REPACKED))
+		}
+	}
+
+	test("a server that does not answer leaves the playback unknown") {
+		page(movie.copy(mediaSources = listOf(detailSource("a")))) {
+			server.failing = "playback"
+			model.loadPlayback()
+			settle(100)
+			model.playback.value shouldBe mapOf("a" to PlaybackAnswer(null))
 		}
 	}
 

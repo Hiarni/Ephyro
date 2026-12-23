@@ -59,6 +59,9 @@ sealed interface DetailEvent {
 	data object ReloadRows : DetailEvent
 }
 
+/** The answer of the server about a file; [playback] is null when it gave none. */
+data class PlaybackAnswer(val playback: FilePlayback?)
+
 /** The player reports a moment after it closed, and the server needs one to take it over. */
 const val DETAIL_RETURN_DELAY_MS = 750L
 
@@ -96,6 +99,11 @@ class ItemDetailsViewModel(
 	/** The planned recordings of a series, by day; only on the page of a series recording. */
 	val schedule: StateFlow<List<BrowseRowSpec>> = _schedule.asStateFlow()
 
+	private val _playback = MutableStateFlow<Map<String, PlaybackAnswer>>(emptyMap())
+
+	/** How this device would play the versions, by the id of their file; missing while the server is asked. */
+	val playback: StateFlow<Map<String, PlaybackAnswer>> = _playback.asStateFlow()
+
 	private val _events = Channel<DetailEvent>(Channel.UNLIMITED)
 	val events = _events.receiveAsFlow()
 
@@ -105,6 +113,7 @@ class ItemDetailsViewModel(
 	private var returnJob: Job? = null
 	private var scheduleJob: Job? = null
 	private var versionJob: Job? = null
+	private var playbackJob: Job? = null
 
 	/** Something that starts the player once the server answered. */
 	private var playJob: Job? = null
@@ -197,6 +206,7 @@ class ItemDetailsViewModel(
 	/** The screen is shown (again). */
 	fun onResumed() {
 		if (_state.value == null) return
+		if (_playback.value.isNotEmpty()) loadPlayback()
 		returnJob?.cancel()
 		returnJob = viewModelScope.launch {
 			delay(DETAIL_RETURN_DELAY_MS)
@@ -261,6 +271,18 @@ class ItemDetailsViewModel(
 			val shown = _state.value ?: return@launch
 			if (shown.versions != state.versions) return@launch
 			_state.value = shown.copy(item = item, version = index)
+		}
+	}
+
+	/** Asks how the files would play, for the technical details; again after a return, as settings may have changed it. */
+	fun loadPlayback() {
+		val state = _state.value ?: return
+		playbackJob?.cancel()
+		playbackJob = viewModelScope.launch {
+			for (id in state.versions.mapNotNull { it.id }) {
+				val answer = PlaybackAnswer(attempt("the playback") { server.playback(state.title, id) })
+				_playback.value += id to answer
+			}
 		}
 	}
 

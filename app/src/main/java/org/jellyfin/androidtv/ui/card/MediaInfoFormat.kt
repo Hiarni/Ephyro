@@ -2,7 +2,12 @@ package org.jellyfin.androidtv.ui.card
 
 import android.content.Context
 import android.text.format.Formatter
+import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.DurationUnit
 import org.jellyfin.androidtv.R
+import org.jellyfin.sdk.model.api.AudioSpatialFormat
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
@@ -84,6 +89,74 @@ object MediaInfoFormat {
 		type.serialName.startsWith("DOVI") -> "Dolby Vision"
 		else -> type.serialName
 	}
+
+	fun hasHdr10Plus(stream: MediaStream): Boolean =
+		stream.hdr10PlusPresentFlag == true || stream.videoRangeType.serialName.contains("HDR10Plus", ignoreCase = true)
+
+	/** "Dolby Vision 8.1", "HDR10", "SDR"; HDR10+ stands on a mark of its own. */
+	fun dynamicRange(stream: MediaStream): String? = when (val range = videoRange(stream.videoRangeType)) {
+		"Dolby Vision" -> listOfNotNull(range, dolbyVisionProfile(stream)).joinToString(" ")
+		"HDR10Plus" -> "HDR10"
+		else -> range
+	}
+
+	private fun dolbyVisionProfile(stream: MediaStream): String? {
+		val profile = stream.dvProfile ?: return null
+		// Only profile 8 comes in kinds that differ in what a TV without Dolby Vision shows
+		val kind = stream.dvBlSignalCompatibilityId?.takeIf { profile == DV_PROFILE_WITH_KINDS && it > 0 }
+		return if (kind == null) profile.toString() else "$profile.$kind"
+	}
+
+	fun colorSpace(name: String?): String? = when {
+		name == null -> null
+		name.startsWith("bt2020") -> "BT.2020"
+		name == "bt709" -> "BT.709"
+		name == "smpte170m" || name == "bt470bg" -> "BT.601"
+		name == "smpte432" -> "Display P3"
+		else -> null
+	}
+
+	/** "16:9" and "4:3" by name, everything else as "2,39:1": the server also sends "427:240". */
+	fun aspectRatio(text: String?, width: Int?, height: Int?): String? {
+		val sides = text?.split(':')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 && it.all { side -> side > 0 } }
+			?: listOf((width ?: 0).toDouble(), (height ?: 0).toDouble())
+		if (sides.any { it <= 0 }) return null
+		val ratio = sides[0] / sides[1]
+		commonRatios.firstOrNull { (_, value) -> abs(ratio / value - 1) < RATIO_TOLERANCE }?.let { return it.first }
+		val format = NumberFormat.getInstance()
+		format.maximumFractionDigits = 2
+		return format.format(ratio) + ":1"
+	}
+
+	private val commonRatios = listOf("16:9" to 16 / 9.0, "4:3" to 4 / 3.0)
+	private const val RATIO_TOLERANCE = 0.01
+	private const val DV_PROFILE_WITH_KINDS = 8
+
+	/** "1:48:07", "42:10" */
+	fun duration(duration: Duration): String = duration.toComponents { hours, minutes, seconds, _ ->
+		if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds) else "%d:%02d".format(minutes, seconds)
+	}
+
+	fun bytesPerHour(size: Long?, runtime: Duration?): Long? {
+		if (size == null || size <= 0 || runtime == null || runtime < 1.minutes) return null
+		return (size / runtime.toDouble(DurationUnit.HOURS)).toLong()
+	}
+
+	/** The server may run on Windows. */
+	fun fileName(path: String?): String? = path?.substringAfterLast('/')?.substringAfterLast('\\')?.takeIf { it.isNotBlank() }
+
+	/** The sound from above, which stands on a mark of its own. */
+	fun spatialSound(stream: MediaStream): String? {
+		val profile = stream.profile.orEmpty()
+		return when {
+			stream.audioSpatialFormat == AudioSpatialFormat.DOLBY_ATMOS || profile.contains("Atmos", ignoreCase = true) -> "Atmos"
+			stream.audioSpatialFormat == AudioSpatialFormat.DTSX || profile.contains("DTS:X", ignoreCase = true) -> "DTS:X"
+			else -> null
+		}
+	}
+
+	/** [audioCodec] without [spatialSound]. */
+	fun audioBase(stream: MediaStream): String? = audioCodec(stream)?.removeSuffix(" Atmos")?.substringBefore(" + DTS:X")
 
 	fun videoCodec(codec: String?): String? = when (codec?.lowercase()) {
 		null, "" -> null
