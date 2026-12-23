@@ -13,12 +13,6 @@
     <color name="tiefsee_tile">#1C2444</color>
 
     <!-- button_default -->
-    <color name="button_default_normal_background">#33A78BFA</color>
-    <color name="button_default_highlight_background">#F4F1FF</color>
-    <color name="button_default_normal_text">#E4DDFF</color>
     <color name="button_default_progress_background">#33000000</color>
 
-    <color name="background_filter">#A00A0E1C</color>
-    <!-- Details page: its own scrim darkens the side with the text, the picture itself stays brighter -->
-    <color name="background_filter_vivid">#400A0E1C</color>
 </resources>

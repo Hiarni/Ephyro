@@ -474,7 +474,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Look of the frame around the focused card, its colour and the hue of the custom colour (0–359)
 		 */
 		var focusFrameStyle = enumPreference("focus_frame_style", FocusFrameStyle.HALO)
-		var focusFrameColor = enumPreference("focus_frame_color", FocusFrameColor.LAVENDER)
+		var focusFrameColor = enumPreference("focus_frame_color", FocusFrameColor.SCHEME)
 		var focusFrameHue = intPreference("focus_frame_hue", 255)
 
 		/**

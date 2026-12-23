@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.background
 
-import android.graphics.drawable.ColorDrawable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -16,50 +15,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
-import androidx.core.graphics.drawable.toBitmap
-import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.motion.transitionsEnabled
 import org.koin.compose.koinInject
 
-@Composable
-private fun AppThemeBackground() {
-	val context = LocalContext.current
-	val themeBackground = remember(context.theme) {
-		val attributes = context.theme.obtainStyledAttributes(intArrayOf(R.attr.defaultBackground))
-		val drawable = attributes.getDrawable(0)
-		attributes.recycle()
+/** How much of the backdrop is covered so text stays readable on it. */
+private const val FILTER_ALPHA = 0xA0 / 255f
 
-		if (drawable is ColorDrawable) drawable.toBitmap(1, 1).asImageBitmap()
-		else drawable?.toBitmap()?.asImageBitmap()
-	}
-
-	if (themeBackground != null) {
-		Image(
-			bitmap = themeBackground,
-			contentDescription = null,
-			alignment = Alignment.Center,
-			contentScale = ContentScale.Crop,
-			modifier = Modifier.fillMaxSize()
-		)
-	} else {
-		Box(
-			modifier = Modifier
-				.fillMaxSize()
-				.background(Color.Black)
-		)
-	}
-}
+/** Details page: its own scrim darkens the side with the text, the picture itself stays brighter. */
+private const val VIVID_FILTER_ALPHA = 0x40 / 255f
 
 @Composable
 fun AppBackground() {
@@ -87,7 +57,7 @@ fun AppBackground() {
 					alignment = Alignment.Center,
 					contentScale = ContentScale.Crop,
 					colorFilter = ColorFilter.tint(
-						colorResource(if (vivid) R.color.background_filter_vivid else R.color.background_filter),
+						EphyroColors.Background.copy(alpha = if (vivid) VIVID_FILTER_ALPHA else FILTER_ALPHA),
 						BlendMode.SrcAtop,
 					),
 					// Blurred backdrops arrive already blurred from the BackgroundService
@@ -95,7 +65,7 @@ fun AppBackground() {
 						.fillMaxSize()
 				)
 			} else {
-				AppThemeBackground()
+				Box(Modifier.fillMaxSize().background(EphyroColors.Background))
 			}
 		}
 	}

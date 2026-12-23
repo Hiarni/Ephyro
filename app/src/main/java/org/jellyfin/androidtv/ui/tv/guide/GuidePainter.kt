@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -48,8 +49,8 @@ private val BadgeShape = 3.dp
 private val IconHeight = 12.dp
 private val InfoGap = 6.dp
 
-private val NoDataColor = Color(0xFF0F1426)
-private val SelectedText = EphyroColors.Background
+private val NoDataColor get() = EphyroColors.Empty
+private val SelectedText get() = EphyroColors.Background
 
 /** Where the selection is while the buttons above have the focus. */
 private val SelectedOutline = 2.dp
@@ -66,8 +67,8 @@ private val GuideBadge.color
 	get() = when (this) {
 		GuideBadge.NEW, GuideBadge.PREMIERE -> Color(0xFF1F6B57)
 		GuideBadge.LIVE -> Color(0xFF8C2F5C)
-		GuideBadge.REPEAT -> Color(0xFF3A4675)
-		GuideBadge.RATING, GuideBadge.HD -> Color(0xFF4A5380)
+		GuideBadge.REPEAT -> lerp(EphyroColors.Track, EphyroColors.Control, 0.5f)
+		GuideBadge.RATING, GuideBadge.HD -> EphyroColors.Control
 	}
 
 /** The measured texts of one cell; made when it is drawn for the first time. */
@@ -137,7 +138,7 @@ internal class GuidePainter(
 		val filled = isSelected && focused
 		drawRoundRect(
 			color = when {
-				filled -> EphyroColors.Violet
+				filled -> EphyroColors.Accent
 				cell.program == null -> NoDataColor
 				running -> EphyroColors.SurfaceHigh
 				else -> EphyroColors.Surface
@@ -149,7 +150,7 @@ internal class GuidePainter(
 		if (!filled) cell.category?.let { drawRoundRect(it.color, topLeft, area, corner) }
 		if (isSelected && !focused) {
 			val width = SelectedOutline.toPx()
-			drawRoundRect(EphyroColors.Violet, topLeft + Offset(width / 2, width / 2), Size(area.width - width, area.height - width), corner, Stroke(width))
+			drawRoundRect(EphyroColors.Accent, topLeft + Offset(width / 2, width / 2), Size(area.width - width, area.height - width), corner, Stroke(width))
 		}
 
 		val padding = CellPadding.toPx()

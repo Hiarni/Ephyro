@@ -42,9 +42,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import kotlin.time.Duration
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
@@ -74,6 +71,9 @@ import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.extensions.ticks
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.compose.koinInject
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlin.time.Duration
 
 /** The texts of one card of the technical details. */
 @Immutable
@@ -268,8 +268,8 @@ private const val CARD_MAX_SCALE = 1.14f
 private const val CARD_FOCUS_MS = 150
 private val CardShape = RoundedCornerShape(12.dp)
 private val PillShape = RoundedCornerShape(6.dp)
-private val PillColor = Color(0x33A78BFA)
-private val KindColor = Color(0xFFC4B5FD)
+private val PillColor get() = EphyroColors.Accent.copy(alpha = 0.2f)
+private val KindColor get() = EphyroColors.AccentLight
 private val WarnColor = Color(0xFFF2C879)
 
 /** So far apart that the zoomed card does not touch its neighbours. */

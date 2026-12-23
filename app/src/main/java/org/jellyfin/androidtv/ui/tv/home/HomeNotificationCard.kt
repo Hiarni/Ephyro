@@ -110,7 +110,7 @@ fun HomeNotificationCard(
 		Icon(
 			painter = painterResource(R.drawable.ic_info),
 			contentDescription = null,
-			tint = EphyroColors.Violet,
+			tint = EphyroColors.Accent,
 			modifier = Modifier.size(IconSize),
 		)
 		Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

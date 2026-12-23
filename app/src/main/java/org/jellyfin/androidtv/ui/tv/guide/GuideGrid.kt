@@ -310,7 +310,7 @@ private fun ChannelHeader(channel: BaseItemDto, selected: Boolean, focused: Bool
 	val imageHelper = koinInject<ImageHelper>()
 	val color = if (focused) EphyroColors.Background else EphyroColors.Text
 	val background = when {
-		focused -> EphyroColors.Violet
+		focused -> EphyroColors.Accent
 		selected -> EphyroColors.SurfaceHigh
 		else -> EphyroColors.Surface
 	}

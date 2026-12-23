@@ -126,7 +126,7 @@ private fun ClockFace(look: ClockLook, time: ClockTime, modifier: Modifier, maxH
 			ClockStyle.STACKED -> {
 				ClockText(time.hourText, 24.sp * scale, FontWeight.Medium, color, shadow)
 				val below = if (look.seconds) "${time.minuteText}:${time.secondText}" else time.minuteText
-				ClockText(below, 24.sp * scale, FontWeight.Normal, EphyroColors.Violet, shadow)
+				ClockText(below, 24.sp * scale, FontWeight.Normal, EphyroColors.Accent, shadow)
 			}
 
 			ClockStyle.RING -> Box(contentAlignment = Alignment.Center) {
@@ -200,7 +200,7 @@ private fun Digits(
 @Composable
 private fun DotDigits(look: ClockLook, time: ClockTime, size: TextUnit, shadow: Boolean, letterSpacing: TextUnit) = Text(
 	text = buildAnnotatedString {
-		val dot = SpanStyle(color = EphyroColors.Violet)
+		val dot = SpanStyle(color = EphyroColors.Accent)
 		append(time.hourText)
 		withStyle(dot) { append('·') }
 		append(time.minuteText)
@@ -226,7 +226,7 @@ private fun DrawScope.ring(progress: Float, stroke: Dp) {
 	val style = Stroke(width, cap = StrokeCap.Round)
 	drawCircle(EphyroColors.SurfaceHigh, radius = size.minDimension / 2 - inset, style = style)
 	if (progress > 0f) drawArc(
-		color = EphyroColors.Violet,
+		color = EphyroColors.Accent,
 		startAngle = -90f,
 		sweepAngle = progress * 360f,
 		useCenter = false,
@@ -251,7 +251,7 @@ private fun DrawScope.dial(time: ClockTime, seconds: Boolean, color: Color) {
 	drawCircle(color, radius = 25f * unit, style = Stroke(1.5f * unit))
 	repeat(QUARTERS) { hand(it * 360f / QUARTERS, from = 18f, to = 22f, width = 1.5f, color) }
 	hand(time.hourAngle, from = 0f, to = 13f, width = 3f, color)
-	hand(time.minuteAngle(seconds), from = 0f, to = 18f, width = 2f, EphyroColors.Violet)
+	hand(time.minuteAngle(seconds), from = 0f, to = 18f, width = 2f, EphyroColors.Accent)
 	if (seconds) hand(time.secondAngle, from = 0f, to = 19f, width = 1f, SecondHand)
 }
 

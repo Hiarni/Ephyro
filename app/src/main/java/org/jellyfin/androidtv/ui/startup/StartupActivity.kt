@@ -32,6 +32,7 @@ import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.colorScheme
 import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -39,7 +40,6 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.util.UiScale
-import org.jellyfin.androidtv.util.applyTheme
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
@@ -82,12 +82,10 @@ class StartupActivity : ComponentActivity() {
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
-		applyTheme()
-
 		super.onCreate(savedInstanceState)
 
 		setContent {
-			JellyfinTheme {
+			JellyfinTheme(colorScheme = colorScheme()) {
 				AppBackground()
 				StartupScreen(startupViewModel, loginViewModel)
 			}
@@ -99,12 +97,6 @@ class StartupActivity : ComponentActivity() {
 
 		// Ensure basic permissions
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
-	}
-
-	override fun onResume() {
-		super.onResume()
-
-		applyTheme()
 	}
 
 	private fun onPermissionsGranted() = sessionRepository.state

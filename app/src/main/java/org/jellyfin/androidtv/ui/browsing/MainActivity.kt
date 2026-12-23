@@ -25,6 +25,7 @@ import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.ProvideLocalInteractionTracker
+import org.jellyfin.androidtv.ui.base.colorScheme
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.page.PageDisplay
 import org.jellyfin.androidtv.ui.navigation.page.PageStack
@@ -34,7 +35,6 @@ import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.UiScale
-import org.jellyfin.androidtv.util.applyTheme
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.koin.android.ext.android.inject
@@ -53,8 +53,6 @@ class MainActivity : ComponentActivity() {
 	private val workManager by inject<WorkManager>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
-		applyTheme()
-
 		super.onCreate(savedInstanceState)
 
 		if (!validateAuthentication()) return
@@ -78,7 +76,7 @@ class MainActivity : ComponentActivity() {
 			}.launchIn(lifecycleScope)
 
 		setContent {
-			JellyfinTheme {
+			JellyfinTheme(colorScheme = colorScheme()) {
 				ProvideLocalInteractionTracker(
 					interactionTracker = { interactionTrackerViewModel.notifyInteraction(false, userInitiated = true) }
 				) {
@@ -95,8 +93,6 @@ class MainActivity : ComponentActivity() {
 		super.onResume()
 
 		if (!validateAuthentication()) return
-
-		applyTheme()
 
 		interactionTrackerViewModel.activityPaused = false
 

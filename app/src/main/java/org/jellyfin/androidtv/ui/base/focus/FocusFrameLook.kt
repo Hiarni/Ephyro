@@ -3,11 +3,14 @@ package org.jellyfin.androidtv.ui.base.focus
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
 import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
+import org.jellyfin.androidtv.ui.base.EphyroColors
 
 /** Saturation and value of the custom colour: light and soft, as the presets, so every hue fits the deep-sea theme. */
 const val FOCUS_FRAME_CUSTOM_SATURATION = 0.35f
@@ -18,7 +21,7 @@ const val FOCUS_FRAME_HUE_MAX = 359
 @Immutable
 data class FocusFrameLook(val style: FocusFrameStyle, val color: Color) {
 	companion object {
-		val Default = FocusFrameLook(FocusFrameStyle.HALO, focusFrameColor(FocusFrameColor.LAVENDER, 0))
+		val Default = FocusFrameLook(FocusFrameStyle.HALO, focusFrameColor(FocusFrameColor.SCHEME, 0))
 	}
 }
 
@@ -28,8 +31,11 @@ data class FocusFrameChoice(val style: FocusFrameStyle, val color: FocusFrameCol
 	val look: FocusFrameLook get() = FocusFrameLook(style, focusFrameColor(color, hue))
 }
 
-/** The colour of [preset], or for [FocusFrameColor.CUSTOM] the custom colour of [hue]. */
-fun focusFrameColor(preset: FocusFrameColor, hue: Int): Color = preset.argb?.let { Color(it) } ?: customFocusFrameColor(hue)
+/** The colour of [preset], for [FocusFrameColor.SCHEME] that of the app theme, or for [FocusFrameColor.CUSTOM] the custom colour of [hue]. */
+fun focusFrameColor(preset: FocusFrameColor, hue: Int): Color = when (preset) {
+	FocusFrameColor.SCHEME -> EphyroColors.AccentLight
+	else -> preset.argb?.let { Color(it) } ?: customFocusFrameColor(hue)
+}
 
 /** The custom colour of [hue] (wrapped into 0–359) with the fixed saturation and value. */
 fun customFocusFrameColor(hue: Int): Color = Color.hsv(
@@ -52,7 +58,8 @@ class FocusFrameSettings(private val userPreferences: UserPreferences) {
 			hue = userPreferences[UserPreferences.focusFrameHue].coerceIn(0, FOCUS_FRAME_HUE_MAX),
 		)
 	)
-	private val lookState = mutableStateOf(choiceState.value.look)
+	// Derived, so it follows the app theme too
+	private val lookState = derivedStateOf(structuralEqualityPolicy()) { choiceState.value.look }
 
 	val choice: State<FocusFrameChoice> get() = choiceState
 	val look: State<FocusFrameLook> get() = lookState
@@ -60,13 +67,13 @@ class FocusFrameSettings(private val userPreferences: UserPreferences) {
 	fun setStyle(style: FocusFrameStyle) {
 		if (style == choiceState.value.style) return
 		userPreferences[UserPreferences.focusFrameStyle] = style
-		update(choiceState.value.copy(style = style))
+		choiceState.value = choiceState.value.copy(style = style)
 	}
 
 	fun setColor(color: FocusFrameColor) {
 		if (color == choiceState.value.color) return
 		userPreferences[UserPreferences.focusFrameColor] = color
-		update(choiceState.value.copy(color = color))
+		choiceState.value = choiceState.value.copy(color = color)
 	}
 
 	/** Sets the hue of the custom colour and picks the custom colour. */
@@ -76,12 +83,6 @@ class FocusFrameSettings(private val userPreferences: UserPreferences) {
 		if (value == current.hue && current.color == FocusFrameColor.CUSTOM) return
 		userPreferences[UserPreferences.focusFrameHue] = value
 		if (current.color != FocusFrameColor.CUSTOM) userPreferences[UserPreferences.focusFrameColor] = FocusFrameColor.CUSTOM
-		update(current.copy(color = FocusFrameColor.CUSTOM, hue = value))
-	}
-
-	private fun update(choice: FocusFrameChoice) {
-		choiceState.value = choice
-		val look = choice.look
-		if (look != lookState.value) lookState.value = look
+		choiceState.value = current.copy(color = FocusFrameColor.CUSTOM, hue = value)
 	}
 }

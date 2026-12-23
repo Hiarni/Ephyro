@@ -5,45 +5,32 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.design.Tokens
 
-/** Ephyro's accent: the violet and pink of the jellyfish in the app icon. */
-object EphyroColors {
-	val Violet = Color(0xFFA78BFA)
-	val Pink = Color(0xFFF472B6)
-
-	// Tiefsee: deep night blue as the ground, light lavender for text and focused buttons
-	val Background = Color(0xFF0A0E1C)
-	val Surface = Color(0xFF141A30)
-	val SurfaceHigh = Color(0xFF1E2547)
-	val Text = Color(0xFFF4F1FF)
-	val TextSecondary = Color(0xFFA9AECB)
-	val TextMuted = Color(0xFF8A93B5)
-}
-
+/** The colours of the controls in the chosen theme. Provided once at the root, see [EphyroColors]. */
 fun colorScheme(): ColorScheme = ColorScheme(
 	background = EphyroColors.Background,
 	onBackground = EphyroColors.Text,
-	button = EphyroColors.Violet.copy(alpha = 0.2f),
-	onButton = Color(0xFFE4DDFF),
+	button = EphyroColors.Accent.copy(alpha = 0.2f),
+	onButton = EphyroColors.OnTint,
 	buttonFocused = EphyroColors.Text,
 	onButtonFocused = EphyroColors.Background,
-	buttonDisabled = EphyroColors.Violet.copy(alpha = 0.1f),
-	onButtonDisabled = Color(0xFF5D6690),
-	buttonActive = EphyroColors.Violet.copy(alpha = 0.35f),
+	buttonDisabled = EphyroColors.Accent.copy(alpha = 0.1f),
+	onButtonDisabled = EphyroColors.Disabled,
+	buttonActive = EphyroColors.Accent.copy(alpha = 0.35f),
 	onButtonActive = Color(0xFFFFFFFF),
 	input = EphyroColors.SurfaceHigh,
-	onInput = Color(0xFFE4DDFF),
+	onInput = EphyroColors.OnTint,
 	inputFocused = EphyroColors.Text,
 	onInputFocused = EphyroColors.Background,
-	selectionControl = Color(0xFF4A5380),
+	selectionControl = EphyroColors.Control,
 	onSelectionControl = EphyroColors.Text,
-	selectionControlActive = EphyroColors.Violet,
-	rangeControlBackground = Color(0xFF2A3154),
-	rangeControlFill = EphyroColors.Violet,
+	selectionControlActive = EphyroColors.Accent,
+	rangeControlBackground = EphyroColors.Track,
+	rangeControlFill = EphyroColors.Accent,
 	rangeControlKnob = Tokens.Color.colorBluegrey100,
 	seekbarBuffer = Tokens.Color.colorBluegrey300,
 	recording = Tokens.Color.colorRed300,
 	onRecording = Tokens.Color.colorRed25,
-	badge = EphyroColors.Violet,
+	badge = EphyroColors.Accent,
 	onBadge = Tokens.Color.colorBluegrey100,
 	listHeader = EphyroColors.Text,
 	listOverline = EphyroColors.TextMuted,

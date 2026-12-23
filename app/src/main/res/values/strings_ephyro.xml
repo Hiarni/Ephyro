@@ -243,7 +243,6 @@
 	<string name="pref_card_badges_count_capped_description">Keeps the badge small on series with many episodes</string>
 	<string name="pref_card_badges_colors">Colors</string>
 	<string name="pref_card_badges_color_title">Color: %1$s</string>
-	<string name="pref_card_badges_color_violet">Violet</string>
 	<string name="pref_clock">Clock</string>
 	<string name="pref_clock_look">Look</string>
 	<string name="pref_clock_screensaver">Clock in the screensaver</string>
@@ -354,4 +353,10 @@
     <string name="pref_music_rows_description">Size of the covers in each row of the music page</string>
     <string name="pref_music_lists">Lists</string>
     <string name="pref_music_lists_description">Image size, image type, direction and titles</string>
+	<string name="pref_theme_dark_description">Night blue with violet</string>
+	<string name="pref_theme_emerald_description">Dark green with bright emerald</string>
+	<string name="pref_theme_muted_purple_description">Dark grey with a calm violet</string>
+	<string name="pref_theme_black">Black</string>
+	<string name="pref_theme_black_description">Pure black, ideal for OLED TVs</string>
+	<string name="pref_color_scheme">Like the app theme</string>
 </resources>

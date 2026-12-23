@@ -26,14 +26,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.design.Tokens
@@ -141,7 +139,7 @@ private fun CardButton(text: String, @DrawableRes image: Int?) {
 		modifier = Modifier
 			.fillMaxSize()
 			.clip(LocalCardEnvironment.current.coverShape)
-			.background(colorResource(R.color.button_default_normal_background)),
+			.background(JellyfinTheme.colorScheme.button),
 	) {
 		if (image != null) Image(
 			painter = painterResource(image),
@@ -152,7 +150,7 @@ private fun CardButton(text: String, @DrawableRes image: Int?) {
 		BasicText(
 			text = text,
 			style = JellyfinTheme.typography.default.merge(
-				TextStyle(color = colorResource(R.color.button_default_normal_text), fontSize = 12.sp, lineHeight = 15.sp)
+				TextStyle(color = JellyfinTheme.colorScheme.onButton, fontSize = 12.sp, lineHeight = 15.sp)
 			),
 			maxLines = 2,
 			overflow = TextOverflow.Ellipsis,

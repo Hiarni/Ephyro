@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import java.text.NumberFormat
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.EphyroColors
@@ -33,6 +32,7 @@ import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
+import java.text.NumberFormat
 
 // Height of the area above the rows, so the rows don't move when the selected item changes. It is 190 dp on a
 // normal TV screen and follows the screen height, so a larger interface size still leaves room for a full row.
@@ -85,7 +85,7 @@ private fun HomeHeroContent(item: BaseItemDto?, hidesOverview: Boolean) {
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				meta.forEach { Text(text = it, fontSize = 15.sp, color = EphyroColors.Violet, maxLines = 1) }
+				meta.forEach { Text(text = it, fontSize = 15.sp, color = EphyroColors.Accent, maxLines = 1) }
 
 				item.communityRating?.let { rating ->
 					val formatted = remember(rating) { NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1; minimumFractionDigits = 1 }.format(rating) }
@@ -96,10 +96,10 @@ private fun HomeHeroContent(item: BaseItemDto?, hidesOverview: Boolean) {
 					Text(
 						text = genre,
 						fontSize = 12.sp,
-						color = Color(0xFFE4DDFF),
+						color = EphyroColors.OnTint,
 						maxLines = 1,
 						modifier = Modifier
-							.background(EphyroColors.Violet.copy(alpha = 0.18f), JellyfinTheme.shapes.extraSmall)
+							.background(EphyroColors.Accent.copy(alpha = 0.18f), JellyfinTheme.shapes.extraSmall)
 							.padding(horizontal = 6.dp, vertical = 1.dp),
 					)
 				}

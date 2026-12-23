@@ -106,9 +106,9 @@ class CardBadgeTests : FunSpec({
 
 		test("number, watched mark and progress bar keep the violet of earlier versions, the heart is pink") {
 			val look = CardBadgeLook.Default
-			look.countColor shouldBe EphyroColors.Violet
-			look.watchedColor shouldBe EphyroColors.Violet
-			look.progressColor shouldBe EphyroColors.Violet
+			look.countColor shouldBe EphyroColors.Accent
+			look.watchedColor shouldBe EphyroColors.Accent
+			look.progressColor shouldBe EphyroColors.Accent
 			look.countColor shouldBe colorScheme().badge
 			look.progressColor shouldBe colorScheme().rangeControlFill
 			look.favoriteColor shouldBe Color(0xFFFF9EC7)
@@ -125,8 +125,8 @@ class CardBadgeTests : FunSpec({
 
 	context("mapping") {
 		test("the presets are the focus frame's, by name and colour") {
-			CardBadgeColor.VIOLET.argb shouldBe 0xFFA78BFA
-			FocusFrameColor.entries.forEach { frame ->
+			cardBadgeColor(CardBadgeColor.VIOLET, 0) shouldBe Color(0xFFA78BFA)
+			(FocusFrameColor.entries - FocusFrameColor.SCHEME).forEach { frame ->
 				val badge = CardBadgeColor.valueOf(frame.name)
 				badge.argb shouldBe frame.argb
 				badge.nameRes shouldBe frame.nameRes
@@ -153,7 +153,7 @@ class CardBadgeTests : FunSpec({
 		}
 
 		test("signs are light on the violet as before, dark on light colours") {
-			cardBadgeSignOnFill(EphyroColors.Violet) shouldBe CardBadgeLightSign
+			cardBadgeSignOnFill(EphyroColors.Accent) shouldBe CardBadgeLightSign
 			cardBadgeSignOnFill(Color(0xFFFFD98A)) shouldBe CardBadgeGlassGround
 			cardBadgeSignOnFill(Color(0xFFF4F1FF)) shouldBe CardBadgeGlassGround
 		}

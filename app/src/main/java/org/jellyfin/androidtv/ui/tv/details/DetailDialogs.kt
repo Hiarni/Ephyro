@@ -240,7 +240,7 @@ private fun BroadcastTime(program: BaseItemDto) {
 	Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
 		program.channelName?.let { channel ->
 			Text(text = stringResource(R.string.lbl_on), fontSize = 14.sp, color = EphyroColors.TextSecondary)
-			Text(text = channel, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = EphyroColors.Violet)
+			Text(text = channel, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = EphyroColors.Accent)
 		}
 		Text(
 			text = "${TimeUtils.getFriendlyDate(context, start)} · ${context.getTimeFormatter().format(start)} ($relative)",

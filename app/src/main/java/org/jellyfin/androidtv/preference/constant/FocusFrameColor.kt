@@ -3,12 +3,14 @@ package org.jellyfin.androidtv.preference.constant
 import org.jellyfin.androidtv.R
 import org.jellyfin.preference.PreferenceEnum
 
-/** Colour of the focus frame: one of the presets, or [CUSTOM] with the hue chosen on the settings page. */
+/** Colour of the focus frame: that of the app theme [SCHEME], one of the presets, or [CUSTOM] with the hue chosen on the settings page. */
 enum class FocusFrameColor(
 	override val nameRes: Int,
-	/** The colour as 0xAARRGGBB, null for [CUSTOM]. */
+	/** The colour as 0xAARRGGBB, null for [SCHEME] and [CUSTOM]. */
 	val argb: Long?,
 ) : PreferenceEnum {
+	/** A light tone of the accent of the app theme, the default. */
+	SCHEME(R.string.pref_color_scheme, null),
 	MOON_WHITE(R.string.pref_focus_frame_color_moon_white, 0xFFF4F1FF),
 	LAVENDER(R.string.pref_focus_frame_color_lavender, 0xFFC9B8FF),
 	SEA_BLUE(R.string.pref_focus_frame_color_sea_blue, 0xFF8FB8FF),

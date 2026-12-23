@@ -1,25 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- The screens are Compose; what is left here is for the window, system dialogs and drawables with theme colors -->
+    <!-- The screens are Compose; what is left here is for the window and system dialogs -->
     <style name="Theme.Jellyfin" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorPrimary">@color/tiefsee_surface</item>
         <item name="android:colorPrimaryDark">@color/tiefsee_background</item>
         <item name="android:colorAccent">@color/ephyro_violet</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <!-- Background resource or color -->
-        <item name="defaultBackground">@color/tiefsee_background</item>
-
-        <!-- Control icons -->
-        <item name="controlIconBackground">@color/button_default_normal_background</item>
-        <item name="controlIconForegroundActive">@color/ephyro_violet</item>
-        <item name="controlIconForegroundInactive">@color/button_default_highlight_background</item>
-
-        <!-- QR drawables -->
-        <item name="qrBackground">@color/white</item>
-        <item name="qrForeground">@color/black</item>
-
-        <!-- Tile colors -->
-        <item name="tile_land_tv_bg">@color/tiefsee_tile</item>
     </style>
 </resources>

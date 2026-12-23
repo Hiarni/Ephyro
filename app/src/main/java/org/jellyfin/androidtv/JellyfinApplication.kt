@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import org.jellyfin.androidtv.telemetry.TelemetryService
 import org.jellyfin.androidtv.util.AppTimeZone
+import org.jellyfin.androidtv.util.applyStoredAppTheme
 
 class JellyfinApplication : Application() {
 	override fun attachBaseContext(base: Context?) {
@@ -16,5 +17,6 @@ class JellyfinApplication : Application() {
 	override fun onCreate() {
 		super.onCreate()
 		AppTimeZone.keep(this)
+		applyStoredAppTheme(this)
 	}
 }

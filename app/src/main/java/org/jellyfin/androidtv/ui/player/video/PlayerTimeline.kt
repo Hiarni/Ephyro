@@ -61,11 +61,11 @@ import kotlin.time.Duration
 
 private const val POSITION_UPDATE_MS = 500L
 
-/** The played part of the bar, brighter than the violet of the menus: it lies on a moving picture. */
-val PlayerProgressColor = Color(0xFFC9B8FF)
+/** The played part of the bar, brighter than the accent of the menus: it lies on a moving picture. */
+val PlayerProgressColor get() = EphyroColors.AccentLight
 private val TrackColor = Color.White.copy(alpha = 0.24f)
 private val BufferColor = Color.White.copy(alpha = 0.22f)
-private val NotchColor = Color(0xFF0A0E1C)
+private val NotchColor get() = EphyroColors.Background
 
 private val TimelineHeight = 18.dp
 private val BarHeight = 4.dp

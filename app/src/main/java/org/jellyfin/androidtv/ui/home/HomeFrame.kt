@@ -12,14 +12,15 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
 import kotlinx.coroutines.flow.Flow
+import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.composable.modifier.drawScrim
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 
-// Background colour of the app (colorGrey975) at 92 %, so text stays readable on bright backdrops
-private val HeroScrim = Color(0xEB0A0E1C)
+// Background colour of the app at 92 %, so text stays readable on bright backdrops
+private val HeroScrim get() = EphyroColors.Background.copy(alpha = 0.92f)
 
 /** What stands around the home rows: the darkened backdrop, the toolbar and the header of the selected item. */
 @Composable

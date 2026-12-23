@@ -68,11 +68,11 @@ class FocusFrameTests : FunSpec({
 	}
 
 	context("settings") {
-		test("defaults are the halo in lavender, the custom hue lavender too") {
+		test("defaults are the halo in the light tone of the theme, the custom hue lavender") {
 			UserPreferences.focusFrameStyle.defaultValue shouldBe FocusFrameStyle.HALO
-			UserPreferences.focusFrameColor.defaultValue shouldBe FocusFrameColor.LAVENDER
+			UserPreferences.focusFrameColor.defaultValue shouldBe FocusFrameColor.SCHEME
 			UserPreferences.focusFrameHue.defaultValue shouldBe 255
-			FocusFrameLook.Default shouldBe FocusFrameLook(FocusFrameStyle.HALO, focusFrameColor(FocusFrameColor.LAVENDER, 0))
+			FocusFrameLook.Default shouldBe FocusFrameLook(FocusFrameStyle.HALO, Color(0xFFC9B8FF))
 		}
 
 		test("moon white is the colour of the frame so far") {
@@ -90,7 +90,7 @@ class FocusFrameTests : FunSpec({
 				FocusFrameColor.CORAL to 0xFFFF8A7A,
 				FocusFrameColor.LIME to 0xFFB6F08A,
 			)
-			expected.size shouldBe FocusFrameColor.entries.size - 1
+			expected.size shouldBe FocusFrameColor.entries.size - 2
 			for ((preset, argb) in expected) {
 				focusFrameColor(preset, 0) shouldBe Color(argb)
 				focusFrameColor(preset, 200) shouldBe Color(argb)

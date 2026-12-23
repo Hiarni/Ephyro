@@ -18,11 +18,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -43,8 +43,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -56,21 +56,21 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -104,8 +104,8 @@ import org.jellyfin.androidtv.ui.tv.focus.AnchorTarget
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.FocusMemory
 import org.jellyfin.androidtv.ui.tv.focus.FollowFocusOnRemoval
-import org.jellyfin.androidtv.ui.tv.focus.RestoreFocusOnResume
 import org.jellyfin.androidtv.ui.tv.focus.KeepScrollPosition
+import org.jellyfin.androidtv.ui.tv.focus.RestoreFocusOnResume
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
 import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
@@ -156,13 +156,13 @@ private val RailCounterGap = 6.dp
 // The letter bar starts 16 + 12 = 28 dp below the chips (marginTop 28dp), the footer below the grid is 31 dp high
 private val RailTop = 12.dp
 private val FooterHeight = 31.dp
-private val ChipNormal = Color(0x26A78BFA)
-private val ChipText = Color(0xFFE4DDFF)
-private val RailText = Color(0xFF7A84AD)
-private val RailActive = Color(0x40F472B6)
-private val CounterMuted = RailText
+private val ChipNormal get() = EphyroColors.Accent.copy(alpha = 0.15f)
+private val ChipText get() = EphyroColors.OnTint
+private val RailText get() = EphyroColors.TextFaint
+private val RailActive get() = EphyroColors.Second.copy(alpha = 0.25f)
+private val CounterMuted get() = RailText
 // Tiles while the first page loads: the cards' surface, a little lighter than the ground
-private val PlaceholderColor = EphyroColors.Surface
+private val PlaceholderColor get() = EphyroColors.Surface
 private val ChipRadius = 18.dp
 // Space before every chip but the first (marginStart 8dp); the settings button had none
 private val ChipGap = 8.dp
@@ -586,7 +586,7 @@ private fun LibraryChip(@DrawableRes icon: Int, label: String, active: Boolean, 
 	val background = animateColorAsState(
 		targetValue = when {
 			focused -> EphyroColors.Text
-			active -> EphyroColors.Violet
+			active -> EphyroColors.Accent
 			else -> ChipNormal
 		},
 		animationSpec = tween(CHIP_FADE_MS),
@@ -1162,7 +1162,7 @@ private fun RailLetter(
 			.size(width = 22.dp, height = height)
 			.background(
 				when {
-					focused -> EphyroColors.Pink
+					focused -> EphyroColors.Second
 					active -> RailActive
 					else -> Color.Transparent
 				},
@@ -1176,7 +1176,7 @@ private fun RailLetter(
 			fontSize = fontSize,
 			color = when {
 				focused -> EphyroColors.Background
-				active -> EphyroColors.Pink
+				active -> EphyroColors.Second
 				else -> RailText
 			},
 		)

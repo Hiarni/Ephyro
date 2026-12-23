@@ -4,7 +4,9 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -16,6 +18,7 @@ import org.jellyfin.androidtv.preference.constant.CardBadgeOpacity
 import org.jellyfin.androidtv.preference.constant.CardBadgePosition
 import org.jellyfin.androidtv.preference.constant.CardBadgeShape
 import org.jellyfin.androidtv.preference.constant.CardBadgeSize
+import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.focus.FOCUS_FRAME_HUE_MAX
 import org.jellyfin.androidtv.ui.base.focus.customFocusFrameColor
 import org.jellyfin.preference.Preference
@@ -193,8 +196,11 @@ data class CardBadgeLook(
 	}
 }
 
-/** The colour of [preset], or for [CardBadgeColor.CUSTOM] the custom colour of [hue], as the focus frame's. */
-fun cardBadgeColor(preset: CardBadgeColor, hue: Int): Color = preset.argb?.let { Color(it) } ?: customFocusFrameColor(hue)
+/** The colour of [preset], for [CardBadgeColor.VIOLET] the accent of the app theme, or for [CardBadgeColor.CUSTOM] the custom colour of [hue], as the focus frame's. */
+fun cardBadgeColor(preset: CardBadgeColor, hue: Int): Color = when (preset) {
+	CardBadgeColor.VIOLET -> EphyroColors.Accent
+	else -> preset.argb?.let { Color(it) } ?: customFocusFrameColor(hue)
+}
 
 /** [cardBadgeCountKey] of a number shown as "9+". */
 const val CARD_BADGE_CAPPED_KEY = -1
@@ -248,7 +254,9 @@ fun cardBadgeSignOnGlass(color: Color): Color = lerp(color, Color.White, CARD_BA
 @Stable
 class CardBadgeSettings(private val userPreferences: UserPreferences) {
 	private val choiceState = mutableStateOf(read())
-	private val lookState = mutableStateOf(choiceState.value.look)
+
+	// Derived, so it follows the app theme too
+	private val lookState = derivedStateOf(structuralEqualityPolicy()) { choiceState.value.look }
 
 	val choice: State<CardBadgeChoice> get() = choiceState
 	val look: State<CardBadgeLook> get() = lookState
@@ -343,7 +351,5 @@ class CardBadgeSettings(private val userPreferences: UserPreferences) {
 
 	private fun update(choice: CardBadgeChoice) {
 		choiceState.value = choice
-		val look = choice.look
-		if (look != lookState.value) lookState.value = look
 	}
 }
