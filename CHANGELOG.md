@@ -10,6 +10,30 @@
 
 </div>
 
+## 1.0.2
+
+- Fortsetzen und gleich weiterschalten: Die nächste Folge beginnt jetzt immer von vorne
+- Musik: Die Karte des laufenden Lieds zeigt wieder, wie weit es ist
+- Geht etwas schief, sagt Ephyro es jetzt: Eine Meldung erscheint, wenn Laden, Abspielen, Favorit oder Gesehen-Haken scheitern
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-8.svg" alt="8 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Wer eine Folge fortsetzt und sofort zur nächsten weiterschaltet, beginnt sie von vorne. Bisher konnte die gemerkte Stelle der alten Folge in die neue springen |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Kino-Intros laufen vor Filmen vom Anfang auch dann, wenn ein Rücksprung vor dem Weiterschauen eingestellt ist |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Die Karte des laufenden Lieds zeigt wieder, wie weit es ist, auch in der Pause. Unter „Abzeichen“ lässt sich das ausblenden |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | In der Reihe „Trailer“ spielt OK den Trailer wieder direkt ab, statt erst seine eigene Seite zu öffnen |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Bei langen Staffeln werden für „Nächste Episode“ nur noch die nächsten 20 Folgen geladen statt der ganzen Staffel |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Startseiten-Reihen, Programmführer, Sprungweite und die Einstellungen der Bibliotheken bleiben erhalten, auch wenn man die Einstellungen sofort wieder schließt |
+| <picture><img src="https://img.shields.io/badge/Allgemein-64748B?style=flat-square" alt="Allgemein"></picture> | Kann ein Titel nicht geladen oder abgespielt oder ein Favorit oder Gesehen-Haken nicht geändert werden, erscheint jetzt eine Meldung. Bisher passierte einfach nichts |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Nach einem Update von einer Version vor 1.0 hat schon die erste Seite die gewohnte Größe |
+
+</details>
+
 ## 1.0.1
 
 - Nach einem Update gleich mit vollem Tempo: Ephyro lässt sich auf Android 7 bis 11 (Fire OS 6 bis 8) einmal im Hintergrund vollständig vorübersetzen, statt bis zur nächsten Nacht langsamer zu laufen

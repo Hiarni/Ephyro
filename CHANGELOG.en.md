@@ -10,6 +10,30 @@
 
 </div>
 
+## 1.0.2
+
+- Resume and skip right away: the next episode now always starts from the beginning
+- Music: the card of the playing song shows its progress again
+- When something goes wrong, Ephyro now says so: a message appears when loading, playing, a favorite or the watched mark fails
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-8.svg" alt="8 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Resuming an episode and skipping to the next one right away now starts it from the beginning. The saved position of the old episode could end up in the new one |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Cinema intros also play before films from the start when a rewind before resuming is set |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | The card of the playing song shows its progress again, also while paused. It can be hidden under “Badges” |
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | In the trailer row OK plays the trailer directly again instead of opening its own page first |
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | For long seasons only the next 20 episodes are loaded instead of the whole season |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Home rows, TV guide, skip length and library settings are kept even when the settings are closed right away |
+| <picture><img src="https://img.shields.io/badge/General-64748B?style=flat-square" alt="General"></picture> | When a title can't be loaded or played, or a favorite or watched mark can't be changed, a message now says so. Until now nothing happened |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | After an update from a version before 1.0 the very first page already has the usual size |
+
+</details>
+
 ## 1.0.1
 
 - Full speed right after an update: on Android 7 to 11 (Fire OS 6 to 8) Ephyro has itself compiled completely once in the background, instead of running slower until the following night
