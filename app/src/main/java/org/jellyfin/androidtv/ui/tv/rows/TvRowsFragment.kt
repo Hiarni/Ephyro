@@ -18,6 +18,7 @@ import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.settings.compat.SettingsViewModel
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
@@ -30,7 +31,7 @@ import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import java.util.UUID
 
 /**
- * What the screens of rows (home, favorites, search) share: the actions of the cards, the backdrop of the selected
+ * What the screens of rows (home, favorites, search, overviews) share: the actions of the cards, the backdrop of the selected
  * item, the preferences the cards are built from and the covers loaded ahead. The focused row and card and all scroll
  * positions live in [TvFocusViewModel], so they survive the trip to a details page and back.
  */
@@ -52,6 +53,9 @@ abstract class TvRowsFragment : Fragment() {
 
 	/** Favorite or played was set from the menu. */
 	protected abstract fun onItemChanged(id: UUID)
+
+	/** A button in a row was pressed; false leaves it to the item launcher. */
+	protected open fun onButton(button: GridButton): Boolean = false
 
 	/** The settings lay over the screen and closed. */
 	protected open fun onSettingsClosed() = Unit
@@ -75,6 +79,7 @@ abstract class TvRowsFragment : Fragment() {
 				selector.onFocused(rowKey, key)
 				prefetcher.onRow(rows, rowKey)
 			},
+			onButton = ::onButton,
 		)
 	}
 

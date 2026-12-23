@@ -13,24 +13,17 @@ import androidx.leanback.widget.PresenterSelector;
 import androidx.leanback.widget.Row;
 
 import org.jellyfin.androidtv.R;
-import org.jellyfin.androidtv.auth.repository.UserRepository;
 import org.jellyfin.androidtv.constant.ChangeTriggerType;
 import org.jellyfin.androidtv.constant.QueryType;
 import org.jellyfin.androidtv.data.model.ChapterItemInfo;
 import org.jellyfin.androidtv.data.model.DataRefreshService;
 import org.jellyfin.androidtv.data.model.FilterOptions;
 import org.jellyfin.androidtv.data.querying.GetAdditionalPartsRequest;
-import org.jellyfin.androidtv.data.querying.GetSeriesTimersRequest;
 import org.jellyfin.androidtv.data.querying.GetSpecialsRequest;
 import org.jellyfin.androidtv.data.querying.GetTrailersRequest;
-import org.jellyfin.androidtv.data.querying.GetUserViewsRequest;
-import org.jellyfin.androidtv.data.repository.UserViewsRepository;
-import org.jellyfin.androidtv.ui.GridButton;
-import org.jellyfin.androidtv.ui.browsing.EnhancedBrowseFragment;
 import org.jellyfin.androidtv.ui.browsing.SortOption;
 import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter;
 import org.jellyfin.androidtv.ui.presentation.TextItemPresenter;
-import org.jellyfin.androidtv.util.Utils;
 import org.jellyfin.androidtv.util.apiclient.EmptyResponse;
 import org.jellyfin.sdk.model.api.BaseItemDto;
 import org.jellyfin.sdk.model.api.BaseItemPerson;
@@ -39,12 +32,10 @@ import org.jellyfin.sdk.model.api.SortOrder;
 import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest;
 import org.jellyfin.sdk.model.api.request.GetArtistsRequest;
 import org.jellyfin.sdk.model.api.request.GetItemsRequest;
-import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest;
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest;
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest;
 import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest;
 import org.jellyfin.sdk.model.api.request.GetRecordingsRequest;
-import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest;
 import org.jellyfin.sdk.model.api.request.GetSeasonsRequest;
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest;
 import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest;
@@ -72,8 +63,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
     private GetRecordingsRequest mTvRecordingQuery;
     private GetArtistsRequest mArtistsQuery;
     private GetAlbumArtistsRequest mAlbumArtistsQuery;
-    private GetLatestMediaRequest mLatestQuery;
-    private GetResumeItemsRequest resumeQuery;
     private QueryType queryType;
 
     private ItemSortBy mSortBy;
@@ -109,7 +98,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
     private boolean staticHeight = false;
 
     private final Lazy<org.jellyfin.sdk.api.client.ApiClient> api = inject(org.jellyfin.sdk.api.client.ApiClient.class);
-    private final Lazy<UserViewsRepository> userViewsRepository = inject(UserViewsRepository.class);
     private Context context;
 
     private boolean isCurrentlyRetrieving() {
@@ -206,23 +194,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         queryType = QueryType.NextUp;
         this.preferParentThumb = preferParentThumb;
         this.staticHeight = true;
-    }
-
-    public ItemRowAdapter(Context context, GetSeriesTimersRequest query, Presenter presenter, MutableObjectAdapter<Row> parent) {
-        super(presenter);
-        this.context = context;
-        mParent = parent;
-        queryType = QueryType.SeriesTimer;
-    }
-
-    public ItemRowAdapter(Context context, GetLatestMediaRequest query, boolean preferParentThumb, Presenter presenter, MutableObjectAdapter<Row> parent) {
-        super(presenter);
-        this.context = context;
-        mParent = parent;
-        mLatestQuery = query;
-        queryType = QueryType.LatestItems;
-        this.preferParentThumb = preferParentThumb;
-        staticHeight = true;
     }
 
     public ItemRowAdapter(List<BaseItemPerson> people, Context context, Presenter presenter, MutableObjectAdapter<Row> parent) {
@@ -333,25 +304,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         mParent = parent;
         mSeasonQuery = query;
         queryType = QueryType.Season;
-    }
-
-    public ItemRowAdapter(Context context, GetUserViewsRequest query, Presenter presenter, MutableObjectAdapter<Row> parent) {
-        super(presenter);
-        this.context = context;
-        mParent = parent;
-        queryType = QueryType.Views;
-        staticHeight = true;
-    }
-
-    public ItemRowAdapter(Context context, GetResumeItemsRequest query, int chunkSize, boolean preferParentThumb, boolean staticHeight, Presenter presenter, MutableObjectAdapter<Row> parent) {
-        super(presenter);
-        this.context = context;
-        mParent = parent;
-        resumeQuery = query;
-        this.chunkSize = chunkSize;
-        this.preferParentThumb = preferParentThumb;
-        this.staticHeight = staticHeight;
-        this.queryType = QueryType.Resume;
     }
 
     public void setItemsLoaded(int itemsLoaded) {
@@ -621,17 +573,11 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
             case NextUp:
                 ItemRowAdapterHelperKt.retrieveNextUpItems(this, api.getValue(), mNextUpQuery);
                 break;
-            case LatestItems:
-                ItemRowAdapterHelperKt.retrieveLatestMedia(this, api.getValue(), mLatestQuery);
-                break;
             case Upcoming:
                 ItemRowAdapterHelperKt.retrieveUpcomingEpisodes(this, api.getValue(), mUpcomingQuery);
                 break;
             case Season:
                 ItemRowAdapterHelperKt.retrieveSeasons(this, api.getValue(), mSeasonQuery);
-                break;
-            case Views:
-                ItemRowAdapterHelperKt.retrieveUserViews(this, api.getValue(), userViewsRepository.getValue());
                 break;
             case SimilarSeries:
             case SimilarMovies:
@@ -673,19 +619,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
                 break;
             case AlbumArtists:
                 ItemRowAdapterHelperKt.retrieveAlbumArtists(this, api.getValue(), mAlbumArtistsQuery, 0, chunkSize);
-                break;
-            case AudioPlaylists:
-                retrieveAudioPlaylists(mQuery);
-                break;
-            case Premieres:
-                ItemRowAdapterHelperKt.retrievePremieres(this, api.getValue(), mQuery);
-                break;
-            case SeriesTimer:
-                boolean canManageRecordings = Utils.canManageRecordings(KoinJavaComponent.<UserRepository>get(UserRepository.class).getCurrentUser().getValue());
-                ItemRowAdapterHelperKt.retrieveLiveTvSeriesTimers(this, api.getValue(), context, canManageRecordings);
-                break;
-            case Resume:
-                ItemRowAdapterHelperKt.retrieveResumeItems(this, api.getValue(), resumeQuery);
                 break;
         }
     }
@@ -733,14 +666,6 @@ public class ItemRowAdapter extends MutableObjectAdapter<Object> {
         if (itemsLoaded > 0 && mParent != null) {
             mParent.add(mRow);
         }
-    }
-
-    private void retrieveAudioPlaylists(final GetItemsRequest query) {
-        //Add specialized playlists first
-        clear();
-        add(new GridButtonBaseRowItem(new GridButton(EnhancedBrowseFragment.FAVSONGS, context.getString(R.string.lbl_favorites), R.drawable.favorites)));
-        itemsLoaded = 1;
-        ItemRowAdapterHelperKt.retrieveItems(this, api.getValue(), mQuery, 0, chunkSize);
     }
 
     protected void notifyRetrieveFinished() {

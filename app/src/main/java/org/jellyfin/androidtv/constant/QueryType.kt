@@ -20,9 +20,7 @@ enum class QueryType {
 	StaticItems,
 	Artists,
 	AlbumArtists,
-	AudioPlaylists,
 	LatestItems,
 	SeriesTimer,
-	Premieres,
 	Resume,
 }

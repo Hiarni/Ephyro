@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
-import android.content.Context
 import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ObjectAdapter
 import androidx.lifecycle.LifecycleOwner
@@ -9,13 +8,9 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.constant.LiveTvOption
 import org.jellyfin.androidtv.data.querying.GetAdditionalPartsRequest
 import org.jellyfin.androidtv.data.querying.GetSpecialsRequest
 import org.jellyfin.androidtv.data.querying.GetTrailersRequest
-import org.jellyfin.androidtv.data.repository.UserViewsRepository
-import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -25,21 +20,17 @@ import org.jellyfin.sdk.api.client.extensions.libraryApi
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
-import org.jellyfin.sdk.api.client.extensions.userViewsApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
-import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
 import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
 import org.jellyfin.sdk.model.api.request.GetRecordingsRequest
-import org.jellyfin.sdk.model.api.request.GetResumeItemsRequest
 import org.jellyfin.sdk.model.api.request.GetSeasonsRequest
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
 import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest
@@ -96,37 +87,6 @@ fun refreshItemInRows(rows: ObjectAdapter, api: ApiClient, lifecycleOwner: Lifec
 	}
 }
 
-fun ItemRowAdapter.retrieveResumeItems(api: ApiClient, query: GetResumeItemsRequest) {
-	ProcessLifecycleOwner.get().lifecycleScope.launch {
-		val transform = { item: BaseItemDto, _: Int ->
-			BaseItemDtoBaseRowItem(
-				item,
-				preferParentThumb,
-				isStaticHeight
-			)
-		}
-		val cacheKey = HomeRowCache.key("resume", query)
-		showCachedItems(cacheKey, transform)
-
-		runCatching {
-			val response = withContext(Dispatchers.IO) {
-				api.itemsApi.getResumeItems(query).content
-			}
-
-			setItems(
-				items = response.items,
-				transform = transform
-			)
-			cacheKey?.let { HomeRowCache.write(it, response.items) }
-
-			if (response.items.isEmpty()) removeRow()
-		}.fold(
-			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
-		)
-	}
-}
-
 fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) {
 	ProcessLifecycleOwner.get().lifecycleScope.launch {
 		val transform = { item: BaseItemDto, _: Int ->
@@ -136,10 +96,6 @@ fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) 
 				isStaticHeight
 			)
 		}
-		// The series details page lists the season from the next episode on, which is not cached
-		val cacheKey = if (query.seriesId == null) HomeRowCache.key("nextup", query) else null
-		showCachedItems(cacheKey, transform)
-
 		runCatching {
 			val response = withContext(Dispatchers.IO) {
 				api.tvShowsApi.getNextUp(query).content
@@ -184,44 +140,9 @@ fun ItemRowAdapter.retrieveNextUpItems(api: ApiClient, query: GetNextUpRequest) 
 					items = response.items,
 					transform = transform
 				)
-				cacheKey?.let { HomeRowCache.write(it, response.items) }
 
 				if (response.items.isEmpty()) removeRow()
 			}
-		}.fold(
-			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
-		)
-	}
-}
-
-fun ItemRowAdapter.retrieveLatestMedia(api: ApiClient, query: GetLatestMediaRequest) {
-	ProcessLifecycleOwner.get().lifecycleScope.launch {
-		val transform = { item: BaseItemDto, _: Int ->
-			BaseItemDtoBaseRowItem(
-				item,
-				preferParentThumb,
-				isStaticHeight,
-				BaseRowItemSelectAction.ShowDetails,
-				preferParentThumb,
-				showParentTitle = true,
-			)
-		}
-		val cacheKey = HomeRowCache.key("latest", query)
-		showCachedItems(cacheKey, transform)
-
-		runCatching {
-			val response = withContext(Dispatchers.IO) {
-				api.userLibraryApi.getLatestMedia(query).content
-			}
-
-			setItems(
-				items = response,
-				transform = transform
-			)
-			cacheKey?.let { HomeRowCache.write(it, response) }
-
-			if (response.isEmpty()) removeRow()
 		}.fold(
 			onSuccess = { notifyRetrieveFinished() },
 			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
@@ -264,34 +185,6 @@ fun ItemRowAdapter.retrieveAdditionalParts(api: ApiClient, query: GetAdditionalP
 			)
 
 			if (response.items.isEmpty()) removeRow()
-		}.fold(
-			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
-		)
-	}
-}
-
-fun ItemRowAdapter.retrieveUserViews(api: ApiClient, userViewsRepository: UserViewsRepository) {
-	ProcessLifecycleOwner.get().lifecycleScope.launch {
-		val transform = { item: BaseItemDto, _: Int -> BaseItemDtoBaseRowItem(item, staticHeight = true) }
-		val cacheKey = HomeRowCache.key("views", "")
-		showCachedItems(cacheKey, transform)
-
-		runCatching {
-			val response = withContext(Dispatchers.IO) {
-				api.userViewsApi.getUserViews().content
-			}
-
-			val filteredItems = response.items
-				.filter { userViewsRepository.isSupported(it.collectionType) }
-
-			setItems(
-				items = filteredItems,
-				transform = transform
-			)
-			cacheKey?.let { HomeRowCache.write(it, filteredItems) }
-
-			if (filteredItems.isEmpty()) removeRow()
 		}.fold(
 			onSuccess = { notifyRetrieveFinished() },
 			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
@@ -431,61 +324,6 @@ fun ItemRowAdapter.retrieveLiveTvRecordings(api: ApiClient, query: GetRecordings
 						false,
 						isStaticHeight,
 					)
-				}
-			)
-
-			if (response.items.isEmpty()) removeRow()
-		}.fold(
-			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
-		)
-	}
-}
-
-fun ItemRowAdapter.retrieveLiveTvSeriesTimers(
-	api: ApiClient,
-	context: Context,
-	canManageRecordings: Boolean
-) {
-	ProcessLifecycleOwner.get().lifecycleScope.launch {
-		runCatching {
-			val response = withContext(Dispatchers.IO) {
-				api.liveTvApi.getSeriesTimers().content
-			}
-
-			setItems(
-				items = buildList {
-					add(
-						GridButton(
-							LiveTvOption.LIVE_TV_RECORDINGS_OPTION_ID,
-							context.getString(R.string.lbl_recorded_tv)
-						)
-					)
-
-					if (canManageRecordings) {
-						add(
-							GridButton(
-								LiveTvOption.LIVE_TV_SCHEDULE_OPTION_ID,
-								context.getString(R.string.lbl_schedule)
-							)
-						)
-
-						add(
-							GridButton(
-								LiveTvOption.LIVE_TV_SERIES_OPTION_ID,
-								context.getString(R.string.lbl_series)
-							)
-						)
-					}
-
-					addAll(response.items)
-				},
-				transform = { item, _ ->
-					when (item) {
-						is GridButton -> GridButtonBaseRowItem(item)
-						is SeriesTimerInfoDto -> SeriesTimerInfoDtoBaseRowItem(item)
-						else -> error("Unknown type for item")
-					}
 				}
 			)
 
@@ -673,35 +511,6 @@ fun ItemRowAdapter.retrieveItems(
 				// The failure of an out of date request must not end the newer one that is still loading
 				if (generation == queryGeneration) notifyRetrieveFinished(error as? Exception)
 			}
-		)
-	}
-}
-
-fun ItemRowAdapter.retrievePremieres(
-	api: ApiClient,
-	query: GetItemsRequest,
-) {
-	ProcessLifecycleOwner.get().lifecycleScope.launch {
-		runCatching {
-			val response = withContext(Dispatchers.IO) {
-				api.itemsApi.getItems(query).content
-			}
-
-			setItems(
-				items = response.items,
-				transform = { item, _ ->
-					BaseItemDtoBaseRowItem(
-						item,
-						preferParentThumb,
-						isStaticHeight,
-					)
-				}
-			)
-
-			if (response.items.isEmpty()) removeRow()
-		}.fold(
-			onSuccess = { notifyRetrieveFinished() },
-			onFailure = { error -> notifyRetrieveFinished(error as? Exception) }
 		)
 	}
 }

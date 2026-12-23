@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.card
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
@@ -22,13 +23,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.design.Tokens
@@ -105,16 +110,11 @@ fun TvCard(
 	}
 }
 
-/** Cards without an image URL: the button image of a grid button, or the item type's icon on the surface. */
+/** Cards without an image URL: a button, or the item type's icon on the surface. */
 @Composable
 private fun CardFallbackImage(model: CardModel) {
-	val buttonImage = model.buttonImageRes
-	if (buttonImage != null) {
-		Image(
-			painter = painterResource(buttonImage),
-			contentDescription = null,
-			modifier = Modifier.fillMaxSize(),
-		)
+	if (model.buttonText != null) {
+		CardButton(model.buttonText, model.buttonImageRes)
 		return
 	}
 
@@ -128,6 +128,34 @@ private fun CardFallbackImage(model: CardModel) {
 			painter = painterResource(model.iconRes),
 			contentDescription = null,
 			modifier = Modifier.fillMaxSize(0.4f),
+		)
+	}
+}
+
+@Composable
+private fun CardButton(text: String, @DrawableRes image: Int?) {
+	Box(
+		modifier = Modifier
+			.fillMaxSize()
+			.clip(LocalCardEnvironment.current.coverShape)
+			.background(colorResource(R.color.button_default_normal_background)),
+	) {
+		if (image != null) Image(
+			painter = painterResource(image),
+			contentDescription = null,
+			contentScale = ContentScale.Crop,
+			modifier = Modifier.fillMaxSize(),
+		)
+		BasicText(
+			text = text,
+			style = JellyfinTheme.typography.default.merge(
+				TextStyle(color = colorResource(R.color.button_default_normal_text), fontSize = 12.sp, lineHeight = 15.sp)
+			),
+			maxLines = 2,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier
+				.align(if (image != null) Alignment.BottomStart else Alignment.CenterStart)
+				.padding(horizontal = 12.dp, vertical = if (image != null) 10.dp else 0.dp),
 		)
 	}
 }

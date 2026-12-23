@@ -1,18 +1,10 @@
 package org.jellyfin.androidtv.ui.navigation
 
+import android.os.Bundle
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.constant.Extras
-import org.jellyfin.androidtv.ui.browsing.BrowseRecordingsFragment
-import org.jellyfin.androidtv.ui.browsing.BrowseScheduleFragment
-import org.jellyfin.androidtv.ui.browsing.BrowseViewFragment
-import org.jellyfin.androidtv.ui.browsing.ByGenreFragment
-import org.jellyfin.androidtv.ui.browsing.ByLetterFragment
-import org.jellyfin.androidtv.ui.browsing.CollectionFragment
-import org.jellyfin.androidtv.ui.browsing.GenericFolderFragment
-import org.jellyfin.androidtv.ui.browsing.SuggestedMoviesFragment
 import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
 import org.jellyfin.androidtv.ui.home.HomeFragment
-import org.jellyfin.androidtv.ui.tv.library.TvLibraryFragment
 import org.jellyfin.androidtv.ui.itemdetail.FullDetailsFragment
 import org.jellyfin.androidtv.ui.itemdetail.ItemListFragment
 import org.jellyfin.androidtv.ui.itemdetail.MusicFavoritesListFragment
@@ -24,6 +16,9 @@ import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingFragment
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerFragment
 import org.jellyfin.androidtv.ui.player.video.VideoPlayerFragment
 import org.jellyfin.androidtv.ui.search.SearchFragment
+import org.jellyfin.androidtv.ui.tv.browse.BrowsePage
+import org.jellyfin.androidtv.ui.tv.browse.TvBrowseFragment
+import org.jellyfin.androidtv.ui.tv.library.TvLibraryFragment
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -48,37 +43,37 @@ object Destinations {
 		}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun librarySmartScreen(item: BaseItemDto) = fragmentDestination<BrowseViewFragment> {
+	fun librarySmartScreen(item: BaseItemDto) = browseDestination(BrowsePage.OVERVIEW) {
 		putString(Extras.Folder, Json.encodeToString(item))
 	}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun collectionBrowser(item: BaseItemDto) = fragmentDestination<CollectionFragment> {
+	fun collectionBrowser(item: BaseItemDto) = browseDestination(BrowsePage.COLLECTION) {
 		putString(Extras.Folder, Json.encodeToString(item))
 	}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
-	fun folderBrowser(item: BaseItemDto) = fragmentDestination<GenericFolderFragment> {
+	fun folderBrowser(item: BaseItemDto) = browseDestination(BrowsePage.FOLDER) {
 		putString(Extras.Folder, Json.encodeToString(item))
 	}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun libraryByGenres(item: BaseItemDto, includeType: String) =
-		fragmentDestination<ByGenreFragment> {
+		browseDestination(BrowsePage.GENRES) {
 			putString(Extras.Folder, Json.encodeToString(item))
 			putString(Extras.IncludeType, includeType)
 		}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun libraryByLetter(item: BaseItemDto, includeType: String) =
-		fragmentDestination<ByLetterFragment> {
+		browseDestination(BrowsePage.LETTERS) {
 			putString(Extras.Folder, Json.encodeToString(item))
 			putString(Extras.IncludeType, includeType)
 		}
 
 	// TODO only pass item id instead of complete JSON to browsing destinations
 	fun librarySuggestions(item: BaseItemDto) =
-		fragmentDestination<SuggestedMoviesFragment> {
+		browseDestination(BrowsePage.SUGGESTIONS) {
 			putString(Extras.Folder, Json.encodeToString(item))
 		}
 
@@ -112,11 +107,9 @@ object Destinations {
 
 	// Live TV
 	val liveTvGuide = fragmentDestination<LiveTvGuideFragment>()
-	val liveTvSchedule = fragmentDestination<BrowseScheduleFragment>()
-	val liveTvRecordings = fragmentDestination<BrowseRecordingsFragment>()
-	val liveTvSeriesRecordings = fragmentDestination<BrowseViewFragment> {
-		putBoolean(Extras.IsLiveTvSeriesRecordings, true)
-	}
+	val liveTvSchedule = browseDestination(BrowsePage.SCHEDULE)
+	val liveTvRecordings = browseDestination(BrowsePage.RECORDINGS)
+	val liveTvSeriesRecordings = browseDestination(BrowsePage.SERIES_RECORDINGS)
 
 	// Playback
 	val nowPlaying = fragmentDestination<AudioNowPlayingFragment>()
@@ -161,4 +154,10 @@ object Destinations {
 
 	/** Back into the player that asked with [nextUp] or [stillWatching], at the current item of the video queue. */
 	fun continueVideo(newPlayer: Boolean) = if (newPlayer) videoPlayerNew(0) else videoPlayer(0)
+
+	private fun browseDestination(page: BrowsePage, arguments: Bundle.() -> Unit = {}) =
+		fragmentDestination<TvBrowseFragment> {
+			putString(TvBrowseFragment.EXTRA_PAGE, page.name)
+			arguments()
+		}
 }

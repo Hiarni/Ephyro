@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
@@ -20,7 +19,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
-import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
@@ -29,7 +27,6 @@ import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.home.CardHomeRowFactory
 import org.jellyfin.androidtv.ui.tv.home.HomeNotificationCards
 import org.jellyfin.androidtv.ui.tv.home.HomeNotificationsRow
-import org.jellyfin.androidtv.ui.tv.home.HomeStatus
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
@@ -115,17 +112,9 @@ class HomeFragment : TvRowsFragment() {
 						)
 					}
 				}
-				if (rows.isEmpty()) HomeMessage(status, toolbarFocus)
+				if (rows.isEmpty()) RowsMessage(status, toolbarFocus)
 			}
 		}
-	}
-
-	@Composable
-	private fun HomeMessage(status: HomeStatus, toolbar: ToolbarFocus) = when (status) {
-		HomeStatus.EMPTY -> RowsMessage(stringResource(R.string.lbl_no_items), toolbar)
-		HomeStatus.UNREACHABLE -> RowsMessage(stringResource(R.string.server_connection_failed), toolbar)
-		HomeStatus.LOADING,
-		HomeStatus.READY -> Unit
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

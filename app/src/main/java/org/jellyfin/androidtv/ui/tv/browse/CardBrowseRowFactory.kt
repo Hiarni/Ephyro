@@ -1,0 +1,50 @@
+package org.jellyfin.androidtv.ui.tv.browse
+
+import android.content.Context
+import androidx.compose.ui.unit.Density
+import org.jellyfin.androidtv.ui.GridButton
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.SeriesTimerInfoDtoBaseRowItem
+import org.jellyfin.androidtv.ui.tv.card.CardListStyle
+import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
+import org.jellyfin.androidtv.ui.tv.rows.RowEntry
+import org.jellyfin.androidtv.util.TimeUtils
+import org.jellyfin.sdk.api.client.ApiClient
+
+class CardBrowseRowFactory(
+	private val context: Context,
+	api: ApiClient,
+	density: Density,
+	lightMode: Boolean,
+) : BrowseRowFactory {
+	private val cards = CardModelFactory(context.applicationContext, api, density, lightMode)
+
+	override fun title(title: BrowseRowTitle): String = when (title) {
+		is BrowseRowTitle.Resource ->
+			if (title.argument == null) context.getString(title.id) else context.getString(title.id, title.argument)
+
+		is BrowseRowTitle.Text -> title.text
+		is BrowseRowTitle.Day -> TimeUtils.getFriendlyDate(context, title.date, relative = true)
+	}
+
+	override fun entry(style: BrowseCardStyle, content: BrowseContent, key: String): RowEntry {
+		val list = CardListStyle(imageType = style.imageType, staticHeight = style.height, showInfo = style.showInfo)
+		return when (content) {
+			is BrowseContent.Item -> BaseItemDtoBaseRowItem(
+				item = content.item,
+				preferParentThumb = style.preferParentThumb,
+				staticHeight = style.staticHeight,
+				preferSeriesPoster = style.showSeries,
+				showParentTitle = style.showSeries,
+			).let { RowEntry(it, cards.create(it, list, key)) }
+
+			is BrowseContent.Timer ->
+				SeriesTimerInfoDtoBaseRowItem(content.timer).let { RowEntry(it, cards.create(it, list, key)) }
+
+			is BrowseContent.Button -> with(content.button) {
+				GridButtonBaseRowItem(GridButton(id, context.getString(text), image)).let { RowEntry(it, cards.button(it, key)) }
+			}
+		}
+	}
+}

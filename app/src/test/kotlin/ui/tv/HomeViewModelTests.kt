@@ -31,19 +31,19 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.tv.card.CardModel
-import org.jellyfin.androidtv.ui.tv.home.HOME_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.home.HOME_SERVER_CHANGE_DEBOUNCE_MS
-import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
-import org.jellyfin.androidtv.ui.tv.home.HomeRefreshSignals
 import org.jellyfin.androidtv.ui.tv.home.HomeRowDef
 import org.jellyfin.androidtv.ui.tv.home.HomeRowFactory
 import org.jellyfin.androidtv.ui.tv.home.HomeRowQuery
 import org.jellyfin.androidtv.ui.tv.home.HomeRowSettings
-import org.jellyfin.androidtv.ui.tv.home.HomeStatus
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
 import org.jellyfin.androidtv.ui.tv.home.LIBRARIES_LATE_MS
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.rows.RowEntry
+import org.jellyfin.androidtv.ui.tv.rows.RowRefreshSignals
+import org.jellyfin.androidtv.ui.tv.rows.RowsStatus
+import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -97,7 +97,7 @@ class HomeViewModelTests : FunSpec({
 			},
 			loader = { query -> requests += query; answers[query]?.invoke().orEmpty() },
 			store = ItemListStore({ directory }, { user }, ioContext = StandardTestDispatcher(scope.testScheduler)),
-			signals = object : HomeRefreshSignals {
+			signals = object : RowRefreshSignals {
 				override fun deletedItemId() = deleted
 				override fun deletionHandled() { deleted = null }
 				override fun last(trigger: ChangeTriggerType) = happened[trigger]
@@ -142,12 +142,12 @@ class HomeViewModelTests : FunSpec({
 			answers[nextUp] = { listOf(film("A")) }
 			start()
 			rows().map { it.key } shouldBe listOf("nextup")
-			model.status.value shouldBe HomeStatus.READY
+			model.status.value shouldBe RowsStatus.READY
 			answers.clear()
 			model.reload()
 			settle()
 			rows().shouldBeEmpty()
-			model.status.value shouldBe HomeStatus.EMPTY
+			model.status.value shouldBe RowsStatus.EMPTY
 		}
 	}
 
@@ -174,7 +174,7 @@ class HomeViewModelTests : FunSpec({
 			answers[resume] = { error("offline") }
 			answers[nextUp] = { error("offline") }
 			start()
-			model.status.value shouldBe HomeStatus.UNREACHABLE
+			model.status.value shouldBe RowsStatus.UNREACHABLE
 			answers[resume] = { listOf(film("Back")) }
 			answers[nextUp] = { emptyList() }
 			settle(3_000)
@@ -201,7 +201,7 @@ class HomeViewModelTests : FunSpec({
 			answers[resume] = { listOf(film("A")) }
 			start()
 			settle(60_000)
-			model.status.value shouldBe HomeStatus.LOADING
+			model.status.value shouldBe RowsStatus.LOADING
 			settingsReady.complete(Unit)
 			settle()
 			names("resume") shouldBe listOf("A")
@@ -233,9 +233,9 @@ class HomeViewModelTests : FunSpec({
 			requests.clear()
 			happened[ChangeTriggerType.MoviePlayback] = now
 			model.onResumed()
-			settle(HOME_RETURN_DELAY_MS / 2)
+			settle(ROW_RETURN_DELAY_MS / 2)
 			requests.shouldBeEmpty()
-			settle(HOME_RETURN_DELAY_MS)
+			settle(ROW_RETURN_DELAY_MS)
 			requests shouldBe listOf(resume)
 		}
 	}
@@ -339,7 +339,7 @@ class HomeViewModelTests : FunSpec({
 		home(sections) {
 			answers[resume] = { throw InvalidStatusException(403) }
 			start()
-			model.status.value shouldBe HomeStatus.EMPTY
+			model.status.value shouldBe RowsStatus.EMPTY
 			settle(120_000)
 			requests.count { it == resume } shouldBe 1
 		}
@@ -349,12 +349,12 @@ class HomeViewModelTests : FunSpec({
 		home(listOf(HomeSectionType.LATEST_MEDIA)) {
 			libraries.value = null
 			start()
-			model.status.value shouldBe HomeStatus.LOADING
+			model.status.value shouldBe RowsStatus.LOADING
 			settle(LIBRARIES_LATE_MS)
-			model.status.value shouldBe HomeStatus.UNREACHABLE
+			model.status.value shouldBe RowsStatus.UNREACHABLE
 			libraries.value = emptyList()
 			settle()
-			model.status.value shouldBe HomeStatus.EMPTY
+			model.status.value shouldBe RowsStatus.EMPTY
 		}
 	}
 
@@ -375,7 +375,7 @@ class HomeViewModelTests : FunSpec({
 			settings = settings.copy(liveTvAccess = true)
 			start()
 			rows().shouldBeEmpty()
-			model.status.value shouldBe HomeStatus.EMPTY
+			model.status.value shouldBe RowsStatus.EMPTY
 			answers[HomeRowQuery.OnNow] = { listOf(film("News")) }
 			model.reload()
 			settle()

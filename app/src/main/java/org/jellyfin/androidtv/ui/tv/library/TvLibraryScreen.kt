@@ -42,7 +42,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
@@ -111,6 +110,8 @@ import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
 import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.header.TvHeaderBar
+import org.jellyfin.androidtv.ui.tv.header.endBeforeHeader
+import org.jellyfin.androidtv.ui.tv.header.paddedTextStyle
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
 import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrake
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenu
@@ -171,23 +172,6 @@ private val SettingsPadding = 4.dp
 // Selector fade between normal, switched on and focused (button_fade_duration)
 private const val CHIP_FADE_MS = 200
 private val LetterShape = RoundedCornerShape(7.dp)
-
-/**
- * TextView measured a line from the font's top to its bottom (includeFontPadding), Compose only from ascent to descent:
- * with the font padding titles, chips and counter are as high as the old ones and everything below stays in place.
- */
-private val FontPadding = PlatformTextStyle(includeFontPadding = true)
-
-@Composable
-@ReadOnlyComposable
-private fun paddedTextStyle() = LocalTextStyle.current.copy(platformStyle = FontPadding)
-
-/** Measures the content at most so wide that it ends [gap] before the header bar, whose width [headerWidth] gives. */
-private fun Modifier.endBeforeHeader(headerWidth: () -> Int, gap: TextUnit) = layout { measurable, constraints ->
-	val end = headerWidth() + gap.roundToPx()
-	val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = (constraints.maxWidth - end).coerceAtLeast(0)))
-	layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-}
 
 /** What the library screen shows of the item that has the focus; set by [TvLibraryFragment]. */
 class LibraryHeader(

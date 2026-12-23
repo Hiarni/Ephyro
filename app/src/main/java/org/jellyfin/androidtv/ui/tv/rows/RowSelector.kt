@@ -32,6 +32,9 @@ class RowSelector(scope: CoroutineScope, rows: Flow<List<TvColumnRow>>) {
 	private val _focus = MutableStateFlow<Focus?>(null)
 	val focus: Focus? get() = _focus.value
 
+	/** Every step of the focus, at once. */
+	val focusChanges: StateFlow<Focus?> get() = _focus
+
 	/**
 	 * The card with the focus as its row shows it now, so a refreshed item also refreshes the header; null until a card
 	 * had the focus.

@@ -1,0 +1,53 @@
+package org.jellyfin.androidtv.ui.tv.rows
+
+import org.jellyfin.androidtv.constant.ChangeTriggerType
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import java.time.Instant
+import java.util.UUID
+
+/** How long a row waits before it asks again after a failure; the last one repeats. */
+val ROW_RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
+
+/** Rows reload this long after coming back, so the way in stays smooth. */
+const val ROW_RETURN_DELAY_MS = 1_500L
+
+enum class RowsStatus {
+	/** Rows are still on their way. */
+	LOADING,
+
+	/** At least one row is shown. */
+	READY,
+
+	/** Every row answered and has nothing to show. */
+	EMPTY,
+
+	/** Nothing to show because the server does not answer; it is asked again in the background. */
+	UNREACHABLE,
+}
+
+/** What happened elsewhere (player, details page, library changes), read when a screen of rows is shown again. */
+interface RowRefreshSignals {
+	fun deletedItemId(): UUID?
+
+	/** The deletion was shown, no other screen needs it anymore. */
+	fun deletionHandled()
+
+	/** When [trigger] happened last, or null. */
+	fun last(trigger: ChangeTriggerType): Instant?
+}
+
+class DataRefreshRowSignals(private val service: DataRefreshService) : RowRefreshSignals {
+	override fun deletedItemId(): UUID? = service.lastDeletedItemId
+
+	override fun deletionHandled() {
+		service.lastDeletedItemId = null
+	}
+
+	override fun last(trigger: ChangeTriggerType): Instant? = when (trigger) {
+		ChangeTriggerType.LibraryUpdated -> service.lastLibraryChange
+		ChangeTriggerType.MoviePlayback -> service.lastMoviePlayback
+		ChangeTriggerType.TvPlayback -> service.lastTvPlayback
+		ChangeTriggerType.MusicPlayback -> service.lastPlayback
+		ChangeTriggerType.FavoriteUpdate -> service.lastFavoriteUpdate
+	}
+}

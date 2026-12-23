@@ -23,6 +23,8 @@ data class CardModel(
 	val heightDp: Float,
 	@DrawableRes val iconRes: Int,
 	@DrawableRes val buttonImageRes: Int? = null,
+	/** Text of a button in a row; such a card is a coloured field, with [buttonImageRes] behind the text. */
+	val buttonText: String? = null,
 	/** Show the whole image (channel logos) instead of cropping it to the card. */
 	val fit: Boolean = false,
 	/** Title and subtitle below the card (rows) instead of a title on the card (grids). */

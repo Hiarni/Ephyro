@@ -124,7 +124,7 @@ class CardHomeRowFactory(
 		}
 	}.map { (id, text) ->
 		val row = GridButtonBaseRowItem(GridButton(id, context.getString(text)))
-		RowEntry(row, cards.create(row, CardListStyle(staticHeight = def.cardHeight), "button-$id"))
+		RowEntry(row, cards.button(row, "button-$id"))
 	}
 
 	override val nowPlayingTitle: String get() = context.getString(R.string.lbl_now_playing)

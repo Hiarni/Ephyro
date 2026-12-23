@@ -22,6 +22,12 @@ import kotlin.math.round
 private const val BLURHASH_RESOLUTION = 32
 private val NoBadges = CardBadgeData()
 
+// Two lines of text fit in, one word like "Fernsehaufnahmen" as well
+private const val BUTTON_WIDTH = 140f
+private const val BUTTON_HEIGHT = 48f
+private const val BUTTON_PICTURE_WIDTH = 155f
+private const val BUTTON_PICTURE_HEIGHT = 140f
+
 /** How the cards of one list look: the settings that used to be read by every card. */
 data class CardListStyle(
 	val imageType: ImageType = ImageType.POSTER,
@@ -90,13 +96,31 @@ class CardModelFactory(
 			widthDp = size.width.value,
 			heightDp = size.height.value,
 			iconRes = config.iconRes,
-			buttonImageRes = (item as? GridButtonBaseRowItem)?.gridButton?.imageRes,
 			fit = config.scaleType == ImageView.ScaleType.FIT_CENTER,
 			preview = preview,
 			overlayTitle = !preview && item.showCardInfoOverlay,
 			badges = baseItem?.cardBadgeData() ?: NoBadges,
 			liveProgress = baseItem != null,
 			playable = baseItem != null,
+		)
+	}
+
+	/** The card of a button: a low field with its text, or a card with a picture behind the text. */
+	fun button(item: GridButtonBaseRowItem, key: String): CardModel {
+		val button = item.gridButton
+		val picture = button.imageRes != null
+		return CardModel(
+			key = key,
+			itemId = null,
+			title = button.text,
+			subtitle = null,
+			imageUrl = null,
+			blurHash = null,
+			widthDp = if (picture) BUTTON_PICTURE_WIDTH else BUTTON_WIDTH,
+			heightDp = if (picture) BUTTON_PICTURE_HEIGHT else BUTTON_HEIGHT,
+			iconRes = 0,
+			buttonImageRes = button.imageRes,
+			buttonText = button.text,
 		)
 	}
 }

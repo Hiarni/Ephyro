@@ -2,8 +2,10 @@ package org.jellyfin.androidtv.ui.tv.rows
 
 import android.content.Context
 import androidx.lifecycle.LifecycleOwner
+import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.AudioQueue
 import org.jellyfin.androidtv.ui.itemhandling.AudioQueueBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
@@ -19,6 +21,8 @@ class ItemRowActions(
 	/** What has to be loaded for a click ends with this owner. */
 	private val owner: () -> LifecycleOwner,
 	private val focused: (rowKey: String, key: String?) -> Unit,
+	/** A button of the screen was pressed; false leaves it to the launcher, which knows the live TV ones. */
+	private val onButton: (GridButton) -> Boolean = { false },
 ) : TvRowActions {
 	override fun onFocused(rowKey: String, key: String?) {
 		FrameRecorder.markStep()
@@ -29,6 +33,7 @@ class ItemRowActions(
 		val row = rows().firstOrNull { it.key == rowKey } as? ItemRow ?: return
 		val index = row.entries.indexOfFirst { it.model.key == key }
 		val item = row.entries.getOrNull(index)?.row ?: return
+		if (item is GridButtonBaseRowItem && onButton(item.gridButton)) return
 		// Music plays the row from the clicked track on, photos follow the query of the row
 		val launchContext = LaunchContext(
 			items = row.entries.map { it.row },

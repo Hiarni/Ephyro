@@ -15,8 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
@@ -59,6 +61,15 @@ class ToolbarFocus {
 			requested = request()
 		}
 	}
+}
+
+/** Says why there are no rows, once that is known. */
+@Composable
+fun RowsMessage(status: RowsStatus, toolbar: ToolbarFocus) = when (status) {
+	RowsStatus.EMPTY -> RowsMessage(stringResource(R.string.lbl_no_items), toolbar)
+	RowsStatus.UNREACHABLE -> RowsMessage(stringResource(R.string.server_connection_failed), toolbar)
+	RowsStatus.LOADING,
+	RowsStatus.READY -> Unit
 }
 
 /** Said in place of the rows when there are none. */

@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.tv.rows
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Arrangement
@@ -24,12 +25,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -72,6 +76,9 @@ private const val CARDS_BEHIND = 0.15f
 private val NoBringIntoViewSpec = object : BringIntoViewSpec {
 	override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = 0f
 }
+
+/** Past the end of a short row Compose would go on to a button of the header, far above. */
+private val FocusDirection.isSideways get() = this == FocusDirection.Left || this == FocusDirection.Right
 
 /** What the cards of [TvRows] do; rows and cards are named by their keys, which stay right while rows come and go. */
 @Stable
@@ -119,7 +126,7 @@ class TvRowScope internal constructor(
 }
 
 /**
- * A screen of rows in Compose (home, favorites, search): one lazy column of lazy rows of [TvCard]s. Moving the focus
+ * A screen of rows in Compose (home, favorites, search, overviews): one lazy column of lazy rows of [TvCard]s. Moving the focus
  * changes the selected row index (scrolls the column) and nothing else of the screen.
  *
  * [state] remembers the focused row and the column's position, the focused card and position of every row, so a row
@@ -128,7 +135,7 @@ class TvRowScope internal constructor(
  * leanback, also when rows arrive above the one focused first (the recently added rows load after resume and next up).
  * [takeFocus] false leaves the first focus where it is (the search field). [fallbackFocus] moves the focus out of the
  * rows when the last one goes away while it has the focus, and says whether it is there; once it is, rows arriving later
- * leave it there. [otherRow] draws the rows that are no [ItemRow].
+ * leave it there. [rowGap] is more room between the rows. [otherRow] draws the rows that are no [ItemRow].
  */
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -141,6 +148,7 @@ fun TvRows(
 	fallbackFocus: () -> Boolean,
 	modifier: Modifier = Modifier,
 	takeFocus: Boolean = true,
+	rowGap: Dp = 0.dp,
 	otherRow: @Composable TvRowScope.(TvColumnRow) -> Unit = {},
 ) {
 	val column = state.column
@@ -164,13 +172,19 @@ fun TvRows(
 	focus.FollowFocusOnRemoval(rowKeys, handOut)
 	focus.RestoreFocusOnResume(rowKeys)
 
-	BoxWithConstraints(modifier = modifier.itemMenuKeyGuard(menus)) {
+	BoxWithConstraints(
+		modifier = modifier
+			.itemMenuKeyGuard(menus)
+			.focusProperties { onExit = { if (requestedFocusDirection.isSideways) cancelFocusChange() } }
+			.focusGroup()
+	) {
 		val viewport = maxHeight
 		CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoViewSpec) {
 			LazyColumn(
 				state = listState,
 				// Room above for the selected row and below so the last row can move up to the same place
 				contentPadding = PaddingValues(top = RowAlignTop, bottom = viewport),
+				verticalArrangement = Arrangement.spacedBy(rowGap),
 				modifier = Modifier
 					.focusRequester(state.focusRequester)
 					// Coming down from the toolbar (or back from a details page) lands on the row that had the focus

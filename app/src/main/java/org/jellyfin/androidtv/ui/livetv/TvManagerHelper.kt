@@ -14,6 +14,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.TimerInfoDto
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.android.ext.android.inject
@@ -111,20 +112,8 @@ fun getScheduleRows(
 			onSuccess = { timers ->
 				val groupedTimers = timers
 					.filterNot { it.startDate == null }
-					.map { timer ->
-						timer.programInfo ?: BaseItemDto(
-							id = requireNotNull(timer.id?.toUUIDOrNull()),
-							channelName = timer.channelName,
-							name = timer.name.orEmpty(),
-							type = BaseItemKind.PROGRAM,
-							mediaType = MediaType.UNKNOWN,
-							timerId = timer.id,
-							seriesTimerId = timer.seriesTimerId,
-							startDate = timer.startDate,
-							endDate = timer.endDate,
-						)
-					}
-					.map { it.copy(locationType = LocationType.VIRTUAL) }
+					.mapNotNull { it.toProgram() }
+					.filterNot { it.startDate == null }
 					.groupBy { it.startDate!!.toLocalDate() }
 
 				callback(groupedTimers)
@@ -136,4 +125,20 @@ fun getScheduleRows(
 			},
 		)
 	}
+}
+
+/** The program [this] timer records, made from the timer itself when the guide does not know it (anymore). */
+fun TimerInfoDto.toProgram(): BaseItemDto? {
+	val program = programInfo ?: BaseItemDto(
+		id = id?.toUUIDOrNull() ?: return null,
+		channelName = channelName,
+		name = name.orEmpty(),
+		type = BaseItemKind.PROGRAM,
+		mediaType = MediaType.UNKNOWN,
+		timerId = id,
+		seriesTimerId = seriesTimerId,
+		startDate = startDate,
+		endDate = endDate,
+	)
+	return program.copy(locationType = LocationType.VIRTUAL)
 }

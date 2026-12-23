@@ -1,7 +1,5 @@
 package org.jellyfin.androidtv.di
 
-import java.io.File
-import kotlinx.coroutines.flow.map
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -12,15 +10,14 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.Logger
-import org.jellyfin.androidtv.util.coil.imageDiskCache
-import org.jellyfin.androidtv.util.coil.imageMemoryCache
+import kotlinx.coroutines.flow.map
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
-import org.jellyfin.androidtv.auth.repository.listOwner
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.auth.repository.UserRepositoryImpl
+import org.jellyfin.androidtv.auth.repository.listOwner
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
@@ -36,7 +33,10 @@ import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
 import org.jellyfin.androidtv.data.repository.apiUserViewsLoader
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
+import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
+import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
+import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
 import org.jellyfin.androidtv.ui.itemhandling.ItemActionHandler
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -54,8 +54,6 @@ import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepositoryImpl
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingViewModel
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerViewModel
-import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
-import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchRepositoryImpl
 import org.jellyfin.androidtv.ui.search.SearchViewModel
@@ -64,8 +62,10 @@ import org.jellyfin.androidtv.ui.settings.screen.library.SettingsLibrariesScreen
 import org.jellyfin.androidtv.ui.startup.ServerAddViewModel
 import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.ui.startup.UserLoginViewModel
-import org.jellyfin.androidtv.preference.PreferencesRepository
-import org.jellyfin.androidtv.ui.tv.home.DataRefreshHomeSignals
+import org.jellyfin.androidtv.ui.tv.browse.BrowseArguments
+import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
+import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsViewModel
+import org.jellyfin.androidtv.ui.tv.browse.apiBrowseRowLoader
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
 import org.jellyfin.androidtv.ui.tv.home.apiHomeRowLoader
 import org.jellyfin.androidtv.ui.tv.home.homeRowSettings
@@ -78,26 +78,31 @@ import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
+import org.jellyfin.androidtv.ui.tv.rows.DataRefreshRowSignals
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.ReportingHelper
 import org.jellyfin.androidtv.util.coil.CoilTimberLogger
 import org.jellyfin.androidtv.util.coil.createCoilConnectivityChecker
+import org.jellyfin.androidtv.util.coil.imageDiskCache
+import org.jellyfin.androidtv.util.coil.imageMemoryCache
 import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
+import org.jellyfin.sdk.Jellyfin as JellyfinSdk
 import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.createJellyfin
-import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.ClientInfo
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
-import org.jellyfin.sdk.Jellyfin as JellyfinSdk
+import java.io.File
 
 val defaultDeviceInfo = named("defaultDeviceInfo")
 
@@ -217,7 +222,7 @@ val appModule = module {
 			userViews = get(),
 			loader = apiHomeRowLoader(get()),
 			store = get(),
-			signals = DataRefreshHomeSignals(get()),
+			signals = DataRefreshRowSignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
 			serverChanges = homeServerChanges(get()),
 			nowPlaying = nowPlayingTracks(get()),
@@ -243,6 +248,22 @@ val appModule = module {
 			refreshSignals = DataRefreshLibrarySignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
 			mediaDetailsLoader = apiLibraryMediaDetailsLoader(get()),
+		)
+	}
+
+	viewModel { (arguments: BrowseArguments) ->
+		BrowseRowsViewModel(
+			source = BrowsePages.source(
+				api = get(),
+				page = arguments.page,
+				folder = arguments.folder,
+				includeType = arguments.includeType,
+				manage = Utils.canManageRecordings(get<UserRepository>().currentUser.value),
+				letters = arguments.letters,
+			),
+			loader = apiBrowseRowLoader(get()),
+			signals = DataRefreshRowSignals(get()),
+			itemLoader = apiLibraryItemLoader(get()),
 		)
 	}
 

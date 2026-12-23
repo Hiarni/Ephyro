@@ -34,8 +34,12 @@ import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.rows.RowEntry
+import org.jellyfin.androidtv.ui.tv.rows.RowRefreshSignals
 import org.jellyfin.androidtv.ui.tv.rows.RowSelector
+import org.jellyfin.androidtv.ui.tv.rows.RowsStatus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.buildRowEntries
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
@@ -64,27 +68,6 @@ interface HomeRowFactory {
 	fun track(track: BaseRowItem, key: String): RowEntry
 }
 
-enum class HomeStatus {
-	/** Rows are still on their way. */
-	LOADING,
-
-	/** At least one row is shown. */
-	READY,
-
-	/** Every row answered and has nothing to show. */
-	EMPTY,
-
-	/** Nothing to show because the server does not answer; it is asked again in the background. */
-	UNREACHABLE,
-}
-
-/** How long a row waits before it asks again after a failure; the last one repeats. */
-val HOME_RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
-
-
-/** Rows reload this long after coming back, so the way in stays smooth. */
-const val HOME_RETURN_DELAY_MS = 1_500L
-
 /** The server announces changes in bursts (library scan, progress reports): reload once when the burst is over. */
 const val HOME_SERVER_CHANGE_DEBOUNCE_MS = 2_000L
 
@@ -109,7 +92,7 @@ class HomeViewModel(
 	private val userViews: UserViewsRepository,
 	private val loader: HomeRowLoader,
 	private val store: ItemListStore,
-	private val signals: HomeRefreshSignals,
+	private val signals: RowRefreshSignals,
 	private val itemLoader: LibraryItemLoader,
 	/** Messages of the server that something changed; only listened to while the screen is visible. */
 	private val serverChanges: Flow<Unit> = emptyFlow(),
@@ -174,8 +157,8 @@ class HomeViewModel(
 
 	private val visible = MutableStateFlow(false)
 	private val sections = MutableStateFlow<List<ItemRow>>(emptyList())
-	private val _status = MutableStateFlow(HomeStatus.LOADING)
-	val status: StateFlow<HomeStatus> = _status.asStateFlow()
+	private val _status = MutableStateFlow(RowsStatus.LOADING)
+	val status: StateFlow<RowsStatus> = _status.asStateFlow()
 
 	/** All rows of the screen: "Now playing" and notifications on top while there are any, then the sections. */
 	val column: StateFlow<List<TvColumnRow>> = HomeNotifications.columnRows(sections, notifications, nowPlayingRow)
@@ -274,7 +257,7 @@ class HomeViewModel(
 				}
 				row.failed = true
 				publish()
-				delay(HOME_RETRY_DELAYS_MS[failures.coerceAtMost(HOME_RETRY_DELAYS_MS.lastIndex)])
+				delay(ROW_RETRY_DELAYS_MS[failures.coerceAtMost(ROW_RETRY_DELAYS_MS.lastIndex)])
 				failures++
 				visible.first { it }
 			}
@@ -352,14 +335,14 @@ class HomeViewModel(
 
 		val waiting = rows.filter { !it.answered && it.def.query !is HomeRowQuery.LiveTvButtons && it.def.query != HomeRowQuery.Views }
 		_status.value = when {
-			shown.isNotEmpty() -> HomeStatus.READY
-			current == null -> HomeStatus.LOADING
-			waiting.any { !it.failed } -> HomeStatus.LOADING
-			waiting.isNotEmpty() -> HomeStatus.UNREACHABLE
-			libraries == null -> if (librariesLate) HomeStatus.UNREACHABLE else HomeStatus.LOADING
+			shown.isNotEmpty() -> RowsStatus.READY
+			current == null -> RowsStatus.LOADING
+			waiting.any { !it.failed } -> RowsStatus.LOADING
+			waiting.isNotEmpty() -> RowsStatus.UNREACHABLE
+			libraries == null -> if (librariesLate) RowsStatus.UNREACHABLE else RowsStatus.LOADING
 			// Answered with items whose cards are still being built
-			rows.any { it.entries.isEmpty() && !it.items.isNullOrEmpty() } -> HomeStatus.LOADING
-			else -> HomeStatus.EMPTY
+			rows.any { it.entries.isEmpty() && !it.items.isNullOrEmpty() } -> RowsStatus.LOADING
+			else -> RowsStatus.EMPTY
 		}
 	}
 
@@ -381,7 +364,7 @@ class HomeViewModel(
 			if (first) return@launch
 			refreshSettings()
 			focusedItem()?.let { refreshItem(it) }
-			delay(HOME_RETURN_DELAY_MS)
+			delay(ROW_RETURN_DELAY_MS)
 			rows.filter(::isOutdated).forEach(::load)
 		}
 	}
