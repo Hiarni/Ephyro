@@ -3,29 +3,12 @@
 package org.jellyfin.androidtv.util
 
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.flowWithLifecycle
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageEvent
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
-import org.jellyfin.sdk.api.client.exception.ApiClientException
-import timber.log.Timber
-
-fun <T : Any> runOnLifecycle(
-	lifecycle: Lifecycle,
-	block: suspend CoroutineScope.() -> T
-) = lifecycle.coroutineScope.launch {
-	// Callers fire and forget, so a failed server call must not end the app
-	try {
-		block()
-	} catch (err: ApiClientException) {
-		Timber.w(err, "Server call failed")
-	}
-}
 
 /**
  * The messages pushed after this call, each once, while [lifecycle] is resumed; a push that came while it was paused

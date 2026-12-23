@@ -21,8 +21,8 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.Response
-import org.jellyfin.androidtv.util.runOnLifecycle
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemFilter
@@ -166,12 +166,23 @@ class ItemActionHandler(
 		}
 	}
 
-	// runOnLifecycle catches the ApiClientException of a failed call, so the app keeps running
 	private fun setFavorite(itemId: UUID, favorite: Boolean, activity: ComponentActivity) =
-		runOnLifecycle(activity.lifecycle) { markFavorite(itemId, favorite) }
+		change(activity, R.string.favorite_change_failed) { markFavorite(itemId, favorite) }
 
 	private fun setPlayed(itemId: UUID, played: Boolean, activity: ComponentActivity) =
-		runOnLifecycle(activity.lifecycle) { markPlayed(itemId, played) }
+		change(activity, R.string.played_change_failed) { markPlayed(itemId, played) }
+
+	/** A failed server call must not end the app, it says [failed]. */
+	private fun change(activity: ComponentActivity, @StringRes failed: Int, request: suspend () -> Unit) {
+		activity.lifecycleScope.launch {
+			try {
+				request()
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to change an item")
+				showToast(activity, failed)
+			}
+		}
+	}
 
 	/** Sets the favorite state; the item changed event follows only once the server took it. */
 	internal suspend fun markFavorite(itemId: UUID, favorite: Boolean) {

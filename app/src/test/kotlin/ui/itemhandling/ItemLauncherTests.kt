@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -10,12 +11,15 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.util.PlaybackHelper
@@ -59,13 +63,22 @@ class ItemLauncherTests : FunSpec({
 
 		fun ok() = launcher.launch(ItemTestItems.row(film, BaseRowItemSelectAction.Play), LaunchContext(), activity, screen)
 
+		fun itemsFail() = pending.shouldNotBeEmpty().forEach { it.onError(IllegalStateException("offline")) }
+
 		fun itemsArrive() = pending.shouldNotBeEmpty().forEach { it.onResponse(listOf(film)) }
 
 		fun playbackStarts(times: Int) = verify(exactly = times) { playbackLauncher.launch(any(), any(), any(), any(), any(), any()) }
 	}
 
-	beforeTest { Dispatchers.setMain(UnconfinedTestDispatcher()) }
-	afterTest { Dispatchers.resetMain() }
+	beforeTest {
+		Dispatchers.setMain(UnconfinedTestDispatcher())
+		mockkStatic(Toast::class)
+		every { Toast.makeText(any(), any<Int>(), any()) } returns mockk(relaxed = true)
+	}
+	afterTest {
+		unmockkStatic(Toast::class)
+		Dispatchers.resetMain()
+	}
 
 	test("a film clicked on a screen that is still shown starts once its items arrive") {
 		val click = Click()
@@ -86,6 +99,20 @@ class ItemLauncherTests : FunSpec({
 		click.itemsArrive()
 
 		click.playbackStarts(0)
+	}
+
+	test("items that could not be loaded say so, unless the screen was left") {
+		val click = Click()
+		click.ok()
+		click.itemsFail()
+		verify(exactly = 1) { Toast.makeText(any(), R.string.msg_cannot_play_time, any()) }
+
+		val left = Click()
+		left.ok()
+		left.screen.lifecycle.currentState = Lifecycle.State.CREATED
+		left.itemsFail()
+		verify(exactly = 1) { Toast.makeText(any(), R.string.msg_cannot_play_time, any()) }
+		left.playbackStarts(0)
 	}
 
 	test("OK pressed twice while the items load starts the playback once") {

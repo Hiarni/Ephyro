@@ -277,6 +277,7 @@
 	<string name="time_zone_antarctica">Antarktis</string>
 	<string name="recording_change_failed">Die Aufnahme konnte nicht geändert werden</string>
     <string name="button_queue">Warteschlange</string>
+	<string name="title_load_failed">Der Titel konnte nicht geladen werden</string>
 	<string name="favorite_change_failed">Der Favorit konnte nicht geändert werden</string>
 	<string name="played_change_failed">Der Gesehen-Haken konnte nicht geändert werden</string>
 	<string name="lbl_repeat_program">Wiederholung</string>

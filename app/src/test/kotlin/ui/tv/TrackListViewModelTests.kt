@@ -125,7 +125,7 @@ class TrackListViewModelTests : FunSpec({
 	test("a list that cannot be loaded says so and leads back") {
 		page(prepare = { failItem = true }) {
 			model.state.value.shouldBeNull()
-			events shouldContainExactly listOf(TrackListEvent.Message(R.string.server_connection_failed), TrackListEvent.Leave)
+			events shouldContainExactly listOf(TrackListEvent.Message(R.string.title_load_failed), TrackListEvent.Leave)
 		}
 	}
 

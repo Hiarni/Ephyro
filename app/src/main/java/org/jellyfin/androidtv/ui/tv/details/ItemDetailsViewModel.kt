@@ -136,7 +136,7 @@ class ItemDetailsViewModel(
 				showTimer(timer)
 				return@launch
 			}
-			val state = attempt("the title", R.string.server_connection_failed) { loadState() }
+			val state = attempt("the title", R.string.title_load_failed) { loadState() }
 			when {
 				state == null -> _events.trySend(DetailEvent.Leave)
 				state.item.type == BaseItemKind.MUSIC_ALBUM || state.item.type == BaseItemKind.PLAYLIST ->
@@ -267,7 +267,7 @@ class ItemDetailsViewModel(
 		versionJob?.cancel()
 		versionJob = viewModelScope.launch {
 			// Every version is a title of its own with its own position and played mark
-			val item = attempt("the version", R.string.server_connection_failed) { server.item(id) } ?: return@launch
+			val item = attempt("the version", R.string.title_load_failed) { server.item(id) } ?: return@launch
 			val shown = _state.value ?: return@launch
 			if (shown.versions != state.versions) return@launch
 			_state.value = shown.copy(item = item, version = index)

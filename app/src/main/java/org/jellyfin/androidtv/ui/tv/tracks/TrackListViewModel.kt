@@ -61,7 +61,7 @@ class TrackListViewModel(
 		viewModelScope.launch {
 			val parent = arguments.favoritesOf
 			val item = if (parent != null) favorites(parent)
-			else arguments.itemId?.let { id -> attempt("the list", R.string.server_connection_failed) { server.item(id) } }
+			else arguments.itemId?.let { id -> attempt("the list", R.string.title_load_failed) { server.item(id) } }
 			if (item == null) {
 				_events.trySend(TrackListEvent.Leave)
 				return@launch

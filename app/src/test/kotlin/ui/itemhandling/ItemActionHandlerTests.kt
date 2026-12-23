@@ -1,6 +1,11 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
 import android.view.KeyEvent
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -8,7 +13,15 @@ import io.mockk.coEvery
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
@@ -19,6 +32,7 @@ import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ItemActionHandlerTests : FunSpec({
 	val itemId = UUID.randomUUID()
 
@@ -56,6 +70,31 @@ class ItemActionHandlerTests : FunSpec({
 
 		shouldThrow<ApiClientException> { handler(mutations, messages).markPlayed(itemId, true) }
 		verify(exactly = 0) { messages.pushMessage(any()) }
+	}
+
+	test("a favorite or watched mark picked in the card menu says so when the server does not take it") {
+		Dispatchers.setMain(UnconfinedTestDispatcher())
+		mockkStatic(Toast::class)
+		try {
+			every { Toast.makeText(any(), any<Int>(), any()) } returns mockk(relaxed = true)
+			val mutations = mockk<ItemMutationRepository>()
+			coEvery { mutations.setFavorite(any(), any()) } throws ApiClientException("offline")
+			coEvery { mutations.setPlayed(any(), any()) } throws ApiClientException("offline")
+			val owner = mockk<LifecycleOwner>()
+			val activity = mockk<ComponentActivity>(relaxed = true) {
+				every { lifecycle } returns LifecycleRegistry.createUnsafe(owner).apply { currentState = Lifecycle.State.RESUMED }
+			}
+			val film = ItemTestItems.row(ItemTestItems.item(BaseItemKind.MOVIE))
+
+			val handler = handler(mutations, mockk())
+			handler.perform(ItemMenuAction.MarkFavorite, film, activity)
+			verify(exactly = 1) { Toast.makeText(any(), R.string.favorite_change_failed, any()) }
+			handler.perform(ItemMenuAction.MarkPlayed, film, activity)
+			verify(exactly = 1) { Toast.makeText(any(), R.string.played_change_failed, any()) }
+		} finally {
+			unmockkStatic(Toast::class)
+			Dispatchers.resetMain()
+		}
 	}
 
 	test("the key decision on key down starts nothing and lets PLAY through while music plays") {

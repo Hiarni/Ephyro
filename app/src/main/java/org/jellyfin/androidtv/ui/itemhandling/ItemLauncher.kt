@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
 import android.content.Context
+import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -8,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
@@ -43,10 +45,11 @@ class ItemLauncher(
 
 	@Suppress("CyclomaticComplexMethod")
 	private fun perform(action: ItemLaunchAction, context: Context, screen: LifecycleOwner) {
+		val cannotPlay = { Toast.makeText(context, R.string.msg_cannot_play_time, Toast.LENGTH_LONG).show() }
 		when (action) {
 			ItemLaunchAction.None -> Unit
 			is ItemLaunchAction.UserView ->
-				loadThen(screen, { ItemLauncherHelper.getUserViewDestination(action.item) }, navigationRepository::navigate)
+				loadThen(screen, { ItemLauncherHelper.getUserViewDestination(action.item) }, then = navigationRepository::navigate)
 
 			is ItemLaunchAction.Details -> navigationRepository.navigate(Destinations.itemDetails(action.itemId))
 			is ItemLaunchAction.TrackList -> navigationRepository.navigate(Destinations.itemList(action.itemId))
@@ -71,12 +74,14 @@ class ItemLauncher(
 			is ItemLaunchAction.Play -> loadThen(
 				screen,
 				{ playbackHelper.itemsToPlay(context, action.item, action.allowIntros) },
+				cannotPlay,
 				{ items -> playbackLauncher.launch(context, items) },
 			)
 
 			is ItemLaunchAction.PlayChapter -> loadThen(
 				screen,
 				{ loadItem(action.itemId) },
+				cannotPlay,
 				{ item -> playbackLauncher.launch(context, listOf(item), action.positionMs) },
 			)
 
@@ -84,16 +89,17 @@ class ItemLauncher(
 				navigationRepository.navigate(Destinations.channelDetails(action.programId, action.channelId, action.program))
 
 			is ItemLaunchAction.PlayProgramChannel ->
-				loadThen(screen, { loadItem(action.channelId) }, { channel -> playbackLauncher.launch(context, listOf(channel)) })
+				loadThen(screen, { loadItem(action.channelId) }, cannotPlay, { channel -> playbackLauncher.launch(context, listOf(channel)) })
 
 			is ItemLaunchAction.TuneChannel -> loadThen(
 				screen,
 				{ loadItem(action.channelId)?.let { channel -> playbackHelper.itemsToPlay(context, channel, allowIntros = false) } },
+				cannotPlay,
 				{ items -> playbackLauncher.launch(context, items) },
 			)
 
 			is ItemLaunchAction.PlayRecording ->
-				loadThen(screen, { loadItem(action.itemId) }, { item -> playbackLauncher.launch(context, listOf(item)) })
+				loadThen(screen, { loadItem(action.itemId) }, cannotPlay, { item -> playbackLauncher.launch(context, listOf(item)) })
 
 			is ItemLaunchAction.SeriesTimerDetails ->
 				navigationRepository.navigate(Destinations.seriesTimerDetails(action.itemId, action.seriesTimer))
@@ -106,13 +112,15 @@ class ItemLauncher(
 	}
 
 	/**
-	 * Loads in the background, then acts; nothing happens when loading fails or [owner] was left meanwhile. Another
+	 * Loads in the background, then acts; [onFailed] when loading fails, nothing when [owner] was left meanwhile. Another
 	 * press while it loads takes its place, so pressing OK twice opens or plays only once.
 	 */
-	private fun <T : Any> loadThen(owner: LifecycleOwner, load: suspend () -> T?, then: (T) -> Unit) {
+	private fun <T : Any> loadThen(owner: LifecycleOwner, load: suspend () -> T?, onFailed: () -> Unit = {}, then: (T) -> Unit) {
 		loading?.cancel()
 		loading = owner.lifecycleScope.launch {
-			loadWhileStarted(owner.lifecycle, load)?.let(then)
+			val loaded = loadWhileStarted(owner.lifecycle, load)
+			if (loaded != null) then(loaded)
+			else if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) onFailed()
 		}
 	}
 

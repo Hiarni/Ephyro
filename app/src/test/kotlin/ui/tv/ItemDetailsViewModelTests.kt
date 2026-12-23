@@ -177,7 +177,7 @@ class ItemDetailsViewModelTests : FunSpec({
 	test("a title that cannot be loaded says so and leads back at once") {
 		page({ DetailArguments(UUID.randomUUID()) }) {
 			model.state.value.shouldBeNull()
-			events shouldContainExactly listOf(DetailEvent.Message(R.string.server_connection_failed), DetailEvent.Leave)
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.title_load_failed), DetailEvent.Leave)
 		}
 	}
 
@@ -408,7 +408,7 @@ class ItemDetailsViewModelTests : FunSpec({
 			model.chooseVersion(1)
 			settle()
 			state.version shouldBe 0
-			events shouldContainExactly listOf(DetailEvent.Message(R.string.server_connection_failed))
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.title_load_failed))
 			server.put(other.copy(mediaSources = listOf(b, a)))
 			model.chooseVersion(1)
 			settle()
