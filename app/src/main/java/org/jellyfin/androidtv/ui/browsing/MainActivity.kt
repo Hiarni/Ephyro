@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.ui.navigation.page.PageStores
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
+import org.jellyfin.androidtv.update.SpeedCompile
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.UiScale
 import org.koin.android.ext.android.inject
@@ -128,6 +129,7 @@ class MainActivity : ComponentActivity() {
 		super.onStop()
 
 		workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
+		SpeedCompile.enqueueIfDue(this)
 
 		lifecycleScope.launch(Dispatchers.IO) {
 			Timber.i("MainActivity stopped")
