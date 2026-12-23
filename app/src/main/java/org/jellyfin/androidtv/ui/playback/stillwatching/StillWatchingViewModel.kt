@@ -13,7 +13,9 @@ import org.jellyfin.androidtv.preference.constant.NextUpBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.androidtv.util.sdk.getDisplayName
+import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.UUID
@@ -61,7 +63,9 @@ class StillWatchingViewModel(
 		val item by api.userLibraryApi.getItem(itemId = id)
 
 		val thumbnail = when (userPreferences[UserPreferences.nextUpBehavior]) {
-			NextUpBehavior.EXTENDED -> item.itemImages[ImageType.PRIMARY]
+			NextUpBehavior.EXTENDED ->
+				if (userPreferences.hidesSpoilersOf(item)) item.spoilerFreeImage(wide = true) else item.itemImages[ImageType.PRIMARY]
+
 			else -> null
 		}
 		val logo = item.itemImages[ImageType.LOGO] ?: item.parentImages[ImageType.LOGO]

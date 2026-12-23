@@ -65,7 +65,7 @@ fun CardImage(
 			.data(url)
 			.placeholder(blurHashImage)
 			.apply { if (cornerRadius > 0f) transformations(RoundedCornersTransformation(cornerRadius)) }
-			.apply { if (lightMode) crossfade(false) else crossfade(CROSSFADE_MS) }
+			.apply { if (lightMode || !userPreferences[UserPreferences.transitionsEnabled]) crossfade(false) else crossfade(CROSSFADE_MS) }
 			.build()
 	}
 

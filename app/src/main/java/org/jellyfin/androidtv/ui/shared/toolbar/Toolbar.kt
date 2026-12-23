@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.clock.HeaderClock
 import org.jellyfin.androidtv.ui.composable.modifier.overscan
 import org.jellyfin.androidtv.ui.composable.rememberCurrentTime
 
@@ -37,7 +38,7 @@ fun Toolbar(
 	modifier: Modifier = Modifier,
 	start: @Composable () -> Unit = { Logo() },
 	center: @Composable () -> Unit = {},
-	end: @Composable () -> Unit = { ToolbarClock() },
+	end: @Composable () -> Unit = { HeaderClock() },
 ) {
 	ToolbarLayout(
 		modifier = modifier
@@ -46,19 +47,6 @@ fun Toolbar(
 		start = start,
 		center = center,
 		end = end,
-	)
-}
-
-@Composable
-fun ToolbarClock(
-	modifier: Modifier = Modifier,
-) {
-	val currentTime by rememberCurrentTime()
-	Text(
-		text = currentTime,
-		fontSize = 20.sp,
-		color = Color.White,
-		modifier = modifier,
 	)
 }
 

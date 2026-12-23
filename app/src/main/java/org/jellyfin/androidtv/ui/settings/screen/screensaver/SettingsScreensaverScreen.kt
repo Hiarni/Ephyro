@@ -8,6 +8,8 @@ import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.clock.ClockPlace
+import org.jellyfin.androidtv.ui.base.clock.ClockSettings
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -16,6 +18,7 @@ import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.screen.customization.clockLookLabel
 import org.koin.compose.koinInject
 
 @Composable
@@ -80,6 +83,17 @@ fun SettingsScreensaverScreen() {
 				captionContent = { Text(caption) },
 				onClick = { router.push(Routes.CUSTOMIZATION_SCREENSAVER_AGE_RATING) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_SCREENSAVER_AGE_RATING)
+			)
+		}
+
+		item {
+			val look by koinInject<ClockSettings>().look(ClockPlace.SCREENSAVER)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_clock)) },
+				captionContent = { Text(clockLookLabel(look)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_CLOCK_LOOK, mapOf("place" to ClockPlace.SCREENSAVER.name)) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_CLOCK_LOOK)
 			)
 		}
 	}

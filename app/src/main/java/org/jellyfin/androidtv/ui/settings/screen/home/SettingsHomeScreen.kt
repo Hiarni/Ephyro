@@ -64,6 +64,15 @@ fun SettingsHomeScreen() {
 		}
 
 		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_home_rows)) },
+				captionContent = { Text(stringResource(R.string.pref_home_rows_description)) },
+				onClick = { router.push(Routes.HOME_ROWS) },
+				modifier = Modifier.focusKey(Routes.HOME_ROWS)
+			)
+		}
+
+		item {
 			ListSection(
 				headingContent = { Text(stringResource(R.string.lbl_next_up)) },
 			)

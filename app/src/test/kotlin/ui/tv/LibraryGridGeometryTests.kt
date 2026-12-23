@@ -43,6 +43,7 @@ class LibraryGridGeometryTests : FunSpec({
 		square: Boolean = false,
 		gap: Int = 8,
 		railVisible: Boolean = true,
+		titleDp: Int = 0,
 	) = LibraryGridGeometryCalculator.calculate(
 		vertical = vertical,
 		lines = lines,
@@ -56,6 +57,7 @@ class LibraryGridGeometryTests : FunSpec({
 		gridWidthPx = 1920,
 		density = 2f,
 		railVisible = railVisible,
+		titleDp = titleDp,
 	)
 
 	test("vertical grid with 11 poster columns fills the width without overflowing") {
@@ -70,6 +72,26 @@ class LibraryGridGeometryTests : FunSpec({
 		geometry.paddingTopDp shouldBe 19
 		geometry.railVisible shouldBe true
 		geometry.columnSpacingExtraPx shouldBe 0
+	}
+
+	context("titles below the cards") {
+		test("rows shrink their covers so that the titles and the zoom still fit") {
+			for (lines in 1..5) for (scale in listOf(50, 100, 150)) {
+				val geometry = calculate(vertical = false, lines = lines, scale = scale, titleDp = 24)
+				if (geometry.lines == 1) continue
+				val height = geometry.cellHeightDp * (geometry.lines + 0.15) + geometry.gapDp * (geometry.lines - 1)
+				(height <= 393.5) shouldBe true
+			}
+		}
+
+		test("columns keep their covers, only the lines stand further apart") {
+			val plain = calculate(vertical = true, lines = 11)
+			val titled = calculate(vertical = true, lines = 11, titleDp = 24)
+			titled.cardHeightDp shouldBe plain.cardHeightDp
+			titled.paddingStartPx shouldBe plain.paddingStartPx
+			titled.cellHeightDp shouldBe plain.cardHeightDp + 24
+			(titled.cardsPerScreen < plain.cardsPerScreen) shouldBe true
+		}
 	}
 
 	context("glow room") {

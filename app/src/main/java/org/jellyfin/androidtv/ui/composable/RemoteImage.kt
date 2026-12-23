@@ -77,7 +77,7 @@ fun RemoteImage(
 			request = ImageRequest.Builder(context)
 				.data(url)
 				.size(sizeResolver)
-				.crossfade(crossfadeMillis(lightMode))
+				.crossfade(crossfadeMillis(lightMode || !userPreferences[UserPreferences.transitionsEnabled]))
 				.build(),
 			blurHash = blurHashPainter,
 		)
@@ -120,8 +120,8 @@ private class RemoteImageLoad(
 internal fun showsBlurHash(url: String?, lightMode: Boolean, lowRamDevice: Boolean) =
 	url != null && !lightMode && !lowRamDevice
 
-/** How long a loaded image fades in, 0 for none (light mode). */
-internal fun crossfadeMillis(lightMode: Boolean) = if (lightMode) 0 else CROSSFADE_MS
+/** How long a loaded image fades in, 0 [atOnce] (light mode, no transitions). */
+internal fun crossfadeMillis(atOnce: Boolean) = if (atOnce) 0 else CROSSFADE_MS
 
 /**
  * Size of an image that adjusts its bounds to its content, measured exactly as an ImageView with adjustViewBounds inside

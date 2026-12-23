@@ -57,7 +57,7 @@ class RemoteImageTests : FunSpec({
 	}
 
 	test("images fade in for 100 ms, in light mode not at all") {
-		crossfadeMillis(lightMode = false) shouldBe 100
-		crossfadeMillis(lightMode = true) shouldBe 0
+		crossfadeMillis(atOnce = false) shouldBe 100
+		crossfadeMillis(atOnce = true) shouldBe 0
 	}
 })

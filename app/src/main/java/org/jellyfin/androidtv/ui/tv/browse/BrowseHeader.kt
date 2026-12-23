@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
@@ -29,6 +30,7 @@ import org.jellyfin.androidtv.ui.tv.header.TvHeaderBar
 import org.jellyfin.androidtv.ui.tv.header.endBeforeHeader
 import org.jellyfin.androidtv.ui.tv.header.paddedTextStyle
 import org.jellyfin.androidtv.util.MarkdownRenderer
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.koin.compose.koinInject
 
 // Sizes of the old layout (enhanced_detail_browse.xml), in sp like there
@@ -104,7 +106,11 @@ private fun BrowseDetails(item: BaseRowItem?) {
 			includeRuntime = true,
 		)
 	}
-	val summary = remember(item) { item?.getSummary(context)?.let(markdown::toAnnotatedString) ?: AnnotatedString("") }
+	val userPreferences = koinInject<UserPreferences>()
+	val summary = remember(item) {
+		item?.takeUnless { userPreferences.hidesSpoilersOf(it.baseItem) }?.getSummary(context)
+			?.let(markdown::toAnnotatedString) ?: AnnotatedString("")
+	}
 	Text(
 		text = summary,
 		fontSize = 16.sp,

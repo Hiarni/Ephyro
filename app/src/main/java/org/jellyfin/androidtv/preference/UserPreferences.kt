@@ -16,6 +16,8 @@ import org.jellyfin.androidtv.preference.constant.CardBadgePosition
 import org.jellyfin.androidtv.preference.constant.CardBadgeShape
 import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
+import org.jellyfin.androidtv.preference.constant.ClockHours
+import org.jellyfin.androidtv.preference.constant.ClockStyle
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
 import org.jellyfin.androidtv.preference.constant.FocusFrameStyle
 import org.jellyfin.androidtv.preference.constant.HEVCLevel
@@ -25,6 +27,12 @@ import org.jellyfin.androidtv.preference.constant.RefreshRateSwitchingBehavior
 import org.jellyfin.androidtv.preference.constant.StillWatchingBehavior
 import org.jellyfin.androidtv.preference.constant.TranscodeBehavior
 import org.jellyfin.androidtv.preference.constant.ZoomMode
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeCategory
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeHidden
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
+import org.jellyfin.androidtv.ui.base.clock.CLOCK_HUE_DEFAULT
+import org.jellyfin.androidtv.ui.base.clock.CLOCK_SIZE_DEFAULT
+import org.jellyfin.androidtv.ui.base.clock.ClockPreferences
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActionsString
 import org.jellyfin.preference.booleanPreference
@@ -57,6 +65,17 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Light mode for weak devices: no crossfades, no blurred placeholders, no blurred backdrops
 		 */
 		var lightModeEnabled = booleanPreference("light_mode_enabled", false)
+
+		/**
+		 * Size of the selected cover in percent and whether pages and pictures change softly (see MotionSettings)
+		 */
+		var cardZoom = intPreference("card_zoom_percent", 115)
+		var transitionsEnabled = booleanPreference("transitions_enabled", true)
+
+		/**
+		 * Hide picture and description of episodes that were not watched yet (see Spoilers)
+		 */
+		var hideSpoilers = booleanPreference("hide_spoilers", false)
 
 		/**
 		 * Behavior of app background while browsing
@@ -229,6 +248,39 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * starts the app again.
 		 */
 		var timeZone = stringPreference("pref_time_zone", "")
+
+		/**
+		 * The buttons at the top: their order and which are hidden (see ToolbarSettings)
+		 */
+		var toolbarOrder = stringPreference("toolbar_order", "")
+		var toolbarHidden = stringPreference("toolbar_hidden", "")
+
+		/**
+		 * What the app opens with: "home", "favorites" or the id of a library (see StartView)
+		 */
+		var startView = stringPreference("start_view", "home")
+
+		/**
+		 * Look of the clock on the screens and in the player, and of the one in the screensaver
+		 */
+		val clockLook = ClockPreferences(
+			style = enumPreference("clock_style", ClockStyle.PLAIN),
+			date = booleanPreference("clock_date", false),
+			seconds = booleanPreference("clock_seconds", false),
+			hours = enumPreference("clock_hours", ClockHours.DEVICE),
+			size = intPreference("clock_size", CLOCK_SIZE_DEFAULT),
+			color = enumPreference("clock_color", FocusFrameColor.MOON_WHITE),
+			hue = intPreference("clock_hue", CLOCK_HUE_DEFAULT),
+		)
+		val screensaverClockLook = ClockPreferences(
+			style = enumPreference("screensaver_clock_style", ClockStyle.PLAIN),
+			date = booleanPreference("screensaver_clock_date", false),
+			seconds = booleanPreference("screensaver_clock_seconds", false),
+			hours = enumPreference("screensaver_clock_hours", ClockHours.DEVICE),
+			size = intPreference("screensaver_clock_size", CLOCK_SIZE_DEFAULT),
+			color = enumPreference("screensaver_clock_color", FocusFrameColor.MOON_WHITE),
+			hue = intPreference("screensaver_clock_hue", CLOCK_HUE_DEFAULT),
+		)
 
 		/**
 		 * Enable series thumbnails in home screen rows
@@ -423,9 +475,10 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var cardBadgeWatchedHue = intPreference("card_badge_watched_hue", 255)
 
 		/**
-		 * Watched mark on episodes only, movies, series and seasons go without
+		 * What single categories hide, as "category.kind"; the default is that of CardBadgeHidden
 		 */
-		var cardBadgeWatchedEpisodesOnly = booleanPreference("card_badge_watched_episodes_only", false)
+		var cardBadgeHidden = stringPreference("card_badge_hidden", "collections.watched,music.watched,photos.watched")
+
 		var cardBadgeFavorite = booleanPreference("card_badge_favorite", true)
 		var cardBadgeFavoriteColor = enumPreference("card_badge_favorite_color", CardBadgeColor.ROSE)
 		var cardBadgeFavoriteHue = intPreference("card_badge_favorite_hue", 330)
@@ -437,6 +490,20 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Home rows that show no backdrop, keys from HomeBackdrop separated by commas
 		 */
 		var homeBackdropOff = stringPreference("home_backdrop_off", "")
+
+		/**
+		 * Size and shape of the covers of single home rows, see HomeRowLooks
+		 */
+		var homeRowLooks = stringPreference("home_row_looks", "")
+
+		/**
+		 * Order and hidden ones of the buttons and rows on the details pages, see DetailLayout. Cast and chapters have
+		 * their own switches
+		 */
+		var detailButtonsOrder = stringPreference("details_buttons_order", "")
+		var detailButtonsHidden = stringPreference("details_buttons_hidden", "")
+		var detailRowsOrder = stringPreference("details_rows_order", "")
+		var detailRowsHidden = stringPreference("details_rows_hidden", "")
 
 		/**
 		 * Libraries whose grid shows no backdrop, library ids separated by commas
@@ -483,11 +550,29 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 			migration(toVersion = 10) {
 				migrateWatchedIndicator(it)
 			}
+
+			// Test versions of 1.0.0
+			migration(toVersion = 11) {
+				migrateWatchedEpisodesOnly(it)
+			}
 		}
 	}
 }
 
 private const val LEGACY_WATCHED_INDICATOR = "pref_watched_indicator_behavior"
+private const val LEGACY_WATCHED_EPISODES_ONLY = "card_badge_watched_episodes_only"
+
+/** The watched mark hidden in every category but the episodes. */
+private val WATCHED_ON_EPISODES_ONLY = CardBadgeCategory.entries
+	.filter { it != CardBadgeCategory.EPISODES }
+	.fold(CardBadgeHidden.Default) { hidden, category -> hidden.with(category, CardBadgeKind.WATCHED, shown = false) }
+	.serialize()
+
+/** "Watched mark on episodes only" is now set for each category. */
+internal fun SharedPreferences.Editor.migrateWatchedEpisodesOnly(preferences: SharedPreferences) {
+	if (preferences.getBoolean(LEGACY_WATCHED_EPISODES_ONLY, false)) putString(UserPreferences.cardBadgeHidden.key, WATCHED_ON_EPISODES_ONLY)
+	remove(LEGACY_WATCHED_EPISODES_ONLY)
+}
 
 /**
  * The former watched indicator setting is now part of the badge settings: hides the number and the watched mark as it
@@ -496,7 +581,7 @@ private const val LEGACY_WATCHED_INDICATOR = "pref_watched_indicator_behavior"
 internal fun SharedPreferences.Editor.migrateWatchedIndicator(preferences: SharedPreferences) {
 	val behavior = preferences.getString(LEGACY_WATCHED_INDICATOR, null)
 	if (behavior in setOf("HIDE_UNWATCHED", "EPISODES_ONLY", "NEVER")) putBoolean(UserPreferences.cardBadgeCount.key, false)
-	if (behavior == "EPISODES_ONLY") putBoolean(UserPreferences.cardBadgeWatchedEpisodesOnly.key, true)
+	if (behavior == "EPISODES_ONLY") putString(UserPreferences.cardBadgeHidden.key, WATCHED_ON_EPISODES_ONLY)
 	if (behavior == "NEVER") putBoolean(UserPreferences.cardBadgeWatched.key, false)
 	remove(LEGACY_WATCHED_INDICATOR)
 }

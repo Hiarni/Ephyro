@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.preference
 
+import org.jellyfin.androidtv.constant.CardTitles
 import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.PosterSize
@@ -25,6 +26,7 @@ class LibraryPreferences(
 		val posterScale = intPreference("PosterScale", 100)
 		val imageType = enumPreference("ImageType", ImageType.POSTER)
 		val gridDirection = enumPreference("GridDirection", GridDirection.HORIZONTAL)
+		val cardTitles = enumPreference("CardTitles", CardTitles.AUTO)
 		val enableSmartScreen = booleanPreference("SmartScreen", false)
 
 		// Filters

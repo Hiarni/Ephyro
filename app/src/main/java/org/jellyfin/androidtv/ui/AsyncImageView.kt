@@ -99,7 +99,7 @@ class AsyncImageView @JvmOverloads constructor(
 				}.build()
 			} else {
 				ImageRequest.Builder(context).apply {
-					val crossFadeDurationMs = if (lightMode) 0 else crossFadeDuration.inWholeMilliseconds.toInt()
+					val crossFadeDurationMs = if (lightMode || !userPreferences[UserPreferences.transitionsEnabled]) 0 else crossFadeDuration.inWholeMilliseconds.toInt()
 					if (crossFadeDurationMs > 0) crossfade(crossFadeDurationMs)
 					else crossfade(false)
 

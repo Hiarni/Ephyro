@@ -1,12 +1,12 @@
 package org.jellyfin.androidtv.ui.tv.rows
 
 import android.content.Context
-import androidx.compose.ui.unit.Density
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.search.SearchResultGroup
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.util.UUID
@@ -22,10 +22,9 @@ interface GroupRowFactory {
 class CardGroupRowFactory(
 	private val context: Context,
 	api: ApiClient,
-	val density: Density,
-	val lightMode: Boolean,
+	settings: CardSettings,
 ) : GroupRowFactory {
-	private val cards = CardModelFactory(context.applicationContext, api, density, lightMode)
+	private val cards = CardModelFactory(context.applicationContext, api, settings)
 
 	override fun title(labelRes: Int): String = context.getString(labelRes)
 

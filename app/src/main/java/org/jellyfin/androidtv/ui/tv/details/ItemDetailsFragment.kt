@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -35,6 +37,7 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -55,6 +58,7 @@ import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsViewModel
 import org.jellyfin.androidtv.ui.tv.browse.CardBrowseRowFactory
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
@@ -74,8 +78,11 @@ import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.TimeUtils
 import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.Response
+import org.jellyfin.androidtv.util.apiclient.getUrl
+import org.jellyfin.androidtv.util.isSpoiler
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
 import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -150,6 +157,8 @@ class ItemDetailsFragment : TvRowsFragment() {
 		val showEnd: Boolean,
 		val preroll: Duration,
 		val trailerPlayer: String,
+		val hideSpoilers: Boolean,
+		val buttons: DetailLayout,
 	)
 
 	override val rows: List<TvColumnRow> get() = rowsModel.column.value
@@ -172,16 +181,19 @@ class ItemDetailsFragment : TvRowsFragment() {
 				cast = userPreferences[UserPreferences.castEnabled],
 				castSize = userPreferences[UserPreferences.castSize],
 				chapters = userPreferences[UserPreferences.chaptersEnabled],
+				layout = DetailLayout.rows(userPreferences),
 			),
 			technical = userPreferences[UserPreferences.techDetailsEnabled],
 			showEnd = clock == ClockBehavior.ALWAYS || clock == ClockBehavior.IN_MENUS,
 			preroll = (userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0).seconds,
 			trailerPlayer = userPreferences[UserPreferences.trailerPlayer],
+			hideSpoilers = userPreferences[UserPreferences.hideSpoilers],
+			buttons = DetailLayout.buttons(userPreferences),
 		)
 	}
 
-	override fun createCards(density: Density, lightMode: Boolean) =
-		rowsModel.setFactory(CardBrowseRowFactory(requireContext(), api, density, lightMode))
+	override fun createCards(settings: CardSettings) =
+		rowsModel.setFactory(CardBrowseRowFactory(requireContext(), api, settings))
 
 	override fun onItemChanged(id: UUID) {
 		model.onItemChanged(id)
@@ -367,7 +379,8 @@ class ItemDetailsFragment : TvRowsFragment() {
 				modifier = Modifier
 					.align(Alignment.TopEnd)
 					.drawFade { bar.value }
-					.padding(top = 20.dp, end = with(LocalDensity.current) { 40.sp.toDp() }),
+					.padding(top = 20.dp, end = with(LocalDensity.current) { 40.sp.toDp() })
+					.onGloballyPositioned { anchors.barBottom.intValue = it.boundsInWindow().bottom.roundToInt() },
 				focusRequester = headerFocus.activeButton,
 				downFocus = rowsState.focusRequester,
 				// Hidden while the rows have the focus: up leads to the buttons of the header first
@@ -459,13 +472,18 @@ class ItemDetailsFragment : TvRowsFragment() {
 		val summary = remember(item.overview) { item.overview?.let(markdown::toAnnotatedString) ?: AnnotatedString("") }
 		val logo = remember(item.id, item.imageTags, item.parentLogoImageTag) { imageHelper.getLogoImageUrl(item, LOGO_WIDTH) }
 		val density = LocalDensity.current
-		val poster = remember(item.id, item.imageTags, logo, density) { if (logo == null) poster(item, density) else null }
-		return remember(state, rights, summary, logo, poster, settings.showEnd) {
-			DetailHeaderRow(state, DetailActions.buttons(state, rights, LocalDateTime.now()), summary, logo, poster, settings.showEnd)
+		val hidden = settings.hideSpoilers && item.isSpoiler
+		val poster = remember(item.id, item.imageTags, logo, density, hidden) { if (logo == null) poster(item, density, hidden) else null }
+		return remember(state, rights, summary, logo, poster, settings, hidden) {
+			val buttons = DetailActions.buttons(state, rights, LocalDateTime.now(), settings.buttons)
+			DetailHeaderRow(state, buttons, summary, logo, poster, settings.showEnd, hidden)
 		}
 	}
 
-	private fun poster(item: BaseItemDto, density: Density): DetailPoster? {
+	private fun poster(item: BaseItemDto, density: Density, hidden: Boolean): DetailPoster? {
+		if (hidden) return item.spoilerFreeImage(wide = false)
+			?.getUrl(api, maxHeight = with(density) { POSTER_HEIGHT.dp.roundToPx() })
+			?.let { DetailPoster(it, POSTER_HEIGHT) }
 		val height = when {
 			imageHelper.getImageAspectRatio(item, false) > 1 -> POSTER_HEIGHT_WIDE
 			item.type == BaseItemKind.PERSON || item.type == BaseItemKind.MUSIC_ARTIST -> POSTER_HEIGHT_PERSON
@@ -491,7 +509,8 @@ class ItemDetailsFragment : TvRowsFragment() {
 				entries = header.buttons.menu.map { LibraryChoice(stringResource(it.text), false) },
 				anchor = remember { anchors.of(DetailAction.MORE) },
 				onPick = { index -> header.buttons.menu.getOrNull(index)?.let { perform(it.action) } },
-				onClose = onClose,
+				// The entry may have opened the next one (versions, delete)
+				onClose = { if (overlay == DetailOverlay.More) onClose() },
 			)
 
 			is DetailOverlay.Resume -> {

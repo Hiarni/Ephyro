@@ -730,7 +730,7 @@ private fun LibraryGrid(
 			}
 		} else {
 			LazyHorizontalGrid(
-				rows = remember(geometry) { ExactCells(geometry.lines, geometry.cardHeightDp.dp) },
+				rows = remember(geometry) { ExactCells(geometry.lines, geometry.cellHeightDp.dp) },
 				state = gridState,
 				contentPadding = padding,
 				horizontalArrangement = Arrangement.spacedBy(gap),
@@ -899,6 +899,7 @@ private fun LibraryPlaceholders(geometry: LibraryGridGeometry, modifier: Modifie
 	val placeholder: @Composable () -> Unit = {
 		Box(
 			modifier = Modifier
+				.padding(bottom = geometry.titleDp.dp)
 				.size(width = width, height = height)
 				.background(PlaceholderColor, shape),
 		)
@@ -918,7 +919,7 @@ private fun LibraryPlaceholders(geometry: LibraryGridGeometry, modifier: Modifie
 		}
 	} else {
 		LazyHorizontalGrid(
-			rows = remember(geometry) { ExactCells(geometry.lines, height) },
+			rows = remember(geometry) { ExactCells(geometry.lines, geometry.cellHeightDp.dp) },
 			state = state,
 			contentPadding = gridPadding(geometry, density),
 			horizontalArrangement = Arrangement.spacedBy(gap),
@@ -937,10 +938,11 @@ private fun LibraryCard(index: Int, entry: LibraryEntry, geometry: LibraryGridGe
 	val cellHeight = geometry.cardHeightDp.toFloat()
 	val cellWidth = cellHeight * geometry.aspectRatio.toFloat()
 	if (abs(model.widthDp - cellWidth) < 1f && abs(model.heightDp - cellHeight) < 1f) return LibraryCard(index, entry, actions)
-	// A cover of another shape than its place (a square album among thumbs, an episode among posters): in the middle of it
+	// A cover of another shape than its place (a square album among thumbs, an episode among posters): in the middle of
+	// it, or with a title on one line with the titles beside it
 	Box(
-		contentAlignment = Alignment.Center,
-		modifier = if (geometry.vertical) Modifier.height(cellHeight.dp) else Modifier,
+		contentAlignment = if (geometry.titleDp > 0) Alignment.BottomCenter else Alignment.Center,
+		modifier = if (geometry.vertical) Modifier.height(geometry.cellHeightDp.dp) else Modifier,
 	) {
 		LibraryCard(index, entry, actions)
 	}

@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.details
 import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -45,6 +46,7 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.focus.focusFrame
+import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.card.MediaInfoCard
 import org.jellyfin.androidtv.ui.card.MediaInfoFormat
 import org.jellyfin.androidtv.ui.composable.modifier.drawZoom
@@ -175,7 +177,8 @@ private class TechCards(private val context: Context) {
 	}
 }
 
-private const val CARD_FOCUS_SCALE = 1.14f
+/** The cards are wide: larger, they would touch their neighbours. */
+private const val CARD_MAX_SCALE = 1.14f
 private const val CARD_FOCUS_MS = 150
 private val CardShape = RoundedCornerShape(12.dp)
 private val PillShape = RoundedCornerShape(6.dp)
@@ -235,7 +238,11 @@ fun TvRowScope.DetailTechCards(row: DetailTechRow, actions: DetailHeaderActions,
 private fun TechCardView(card: TechCard, onFocused: () -> Unit) {
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
-	val scale = animateFloatAsState(if (focused) CARD_FOCUS_SCALE else 1f, tween(CARD_FOCUS_MS))
+	val motion by koinInject<MotionSettings>().motion
+	val scale = animateFloatAsState(
+		targetValue = if (focused) motion.cardScale.coerceAtMost(CARD_MAX_SCALE) else 1f,
+		animationSpec = if (motion.transitions) tween(CARD_FOCUS_MS) else snap(),
+	)
 	val frame = koinInject<FocusFrameSettings>().look
 	Column(
 		modifier = Modifier

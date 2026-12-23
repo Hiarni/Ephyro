@@ -7,6 +7,7 @@ import android.widget.RelativeLayout
 import androidx.core.view.isVisible
 import org.jellyfin.androidtv.databinding.ClockUserBugBinding
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.base.clock.HeaderClock
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.tv.header.headerVisibility
@@ -33,6 +34,7 @@ class ClockUserView @JvmOverloads constructor(
 
 	init {
 		updateClockVisibility()
+		binding.clock.setContent { HeaderClock(shadow = true) }
 
 		binding.home.setOnClickListener {
 			navigationRepository.reset(Destinations.home, clearHistory = true)

@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.background
 
 import android.graphics.drawable.ColorDrawable
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,6 +29,7 @@ import androidx.compose.ui.res.colorResource
 import androidx.core.graphics.drawable.toBitmap
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.service.BackgroundService
+import org.jellyfin.androidtv.ui.base.motion.transitionsEnabled
 import org.koin.compose.koinInject
 
 @Composable
@@ -65,12 +68,15 @@ fun AppBackground() {
 	val enabled by backgroundService.enabled.collectAsState()
 	val vivid by backgroundService.vivid.collectAsState()
 
+	val soft = transitionsEnabled()
+
 	if (enabled) {
 		AnimatedContent(
 			targetState = currentBackground,
 			transitionSpec = {
 				val duration = (BackgroundService.TRANSITION_DURATION.inWholeMilliseconds / 2).toInt()
-				fadeIn(tween(durationMillis = duration)) togetherWith fadeOut(snap(delayMillis = duration))
+				if (!soft) EnterTransition.None togetherWith ExitTransition.None
+				else fadeIn(tween(durationMillis = duration)) togetherWith fadeOut(snap(delayMillis = duration))
 			},
 			label = "BackgroundTransition",
 		) { background ->

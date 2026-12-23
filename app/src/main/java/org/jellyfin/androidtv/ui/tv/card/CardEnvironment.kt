@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,8 @@ import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeArt
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameLook
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.motion.Motion
+import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.koin.compose.koinInject
 
 /**
@@ -48,6 +51,8 @@ class CardEnvironment(
 	val artwork: CardArtwork? = null,
 	val focusFrame: State<FocusFrameLook> = DefaultFocusFrame,
 	val badges: State<CardBadgeLook> = DefaultBadges,
+	/** How far the focused card grows and whether it does so softly. */
+	val motion: Motion = Motion(),
 )
 
 private val DefaultFocusFrame: State<FocusFrameLook> = mutableStateOf(FocusFrameLook.Default)
@@ -104,6 +109,7 @@ fun ProvideCardEnvironment(
 	val userPreferences = koinInject<UserPreferences>()
 	val focusFrame = koinInject<FocusFrameSettings>().look
 	val badges = koinInject<CardBadgeSettings>().look
+	val motion by koinInject<MotionSettings>().motion
 	val rounded = remember { userPreferences[UserPreferences.coverRoundedCorners] }
 	val lightMode = remember { userPreferences[UserPreferences.lightModeEnabled] }
 	val shape = if (rounded) JellyfinTheme.shapes.medium else RoundedCornerShape(0.dp)
@@ -123,8 +129,8 @@ fun ProvideCardEnvironment(
 		CardArtwork(badges = cardBadgeArt(context, density), progressBackground = colors.rangeControlBackground)
 	}
 	val appContext = context.applicationContext
-	val environment = remember(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork, focusFrame, badges) {
-		CardEnvironment(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork, focusFrame, badges)
+	val environment = remember(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork, focusFrame, badges, motion) {
+		CardEnvironment(appContext, imageLoader, shape, lightMode, nowPlaying, lineHeights, artwork, focusFrame, badges, motion)
 	}
 	CompositionLocalProvider(LocalCardEnvironment provides environment, content = content)
 }

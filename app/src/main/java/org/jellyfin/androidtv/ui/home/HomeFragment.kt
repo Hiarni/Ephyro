@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Density
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -23,6 +22,7 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.home.CardHomeRowFactory
 import org.jellyfin.androidtv.ui.tv.home.HomeNotificationCards
@@ -52,8 +52,8 @@ class HomeFragment : TvRowsFragment() {
 	override val rows: List<TvColumnRow> get() = viewModel.column.value
 	override val selector get() = viewModel.selector
 
-	override fun createCards(density: Density, lightMode: Boolean) =
-		viewModel.setFactory(CardHomeRowFactory(requireContext(), api, density, lightMode))
+	override fun createCards(settings: CardSettings) =
+		viewModel.setFactory(CardHomeRowFactory(requireContext(), api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 	override fun onSettingsClosed() = viewModel.refreshSettings()

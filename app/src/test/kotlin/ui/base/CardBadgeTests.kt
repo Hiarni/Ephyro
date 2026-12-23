@@ -21,9 +21,11 @@ import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
 import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_CAPPED_KEY
 import org.jellyfin.androidtv.ui.base.badge.CARD_BADGE_NUMBER_CACHE
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeCategory
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeChoice
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeGlassGround
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeHidden
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKindChoice
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeLightSign
@@ -165,7 +167,7 @@ class CardBadgeTests : FunSpec({
 			every { this@mockk[UserPreferences.cardBadgeOpacity] } returns CardBadgeOpacity.HIGH
 			every { this@mockk[UserPreferences.cardBadgeCountFrom] } returns CardBadgeCountFrom.TWO
 			every { this@mockk[UserPreferences.cardBadgeCountCapped] } returns true
-			every { this@mockk[UserPreferences.cardBadgeWatchedEpisodesOnly] } returns true
+			every { this@mockk[UserPreferences.cardBadgeHidden] } returns "movies.watched"
 			CardBadgeKind.entries.forEach { kind ->
 				every { this@mockk[kind.enabledPreference] } returns (kind != CardBadgeKind.FAVORITE)
 				every { this@mockk[kind.colorPreference] } returns CardBadgeColor.GOLD
@@ -182,7 +184,7 @@ class CardBadgeTests : FunSpec({
 			choice.size shouldBe CardBadgeSize.LARGE
 			choice.position shouldBe CardBadgePosition.BOTTOM_START
 			choice.countCapped shouldBe true
-			settings.look.value.watchedEpisodesOnly shouldBe true
+			settings.look.value.colorFor(CardBadgeKind.WATCHED, CardBadgeCategory.MOVIES).shouldBeNull()
 			choice.count shouldBe CardBadgeKindChoice(true, CardBadgeColor.GOLD, 359)
 			settings.look.value.favoriteColor.shouldBeNull()
 			settings.look.value.alpha shouldBe 0.85f
@@ -197,17 +199,19 @@ class CardBadgeTests : FunSpec({
 			settings.setEnabled(CardBadgeKind.FAVORITE, true)
 			settings.setColor(CardBadgeKind.FAVORITE, CardBadgeColor.CORAL)
 			settings.setCountCapped(false)
-			settings.setWatchedEpisodesOnly(false)
+			settings.setShown(CardBadgeCategory.MOVIES, CardBadgeKind.WATCHED, true)
+			settings.setShown(CardBadgeCategory.SERIES, CardBadgeKind.COUNT, false)
 
 			verify { userPreferences[UserPreferences.cardBadgeShape] = CardBadgeShape.PILL }
 			verify { userPreferences[UserPreferences.cardBadgeFavorite] = true }
 			verify { userPreferences[UserPreferences.cardBadgeFavoriteColor] = CardBadgeColor.CORAL }
 			verify { userPreferences[UserPreferences.cardBadgeCountCapped] = false }
-			verify { userPreferences[UserPreferences.cardBadgeWatchedEpisodesOnly] = false }
+			verify { userPreferences[UserPreferences.cardBadgeHidden] = "series.count" }
 			settings.look.value.shape shouldBe CardBadgeShape.PILL
 			settings.look.value.favoriteColor shouldBe Color(0xFFFF8A7A)
 			settings.look.value.countCapped shouldBe false
-			settings.look.value.watchedEpisodesOnly shouldBe false
+			settings.look.value.colorFor(CardBadgeKind.WATCHED, CardBadgeCategory.MOVIES) shouldBe settings.look.value.watchedColor
+			settings.look.value.colorFor(CardBadgeKind.COUNT, CardBadgeCategory.SERIES).shouldBeNull()
 		}
 
 		test("turning the hue picks the custom colour of that kind only") {
@@ -386,19 +390,63 @@ class CardBadgeTests : FunSpec({
 			series.cardBadgeData().recording shouldBe CardRecording.NONE
 		}
 
-		test("the watched mark can be limited to episodes, the heart stays") {
-			val look = CardBadgeLook.Default
-			val episodesOnly = look.copy(watchedEpisodesOnly = true)
+		test("every category hides its kinds on its own") {
+			val look = CardBadgeLook.Default.copy(
+				hidden = CardBadgeHidden.Default.with(CardBadgeCategory.MOVIES, CardBadgeKind.WATCHED, shown = false),
+			)
 			val movie = item(BaseItemKind.MOVIE, userData = userData(favorite = true, played = true)).cardBadgeData()
 			val episode = item(BaseItemKind.EPISODE, userData = userData(played = true)).cardBadgeData()
 
-			look.watchedColorFor(movie) shouldBe look.watchedColor
-			look.watchedColorFor(episode) shouldBe look.watchedColor
-			episodesOnly.watchedColorFor(movie).shouldBeNull()
-			movie.favorite shouldBe true
-			episodesOnly.watchedColorFor(episode) shouldBe look.watchedColor
-			episodesOnly.copy(watchedColor = null).watchedColorFor(episode).shouldBeNull()
-			look.watchedColorFor(CardBadgeData()).shouldBeNull()
+			look.colorFor(CardBadgeKind.WATCHED, movie.category).shouldBeNull()
+			look.colorFor(CardBadgeKind.FAVORITE, movie.category) shouldBe look.favoriteColor
+			look.colorFor(CardBadgeKind.WATCHED, episode.category) shouldBe look.watchedColor
+			look.copy(watchedColor = null).colorFor(CardBadgeKind.WATCHED, episode.category).shouldBeNull()
+		}
+
+		test("recordings are a category of their own whatever the server sends") {
+			val movie = item(BaseItemKind.MOVIE, userData = userData(played = true))
+			movie.cardBadgeData().category shouldBe CardBadgeCategory.MOVIES
+			movie.cardBadgeData(CardBadgeCategory.RECORDINGS).category shouldBe CardBadgeCategory.RECORDINGS
+		}
+	}
+
+	context("categories") {
+		test("items find their category, channels and folders have none") {
+			CardBadgeCategory.of(BaseItemKind.SEASON, MediaType.UNKNOWN) shouldBe CardBadgeCategory.EPISODES
+			CardBadgeCategory.of(BaseItemKind.BOX_SET, MediaType.UNKNOWN) shouldBe CardBadgeCategory.COLLECTIONS
+			CardBadgeCategory.of(BaseItemKind.MUSIC_ALBUM, MediaType.UNKNOWN) shouldBe CardBadgeCategory.MUSIC
+			CardBadgeCategory.of(BaseItemKind.PLAYLIST, MediaType.AUDIO) shouldBe CardBadgeCategory.MUSIC
+			CardBadgeCategory.of(BaseItemKind.PLAYLIST, MediaType.VIDEO) shouldBe CardBadgeCategory.COLLECTIONS
+			CardBadgeCategory.of(BaseItemKind.PHOTO, MediaType.PHOTO) shouldBe CardBadgeCategory.PHOTOS
+			CardBadgeCategory.of(BaseItemKind.TV_CHANNEL, MediaType.VIDEO).shouldBeNull()
+			CardBadgeCategory.of(BaseItemKind.COLLECTION_FOLDER, MediaType.UNKNOWN).shouldBeNull()
+		}
+
+		test("by default collections, music and photos go without the watched mark") {
+			val hidden = CardBadgeHidden.parse(UserPreferences.cardBadgeHidden.defaultValue)
+			hidden shouldBe CardBadgeHidden.Default
+			for (category in CardBadgeCategory.entries) for (kind in category.offered) {
+				hidden.shows(category, kind) shouldBe (kind !in category.hiddenByDefault)
+			}
+			CardBadgeCategory.entries.filter { it.hiddenByDefault.isNotEmpty() } shouldBe
+				listOf(CardBadgeCategory.COLLECTIONS, CardBadgeCategory.MUSIC, CardBadgeCategory.PHOTOS)
+		}
+
+		test("kinds that make no sense for a category never show, without a category everything does") {
+			val nothingHidden = CardBadgeHidden.parse("")
+			nothingHidden.shows(CardBadgeCategory.MUSIC, CardBadgeKind.COUNT) shouldBe false
+			nothingHidden.shows(CardBadgeCategory.MUSIC, CardBadgeKind.WATCHED) shouldBe true
+			CardBadgeKind.entries.forEach { CardBadgeHidden.Default.shows(null, it) shouldBe true }
+		}
+
+		test("every single choice survives saving, unknown names are skipped") {
+			for (category in CardBadgeCategory.entries) for (kind in category.offered) {
+				val hidden = CardBadgeHidden.parse("").with(category, kind, shown = false)
+				hidden.serialize() shouldBe "${category.key}.${kind.key}"
+				CardBadgeHidden.parse(hidden.serialize()) shouldBe hidden
+				hidden.with(category, kind, shown = true) shouldBe CardBadgeHidden.parse("")
+			}
+			CardBadgeHidden.parse("games.watched,movies.stars,series.count").serialize() shouldBe "series.count"
 		}
 	}
 

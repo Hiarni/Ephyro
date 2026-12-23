@@ -39,7 +39,9 @@ import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
 import org.jellyfin.androidtv.util.dp
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.androidtv.util.sdk.isUsable
+import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.androidtv.util.stripHtml
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -283,6 +285,7 @@ class LeanbackChannelWorker(
 	private fun BaseItemDto.getPosterArtImageUrl(
 		preferParentThumb: Boolean
 	): Uri = when {
+		userPreferences.hidesSpoilersOf(this) -> spoilerFreeImage(wide = true)
 		type == BaseItemKind.MOVIE || type == BaseItemKind.SERIES -> itemImages[ImageType.PRIMARY]
 		(preferParentThumb || !itemImages.contains(ImageType.PRIMARY)) && parentImages.contains(ImageType.THUMB) -> parentImages[ImageType.THUMB]
 		else -> itemImages[ImageType.PRIMARY]
@@ -384,7 +387,7 @@ class LeanbackChannelWorker(
 			)
 			.setTitle(item.seriesName ?: item.name)
 			.setEpisodeTitle(if (item.type == BaseItemKind.EPISODE) item.name else null)
-			.setDescription(item.overview?.stripHtml())
+			.setDescription(item.overview?.takeUnless { userPreferences.hidesSpoilersOf(item) }?.stripHtml())
 			.setReleaseDate(
 				if (item.premiereDate != null) DateTimeFormatter.ISO_DATE.format(item.premiereDate)
 				else null
@@ -508,7 +511,7 @@ class LeanbackChannelWorker(
 				setTitle(item.name)
 			}
 
-			setDescription(item.overview?.stripHtml())
+			setDescription(item.overview?.takeUnless { userPreferences.hidesSpoilersOf(item) }?.stripHtml())
 
 			// Poster
 			setPosterArtUri(item.getPosterArtImageUrl(preferParentThumb))

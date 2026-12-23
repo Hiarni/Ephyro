@@ -219,8 +219,8 @@ fun DrawScope.drawCardBadges(
 	val signs = Scratch.signs
 	val colors = Scratch.colors
 	val kinds = Scratch.kinds
-	val watchedColor = look.watchedColorFor(data)
-	val countColor = look.countColor
+	val watchedColor = if (data.watched) look.colorFor(CardBadgeKind.WATCHED, data.category) else null
+	val countColor = look.colorFor(CardBadgeKind.COUNT, data.category)
 	if (watchedColor != null) {
 		kinds[count] = SIGN_WATCHED
 		colors[count] = watchedColor.value.toLong()
@@ -235,7 +235,7 @@ fun DrawScope.drawCardBadges(
 			count++
 		}
 	}
-	val favoriteColor = look.favoriteColor
+	val favoriteColor = look.colorFor(CardBadgeKind.FAVORITE, data.category)
 	if (data.favorite && favoriteColor != null) {
 		kinds[count] = SIGN_FAVORITE
 		colors[count] = favoriteColor.value.toLong()
@@ -244,7 +244,7 @@ fun DrawScope.drawCardBadges(
 	}
 
 	// Progress bar, above the title of a focused card; next to a corner triangle at the bottom it ends before it
-	val progressColor = look.progressColor
+	val progressColor = look.colorFor(CardBadgeKind.PROGRESS, data.category)
 	val showProgress = !progress.isNaN() && progressColor != null
 	val barHeight = ProgressHeight.toPx()
 	val titleSpace = if (titleHeight > 0f) titleHeight + space else 0f

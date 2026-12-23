@@ -24,9 +24,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.PosterSize
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
@@ -42,9 +40,7 @@ import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.design.Tokens
-import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.koin.compose.koinInject
-import timber.log.Timber
 import java.util.UUID
 
 private const val SCALE_MIN = 50
@@ -164,7 +160,10 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 				},
 				onClick = {
 					scope.launch {
-						appliedTo = applyToAllLibraries(userViewsRepository, preferencesRepository, posterSize, scale)
+						appliedTo = applyToAllLibraries(userViewsRepository, preferencesRepository) { preferences ->
+							preferences[LibraryPreferences.posterSize] = posterSize
+							preferences[LibraryPreferences.posterScale] = scale
+						}
 					}
 				},
 				modifier = Modifier.focusKey("poster_scale_apply_all")
@@ -172,33 +171,3 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 		}
 	}
 }
-
-/**
- * Writes the cover size into every library with a grid and returns how many the server took. Libraries whose settings
- * couldn't be loaded are skipped, so their other settings aren't overwritten with defaults.
- */
-private suspend fun applyToAllLibraries(
-	userViewsRepository: UserViewsRepository,
-	preferencesRepository: PreferencesRepository,
-	posterSize: PosterSize,
-	scale: Int,
-): Int {
-	var count = 0
-	try {
-		// Never waits forever without the server (the list then comes from the last start or not at all)
-		val views = withTimeoutOrNull(LIBRARIES_TIMEOUT_MS) { userViewsRepository.views.first() }.orEmpty()
-		for (view in views) {
-			val id = view.displayPreferencesId ?: continue
-			if (!userViewsRepository.allowGridView(view.collectionType)) continue
-			val preferences = preferencesRepository.loadLibraryPreferencesOrNull(id) ?: continue
-			preferences[LibraryPreferences.posterSize] = posterSize
-			preferences[LibraryPreferences.posterScale] = scale
-			if (preferencesRepository.saveLibraryPreferences(preferences)) count++
-		}
-	} catch (err: ApiClientException) {
-		Timber.w(err, "Unable to apply the cover size to all libraries")
-	}
-	return count
-}
-
-private const val LIBRARIES_TIMEOUT_MS = 10_000L

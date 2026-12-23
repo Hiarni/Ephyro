@@ -40,6 +40,7 @@ import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.startup.fragment.SelectServerFragment
 import org.jellyfin.androidtv.ui.startup.fragment.ServerFragment
@@ -70,6 +71,7 @@ class StartupActivity : FragmentActivity() {
 	private val sessionRepository: SessionRepository by inject()
 	private val userRepository: UserRepository by inject()
 	private val navigationRepository: NavigationRepository by inject()
+	private val startView: StartView by inject()
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
 
@@ -178,8 +180,8 @@ class StartupActivity : FragmentActivity() {
 			}.getOrNull()
 			// Other item is requested
 			itemId != null -> Destinations.itemDetails(itemId)
-			// No destination requested, use default
-			else -> null
+			// No destination requested, open what the user chose to start with
+			else -> startView.destination()
 		}
 
 		navigationRepository.reset(destination, true)

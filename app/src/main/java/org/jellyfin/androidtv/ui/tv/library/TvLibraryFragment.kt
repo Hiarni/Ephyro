@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.constant.CardTitles
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.constant.GridDirection
@@ -43,14 +44,17 @@ import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
+import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.card.decodePlaceholders
+import org.jellyfin.androidtv.ui.tv.card.titleBelowDp
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.ScrollPosition
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
@@ -100,7 +104,9 @@ private data class CardKey(
 	val imageType: ImageType,
 	val cardHeightDp: Int,
 	val cellAspect: Float,
-	val lightMode: Boolean,
+	val settings: CardSettings,
+	val titles: CardTitles,
+	val titleDp: Int,
 )
 
 /** The shape of the grid and its prefetch, which belongs to one grid state and the number of lines. */
@@ -117,6 +123,7 @@ private class GridLayout(val geometry: LibraryGridGeometry, val prefetch: LinePr
 class TvLibraryFragment : Fragment() {
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
+	private val motionSettings by inject<MotionSettings>()
 	private val settingsAccess by inject<LibrarySettingsRepositoryAccess>()
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
@@ -489,7 +496,9 @@ class TvLibraryFragment : Fragment() {
 			imageType = settings.imageType,
 			cardHeightDp = geometry.cardHeightDp,
 			cellAspect = geometry.aspectRatio.toFloat(),
-			lightMode = userPreferences[UserPreferences.lightModeEnabled],
+			settings = CardSettings(Density(resources.displayMetrics.density, resources.configuration.fontScale), userPreferences),
+			titles = settings.titles,
+			titleDp = geometry.titleDp,
 		)
 		val current = layout.value
 		if (current != null && current.geometry == geometry && current.cards == cards) return
@@ -513,8 +522,7 @@ class TvLibraryFragment : Fragment() {
 		val factory = CardModelFactory(
 			context = requireContext().applicationContext,
 			api = api,
-			density = Density(resources.displayMetrics.density, resources.configuration.fontScale),
-			lightMode = cards.lightMode,
+			settings = cards.settings,
 		)
 		val style = CardListStyle(
 			imageType = cards.imageType,
@@ -522,6 +530,8 @@ class TvLibraryFragment : Fragment() {
 			uniformAspect = true,
 			showInfo = false,
 			cellAspect = cards.cellAspect,
+			titles = cards.titles,
+			titleHeight = cards.titleDp,
 		)
 		return cardLibraryEntryFactory(factory, style)
 	}
@@ -608,11 +618,12 @@ class TvLibraryFragment : Fragment() {
 			imageType = imageType,
 			squarePosters = square,
 			gapDp = userPreferences[UserPreferences.coverSpacing],
-			focusScale = resources.getFraction(R.fraction.card_scale_focus, 1, 1).toDouble(),
+			focusScale = motionSettings.motion.value.cardZoom / 100.0,
 			gridWidthDp = Math.round(metrics.widthPixels / metrics.density),
 			gridHeightDp = Math.round(metrics.heightPixels / metrics.density - GRID_CHROME_DP),
 			gridWidthPx = metrics.widthPixels,
 			density = metrics.density,
+			titleDp = if (settings.titles == CardTitles.ALWAYS) titleBelowDp(resources.configuration.fontScale) else 0,
 		)
 	}
 }

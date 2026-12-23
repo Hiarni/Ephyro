@@ -18,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.fragment.compose.content
@@ -43,6 +42,7 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
@@ -98,8 +98,8 @@ class NowPlayingFragment : TvRowsFragment() {
 		menus.show(rowItem, entries, anchor) { false }
 	}
 
-	override fun createCards(density: Density, lightMode: Boolean) {
-		val cards = CardModelFactory(requireContext().applicationContext, api, density, lightMode)
+	override fun createCards(settings: CardSettings) {
+		val cards = CardModelFactory(requireContext().applicationContext, api, settings)
 		model.setFactory { track, key -> RowEntry(track, cards.create(track, CardListStyle(staticHeight = QUEUE_CARD_HEIGHT), key)) }
 	}
 

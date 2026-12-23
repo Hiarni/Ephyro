@@ -49,12 +49,20 @@ fun SettingsCustomizationDetailsScreen() {
 		}
 
 		item {
-			var enabled by rememberPreference(userPreferences, UserPreferences.castEnabled)
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cast_enabled)) },
-				trailingContent = { Checkbox(checked = enabled) },
-				onClick = { enabled = !enabled },
-				modifier = Modifier.focusKey("details_cast_enabled")
+				headingContent = { Text(stringResource(R.string.pref_details_buttons)) },
+				captionContent = { Text(stringResource(R.string.pref_details_buttons_description)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_DETAILS_BUTTONS) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_DETAILS_BUTTONS)
+			)
+		}
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_details_rows)) },
+				captionContent = { Text(stringResource(R.string.pref_details_rows_description)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_DETAILS_ROWS) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_DETAILS_ROWS)
 			)
 		}
 
@@ -65,16 +73,6 @@ fun SettingsCustomizationDetailsScreen() {
 				captionContent = { Text(castSizeLabel(castSize)) },
 				onClick = { router.push(Routes.CUSTOMIZATION_CAST_SIZE) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_CAST_SIZE)
-			)
-		}
-
-		item {
-			var enabled by rememberPreference(userPreferences, UserPreferences.chaptersEnabled)
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_chapters_enabled)) },
-				trailingContent = { Checkbox(checked = enabled) },
-				onClick = { enabled = !enabled },
-				modifier = Modifier.focusKey("details_chapters_enabled")
 			)
 		}
 

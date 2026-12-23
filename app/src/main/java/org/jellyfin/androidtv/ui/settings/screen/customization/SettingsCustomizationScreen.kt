@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
@@ -25,6 +26,7 @@ import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.screen.navigation.startViewLabel
 import org.koin.compose.koinInject
 
 @Composable
@@ -64,6 +66,26 @@ fun SettingsCustomizationScreen() {
 		}
 
 		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_toolbar)) },
+				captionContent = { Text(stringResource(R.string.pref_toolbar_description)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_TOOLBAR) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_TOOLBAR)
+			)
+		}
+
+		item {
+			val startView by rememberPreference(userPreferences, UserPreferences.startView)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_start_view)) },
+				captionContent = { Text(startViewLabel(startView)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_START_VIEW) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_START_VIEW)
+			)
+		}
+
+		item {
 			var clockBehavior by rememberPreference(userPreferences, UserPreferences.clockBehavior)
 
 			ListButton(
@@ -71,6 +93,29 @@ fun SettingsCustomizationScreen() {
 				captionContent = { Text("${stringResource(clockBehavior.nameRes)} · ${stringResource(R.string.pref_time_zone)}: ${timeZoneLabel()}") },
 				onClick = { router.push(Routes.CUSTOMIZATION_CLOCK) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_CLOCK)
+			)
+		}
+
+		item {
+			val motion by koinInject<MotionSettings>().motion
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_motion)) },
+				captionContent = { Text(motionLabel(motion)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_MOTION) },
+				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_MOTION)
+			)
+		}
+
+		item {
+			var hideSpoilers by rememberPreference(userPreferences, UserPreferences.hideSpoilers)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_hide_spoilers)) },
+				trailingContent = { Checkbox(checked = hideSpoilers) },
+				captionContent = { Text(stringResource(R.string.pref_hide_spoilers_description)) },
+				onClick = { hideSpoilers = !hideSpoilers },
+				modifier = Modifier.focusKey("hide_spoilers")
 			)
 		}
 

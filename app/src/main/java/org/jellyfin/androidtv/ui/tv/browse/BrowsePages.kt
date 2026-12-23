@@ -66,6 +66,7 @@ object BrowsePages {
 	private const val SUGGESTION_ITEMS = 7
 
 	private val static = BrowseCardStyle(staticHeight = true)
+	private val recording = BrowseCardStyle(staticHeight = true, recordings = true)
 	private val latest = BrowseCardStyle(staticHeight = true, preferParentThumb = true, showSeries = true)
 	private val nextUp = BrowseCardStyle(staticHeight = true, preferParentThumb = true)
 	private val info = BrowseCardStyle(height = BrowseCardStyle.INFO_HEIGHT, showInfo = true)
@@ -228,9 +229,9 @@ object BrowsePages {
 		val day = recordings.filter { it.dateCreated?.isAfter(dayAgo) == true }
 		val week = recordings.filter { item -> item.dateCreated?.let { !it.isAfter(dayAgo) && it.isAfter(weekAgo) } == true }
 		return listOfNotNull(
-			fixed("past24hours", title(R.string.past_24_hours), day),
+			fixed("past24hours", title(R.string.past_24_hours), day, BrowseCardStyle(recordings = true)),
 			next24Hours(timers, now),
-			fixed("pastweek", title(R.string.past_week), week),
+			fixed("pastweek", title(R.string.past_week), week, BrowseCardStyle(recordings = true)),
 		)
 	}
 
@@ -242,19 +243,19 @@ object BrowsePages {
 		return fixed("next24hours", title(R.string.scheduled_in_next_24_hours), near)
 	}
 
-	private fun fixed(key: String, title: BrowseRowTitle, items: List<BaseItemDto>) =
-		if (items.isEmpty()) null else BrowseRowSpec(key, title, BrowseRowQuery.Fixed(items))
+	private fun fixed(key: String, title: BrowseRowTitle, items: List<BaseItemDto>, cards: BrowseCardStyle = BrowseCardStyle()) =
+		if (items.isEmpty()) null else BrowseRowSpec(key, title, BrowseRowQuery.Fixed(items), cards = cards)
 
 	private fun recentRecordings(limit: Int?, pageSize: Int) = BrowseRowSpec(
 		key = "recentrecordings",
 		title = title(R.string.lbl_recent_recordings),
 		query = BrowseRowQuery.Recordings(BrowsingUtils.createLiveTVRecordingsRequest(limit)),
 		pageSize = pageSize,
-		cards = static,
+		cards = recording,
 	)
 
 	fun recordings(): List<BrowseRowSpec> {
-		fun kind(key: String, name: Int, query: BrowseRowQuery) = BrowseRowSpec(key, title(name), query, cards = static)
+		fun kind(key: String, name: Int, query: BrowseRowQuery) = BrowseRowSpec(key, title(name), query, cards = recording)
 		return listOf(
 			recentRecordings(limit = LIMIT_RECENT_RECORDINGS, pageSize = 0),
 			kind("series", R.string.lbl_tv_series, BrowseRowQuery.Recordings(BrowsingUtils.createLiveTVSeriesRecordingsRequest())),

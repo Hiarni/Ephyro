@@ -200,6 +200,8 @@ data class BrowseCardStyle(
 	val preferParentThumb: Boolean = false,
 	/** Episodes and seasons stand for their series (recently added). */
 	val showSeries: Boolean = false,
+	/** Recordings, which the server sends as movies, episodes and videos. */
+	val recordings: Boolean = false,
 ) {
 	companion object {
 		const val OVERVIEW_HEIGHT = 140

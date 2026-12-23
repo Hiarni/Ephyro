@@ -4,6 +4,7 @@ import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
+import org.jellyfin.androidtv.ui.tv.card.CardShape
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.MediaType
@@ -57,6 +58,7 @@ data class HomeRowDef(
 	val libraryName: String? = null,
 	val backdropKey: String,
 	val cardHeight: Int = CARD_HEIGHT,
+	val shape: CardShape = CardShape.AUTO,
 	val preferParentThumb: Boolean = false,
 	/** The row loads again on the way back when one of these happened since. */
 	val triggers: Set<ChangeTriggerType> = emptySet(),
@@ -85,6 +87,8 @@ data class HomeRowSettings(
 	val libraryTiles: Boolean = false,
 	val nextUpMaxDays: Int = 0,
 	val seriesThumbnails: Boolean = true,
+	/** Size and shape of the covers, by the backdrop key of the row. */
+	val looks: Map<String, HomeRowLook> = emptyMap(),
 	val liveTvAccess: Boolean = false,
 	val manageRecordings: Boolean = false,
 	/** Libraries the user excluded from "Latest" on the server. */
@@ -106,7 +110,7 @@ object HomeRowDefs {
 
 	/** The rows in the order of the sections; [libraries] null while they are not known yet (no "Latest" rows then). */
 	fun of(settings: HomeRowSettings, libraries: Collection<BaseItemDto>?): List<HomeRowDef> {
-		val rows = settings.sections.flatMap { section -> rows(section, settings, libraries.orEmpty()) }
+		val rows = settings.sections.flatMap { section -> rows(section, settings, libraries.orEmpty()) }.map { row -> row.withLook(settings.looks[row.backdropKey]) }
 		// The same section can be chosen twice on the server
 		val keys = HashMap<String, Int>()
 		return rows.map { row ->
@@ -114,6 +118,10 @@ object HomeRowDefs {
 			if (count == 1) row else row.copy(key = "${row.key}#$count")
 		}
 	}
+
+	private fun HomeRowDef.withLook(look: HomeRowLook?): HomeRowDef =
+		if (look == null || query is HomeRowQuery.LiveTvButtons) this
+		else copy(cardHeight = look.height(cardHeight), shape = look.shape)
 
 	@Suppress("CyclomaticComplexMethod")
 	private fun rows(section: HomeSectionType, settings: HomeRowSettings, libraries: Collection<BaseItemDto>): List<HomeRowDef> {

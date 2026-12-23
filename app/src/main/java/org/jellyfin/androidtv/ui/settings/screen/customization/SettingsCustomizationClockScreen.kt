@@ -10,6 +10,8 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.clock.ClockPlace
+import org.jellyfin.androidtv.ui.base.clock.ClockSettings
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListSection
@@ -24,6 +26,7 @@ import org.koin.compose.koinInject
 fun SettingsCustomizationClockScreen() {
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
+	val clockSettings = koinInject<ClockSettings>()
 	var clockBehavior by rememberPreference(userPreferences, UserPreferences.clockBehavior)
 
 	SettingsColumn {
@@ -31,6 +34,18 @@ fun SettingsCustomizationClockScreen() {
 			ListSection(
 				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
 				headingContent = { Text(stringResource(R.string.pref_clock)) },
+			)
+		}
+
+		items(ClockPlace.entries) { place ->
+			val look by clockSettings.look(place)
+			ListButton(
+				headingContent = {
+					Text(stringResource(if (place == ClockPlace.APP) R.string.pref_clock_look else R.string.pref_clock_screensaver))
+				},
+				captionContent = { Text(clockLookLabel(look)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_CLOCK_LOOK, mapOf("place" to place.name)) },
+				modifier = Modifier.focusKey("clock_look_${place.name}"),
 			)
 		}
 

@@ -19,6 +19,7 @@ data class DetailRowSettings(
 	/** Height of the pictures of people. */
 	val castSize: Int = 130,
 	val chapters: Boolean = true,
+	val layout: DetailLayout = DetailLayout(),
 )
 
 /** The rows below the header of a details page, by what it shows. The technical details follow after them. */
@@ -31,7 +32,16 @@ object DetailRows {
 	private val played = setOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback)
 	private val episodePlayed = setOf(ChangeTriggerType.TvPlayback)
 
-	fun of(item: BaseItemDto, settings: DetailRowSettings): List<BrowseRowSpec> = when (item.type) {
+	fun of(item: BaseItemDto, settings: DetailRowSettings): List<BrowseRowSpec> {
+		val rows = all(item, settings)
+		// Persons and artists consist of their works: nothing to hide or to move
+		if (rows.none { DetailRowKind.of(it.key) != null }) return rows
+		return settings.layout.ordered(rows.filter { name(it) !in settings.layout.hidden }, ::name)
+	}
+
+	private fun name(row: BrowseRowSpec) = DetailRowKind.of(row.key)?.key ?: row.key
+
+	private fun all(item: BaseItemDto, settings: DetailRowSettings): List<BrowseRowSpec> = when (item.type) {
 		BaseItemKind.MOVIE -> listOfNotNull(
 			additionalParts(item),
 			people("cast", R.string.lbl_cast_crew, item, settings),

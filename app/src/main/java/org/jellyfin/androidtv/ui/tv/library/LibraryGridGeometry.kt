@@ -33,6 +33,9 @@ fun letterRailCell(availableDp: Float, count: Int = LETTER_RAIL_COUNT): Float =
 /** Fewest cards a single row of a horizontal grid shows. */
 private const val MIN_NUM_CARDS = 5
 
+/** Many rows with titles on a small screen: the covers stay at least this high. */
+private const val MIN_CARD_HEIGHT_DP = 24.0
+
 /** Extra space above the first line of a vertical grid, for the focused card's title. */
 private const val VERTICAL_TOP_EXTRA_DP = 12
 
@@ -101,7 +104,12 @@ data class LibraryGridGeometry(
 	 * The cards stay where they are; only at the end of the list the last line ends that much higher.
 	 */
 	val glowRoomDp: Int = 0,
-)
+	/** Height of the title below every card, 0 for none. */
+	val titleDp: Int = 0,
+) {
+	/** A card with its title. */
+	val cellHeightDp: Int get() = cardHeightDp + titleDp
+}
 
 /**
  * The same grid with the letter bar shown or hidden. Columns and card size stay the same, as in the leanback grid: a
@@ -200,6 +208,10 @@ object LibraryGridGeometryCalculator {
 		ImageType.BANNER -> ImageHelper.ASPECT_RATIO_BANNER
 	}
 
+	/** Height of the covers when [rows] of them fill the height, each with its title, and the focused one may grow. */
+	private fun rowHeight(gridHeightDp: Int, rows: Int, gap: Int, growth: Double, titleDp: Int): Double =
+		((gridHeightDp - (rows - 1) * gap) / (rows + growth) - titleDp).coerceAtLeast(MIN_CARD_HEIGHT_DP)
+
 	/**
 	 * @param lines the step's count, already adapted to the interface size (UiScale.scaleCount)
 	 * @param posterScale fine adjustment in percent, 50–200
@@ -207,6 +219,7 @@ object LibraryGridGeometryCalculator {
 	 * @param focusScale zoom of a focused card (1.15)
 	 * @param railVisible whether the letter bar shows (sorted by name); only a vertical grid changes with it, see
 	 * [withRail]. Columns and card size are the same either way.
+	 * @param titleDp height of the title below every card, 0 for none
 	 */
 	@Suppress("LongParameterList")
 	fun calculate(
@@ -222,6 +235,7 @@ object LibraryGridGeometryCalculator {
 		gridWidthPx: Int,
 		density: Float,
 		railVisible: Boolean = true,
+		titleDp: Int = 0,
 	): LibraryGridGeometry {
 		val aspect = aspectRatio(imageType, squarePosters)
 		val growth = max(focusScale - 1.0, 0.0)
@@ -237,10 +251,10 @@ object LibraryGridGeometryCalculator {
 		if (!vertical) {
 			rows = max(lines, 1)
 			if (customSize) {
-				val baseHeight = (gridHeightDp - (rows - 1) * gap) / (rows + growth)
+				val baseHeight = rowHeight(gridHeightDp, rows, gap, growth, titleDp)
 				val height = baseHeight * scale
-				rows = max(floor((gridHeightDp + gap - height * growth) / (height + gap)).toInt(), 1)
-				fixedCardHeight = min(height, (gridHeightDp - (rows - 1) * gap) / (rows + growth))
+				rows = max(floor((gridHeightDp + gap - (height + titleDp) * growth) / (height + titleDp + gap)).toInt(), 1)
+				fixedCardHeight = min(height, rowHeight(gridHeightDp, rows, gap, growth, titleDp))
 			} else if (rows == 1) {
 				// A single row: smaller cards, so at least a few show side by side
 				rows = 0
@@ -258,9 +272,9 @@ object LibraryGridGeometryCalculator {
 		}
 
 		return if (rows > 0) {
-			val cardHeight = if (fixedCardHeight > 0) fixedCardHeight else (gridHeightDp - (rows - 1) * gap) / (rows + growth)
+			val cardHeight = if (fixedCardHeight > 0) fixedCardHeight else rowHeight(gridHeightDp, rows, gap, growth, titleDp)
 			val cardHeightInt = floor(cardHeight).toInt()
-			val paddingTop = max((gridHeightDp - (cardHeightInt * rows + gap * (rows - 1))) / 2, 0)
+			val paddingTop = max((gridHeightDp - ((cardHeightInt + titleDp) * rows + gap * (rows - 1))) / 2, 0)
 			val cardWidthInt = (cardHeightInt * aspect).toInt()
 			val cardsPerRow = (gridWidthDp.toDouble() / (cardWidthInt + gap) + 0.5).roundToInt()
 			LibraryGridGeometry(
@@ -274,6 +288,7 @@ object LibraryGridGeometryCalculator {
 				cardsPerScreen = rows * cardsPerRow,
 				aspectRatio = aspect,
 				railVisible = railVisible,
+				titleDp = titleDp,
 			)
 		} else {
 			columns = max(columns, 1)
@@ -289,7 +304,7 @@ object LibraryGridGeometryCalculator {
 			val railPx = (rail * density).roundToInt()
 			val freePx = max(gridWidthPx - railPx - (cardPx * columns + gapPx * (columns - 1)), 0)
 			val paddingStart = freePx / 2
-			val cardsPerColumn = (gridHeightDp.toDouble() / (cardHeightInt + gap) + 0.5).roundToInt()
+			val cardsPerColumn = (gridHeightDp.toDouble() / (cardHeightInt + titleDp + gap) + 0.5).roundToInt()
 			if (vertical) LibraryGridGeometry(
 				vertical = true,
 				lines = columns,
@@ -297,10 +312,11 @@ object LibraryGridGeometryCalculator {
 				gapDp = gap,
 				paddingStartPx = paddingStart,
 				paddingEndPx = freePx - paddingStart,
-				paddingTopDp = (cardHeightInt * growth / 2.0).roundToInt() + VERTICAL_TOP_EXTRA_DP,
+				paddingTopDp = ((cardHeightInt + titleDp) * growth / 2.0).roundToInt() + VERTICAL_TOP_EXTRA_DP,
 				cardsPerScreen = columns * cardsPerColumn,
 				aspectRatio = aspect,
 				glowRoomDp = verticalGlowRoomDp(focusScale),
+				titleDp = titleDp,
 			).withRail(railVisible, density) else LibraryGridGeometry(
 				vertical = false,
 				lines = 1,
@@ -308,10 +324,11 @@ object LibraryGridGeometryCalculator {
 				gapDp = gap,
 				paddingStartPx = 0,
 				paddingEndPx = 0,
-				paddingTopDp = max((gridHeightDp - cardHeightInt) / 2, 0),
+				paddingTopDp = max((gridHeightDp - cardHeightInt - titleDp) / 2, 0),
 				cardsPerScreen = columns + 1,
 				aspectRatio = aspect,
 				railVisible = railVisible,
+				titleDp = titleDp,
 			)
 		}
 	}

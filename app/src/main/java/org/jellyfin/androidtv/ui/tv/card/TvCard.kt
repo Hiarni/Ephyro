@@ -37,9 +37,10 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.design.Tokens
+import kotlin.math.ceil
 
-/** Zoom of the focused card, as `card_scale_focus` (115 %) in the leanback rows. */
-const val CARD_FOCUS_SCALE = 1.15f
+private const val TITLE_LINE_DP = 16f
+private const val TITLE_SPACE_DP = 8
 private val Space = Tokens.Space.spaceXs
 private val TitleStyle = TextStyle(color = Tokens.Color.colorGrey100, fontSize = 12.sp, textAlign = TextAlign.Center)
 private val SubtitleStyle = TextStyle(color = Tokens.Color.colorGrey300, fontSize = 10.sp, textAlign = TextAlign.Center)
@@ -64,7 +65,6 @@ fun TvCard(
 	onMenu: (TvMenuAnchorSource) -> Unit = {},
 	onPlay: (TvMenuAnchorSource) -> Unit = {},
 	takesPlay: () -> Boolean = { false },
-	focusScale: Float = CARD_FOCUS_SCALE,
 ) {
 	val environment = LocalCardEnvironment.current
 	val callbacks = CardCallbacks(onClick, onFocused, onMenu, onPlay, takesPlay)
@@ -73,12 +73,14 @@ fun TvCard(
 	val fallbackImage = model.imageUrl == null
 	val zoom = remember { CardZoom() }
 
-	if (!preview && !overlayTitle && !fallbackImage) {
+	val titleBelow = model.titleHeight > 0f
+
+	if (!preview && !overlayTitle && !fallbackImage && !titleBelow) {
 		// The common grid card: one leaf layout node
 		Spacer(
 			modifier = modifier
 				.then(CardZoomElement(zoom))
-				.then(TvCardElement(model, environment, focusScale, zoom, callbacks, focusedState = null, overlayTitleHeight = null))
+				.then(TvCardElement(model, environment, zoom, callbacks, focusedState = null, overlayTitleHeight = null))
 				.size(model.widthDp.dp, model.heightDp.dp),
 		)
 		return
@@ -89,7 +91,7 @@ fun TvCard(
 	Column(
 		modifier = modifier
 			.then(CardZoomElement(zoom))
-			.then(TvCardElement(model, environment, focusScale, zoom, callbacks, focused, titleHeight))
+			.then(TvCardElement(model, environment, zoom, callbacks, focused, titleHeight))
 			.width(model.widthDp.dp),
 	) {
 		Box(modifier = Modifier.size(model.widthDp.dp, model.heightDp.dp)) {
@@ -107,6 +109,7 @@ fun TvCard(
 		}
 
 		if (preview) CardPreviewText(model, focused)
+		else if (titleBelow) CardTitleBelow(model, focused)
 	}
 }
 
@@ -206,6 +209,25 @@ private fun CardPreviewText(model: CardModel, focused: MutableState<Boolean>) {
 				model.subtitle?.let { PreviewLine(it, SubtitleStyle) }
 			}
 		}
+	}
+}
+
+/** Height in dp of a title below a card: one line with some space above and below. */
+fun titleBelowDp(fontScale: Float): Int = ceil(TITLE_LINE_DP * fontScale).toInt() + TITLE_SPACE_DP
+
+/** The title that always stands below a grid card; it only runs while the card is focused. */
+@Composable
+private fun CardTitleBelow(model: CardModel, focused: MutableState<Boolean>) {
+	Box(modifier = Modifier.fillMaxWidth().height(model.titleHeight.dp).padding(top = Space)) {
+		val title = model.title ?: return@Box
+		if (focused.value) PreviewLine(title, TitleStyle)
+		else BasicText(
+			text = title,
+			style = JellyfinTheme.typography.default.merge(TitleStyle),
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.fillMaxWidth(),
+		)
 	}
 }
 

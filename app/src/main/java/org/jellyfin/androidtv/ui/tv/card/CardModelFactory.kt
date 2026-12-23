@@ -5,18 +5,27 @@ import android.widget.ImageView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import org.jellyfin.androidtv.constant.CardTitles
 import org.jellyfin.androidtv.constant.ImageType
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeCategory
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
 import org.jellyfin.androidtv.ui.decodeBlurHash
 import org.jellyfin.androidtv.ui.isLowRamDevice
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
+import org.jellyfin.androidtv.ui.presentation.BaseRowItemDisplayConfig
 import org.jellyfin.androidtv.ui.presentation.cardAspectRatio
 import org.jellyfin.androidtv.ui.presentation.cardSize
 import org.jellyfin.androidtv.ui.presentation.getDisplayConfig
+import org.jellyfin.androidtv.util.ImageHelper
+import org.jellyfin.androidtv.util.apiclient.JellyfinImage
 import org.jellyfin.androidtv.util.apiclient.getUrl
+import org.jellyfin.androidtv.util.isSpoiler
+import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.BaseItemDto
 import kotlin.math.round
 
 private const val BLURHASH_RESOLUTION = 32
@@ -42,7 +51,27 @@ data class CardListStyle(
 	 * ([fitCell]), and no text goes below it: the place has no room for one, the header names the focused card.
 	 */
 	val cellAspect: Float? = null,
+	/** Recordings: their badges follow the settings of that category, whatever kind of item the server sends. */
+	val recordings: Boolean = false,
+	/** Rows: the shape the user chose for the covers of films and series. */
+	val shape: CardShape = CardShape.AUTO,
+	/** Grids: when a card shows its title; below the card it takes [titleHeight] dp. */
+	val titles: CardTitles = CardTitles.AUTO,
+	val titleHeight: Int = 0,
 )
+
+/** The settings every card of a screen is built with; other ones build the cards anew. */
+data class CardSettings(
+	val density: Density,
+	val lightMode: Boolean,
+	val hideSpoilers: Boolean,
+) {
+	constructor(density: Density, preferences: UserPreferences) : this(
+		density = density,
+		lightMode = preferences[UserPreferences.lightModeEnabled],
+		hideSpoilers = preferences[UserPreferences.hideSpoilers],
+	)
+}
 
 /** This cover size, scaled down when it is wider than a place of its height with [cellAspect]. */
 internal fun DpSize.fitCell(cellAspect: Float): DpSize {
@@ -60,10 +89,10 @@ internal fun DpSize.fitCell(cellAspect: Float): DpSize {
 class CardModelFactory(
 	private val context: Context,
 	private val api: ApiClient,
-	private val density: Density,
-	private val lightMode: Boolean,
+	private val settings: CardSettings,
 ) {
-	private val blurHashAllowed = !lightMode && !isLowRamDevice(context)
+	private val density = settings.density
+	private val blurHashAllowed = !settings.lightMode && !isLowRamDevice(context)
 
 	/**
 	 * The card of [item]. [decodePlaceholder] false leaves the BlurHash undecoded, for cards built far from the screen
@@ -71,10 +100,10 @@ class CardModelFactory(
 	 * small shared cache.
 	 */
 	fun create(item: BaseRowItem, style: CardListStyle, key: String, decodePlaceholder: Boolean = true): CardModel {
-		val config = item.getDisplayConfig(style.imageType, style.uniformAspect)
+		val config = item.getDisplayConfig(style.imageType, style.uniformAspect).shaped(item, style.shape)
 		val aspectRatio = config.cardAspectRatio()
 		val size = item.cardSize(aspectRatio, style.staticHeight).let { size -> style.cellAspect?.let(size::fitCell) ?: size }
-		val image = config.image
+		val image = if (settings.hideSpoilers) item.spoilerFree(config.image, aspectRatio) else config.image
 		val url = image?.getUrl(
 			api,
 			maxWidth = with(density) { size.width.roundToPx() },
@@ -98,12 +127,34 @@ class CardModelFactory(
 			iconRes = config.iconRes,
 			fit = config.scaleType == ImageView.ScaleType.FIT_CENTER,
 			preview = preview,
-			overlayTitle = !preview && item.showCardInfoOverlay,
-			badges = baseItem?.cardBadgeData() ?: NoBadges,
+			overlayTitle = !preview && when (style.titles) {
+				CardTitles.AUTO -> item.showCardInfoOverlay
+				CardTitles.SELECTED -> true
+				CardTitles.ALWAYS, CardTitles.NEVER -> false
+			},
+			titleHeight = if (style.titles == CardTitles.ALWAYS) style.titleHeight.toFloat() else 0f,
+			badges = baseItem?.badges(style) ?: NoBadges,
 			liveProgress = baseItem != null,
 			playable = baseItem != null,
 		)
 	}
+
+	private fun BaseRowItemDisplayConfig.shaped(item: BaseRowItem, shape: CardShape): BaseRowItemDisplayConfig {
+		val baseItem = item.baseItem?.takeIf { it.hasShape(shape) } ?: return this
+		return copy(
+			image = baseItem.shapedImage(shape, item.preferParentThumb),
+			aspectRatio = (if (shape == CardShape.POSTER) ImageHelper.ASPECT_RATIO_2_3 else ImageHelper.ASPECT_RATIO_16_9).toFloat(),
+		)
+	}
+
+	/** Instead of the picture of an episode not watched yet, one of its series; [image] when it is that already. */
+	private fun BaseRowItem.spoilerFree(image: JellyfinImage?, aspectRatio: Float): JellyfinImage? {
+		val episode = baseItem?.takeIf { it.isSpoiler } ?: return image
+		return if (image?.item == episode.id) episode.spoilerFreeImage(wide = aspectRatio > 1f) else image
+	}
+
+	private fun BaseItemDto.badges(style: CardListStyle) =
+		if (style.recordings) cardBadgeData(CardBadgeCategory.RECORDINGS) else cardBadgeData()
 
 	/** The card of a button: a low field with its text, or a card with a picture behind the text. */
 	fun button(item: GridButtonBaseRowItem, key: String): CardModel {

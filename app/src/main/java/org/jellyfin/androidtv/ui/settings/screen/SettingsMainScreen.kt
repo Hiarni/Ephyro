@@ -47,6 +47,7 @@ fun SettingsMainScreen() {
 		entry(R.drawable.ic_users, R.string.pref_servers_accounts, null, Routes.AUTHENTICATION)
 
 		section(R.string.settings_group_app)
+		entry(R.drawable.ic_upload, R.string.pref_backup, R.string.pref_backup_caption, Routes.BACKUP)
 		entry(R.drawable.ic_error, R.string.pref_telemetry_category, null, Routes.TELEMETRY)
 		entry(R.drawable.ic_ephyro, R.string.pref_about_title, null, Routes.ABOUT)
 	}

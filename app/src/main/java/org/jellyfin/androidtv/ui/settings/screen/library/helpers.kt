@@ -9,7 +9,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.preference.LibraryPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.preference.Preference
@@ -84,3 +87,31 @@ fun rememberBaseItemDto(itemId: UUID): BaseItemDto? {
 		item
 	}
 }
+
+/**
+ * Makes the same [change] to every library with a grid and returns how many the server took. Libraries whose settings
+ * couldn't be loaded are skipped, so their other settings aren't overwritten with defaults.
+ */
+suspend fun applyToAllLibraries(
+	userViewsRepository: UserViewsRepository,
+	preferencesRepository: PreferencesRepository,
+	change: (LibraryPreferences) -> Unit,
+): Int {
+	var count = 0
+	try {
+		// Never waits forever without the server (the list then comes from the last start or not at all)
+		val views = withTimeoutOrNull(LIBRARIES_TIMEOUT_MS) { userViewsRepository.views.first() }.orEmpty()
+		for (view in views) {
+			val id = view.displayPreferencesId ?: continue
+			if (!userViewsRepository.allowGridView(view.collectionType)) continue
+			val preferences = preferencesRepository.loadLibraryPreferencesOrNull(id) ?: continue
+			change(preferences)
+			if (preferencesRepository.saveLibraryPreferences(preferences)) count++
+		}
+	} catch (err: ApiClientException) {
+		Timber.w(err, "Unable to apply a setting to all libraries")
+	}
+	return count
+}
+
+private const val LIBRARIES_TIMEOUT_MS = 10_000L

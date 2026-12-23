@@ -25,6 +25,7 @@ import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.boxBlurred
 import org.jellyfin.androidtv.util.apiclient.itemBackdropImages
 import org.jellyfin.androidtv.util.apiclient.parentBackdropImages
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.imageApi
@@ -98,7 +99,8 @@ class BackgroundService(
 		// Get all backdrop urls, sized for the screen so the server scales them down. Blurred
 		// backdrops lose their detail anyway, so a fraction of the screen width is enough there.
 		val width = backdropWidth(blur)
-		val backdropUrls = (baseItem.itemBackdropImages + baseItem.parentBackdropImages)
+		val ownBackdrops = if (userPreferences.hidesSpoilersOf(baseItem)) emptyList() else baseItem.itemBackdropImages
+		val backdropUrls = (ownBackdrops + baseItem.parentBackdropImages)
 			.map { it.getUrl(api, maxWidth = width) }
 			.toSet()
 

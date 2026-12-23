@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -32,7 +33,7 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.focus.focusFrame
-import org.jellyfin.androidtv.ui.tv.card.CARD_FOCUS_SCALE
+import org.jellyfin.androidtv.ui.tv.card.LocalCardEnvironment
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchor
 import org.koin.compose.koinInject
 
@@ -69,6 +70,7 @@ fun HomeNotificationCard(
 	val shape = JellyfinTheme.shapes.small
 	val colors = JellyfinTheme.colorScheme
 	val textStyle = JellyfinTheme.typography.default
+	val motion = LocalCardEnvironment.current.motion
 
 	Row(
 		modifier = modifier
@@ -91,8 +93,8 @@ fun HomeNotificationCard(
 				focus.focused.value = state.isFocused
 				scope.launch {
 					focus.scale.animateTo(
-						targetValue = if (state.isFocused) CARD_FOCUS_SCALE else 1f,
-						animationSpec = tween(FOCUS_ANIMATION_MS, easing = FastOutSlowInEasing),
+						targetValue = if (state.isFocused) motion.cardScale else 1f,
+						animationSpec = if (motion.transitions) tween(FOCUS_ANIMATION_MS, easing = FastOutSlowInEasing) else snap(),
 					)
 				}
 				if (state.isFocused) onFocused()

@@ -22,6 +22,7 @@ import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.settings.compat.SettingsViewModel
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
@@ -49,7 +50,7 @@ abstract class TvRowsFragment : Fragment() {
 	protected abstract val selector: RowSelector
 
 	/** The preferences behind the cards changed: build them anew. */
-	protected abstract fun createCards(density: Density, lightMode: Boolean)
+	protected abstract fun createCards(settings: CardSettings)
 
 	/** Favorite or played was set from the menu. */
 	protected abstract fun onItemChanged(id: UUID)
@@ -62,7 +63,7 @@ abstract class TvRowsFragment : Fragment() {
 
 	protected val menus by lazy { TvItemMenus(keyProcessor, requireActivity()) }
 	protected val gap = mutableIntStateOf(0)
-	private var cardSettings: Pair<Density, Boolean>? = null
+	private var cardSettings: CardSettings? = null
 
 	private val prefetcher by lazy {
 		RowPrefetcher(CardImagePrefetcher(requireContext().applicationContext, imageLoader), focusMemory.rows)
@@ -114,10 +115,10 @@ abstract class TvRowsFragment : Fragment() {
 	private fun applySettings() {
 		gap.intValue = userPreferences[UserPreferences.coverSpacing].coerceAtLeast(0)
 		val density = Density(resources.displayMetrics.density, resources.configuration.fontScale)
-		val settings = density to userPreferences[UserPreferences.lightModeEnabled]
+		val settings = CardSettings(density, userPreferences)
 		if (settings == cardSettings) return
 		cardSettings = settings
-		createCards(settings.first, settings.second)
+		createCards(settings)
 	}
 
 	protected open fun showBackdrop(selection: RowSelection) {

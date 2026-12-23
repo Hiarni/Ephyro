@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.preference.constant.CardBadgeSize
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.badge.CardBadgeCategory
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeChoice
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeKind
@@ -66,9 +67,23 @@ private val SomeProgress = CardBadgeValue { 0.35f }
 
 // What the sample covers show: a series with many new episodes that is a favourite, a watched film still running,
 // a favourite album
-private val PreviewSeries = CardBadgeData(unplayedCount = 12, favorite = true)
-private val PreviewFilm = CardBadgeData(watched = true)
-private val PreviewAlbum = CardBadgeData(favorite = true)
+private val PreviewSeries = CardBadgeData(category = CardBadgeCategory.SERIES, unplayedCount = 12, favorite = true)
+private val PreviewFilm = CardBadgeData(category = CardBadgeCategory.MOVIES, watched = true)
+private val PreviewAlbum = CardBadgeData(category = CardBadgeCategory.MUSIC, favorite = true)
+
+/** One sample cover of the preview. */
+private data class PreviewCover(val data: CardBadgeData, val progress: Boolean = false, val square: Boolean = false)
+
+private val PreviewCovers = listOf(PreviewCover(PreviewSeries), PreviewCover(PreviewFilm, progress = true), PreviewCover(PreviewAlbum, square = true))
+
+/** Sample covers with everything a card of [category] can show: something new, something started, something watched. */
+private fun previewCovers(category: CardBadgeCategory): List<PreviewCover> {
+	val square = category == CardBadgeCategory.MUSIC || category == CardBadgeCategory.PHOTOS
+	return listOf(
+		PreviewCover(CardBadgeData(category = category, unplayedCount = 12, favorite = true), square = square),
+		PreviewCover(CardBadgeData(category = category, watched = true), progress = true, square = square),
+	)
+}
 
 /** The options of the badges with a page of their own, by the name in the route. */
 enum class CardBadgeOption(val route: String) {
@@ -125,13 +140,18 @@ fun SettingsCustomizationBadgesScreen() {
 		}
 
 		item {
+			ListSection(
+				headingContent = { Text(stringResource(R.string.pref_card_badges_categories)) },
+				captionContent = { Text(stringResource(R.string.pref_card_badges_categories_description)) },
+			)
+		}
+
+		items(CardBadgeCategory.entries) { category ->
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_card_badges_watched_episodes_only)) },
-				captionContent = { Text(stringResource(R.string.pref_card_badges_watched_episodes_only_description)) },
-				trailingContent = { Checkbox(checked = choice.watchedEpisodesOnly) },
-				enabled = choice.watched.enabled,
-				onClick = { settings.setWatchedEpisodesOnly(!choice.watchedEpisodesOnly) },
-				modifier = Modifier.focusKey("card_badges_watched_episodes_only"),
+				headingContent = { Text(stringResource(category.nameRes)) },
+				captionContent = { Text(categoryLabel(choice, category)) },
+				onClick = { router.push(Routes.CUSTOMIZATION_BADGES_CATEGORY, mapOf("category" to category.key)) },
+				modifier = Modifier.focusKey("card_badges_category_${category.key}"),
 			)
 		}
 
@@ -173,6 +193,52 @@ fun SettingsCustomizationBadgesScreen() {
 				enabled = kindChoice.enabled,
 				onClick = { router.push(Routes.CUSTOMIZATION_BADGES_COLOR, mapOf("kind" to kind.name)) },
 				modifier = Modifier.focusKey("card_badges_color_${kind.name}"),
+			)
+		}
+	}
+}
+
+/** What the covers of [category] show, e.g. "Watched mark · Favorite heart". */
+@Composable
+private fun categoryLabel(choice: CardBadgeChoice, category: CardBadgeCategory): String {
+	val shown = category.offered.filter { choice.kind(it).enabled && choice.hidden.shows(category, it) }
+	if (shown.isEmpty()) return stringResource(R.string.pref_card_badges_off)
+	return shown.map { stringResource(it.shortNameRes) }.joinToString(" · ")
+}
+
+/** Which kinds of badges the covers of one [category] show. */
+@Composable
+fun SettingsCustomizationBadgeCategoryScreen(category: CardBadgeCategory) {
+	val settings = koinInject<CardBadgeSettings>()
+	val coverShape = rememberCoverShape()
+	val choice by settings.choice
+
+	SettingsColumn {
+		item {
+			ListSection(
+				overlineContent = { Text(stringResource(R.string.pref_card_badges).uppercase()) },
+				headingContent = { Text(stringResource(category.nameRes)) },
+				captionContent = if (category == CardBadgeCategory.RECORDINGS) {
+					{ Text(stringResource(R.string.pref_card_badges_recordings_description)) }
+				} else null,
+			)
+		}
+
+		item { CardBadgePreview(settings.look, coverShape, remember(category) { previewCovers(category) }) }
+
+		items(category.offered.toList()) { kind ->
+			// Switched off for all covers on the page before: nothing to choose here
+			val enabled = choice.kind(kind).enabled
+			val shown = choice.hidden.shows(category, kind)
+			ListButton(
+				headingContent = { Text(stringResource(kind.nameRes)) },
+				captionContent = if (enabled) null else {
+					{ Text(stringResource(R.string.pref_card_badges_off_everywhere)) }
+				},
+				trailingContent = { Checkbox(checked = enabled && shown) },
+				enabled = enabled,
+				onClick = { settings.setShown(category, kind, !shown) },
+				modifier = Modifier.focusKey("card_badges_category_kind_${kind.name}"),
 			)
 		}
 	}
@@ -323,10 +389,11 @@ private fun rememberCoverShape(): CornerBasedShape {
 
 /**
  * Sample covers in the current cover shape with the badges as the cards draw them, through the same drawing as every
- * card: a series with new episodes that is a favourite, a watched film with progress, a favourite album. Not focusable.
+ * card: by default a series with new episodes that is a favourite, a watched film with progress, a favourite album. Not
+ * focusable.
  */
 @Composable
-private fun CardBadgePreview(look: State<CardBadgeLook>, shape: CornerBasedShape) {
+private fun CardBadgePreview(look: State<CardBadgeLook>, shape: CornerBasedShape, covers: List<PreviewCover> = PreviewCovers) {
 	val art = cardBadgeArt(LocalContext.current, LocalDensity.current)
 	val track = JellyfinTheme.colorScheme.rangeControlBackground
 	val cover = Brush.verticalGradient(listOf(EphyroColors.SurfaceHigh, EphyroColors.Surface))
@@ -337,23 +404,13 @@ private fun CardBadgePreview(look: State<CardBadgeLook>, shape: CornerBasedShape
 			.fillMaxWidth()
 			.padding(vertical = PreviewPadding),
 	) {
-		Box(
-			modifier = Modifier
-				.size(PreviewPosterWidth, PreviewPosterHeight)
-				.background(cover, shape)
-				.cardBadges(shape, look, art, PreviewSeries, track, NoProgress),
-		)
-		Box(
-			modifier = Modifier
-				.size(PreviewPosterWidth, PreviewPosterHeight)
-				.background(cover, shape)
-				.cardBadges(shape, look, art, PreviewFilm, track, SomeProgress),
-		)
-		Box(
-			modifier = Modifier
-				.size(PreviewSquare)
-				.background(cover, shape)
-				.cardBadges(shape, look, art, PreviewAlbum, track, NoProgress),
-		)
+		for (sample in covers) {
+			Box(
+				modifier = Modifier
+					.then(if (sample.square) Modifier.size(PreviewSquare) else Modifier.size(PreviewPosterWidth, PreviewPosterHeight))
+					.background(cover, shape)
+					.cardBadges(shape, look, art, sample.data, track, if (sample.progress) SomeProgress else NoProgress),
+			)
+		}
 	}
 }

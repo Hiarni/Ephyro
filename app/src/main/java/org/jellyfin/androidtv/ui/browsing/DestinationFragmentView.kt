@@ -14,8 +14,11 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.navigation.NavigationAction
 import org.jellyfin.androidtv.util.createBundle
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import timber.log.Timber
 import java.util.Stack
 
@@ -50,13 +53,14 @@ private class HistoryEntry(
 class DestinationFragmentView @JvmOverloads constructor(
 	context: Context,
 	attrs: AttributeSet? = null,
-) : FrameLayout(context, attrs) {
+) : FrameLayout(context, attrs), KoinComponent {
 	private companion object {
 		private const val FRAGMENT_TAG_CONTENT = "content"
 		private const val BUNDLE_SUPER = "super"
 		private const val BUNDLE_HISTORY = "history"
 	}
 
+	private val motionSettings by inject<MotionSettings>()
 	private val fragmentManager by lazy {
 		FragmentManager.findFragmentManager(this)
 	}
@@ -145,7 +149,7 @@ class DestinationFragmentView @JvmOverloads constructor(
 		transaction.apply {
 			// Set options
 			setReorderingAllowed(true)
-			setCustomAnimations(R.anim.fade_in, R.anim.fade_out, R.anim.fade_in, R.anim.fade_out)
+			if (motionSettings.motion.value.transitions) setCustomAnimations(R.anim.fade_in, R.anim.fade_out, R.anim.fade_in, R.anim.fade_out)
 
 			// Detach current fragment
 			fragmentManager.findFragmentByTag(FRAGMENT_TAG_CONTENT)?.let(::detach)

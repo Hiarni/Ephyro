@@ -143,7 +143,6 @@ internal class CardZoomNode(var zoom: CardZoom) : Modifier.Node(), LayoutModifie
 internal data class TvCardElement(
 	val model: CardModel,
 	val environment: CardEnvironment,
-	val focusScale: Float,
 	val zoom: CardZoom,
 	val callbacks: CardCallbacks,
 	/** Written on focus changes for the card's text composables; null when the card has none. */
@@ -164,7 +163,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 	FocusAnchorItem {
 	private var model = element.model
 	private var environment = element.environment
-	private var focusScale = element.focusScale
+	private val focusScale get() = environment.motion.cardScale
 	private var zoom = element.zoom
 	private var callbacks = element.callbacks
 	private var focusedState = element.focusedState
@@ -206,7 +205,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		val environmentChanged = element.environment !== environment
 		model = element.model
 		environment = element.environment
-		focusScale = element.focusScale
+		if (environmentChanged && focused) zoom.scale.floatValue = focusScale
 		if (element.zoom !== zoom) {
 			// A reused card gets a new zoom holder from its new composition: carry the current look over
 			zoom = element.zoom
@@ -291,7 +290,8 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		val scale = zoom.scale
 		val from = scale.floatValue
 		val target = if (isFocused) focusScale else 1f
-		scaleJob = coroutineScope.launch {
+		if (!environment.motion.transitions) scale.floatValue = target
+		else scaleJob = coroutineScope.launch {
 			val start = withFrameNanos { it }
 			var fraction = 0f
 			while (isActive && fraction < 1f) {
@@ -359,7 +359,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		val width = (model.widthDp * density.density).roundToInt().coerceAtLeast(1)
 		val height = (model.heightDp * density.density).roundToInt().coerceAtLeast(1)
 		val radius = environment.coverShape.topStart.toPx(Size(width.toFloat(), height.toFloat()), density)
-		val fade = !environment.lightMode
+		val fade = !environment.lightMode && environment.motion.transitions
 		request = loader.enqueue(
 			ImageRequest.Builder(context)
 				.data(url)

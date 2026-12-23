@@ -96,6 +96,22 @@ fun SettingsLibrariesDisplayScreen(itemId: UUID, displayPreferencesId: String) {
 			)
 		}
 
+		item {
+			val titles by rememberLibraryPreference(libraryPreferences, LibraryPreferences.cardTitles)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_card_titles)) },
+				captionContent = { Text(stringResource(titles.nameRes)) },
+				onClick = {
+					router.push(
+						Routes.LIBRARIES_DISPLAY_TITLES,
+						mapOf("itemId" to itemId.toString(), "displayPreferencesId" to displayPreferencesId)
+					)
+				},
+				modifier = Modifier.focusKey(Routes.LIBRARIES_DISPLAY_TITLES)
+			)
+		}
+
 		if (allowViewSelection) item {
 			var enableSmartScreen by rememberLibraryPreference(libraryPreferences, LibraryPreferences.enableSmartScreen)
 

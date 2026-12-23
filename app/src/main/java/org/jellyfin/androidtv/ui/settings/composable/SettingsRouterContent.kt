@@ -1,5 +1,7 @@
 package org.jellyfin.androidtv.ui.settings.composable
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -8,6 +10,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Composable
+import org.jellyfin.androidtv.ui.base.motion.transitionsEnabled
 import org.jellyfin.androidtv.ui.navigation.RouterContent
 
 /**
@@ -44,8 +47,11 @@ fun SettingsRouterContent() {
 		animationSpec = tween(duration)
 	)
 
+	val none = EnterTransition.None togetherWith ExitTransition.None
+	val soft = transitionsEnabled()
+
 	RouterContent(
-		transitionSpec = { transitionIn togetherWith transitionOut },
-		popTransitionSpec = { popIn togetherWith popOut },
+		transitionSpec = { if (soft) transitionIn togetherWith transitionOut else none },
+		popTransitionSpec = { if (soft) popIn togetherWith popOut else none },
 	)
 }

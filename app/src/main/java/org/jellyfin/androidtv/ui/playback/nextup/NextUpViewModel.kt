@@ -12,7 +12,9 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.NextUpBehavior
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.androidtv.util.sdk.getDisplayName
+import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.UUID
@@ -57,7 +59,8 @@ class NextUpViewModel(
 	private suspend fun loadItemData(id: UUID) = withContext(Dispatchers.IO) {
 		val item by api.userLibraryApi.getItem(itemId = id)
 
-		val thumbnail = item.itemImages[ImageType.PRIMARY]
+		val image = if (userPreferences.hidesSpoilersOf(item)) item.spoilerFreeImage(wide = true) else item.itemImages[ImageType.PRIMARY]
+		val thumbnail = image
 			.takeIf { userPreferences[UserPreferences.nextUpBehavior] == NextUpBehavior.EXTENDED }
 		val logo = item.itemImages[ImageType.LOGO] ?: item.parentImages[ImageType.LOGO]
 		val title = item.getDisplayName(context)

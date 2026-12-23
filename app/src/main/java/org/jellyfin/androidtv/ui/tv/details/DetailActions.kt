@@ -83,8 +83,12 @@ object DetailActions {
 		DetailAction.GO_TO_SERIES,
 	)
 
-	fun buttons(state: DetailState, rights: DetailRights, now: LocalDateTime): DetailButtons =
-		overflow(all(state, rights, now))
+	fun buttons(state: DetailState, rights: DetailRights, now: LocalDateTime, layout: DetailLayout = DetailLayout()): DetailButtons {
+		val all = all(state, rights, now)
+		// The page of a person has one button only: without any the focus had no place in the header
+		val wanted = all.filter { it.action in DetailLayout.fixedButtons || it.action.name !in layout.hidden }.ifEmpty { all }
+		return overflow(layout.ordered(wanted) { it.action.name }, custom = layout.order.isNotEmpty())
+	}
 
 	/** Every button the title has. */
 	fun all(state: DetailState, rights: DetailRights, now: LocalDateTime): List<DetailButton> = buildList {
@@ -163,12 +167,16 @@ object DetailActions {
 		add(DetailButton(DetailAction.FAVORITE, active = userData.isFavorite))
 	}
 
-	/** Moves the least important buttons into a menu until the rest and the button of the menu fit. */
-	internal fun overflow(all: List<DetailButton>): DetailButtons {
+	/**
+	 * Moves the least important buttons into a menu until the rest and the button of the menu fit. In an order the user
+	 * made ([custom]) those at the end are the least important ones.
+	 */
+	internal fun overflow(all: List<DetailButton>, custom: Boolean = false): DetailButtons {
 		val max = if (all.any { it.action == DetailAction.RESUME }) MAX_BUTTONS_RESUME else MAX_BUTTONS
 		val shown = all.toMutableList()
 		val hidden = mutableListOf<DetailButton>()
-		for (action in collapsible) {
+		val candidates = if (custom) all.map { it.action }.filter { it !in DetailLayout.fixedButtons }.reversed() else collapsible
+		for (action in candidates) {
 			// Once something moved, the button that opens the menu needs a place as well
 			val menu = if (hidden.isEmpty()) 0 else 1
 			if (shown.size + menu <= max) break
@@ -177,7 +185,7 @@ object DetailActions {
 			hidden.add(button)
 		}
 		if (hidden.isEmpty()) return DetailButtons(shown, emptyList())
-		val menu = hidden.sortedBy { menuOrder.indexOf(it.action) }.map { button ->
+		val menu = hidden.sortedBy { if (custom) all.indexOf(it) else menuOrder.indexOf(it.action) }.map { button ->
 			// More room than below a button: the menu says it in full
 			when (button.action) {
 				DetailAction.QUEUE -> button.copy(text = R.string.lbl_add_to_queue)

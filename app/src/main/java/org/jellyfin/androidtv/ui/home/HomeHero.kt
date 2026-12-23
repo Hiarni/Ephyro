@@ -26,8 +26,10 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.motion.transitionsEnabled
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.util.MarkdownRenderer
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
@@ -55,13 +57,13 @@ fun HomeHero(item: BaseRowItem?, modifier: Modifier = Modifier) {
 			.padding(start = 56.dp, bottom = 12.dp),
 	) {
 		val baseItem = item?.baseItem
-		if (lightMode) HomeHeroContent(baseItem)
-		else Crossfade(targetState = baseItem, animationSpec = tween(200), label = "hero") { HomeHeroContent(it) }
+		if (lightMode || !transitionsEnabled()) HomeHeroContent(baseItem, userPreferences.hidesSpoilersOf(baseItem))
+		else Crossfade(targetState = baseItem, animationSpec = tween(200), label = "hero") { HomeHeroContent(it, userPreferences.hidesSpoilersOf(it)) }
 	}
 }
 
 @Composable
-private fun HomeHeroContent(item: BaseItemDto?) {
+private fun HomeHeroContent(item: BaseItemDto?, hidesOverview: Boolean) {
 	if (item == null) return
 	val context = LocalContext.current
 
@@ -104,7 +106,7 @@ private fun HomeHeroContent(item: BaseItemDto?) {
 			}
 		}
 
-		item.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+		item.overview?.takeIf { it.isNotBlank() && !hidesOverview }?.let { overview ->
 			val markdown = koinInject<MarkdownRenderer>()
 			Text(
 				text = remember(overview) { markdown.toAnnotatedString(overview) },

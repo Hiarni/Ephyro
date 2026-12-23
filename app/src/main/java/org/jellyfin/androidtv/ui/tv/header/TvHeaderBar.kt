@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -18,25 +17,19 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.NowPlayingComposable
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
-import org.jellyfin.androidtv.ui.base.LocalTextStyle
-import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.button.IconButton
-import org.jellyfin.androidtv.ui.composable.rememberCurrentTime
+import org.jellyfin.androidtv.ui.base.clock.HeaderClock
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.koin.compose.koinInject
@@ -54,9 +47,6 @@ private val NowPlayingTop = 2.dp
  * or marginStart 25dp at the clock corner, which RelativeLayout adds to it).
  */
 val NowPlayingGapDefault = 25.dp
-
-// TextClock with shadowRadius 4 and no offset
-private val ClockShadow = Shadow(color = Color.Black, blurRadius = 4f)
 
 /**
  * Header bar for the top right corner of the new screens: the now playing field (only while a music queue exists), the
@@ -135,7 +125,7 @@ fun TvHeaderBar(
 							},
 					)
 				}
-				if (visibility.clock) HeaderClock(modifier = Modifier.padding(start = ClockStart))
+				if (visibility.clock) HeaderClock(shadow = true, modifier = Modifier.padding(start = ClockStart))
 			}
 		}
 	}
@@ -158,18 +148,4 @@ private fun HomeButton(modifier: Modifier) {
 			modifier = Modifier.fillMaxSize(),
 		)
 	}
-}
-
-@Composable
-private fun HeaderClock(modifier: Modifier) {
-	val time by rememberCurrentTime()
-	Text(
-		text = time,
-		fontSize = 20.sp,
-		fontFamily = FontFamily.SansSerif,
-		fontWeight = FontWeight.Light,
-		color = Color.White,
-		style = LocalTextStyle.current.copy(shadow = ClockShadow),
-		modifier = modifier,
-	)
 }

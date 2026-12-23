@@ -31,6 +31,8 @@ data class CardModel(
 	val preview: Boolean = false,
 	/** Show the title on the card while it is focused (grids). */
 	val overlayTitle: Boolean = false,
+	/** Height in dp of the title that always stands below the card (grids), 0 for none. */
+	val titleHeight: Float = 0f,
 	/** Watched mark, number of unwatched episodes, favourite, saved progress and recording, drawn as the settings say. */
 	val badges: CardBadgeData = CardBadgeData(),
 	/** The card can show live progress while its item plays. */

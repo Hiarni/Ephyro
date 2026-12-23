@@ -14,7 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.fragment.compose.content
 import androidx.lifecycle.lifecycleScope
@@ -34,6 +33,7 @@ import org.jellyfin.androidtv.ui.itemhandling.loadWhileStarted
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
@@ -92,8 +92,8 @@ class TvBrowseFragment : TvRowsFragment() {
 	override val rows: List<TvColumnRow> get() = viewModel.column.value
 	override val selector get() = viewModel.selector
 
-	override fun createCards(density: Density, lightMode: Boolean) =
-		viewModel.setFactory(CardBrowseRowFactory(requireContext(), api, density, lightMode))
+	override fun createCards(settings: CardSettings) =
+		viewModel.setFactory(CardBrowseRowFactory(requireContext(), api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 

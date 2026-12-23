@@ -27,11 +27,21 @@ fun rememberCurrentTime(
 	format24: String = "k:mm",
 	updateFrequency: Duration = 1.minutes,
 ): State<String> {
+	val formats = format12 to format24
+	return rememberTimeState(updateFrequency, formats) { context, now -> formatCurrentTime(context, format12, format24, now) }
+}
+
+/**
+ * What [read] makes of the time, anew on every full [updateFrequency] and whenever the time or how the device shows it
+ * changes. [key]: what [read] depends on.
+ */
+@Composable
+fun <T> rememberTimeState(updateFrequency: Duration, key: Any?, read: (Context, now: Long) -> T): State<T> {
 	val context = LocalContext.current
 	val lifecycleOwner = LocalLifecycleOwner.current
-	val currentTime = remember { mutableStateOf(formatCurrentTime(context, format12, format24, System.currentTimeMillis())) }
+	val currentTime = remember(context, key) { mutableStateOf(read(context, System.currentTimeMillis())) }
 
-	LaunchedEffect(context, lifecycleOwner, format12, format24, updateFrequency) {
+	LaunchedEffect(currentTime, lifecycleOwner, updateFrequency) {
 		// Restarted with the screen, so after standby the time is right at once, as the TextClock of the old screens was
 		lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
 			// The delay runs on the uptime clock, which stands still while the device sleeps. A time tick, a changed time, time
@@ -52,7 +62,7 @@ fun rememberCurrentTime(
 			try {
 				while (true) {
 					val now = System.currentTimeMillis()
-					currentTime.value = formatCurrentTime(context, format12, format24, now)
+					currentTime.value = read(context, now)
 					withTimeoutOrNull(millisUntilNextChange(now, updateFrequency)) { changed.receive() }
 				}
 			} finally {

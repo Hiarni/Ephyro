@@ -29,7 +29,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.fragment.compose.content
 import org.jellyfin.androidtv.R
@@ -41,6 +40,7 @@ import org.jellyfin.androidtv.ui.search.composable.SearchTextInput
 import org.jellyfin.androidtv.ui.search.composable.SearchVoiceInput
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.rows.CardGroupRowFactory
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
@@ -65,8 +65,8 @@ class SearchFragment : TvRowsFragment() {
 	override val rows: List<TvColumnRow> get() = viewModel.results.value.rows
 	override val selector get() = viewModel.selector
 
-	override fun createCards(density: Density, lightMode: Boolean) =
-		viewModel.setFactory(CardGroupRowFactory(requireContext(), api, density, lightMode))
+	override fun createCards(settings: CardSettings) =
+		viewModel.setFactory(CardGroupRowFactory(requireContext(), api, settings))
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 

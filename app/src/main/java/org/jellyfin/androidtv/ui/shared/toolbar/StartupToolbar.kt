@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.button.IconButton
+import org.jellyfin.androidtv.ui.base.clock.HeaderClock
 import org.jellyfin.androidtv.ui.navigation.ProvideRouter
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsDialog
@@ -46,7 +47,7 @@ fun StartupToolbar(
 
 				Spacer(Modifier.width(8.dp))
 
-				ToolbarClock()
+				HeaderClock()
 			}
 		}
 	)

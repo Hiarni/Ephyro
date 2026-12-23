@@ -41,31 +41,43 @@ private const val CARD_BADGE_CAP = 10
 
 /** The kinds of badges and the progress bar, each shown or hidden and coloured on its own. */
 enum class CardBadgeKind(
+	/** Name in the stored list of what a category hides. */
+	internal val key: String,
 	@StringRes val nameRes: Int,
+	/** In lists of several kinds. */
+	@StringRes val shortNameRes: Int,
 	internal val enabledPreference: Preference<Boolean>,
 	internal val colorPreference: Preference<CardBadgeColor>,
 	internal val huePreference: Preference<Int>,
 ) {
 	COUNT(
+		"count",
 		R.string.pref_card_badges_count,
+		R.string.pref_card_badges_count_short,
 		UserPreferences.cardBadgeCount,
 		UserPreferences.cardBadgeCountColor,
 		UserPreferences.cardBadgeCountHue,
 	),
 	WATCHED(
+		"watched",
 		R.string.pref_card_badges_watched,
+		R.string.pref_card_badges_watched_short,
 		UserPreferences.cardBadgeWatched,
 		UserPreferences.cardBadgeWatchedColor,
 		UserPreferences.cardBadgeWatchedHue,
 	),
 	FAVORITE(
+		"favorite",
 		R.string.pref_card_badges_favorite,
+		R.string.pref_card_badges_favorite_short,
 		UserPreferences.cardBadgeFavorite,
 		UserPreferences.cardBadgeFavoriteColor,
 		UserPreferences.cardBadgeFavoriteHue,
 	),
 	PROGRESS(
+		"progress",
 		R.string.pref_card_badges_progress,
+		R.string.pref_card_badges_progress_short,
 		UserPreferences.cardProgress,
 		UserPreferences.cardProgressColor,
 		UserPreferences.cardProgressHue,
@@ -92,7 +104,7 @@ data class CardBadgeChoice(
 	val watched: CardBadgeKindChoice,
 	val favorite: CardBadgeKindChoice,
 	val progress: CardBadgeKindChoice,
-	val watchedEpisodesOnly: Boolean = false,
+	val hidden: CardBadgeHidden = CardBadgeHidden.Default,
 ) {
 	fun kind(kind: CardBadgeKind): CardBadgeKindChoice = when (kind) {
 		CardBadgeKind.COUNT -> count
@@ -120,7 +132,7 @@ data class CardBadgeChoice(
 			watchedColor = watched.drawColor,
 			favoriteColor = favorite.drawColor,
 			progressColor = progress.drawColor,
-			watchedEpisodesOnly = watchedEpisodesOnly,
+			hidden = hidden,
 		)
 
 	companion object {
@@ -136,7 +148,7 @@ data class CardBadgeChoice(
 			watched = CardBadgeKind.WATCHED.defaultChoice(),
 			favorite = CardBadgeKind.FAVORITE.defaultChoice(),
 			progress = CardBadgeKind.PROGRESS.defaultChoice(),
-			watchedEpisodesOnly = UserPreferences.cardBadgeWatchedEpisodesOnly.defaultValue,
+			hidden = CardBadgeHidden.Default,
 		)
 
 		private fun CardBadgeKind.defaultChoice() = CardBadgeKindChoice(
@@ -149,7 +161,7 @@ data class CardBadgeChoice(
 
 /**
  * What the badges of every card look like, resolved from the settings: shape, size, corner, opacity, when a number
- * shows, the colour of each kind (null hides it) and whether only episodes get the watched mark.
+ * shows, the colour of each kind (null hides it) and what the categories hide.
  */
 @Immutable
 data class CardBadgeLook(
@@ -163,11 +175,18 @@ data class CardBadgeLook(
 	val watchedColor: Color?,
 	val favoriteColor: Color?,
 	val progressColor: Color?,
-	val watchedEpisodesOnly: Boolean = false,
+	val hidden: CardBadgeHidden = CardBadgeHidden.Default,
 ) {
-	/** The colour of the watched mark for [data], null for none. */
-	fun watchedColorFor(data: CardBadgeData): Color? =
-		watchedColor.takeIf { data.watched && (data.episode || !watchedEpisodesOnly) }
+	/** The colour of [kind] on cards of [category], null while hidden there or everywhere. */
+	fun colorFor(kind: CardBadgeKind, category: CardBadgeCategory?): Color? {
+		if (!hidden.shows(category, kind)) return null
+		return when (kind) {
+			CardBadgeKind.COUNT -> countColor
+			CardBadgeKind.WATCHED -> watchedColor
+			CardBadgeKind.FAVORITE -> favoriteColor
+			CardBadgeKind.PROGRESS -> progressColor
+		}
+	}
 
 	companion object {
 		val Default = CardBadgeChoice.Default.look
@@ -249,7 +268,7 @@ class CardBadgeSettings(private val userPreferences: UserPreferences) {
 		watched = readKind(CardBadgeKind.WATCHED),
 		favorite = readKind(CardBadgeKind.FAVORITE),
 		progress = readKind(CardBadgeKind.PROGRESS),
-		watchedEpisodesOnly = userPreferences[UserPreferences.cardBadgeWatchedEpisodesOnly],
+		hidden = CardBadgeHidden.parse(userPreferences[UserPreferences.cardBadgeHidden]),
 	)
 
 	private fun readKind(kind: CardBadgeKind) = CardBadgeKindChoice(
@@ -294,10 +313,12 @@ class CardBadgeSettings(private val userPreferences: UserPreferences) {
 		update(choiceState.value.copy(countCapped = capped))
 	}
 
-	fun setWatchedEpisodesOnly(episodesOnly: Boolean) {
-		if (episodesOnly == choiceState.value.watchedEpisodesOnly) return
-		userPreferences[UserPreferences.cardBadgeWatchedEpisodesOnly] = episodesOnly
-		update(choiceState.value.copy(watchedEpisodesOnly = episodesOnly))
+	/** Shows or hides [kind] on the cards of [category]. */
+	fun setShown(category: CardBadgeCategory, kind: CardBadgeKind, shown: Boolean) {
+		val hidden = choiceState.value.hidden.with(category, kind, shown)
+		if (hidden == choiceState.value.hidden) return
+		userPreferences[UserPreferences.cardBadgeHidden] = hidden.serialize()
+		update(choiceState.value.copy(hidden = hidden))
 	}
 
 	fun setEnabled(kind: CardBadgeKind, enabled: Boolean) {

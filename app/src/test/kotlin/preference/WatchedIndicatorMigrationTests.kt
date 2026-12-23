@@ -7,14 +7,21 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 
+private const val EPISODES_ONLY =
+	"movies.watched,series.watched,collections.watched,music.watched,photos.watched,recordings.watched"
+
 class WatchedIndicatorMigrationTests : FunSpec({
-	fun migrate(stored: String?): Map<String, Boolean> {
-		val written = mutableMapOf<String, Boolean>()
+	fun migrate(stored: String?): Map<String, Any> {
+		val written = mutableMapOf<String, Any>()
 		val preferences = mockk<SharedPreferences>()
 		every { preferences.getString("pref_watched_indicator_behavior", null) } returns stored
 		val editor = mockk<SharedPreferences.Editor>()
 		every { editor.putBoolean(any(), any()) } answers {
-			written[firstArg()] = secondArg()
+			written[firstArg()] = secondArg<Boolean>()
+			editor
+		}
+		every { editor.putString(any(), any()) } answers {
+			written[firstArg()] = secondArg<String>()
 			editor
 		}
 		every { editor.remove(any()) } returns editor
@@ -32,7 +39,7 @@ class WatchedIndicatorMigrationTests : FunSpec({
 
 	test("each choice hides what it hid before") {
 		migrate("HIDE_UNWATCHED") shouldBe mapOf("card_badge_count" to false)
-		migrate("EPISODES_ONLY") shouldBe mapOf("card_badge_count" to false, "card_badge_watched_episodes_only" to true)
+		migrate("EPISODES_ONLY") shouldBe mapOf("card_badge_count" to false, "card_badge_hidden" to EPISODES_ONLY)
 		migrate("NEVER") shouldBe mapOf("card_badge_count" to false, "card_badge_watched" to false)
 	}
 })

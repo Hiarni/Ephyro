@@ -60,8 +60,6 @@ import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 
-/** Zoom of the focused card in rows: leanback's medium zoom (114 %). */
-private const val ROW_FOCUS_SCALE = 1.14f
 
 /** The selected row's header sits this far below the top of the rows area, as in the leanback home screen. */
 private val RowAlignTop = 36.dp
@@ -330,7 +328,6 @@ private fun TvRowScope.CardRow(row: ItemRow, actions: TvRowActions) {
 					val cardKey = entry.model.key
 					TvCard(
 						model = entry.model,
-						focusScale = ROW_FOCUS_SCALE,
 						onClick = { anchor -> actions.onClick(rowKey, cardKey, anchor) },
 						onFocused = {
 							focusedIndex.intValue = index

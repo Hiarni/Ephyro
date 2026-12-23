@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.library
 
+import org.jellyfin.androidtv.constant.CardTitles
 import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.PosterSize
@@ -22,6 +23,7 @@ data class LibrarySettings(
 	val posterSize: PosterSize = PosterSize.MED,
 	val posterScale: Int = 100,
 	val gridDirection: GridDirection = GridDirection.HORIZONTAL,
+	val titles: CardTitles = CardTitles.AUTO,
 ) {
 	/** The sort option of [choices] for [sortBy]; an unknown or missing field falls back to the name. */
 	fun sortOption(choices: List<SortOption>): SortOption =
@@ -40,6 +42,7 @@ fun LibraryPreferences.toLibrarySettings() = LibrarySettings(
 	posterSize = get(LibraryPreferences.posterSize),
 	posterScale = get(LibraryPreferences.posterScale),
 	gridDirection = get(LibraryPreferences.gridDirection),
+	titles = get(LibraryPreferences.cardTitles),
 )
 
 /** Loads and saves the display preferences of a library (on the server, under the shared client name). */

@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.home
 
 import android.content.Context
-import androidx.compose.ui.unit.Density
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +22,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.CardListStyle
 import org.jellyfin.androidtv.ui.tv.card.CardModelFactory
+import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.rows.RowEntry
 import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.playback.core.PlaybackManager
@@ -50,6 +50,7 @@ fun homeRowSettings(
 		libraryTiles = userPreferences[UserPreferences.homeLibraryTilesEnabled],
 		nextUpMaxDays = userPreferences[UserPreferences.homeNextUpMaxDays],
 		seriesThumbnails = userPreferences[UserPreferences.seriesThumbnailsEnabled],
+		looks = HomeRowLooks.parse(userPreferences[UserPreferences.homeRowLooks]),
 		liveTvAccess = user.policy?.enableLiveTvAccess == true,
 		manageRecordings = Utils.canManageRecordings(user),
 		latestExcludes = user.configuration?.latestItemsExcludes.orEmpty(),
@@ -83,10 +84,9 @@ fun nowPlayingTracks(playbackManager: PlaybackManager): Flow<List<BaseRowItem>> 
 class CardHomeRowFactory(
 	private val context: Context,
 	api: ApiClient,
-	val density: Density,
-	val lightMode: Boolean,
+	settings: CardSettings,
 ) : HomeRowFactory {
-	private val cards = CardModelFactory(context.applicationContext, api, density, lightMode)
+	private val cards = CardModelFactory(context.applicationContext, api, settings)
 
 	override fun title(def: HomeRowDef): String = when (def.section) {
 		HomeSectionType.LATEST_MEDIA -> context.getString(R.string.lbl_latest_in, def.libraryName)
@@ -113,8 +113,14 @@ class CardHomeRowFactory(
 			preferSeriesPoster = latest && def.preferParentThumb,
 			showParentTitle = latest,
 		)
-		return RowEntry(row, cards.create(row, CardListStyle(staticHeight = def.cardHeight), key))
+		return RowEntry(row, cards.create(row, style(def), key))
 	}
+
+	private fun style(def: HomeRowDef) = CardListStyle(
+		staticHeight = def.cardHeight,
+		recordings = def.query is HomeRowQuery.Recordings,
+		shape = def.shape,
+	)
 
 	override fun buttons(def: HomeRowDef, manage: Boolean): List<RowEntry> = buildList {
 		add(LiveTvOption.LIVE_TV_GUIDE_OPTION_ID to R.string.lbl_live_tv_guide)

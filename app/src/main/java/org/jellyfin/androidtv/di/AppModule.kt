@@ -42,6 +42,7 @@ import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
 import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
 import org.jellyfin.androidtv.ui.itemhandling.ItemActionHandler
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
+import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.livetv.ApiLiveTvServer
 import org.jellyfin.androidtv.ui.livetv.ChannelSorting
 import org.jellyfin.androidtv.ui.livetv.GuideFilters
@@ -50,6 +51,7 @@ import org.jellyfin.androidtv.ui.livetv.LiveTvServer
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.NavigationRepositoryImpl
+import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
 import org.jellyfin.androidtv.ui.playback.external.DefaultExternalPlayerApi
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayerApi
@@ -220,6 +222,7 @@ val appModule = module {
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
 	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.home) }
+	single { StartView(get(), get(), ItemLauncherHelper::getUserViewDestination) }
 	single<SearchRepository> { SearchRepositoryImpl(get()) }
 	single<MediaSegmentRepository> { MediaSegmentRepositoryImpl(get(), get()) }
 	single<ExternalAppRepository> { ExternalAppRepository(get(), getAll(), get<DefaultExternalPlayerApi>()) }

@@ -25,6 +25,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -37,6 +39,7 @@ import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
@@ -278,7 +281,8 @@ class TrackListFragment : Fragment() {
 				modifier = Modifier
 					.align(Alignment.TopEnd)
 					.drawFade { bar.value }
-					.padding(top = 20.dp, end = with(LocalDensity.current) { 40.sp.toDp() }),
+					.padding(top = 20.dp, end = with(LocalDensity.current) { 40.sp.toDp() })
+					.onGloballyPositioned { anchors.barBottom.intValue = it.boundsInWindow().bottom.roundToInt() },
 				focusRequester = toolbar.activeButton,
 				downFocus = focus.requester,
 				// Hidden while a line has the focus: up leads to the buttons of the header first

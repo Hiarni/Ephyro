@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +29,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -58,6 +60,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.Hyphens
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -96,6 +99,7 @@ private val HeaderBottom = 8.dp
 private val LogoWidth = 380.dp
 private val LogoHeight = 96.dp
 private val PosterEnd = 50.dp
+private val PosterGap = 4.dp
 private val PosterWidth = 170.dp
 private val ButtonWidth = 96.dp
 private val PillWidth = 70.dp
@@ -115,6 +119,8 @@ data class DetailHeaderRow(
 	val poster: DetailPoster?,
 	/** The clock settings allow it. */
 	val showEnd: Boolean,
+	/** The summary could spoil the episode: a hint stands in its place, OK shows the text. */
+	val summaryHidden: Boolean = false,
 ) : TvColumnRow {
 	override val key get() = DETAIL_HEADER
 }
@@ -132,14 +138,20 @@ data class DetailPoster(
 class DetailAnchors {
 	private val placed = EnumMap<DetailAction, LayoutCoordinates>(DetailAction::class.java)
 
+	/** Lower edge of the bar with home button and clock on the screen: a clock with a date reaches further down. */
+	val barBottom = mutableIntStateOf(0)
+
 	fun place(action: DetailAction, coordinates: LayoutCoordinates) {
 		placed[action] = coordinates
 	}
 
+	/** Where [action] is, or the button of the menu it was picked from. */
 	fun of(action: DetailAction) = TvMenuAnchorSource {
-		placed[action]?.takeIf { it.isAttached }?.boundsInWindow()
+		(attached(action) ?: attached(DetailAction.MORE))?.boundsInWindow()
 			?.let { TvMenuAnchor(it.left, it.top, it.right, it.bottom, zoom = 1f) }
 	}
+
+	private fun attached(action: DetailAction) = placed[action]?.takeIf { it.isAttached }
 }
 
 @Stable
@@ -207,6 +219,7 @@ fun DetailHeader(
 			Box(
 				modifier = Modifier
 					.align(Alignment.TopEnd)
+					.offset { IntOffset(0, (anchors.barBottom.intValue + PosterGap.roundToPx() - HeaderTop.roundToPx()).coerceAtLeast(0)) }
 					.padding(end = PosterEnd)
 					.width(PosterWidth),
 			) {
@@ -343,15 +356,15 @@ private fun DetailSummary(row: DetailHeaderRow, actions: DetailHeaderActions) {
 		modifier = Modifier
 			.padding(top = 14.dp)
 			.onFocusChanged { if (it.isFocused) actions.onFocused(null, 0) }
-			.clickable(interactionSource, indication = null, enabled = ellipsized, onClick = actions::onSummary)
+			.clickable(interactionSource, indication = null, enabled = ellipsized || row.summaryHidden, onClick = actions::onSummary)
 			.background(if (focused) EphyroColors.SurfaceHigh else Color.Transparent, RoundedCornerShape(4.dp)),
 	) {
 		Text(
-			text = row.summary,
+			text = if (row.summaryHidden) AnnotatedString(stringResource(R.string.summary_hidden)) else row.summary,
 			fontSize = 15.sp,
 			lineHeight = 20.sp,
 			fontFamily = FontFamily.SansSerif,
-			color = EphyroColors.Text,
+			color = if (row.summaryHidden) EphyroColors.TextSecondary else EphyroColors.Text,
 			maxLines = row.state.summaryLines,
 			overflow = TextOverflow.Ellipsis,
 			onTextLayout = { ellipsized = it.hasVisualOverflow },

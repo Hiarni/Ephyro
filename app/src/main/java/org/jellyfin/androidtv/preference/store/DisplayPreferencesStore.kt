@@ -26,7 +26,7 @@ internal interface DisplayPreferencesRemote {
 	suspend fun update(displayPreferencesId: String, client: String, data: DisplayPreferencesDto)
 }
 
-private class ApiDisplayPreferencesRemote(private val api: ApiClient) : DisplayPreferencesRemote {
+internal class ApiDisplayPreferencesRemote(private val api: ApiClient) : DisplayPreferencesRemote {
 	override val session: Any?
 		get() = api.baseUrl to api.accessToken
 

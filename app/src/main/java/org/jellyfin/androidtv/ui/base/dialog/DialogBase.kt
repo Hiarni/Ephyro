@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
@@ -28,6 +29,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.interactionTracker
+import org.jellyfin.androidtv.ui.base.motion.transitionsEnabled
 
 @Composable
 fun DialogBase(
@@ -40,9 +42,10 @@ fun DialogBase(
 	contentAlignment: Alignment = Alignment.Center,
 	content: @Composable BoxScope.() -> Unit,
 ) {
+	val soft = transitionsEnabled()
 	val transition = updateTransition(visible)
 	val alpha by transition.animateFloat(
-		transitionSpec = { tween(1000) },
+		transitionSpec = { if (soft) tween(1000) else snap() },
 		targetValueByState = { visible -> if (visible) 1f else 0f }
 	)
 
@@ -70,8 +73,8 @@ fun DialogBase(
 			) {
 				transition.AnimatedVisibility(
 					visible = { it && contentVisible },
-					enter = enterTransition,
-					exit = exitTransition,
+					enter = if (soft) enterTransition else EnterTransition.None,
+					exit = if (soft) exitTransition else ExitTransition.None,
 				) {
 					content()
 					LaunchedEffect(focusRequester) { focusRequester.requestFocus() }
