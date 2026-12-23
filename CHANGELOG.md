@@ -10,6 +10,22 @@
 
 </div>
 
+## 1.0.3
+
+- Fire TV Stick und andere Geräte mit Android 7: Die Cover in den Bibliotheken liegen nicht mehr übereinander, egal wie groß Oberfläche und Bilder eingestellt sind
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-2.svg" alt="2 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Auf Geräten mit Android 7, zum Beispiel einem Fire TV Stick mit Fire OS 6, liegen die Cover nicht mehr übereinander, wenn die Größe der Oberfläche nicht auf 100 % steht |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Im waagrechten Raster passen auch bei sehr kleiner Oberfläche mit kleinen Bannern und Titeln alle Reihen ins Bild |
+
+</details>
+
 ## 1.0.2
 
 - Fortsetzen und gleich weiterschalten: Die nächste Folge beginnt jetzt immer von vorne

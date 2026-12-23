@@ -10,6 +10,22 @@
 
 </div>
 
+## 1.0.3
+
+- Fire TV Stick and other devices with Android 7: covers in the libraries no longer lie on top of each other, whatever size the interface and pictures are set to
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-2.svg" alt="2 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | On devices with Android 7, such as a Fire TV Stick with Fire OS 6, the covers no longer lie on top of each other when the interface size is not 100 % |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | In the horizontal grid all rows fit the screen even with a very small interface, small banners and titles |
+
+</details>
+
 ## 1.0.2
 
 - Resume and skip right away: the next episode now always starts from the beginning
