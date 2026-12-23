@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -37,7 +36,7 @@ private fun createQueue(job: Job): QueueService {
 		every { backendEvents } returns MutableSharedFlow<PlayerBackendEvent>()
 	}
 	// Unconfined runs the queue's main thread work right away, so each call is done when it returns
-	return QueueService(Dispatchers.Unconfined).apply { initialize(mockk<PlaybackManager>(), state, job) }
+	return QueueService(Dispatchers.Unconfined).apply { initialize(mockk<PlaybackManager>(), state, job + Dispatchers.Unconfined) }
 }
 
 class QueueServiceTests : FunSpec({
@@ -144,8 +143,9 @@ class QueueServiceTests : FunSpec({
 		val queue = QueueService(Dispatchers.Unconfined, interceptor)
 
 		suspend fun start(index: Int) {
-			queue.initialize(mockk<PlaybackManager>(), state, job)
-			events.subscriptionCount.first { it > 0 }
+			// Without the dispatcher another thread subscribes, and an event sent meanwhile is lost or handled too late
+			queue.initialize(mockk<PlaybackManager>(), state, job + Dispatchers.Unconfined)
+			events.subscriptionCount.value shouldBe 1
 			queue.addSupplier(ListQueueSupplier(entries), index)
 		}
 

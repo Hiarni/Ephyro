@@ -4,6 +4,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.FlowCollector
@@ -83,7 +84,8 @@ internal class TestPlayer(private val job: Job) {
 
 	/** Start [service] like the playback manager does, the function is internal to the core module. */
 	fun <T : PlayerService> start(service: T): T {
-		PlayerService::class.java.methods.single { it.name.startsWith("initialize") }.invoke(service, manager, state, job)
+		PlayerService::class.java.methods.single { it.name.startsWith("initialize") }
+			.invoke(service, manager, state, job + Dispatchers.Unconfined)
 		return service
 	}
 
