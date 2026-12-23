@@ -397,7 +397,6 @@
     <string name="app_notification_beta">Aplikasi diperbarui ke %1$s
 \nTerima kasih telah bergabung ke dalam program Jellyfin beta.</string>
     <string name="item_delete_confirm_message">Yakin ingin menghapus item ini dari server? Tindakan ini tidak dapat dibatalkan.</string>
-    <string name="item_delete_confirm_title">Hapus Item</string>
     <string name="lbl_album_artists">Album Artis</string>
     <string name="pref_screensaver_inapp_enabled_description">Tampilkan screensaver Ephyro ketika aplikasi dibuka</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Nonaktifkan maksimum</string>

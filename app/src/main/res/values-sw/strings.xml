@@ -381,7 +381,6 @@
     <string name="app_notification_beta">Programu imesasishwa kuwa %1$s.\nAsante kwa kushiriki katika programu ya Jellyfin beta.</string>
     <string name="item_deleted">%1$s imefutwa</string>
     <string name="item_deletion_failed">Imeshindikana kufuta %1$s</string>
-    <string name="item_delete_confirm_title">Futa kipengele</string>
     <string name="item_delete_confirm_message">Una uhakika unataka kufuta kipengele hiki kwenye seva? Kitendo hiki hakiwezi kubatilishwa.</string>
     <string name="pref_screensaver">Kizima-skrini</string>
     <string name="pref_screensaver_inapp_enabled">Tumia kizima-skrini cha programu</string>

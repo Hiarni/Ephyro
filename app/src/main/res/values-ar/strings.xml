@@ -366,7 +366,6 @@
     <string name="pref_refresh_rate_scale_on_device">المقياس على الجهاز</string>
     <string name="item_deleted">تم حذف %1$s</string>
     <string name="item_deletion_failed">تعذر حذف %1$s</string>
-    <string name="item_delete_confirm_title">حذف العنصر</string>
     <string name="item_delete_confirm_message">هل أنت متأكد من أنك تريد حذف هذا العنصر من الخادم؟ لا يمكن التراجع عن هذا الإجراء.</string>
     <string name="pref_screensaver">شاشة التوقف</string>
     <string name="pref_screensaver_inapp_enabled">استخدام شاشة توقف التطبيق</string>

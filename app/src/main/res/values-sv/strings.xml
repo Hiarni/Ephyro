@@ -376,7 +376,6 @@
         <item quantity="one">%1$s minut</item>
         <item quantity="other">%1$s minuter</item>
     </plurals>
-    <string name="item_delete_confirm_title">Ta bort objekt</string>
     <string name="item_delete_confirm_message">Är du säker på att du vill ta bort denna från servern\? Det går inte att ångra.</string>
     <string name="pref_screensaver_inapp_enabled">Använd appens skärmsläckare</string>
     <string name="pref_screensaver_inapp_enabled_description">Visa Ephyros skärmsläckare när appen är öppen</string>

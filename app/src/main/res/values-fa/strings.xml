@@ -348,7 +348,6 @@
     <string name="action_use_password">بکارگیری گذرواژه</string>
     <string name="action_use_quickconnect">بکارگیری اتصال‌سریع</string>
     <string name="app_notification_uimode_invalid">این برنامه برای تلویزیون بهینه‌سازی شده است. توصیه ما استفاده از نرم‌افزار موبایل ما در دستگاه‌های دیگر است.</string>
-    <string name="item_delete_confirm_title">حذف مورد</string>
     <string name="image_type_poster">پوستر</string>
     <string name="image_size_smallest">کوچک‌ترین</string>
     <string name="server_setup_incomplete">راه‌اندازی این سرور تمام نشده. Jellyfin را در مرورگر باز کنید و پیش از ورود راه‌اندازی را کامل کنید.</string>

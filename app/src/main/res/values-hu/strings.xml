@@ -367,7 +367,6 @@
     <string name="app_notification_beta">Az alkalmazás frissítve a következőre: %1$s
 \nKöszönjük, hogy részt vettél a Jellyfin béta programban.</string>
     <string name="item_deleted">%1$s törölve</string>
-    <string name="item_delete_confirm_title">Elem törlése</string>
     <string name="item_deletion_failed">Nem sikerült törölni %1$s-t</string>
     <string name="item_delete_confirm_message">Biztos vagy benne hogy törölni szeretnéd ezt az elemet a szerverről\? Ez a művelet nem vonható vissza.</string>
     <string name="pref_screensaver">Képernyőkímélő</string>

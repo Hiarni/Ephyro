@@ -394,7 +394,6 @@
         <item quantity="few">%1$s sekundy</item>
         <item quantity="other">%1$s sekund</item>
     </plurals>
-    <string name="item_delete_confirm_title">Odstranit položku</string>
     <string name="item_delete_confirm_message">Opravdu chcete tuto položku ze serveru odstranit\? Tuto akci nelze vzít zpět.</string>
     <string name="pref_screensaver_inapp_enabled">Použít spořič obrazovky v aplikaci</string>
     <string name="item_deletion_failed">Nelze odstranit %1$s</string>

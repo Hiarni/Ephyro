@@ -377,7 +377,6 @@
         <item quantity="other">%1$s ώρες</item>
     </plurals>
     <string name="item_deleted">%1$s διαγράφηκε</string>
-    <string name="item_delete_confirm_title">Διαγραφή</string>
     <string name="pref_screensaver_inapp_enabled">Χρήση προφύλαξης οθόνης της εφαρμογής</string>
     <plurals name="episodes">
         <item quantity="one">%1$s επεισόδιο</item>

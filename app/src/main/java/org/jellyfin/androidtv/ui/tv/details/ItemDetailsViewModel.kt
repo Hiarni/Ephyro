@@ -355,15 +355,15 @@ class ItemDetailsViewModel(
 		} ?: playJob
 	}
 
-	fun delete(): Unit = run(DetailAction.DELETE) {
-		val item = _state.value?.item ?: return@run
+	/** Deletes [item], the title the user agreed to: the page may have gone on to another episode since. */
+	fun delete(item: BaseItemDto): Unit = run(DetailAction.DELETE) {
 		if (attempt("the deletion") { server.delete(item.id) } == null) {
 			_events.trySend(DetailEvent.Message(R.string.item_deletion_failed, item.name.orEmpty()))
 			return@run
 		}
 		refresh.lastDeletedItemId = item.id
 		_events.trySend(DetailEvent.Message(R.string.item_deleted, item.name.orEmpty()))
-		_events.trySend(DetailEvent.Leave)
+		if (_state.value?.item?.id == item.id) _events.trySend(DetailEvent.Leave)
 	}
 
 	/** Records the broadcast, or no longer. */

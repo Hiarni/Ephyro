@@ -366,7 +366,6 @@
     <string name="color_blue">Bleu</string>
     <string name="app_notification_beta">Application mise à jour en %1$s
 \nMerci de participer au programme bêta de Jellyfin.</string>
-    <string name="item_delete_confirm_title">Supprimer l\'élément</string>
     <string name="item_deleted">%1$s supprimé</string>
     <string name="item_deletion_failed">Impossible à supprimer %1$s</string>
     <string name="item_delete_confirm_message">Êtes-vous sûr de bien vouloir supprimer cet élément du serveur \? Cette action ne peut pas être annulée.</string>

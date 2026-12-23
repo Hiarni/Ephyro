@@ -366,7 +366,6 @@
 \nĎakujeme za účasť v Jellyfin Beta programe.</string>
     <string name="color_red">Červená</string>
     <string name="color_blue">Modrá</string>
-    <string name="item_delete_confirm_title">Vymazať položku</string>
     <string name="item_deleted">%1$s vymazaný</string>
     <string name="item_deletion_failed">Nie je možné vymazať %1$s</string>
     <string name="item_delete_confirm_message">Naozaj chcete odstrániť túto položku zo servera\? Túto akciu nie je možné vrátiť späť.</string>

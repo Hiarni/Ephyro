@@ -380,7 +380,6 @@
     <string name="crash_report_toast">Hay aksi! Bir şeyler ters gitti, Jellyfin sunucunuza bir çökme raporu gönderildi.</string>
     <string name="server_setup_incomplete">Bu sunucunun kurulumu tamamlanmadı. Oturum açmadan önce kurulumu tamamlamak için Jellyfin\'i bir web tarayıcısında açın.</string>
     <string name="item_deletion_failed">%1$s silinemiyor</string>
-    <string name="item_delete_confirm_title">Ögeyi sil</string>
     <string name="item_delete_confirm_message">Bu ögeyi sunucudan silmek istediğinizden emin misiniz\? Bu eylem geri alınamaz.</string>
     <string name="pref_screensaver_inapp_enabled_description">Uygulama açıkken Ephyro ekran koruyucusunu gösterir</string>
     <string name="pref_screensaver_inapp_timeout">Ekran koruyucuyu başlat</string>

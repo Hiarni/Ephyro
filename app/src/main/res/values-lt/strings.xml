@@ -443,7 +443,6 @@
     <string name="pref_screensaver_ageratingmax_zero">Visoms amžiaus grupėms</string>
     <string name="pref_screensaver">Ekrano užsklanda</string>
     <string name="pref_screensaver_inapp_enabled">Naudoti programėlės ekrano užsklandą</string>
-    <string name="item_delete_confirm_title">Ištrinti elementą</string>
     <string name="pref_screensaver_inapp_enabled_description">Rodyti Ephyro ekrano užsklandą kai programėlė atidaryta</string>
     <string name="item_delete_confirm_message">Ar tikrai norite ištrinti šį elementą iš serverio? Šio veiksmo atšaukti negalima.</string>
     <string name="dts_x">DTS:X</string>

@@ -305,7 +305,6 @@
     <string name="pref_login">로그인</string>
     <string name="action_use_quickconnect">퀵커넥트 사용</string>
     <string name="pref_telemetry_category">충돌 보고</string>
-    <string name="item_delete_confirm_title">항목 삭제</string>
     <string name="pref_screensaver">화면 보호기</string>
     <string name="pref_screensaver_inapp_enabled">앱 내 화면 보호기 활성화</string>
     <string name="server_issue_outdated_version">서버가 지원되지 않는 %1$s 버전을 사용하고 있습니다. %2$s 이상 버전으로 업데이트 해 주십시오</string>

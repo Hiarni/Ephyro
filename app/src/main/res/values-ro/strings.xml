@@ -362,7 +362,6 @@
     <string name="episode_name_special">special</string>
     <string name="image_size_smallest">Cel mai mic</string>
     <string name="action_login">Conectare</string>
-    <string name="item_delete_confirm_title">Șterge elementul</string>
     <string name="item_delete_confirm_message">Sunteți sigur că doriți să ștergeți acest element de pe server\? Această acțiune nu poate fi anulată.</string>
     <string name="pref_screensaver">Screensaver</string>
     <string name="pref_screensaver_inapp_enabled_description">Afișează screensaver-ul Ephyro în timpul utilizării aplicației</string>

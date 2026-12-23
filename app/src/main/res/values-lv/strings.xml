@@ -386,7 +386,6 @@
     <string name="prefer_exoplayer_ffmpeg_content">Audio dekodēšanai izmantot FFmpeg, pat ja ir pieejami platformas kodeki.</string>
     <string name="lbl_starting_early_ending_on_schedule">Sākt %1$s agri un beigt saskaņā ar grafiku</string>
     <string name="pref_screensaver_inapp_timeout">Sākt ekrānsaudzētāju pēc</string>
-    <string name="item_delete_confirm_title">Dzēst vienumu</string>
     <string name="dts_x">DTS:X</string>
     <string name="pref_playback_advanced">Papildus atskaņošanas preferences</string>
     <string name="pref_screensaver_ageratingrequired_title">Pieprasīt vecuma reitingu</string>

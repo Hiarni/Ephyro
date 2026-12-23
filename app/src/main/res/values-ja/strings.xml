@@ -414,7 +414,6 @@
     <string name="pref_next_up_timeout_title">「次に再生」タイマー期間</string>
     <string name="pref_customization">カスタマイズ</string>
     <string name="pref_refresh_rate_scale_on_device">デバイス基準</string>
-    <string name="item_delete_confirm_title">アイテム削除</string>
     <string name="speech_error_no_permission">マイク使用権限がありません。システム設定で有効にしてください。</string>
     <string name="skip_forward_length">スキップ長</string>
     <string name="enable_smart_view_description">スマートスクリーンはグリッドのかわりに関連項目を表示します</string>

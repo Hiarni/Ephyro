@@ -423,7 +423,6 @@
     <string name="action_login">Увайсці</string>
     <string name="action_use_password">Выкарыстаць пароль</string>
     <string name="action_use_quickconnect">Выкарыстаць Quick Connect</string>
-    <string name="item_delete_confirm_title">Выдаліць элемент</string>
     <string name="server_issue_timeout">Тэрмін падлучэння скончыўся</string>
     <string name="server_issue_ssl_handshake">Не атрымалася ўсталяваць сувязь па пратаколе SSL</string>
     <string name="pref_libraries">Бібліятэкі</string>

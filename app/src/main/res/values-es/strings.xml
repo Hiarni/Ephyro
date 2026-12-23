@@ -368,7 +368,6 @@
     <string name="color_blue">Azul</string>
     <string name="item_deleted">%1$s borrado</string>
     <string name="item_deletion_failed">Imposible borrar %1$s</string>
-    <string name="item_delete_confirm_title">Borrar elemento</string>
     <string name="item_delete_confirm_message">¿Estás seguro que quieres borrar este elemento del servidor\? Esta acción no puede deshacer.</string>
     <string name="lbl_latest_in">Agregado recientemente en %1$s</string>
     <plurals name="seconds">

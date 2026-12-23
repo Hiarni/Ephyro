@@ -366,7 +366,6 @@
 \nTak fordi du deltager i Jellyfin beta programmet.</string>
     <string name="item_deleted">%1$s slettet</string>
     <string name="item_deletion_failed">Kunne ikke slette %1$s</string>
-    <string name="item_delete_confirm_title">Slet element</string>
     <string name="item_delete_confirm_message">Er du sikker på du vil slette dette element fra serveren\? Denne handling kan ikke fortrydes.</string>
     <string name="color_blue">Blå</string>
     <string name="color_green">Grøn</string>

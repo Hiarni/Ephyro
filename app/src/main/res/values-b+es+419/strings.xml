@@ -390,7 +390,6 @@
         <item quantity="other">%1$s minutos</item>
     </plurals>
     <string name="color_blue">Azúl</string>
-    <string name="item_delete_confirm_title">Eliminar elemento</string>
     <string name="item_delete_confirm_message">Estás seguro que deseas eliminar este elemento del servidor\? Esta acción no se puede deshacer.</string>
     <string name="color_red">Rojo</string>
     <string name="color_green">Verde</string>

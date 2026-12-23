@@ -322,7 +322,6 @@
     <string name="home_section_none">कोई नहीं</string>
     <string name="home_section_resume_audio">सुनना जारी रखें</string>
     <string name="pref_accounts">अकाउंट्स</string>
-    <string name="item_delete_confirm_title">आइटम हटाएं</string>
     <string name="image_type_banner">बैनर</string>
     <string name="user_picker_last_user_summary">पिछली बार उपयोग किए गए सक्रिय खाते का उपयोग करें</string>
     <string name="pref_theme_muted_purple">हल्का बैंगनी थीम</string>

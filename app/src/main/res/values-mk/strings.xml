@@ -146,7 +146,6 @@
     <string name="server_setup_incomplete">Поставувањето на овој сервер сеуште не е завршено. Отворете го Jellyfin во пребарувач за да завршите со поставувањето пред да се најавите.</string>
     <string name="app_notification_beta">Апликацијата е ажурирана на %1$s
 \nВи благодариме за учеството во Jellyfin бета програмата</string>
-    <string name="item_delete_confirm_title">Избриши ставка</string>
     <string name="pref_screensaver">Заштитник на екран</string>
     <string name="pref_screensaver_inapp_enabled_description">Прикажи го Ephyro заштитникот на екран додека е отворена апликацијата</string>
     <string name="disable_ui_mode_warning">Оневозможи предупредување за тип на уред</string>

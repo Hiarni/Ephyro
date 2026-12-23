@@ -369,7 +369,6 @@
     <string name="item_deleted">Usunięto %1$s</string>
     <string name="item_deletion_failed">Nie można usunąć %1$s</string>
     <string name="item_delete_confirm_message">Czy na pewno chcesz to usunąć\? Ta akcja nie może być cofnięta.</string>
-    <string name="item_delete_confirm_title">Usuń przedmiot</string>
     <string name="pref_screensaver">Wygaszacz ekranu</string>
     <string name="pref_screensaver_inapp_enabled_description">Pokaż wygaszacz ekranu Ephyro podczas uruchomienia aplikacji</string>
     <string name="pref_screensaver_inapp_enabled">Użyj wbudowanego wygaszacza ekranu</string>

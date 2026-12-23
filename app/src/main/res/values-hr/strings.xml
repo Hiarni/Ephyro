@@ -322,7 +322,6 @@
     <string name="item_deleted">%1$s obrisano</string>
     <string name="lbl_shuffle_queue">Nasumično</string>
     <string name="item_deletion_failed">Nije moguće obrisati %1$s</string>
-    <string name="item_delete_confirm_title">Izbriši stavku</string>
     <string name="item_delete_confirm_message">Jeste li sigurni da želite obrisati ovu stavku sa servera\? Ovo se ne može povratiti.</string>
     <string name="pref_next_up_timeout_disabled">∞</string>
     <string name="bitrate_mbit">%1$,.0f Mbit/s</string>

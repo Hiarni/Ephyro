@@ -369,7 +369,6 @@
     <string name="app_notification_beta">App aggiornata a %1$s
 \nGrazie per la partecipazione al programma Jellyfin beta.</string>
     <string name="item_delete_confirm_message">Sei sicuro di voler eliminare questo elemento dal server\? L\'operazione non può essere annullata.</string>
-    <string name="item_delete_confirm_title">Elimina elemento</string>
     <plurals name="hours">
         <item quantity="one">%1$s ora</item>
         <item quantity="many">%1$s ore</item>

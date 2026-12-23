@@ -381,7 +381,6 @@
     <string name="app_notification_beta">應用程式已更新至 %1$s\n唔該晒你參加 Jellyfin 嘅 Beta 測試計劃。</string>
     <string name="item_deleted">%1$s 已刪走</string>
     <string name="item_deletion_failed">刪唔到 %1$s</string>
-    <string name="item_delete_confirm_title">刪走項目</string>
     <string name="item_delete_confirm_message">你係咪肯定要喺伺服器刪走呢個項目？刪咗就冇得返轉頭。</string>
     <string name="pref_screensaver">螢幕保護程式</string>
     <string name="pref_screensaver_inapp_enabled">用應用程式內置嘅螢幕保護程式</string>

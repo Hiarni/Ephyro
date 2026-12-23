@@ -97,7 +97,13 @@ internal class FakeServer : DetailServer {
 		return detailUserData(played = played)
 	}
 
-	override suspend fun delete(id: UUID) = ask("delete")
+	val deleted = mutableListOf<UUID>()
+
+	override suspend fun delete(id: UUID) {
+		ask("delete")
+		deleted += id
+	}
+
 	override suspend fun seriesTimer(id: String): SeriesTimerInfoDto {
 		ask("timer")
 		return timer
@@ -416,15 +422,33 @@ class ItemDetailsViewModelTests : FunSpec({
 	test("a deletion leads back, a failed one stays and says so") {
 		page(movie) {
 			server.fail = true
-			model.delete()
+			model.delete(item)
 			settle()
 			events shouldContainExactly listOf(DetailEvent.Message(R.string.item_deletion_failed, "MOVIE"))
 			refresh.lastDeletedItemId.shouldBeNull()
 			server.fail = false
-			model.delete()
+			model.delete(item)
 			settle()
 			events.last() shouldBe DetailEvent.Leave
 			refresh.lastDeletedItemId shouldBe movie.id
+		}
+	}
+
+	test("the episode the user agreed to is deleted, not the one the page went on to") {
+		page(episode) {
+			val asked = item
+			val last = server.put(detailItem(BaseItemKind.EPISODE, "3"))
+			play(last)
+			comeBack()
+			item.id shouldBe last.id
+			events.clear()
+
+			model.delete(asked)
+			settle()
+			server.deleted shouldContainExactly listOf(episode.id)
+			refresh.lastDeletedItemId shouldBe episode.id
+			// The page shows another one, which is still there
+			events shouldNotContain DetailEvent.Leave
 		}
 	}
 

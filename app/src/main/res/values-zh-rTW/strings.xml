@@ -390,7 +390,6 @@
     <string name="server_setup_incomplete">此伺服器的設定尚未完成。請在瀏覽器中打開 Jellyfin 以完成設定，然後再登錄。</string>
     <string name="item_deleted">%1$s 已刪除</string>
     <string name="item_deletion_failed">無法刪除 %1$s</string>
-    <string name="item_delete_confirm_title">刪除</string>
     <string name="lbl_home">主頁</string>
     <string name="because_you_watched">因為你已觀看 %1$s</string>
     <string name="random">隨機</string>

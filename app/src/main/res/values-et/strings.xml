@@ -234,7 +234,6 @@
     <string name="login_help_description">Jellyfin vajab ühenduse loomiseks serverit. Jellyfini kasutamise alustamiseks külastage meie dokumentatsiooni aadressil docs.jellyfin.org või skannige QR-koodi.</string>
     <string name="home_prefs">Avaleht</string>
     <string name="pref_crash_reports_disabled">Krahhiaruandeid ei esitata</string>
-    <string name="item_delete_confirm_title">Kustuta üksus</string>
     <string name="licenses_link">Litsentsid</string>
     <string name="home_section_resume">Jätka vaatamist</string>
     <string name="server_issue_missing_version">Serveri versiooni ei õnnestunud tuvastada</string>

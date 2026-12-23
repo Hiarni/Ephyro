@@ -378,7 +378,6 @@
     <string name="login_quickconnect_step_2">2. Abrí el menú de usuario y andá a la página Conexión Rápida</string>
     <string name="pref_crash_reports_disabled">Los informes de fallos no serán enviados</string>
     <string name="item_deleted">%1$s borrado</string>
-    <string name="item_delete_confirm_title">Borrar elemento</string>
     <string name="pref_crash_report_logs">Incluir registros</string>
     <string name="pref_crash_report_logs_disabled">Los registros no se incluirán en los informes de fallos</string>
     <string name="login_quickconnect_step_3">3. Ingresá el siguiente código:</string>

@@ -366,7 +366,6 @@
     <string name="color_green">ירוק</string>
     <string name="color_blue">כחול</string>
     <string name="item_delete_confirm_message">האם אתה בטוח שאתה רוצה למחוק את הפריט הזה מהשרת? לא ניתן לשחזר פעולה זו.</string>
-    <string name="item_delete_confirm_title">מחיקת פריט</string>
     <string name="item_deleted">%1$s נמחק</string>
     <string name="item_deletion_failed">לא ניתן למחוק את %1$s</string>
     <string name="pref_screensaver">שומר מסך</string>

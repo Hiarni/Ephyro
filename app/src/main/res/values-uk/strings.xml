@@ -364,7 +364,6 @@
     <string name="item_deleted">%1$s видалено</string>
     <string name="item_deletion_failed">Не вдалося видалити %1$s</string>
     <string name="item_delete_confirm_message">Ви впевнені, що бажаєте видалити цей елемент із сервера\? Цю дію не можна скасувати.</string>
-    <string name="item_delete_confirm_title">Видалити елемент</string>
     <string name="color_blue">Синій</string>
     <string name="app_notification_beta">Додаток оновлено до %1$s
 \nДякуємо за участь у бета-програмі Jellyfin.</string>

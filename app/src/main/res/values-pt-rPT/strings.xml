@@ -365,7 +365,6 @@
     <string name="crash_report_toast">Ops! Algo correu mal, foi enviado um relatório do problema para o teu servidor Jellyfin.</string>
     <string name="pref_refresh_rate_scale_on_device">Escala no dispositivo</string>
     <string name="episode_name_special">especial</string>
-    <string name="item_delete_confirm_title">Eliminar item</string>
     <string name="item_deleted">%1$s eliminado</string>
     <string name="item_deletion_failed">Não foi possível eliminar %1$s</string>
     <string name="item_delete_confirm_message">Tens a certeza de que queres eliminar este item do servidor? Esta ação não pode ser anulada.</string>

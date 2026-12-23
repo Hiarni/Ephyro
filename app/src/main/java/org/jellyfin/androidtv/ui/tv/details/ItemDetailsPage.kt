@@ -74,6 +74,7 @@ import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.isSpoiler
+import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
 import org.jellyfin.androidtv.util.sdk.canPlay
 import org.jellyfin.androidtv.util.spoilerFreeImage
@@ -104,7 +105,7 @@ private sealed interface DetailOverlay {
 	data object More : DetailOverlay
 	data class Resume(val item: BaseItemDto) : DetailOverlay
 	data object Summary : DetailOverlay
-	data object Delete : DetailOverlay
+	data class Delete(val item: BaseItemDto) : DetailOverlay
 
 	/** From the page of a broadcast. */
 	data class CancelRecordings(val timer: String) : DetailOverlay
@@ -336,7 +337,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailAction.PREVIOUS_EPISODE -> state.previous?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.GO_TO_SERIES -> item.seriesId?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.OPEN_ARTIST -> item.albumArtists?.firstOrNull()?.let { navigationRepository.navigate(Destinations.itemDetails(it.id)) }
-			DetailAction.DELETE -> overlay = DetailOverlay.Delete
+			DetailAction.DELETE -> overlay = DetailOverlay.Delete(item)
 			DetailAction.CANCEL_SERIES -> overlay = DetailOverlay.CancelSeries
 			DetailAction.MORE -> overlay = DetailOverlay.More
 		}
@@ -477,6 +478,12 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		return imageHelper.getPrimaryImageUrl(item, false, null, pixels)?.let { DetailPoster(it, height) }
 	}
 
+	/** An episode with its series: its name alone says little. */
+	private fun deletionName(item: BaseItemDto): String = when (item.type) {
+		BaseItemKind.EPISODE -> listOfNotNull(item.seriesName, item.getDisplayName(context)).joinToString(" · ")
+		else -> item.name.orEmpty()
+	}
+
 	@Suppress("CyclomaticComplexMethod")
 	@Composable
 	private fun Overlay(state: DetailState, header: DetailHeaderRow, onClose: () -> Unit) {
@@ -511,12 +518,12 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			}
 
 			DetailOverlay.Summary -> SummaryDialog(header.summary, onClose)
-			DetailOverlay.Delete -> ConfirmDialog(
-				title = stringResource(R.string.item_delete_confirm_title),
+			is DetailOverlay.Delete -> ConfirmDialog(
+				title = stringResource(R.string.item_delete_confirm_named, deletionName(open.item)),
 				message = stringResource(R.string.item_delete_confirm_message),
 				confirm = stringResource(R.string.lbl_yes),
 				dismiss = stringResource(R.string.lbl_no),
-				onConfirm = model::delete,
+				onConfirm = { model.delete(open.item) },
 				onClose = onClose,
 			)
 

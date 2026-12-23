@@ -367,7 +367,6 @@
     <string name="app_notification_beta">Sovellus päivitettiin versioon %1$s\nKiitos osallistumisesta Jellyfinin betatestaukseen.</string>
     <string name="item_deleted">%1$s poistettiin</string>
     <string name="item_deletion_failed">Kohdetta %1$s ei voitu poistaa</string>
-    <string name="item_delete_confirm_title">Poista kohde</string>
     <string name="item_delete_confirm_message">Haluatko varmasti poistaa kohteen palvelimelta? Toimintoa ei voi perua.</string>
     <string name="pref_screensaver">Näytönsäästäjä</string>
     <string name="pref_screensaver_inapp_enabled">Käytä sisäänrakennettua näytönsäästäjää</string>

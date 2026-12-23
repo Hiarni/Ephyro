@@ -397,7 +397,6 @@
     <string name="app_notification_beta">อัปเดตแอปเป็นเวอร์ชัน %1$s แล้ว\nขอบคุณที่ร่วมทดสอบโปรแกรม Jellyfin Beta</string>
     <string name="item_deletion_failed">ไม่สามารถลบ %1$s ได้</string>
     <string name="item_deleted">ลบ %1$s แล้ว</string>
-    <string name="item_delete_confirm_title">ลบรายการ</string>
     <string name="item_delete_confirm_message">คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้ออกจากเซิร์ฟเวอร์? การดำเนินการนี้ไม่สามารถย้อนกลับได้</string>
     <string name="pref_screensaver">โปรแกรมรักษาหน้าจอ</string>
     <string name="pref_screensaver_inapp_enabled">ใช้โปรแกรมรักษาหน้าจอภายในแอป</string>

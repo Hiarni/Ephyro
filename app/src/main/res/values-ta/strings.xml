@@ -382,7 +382,6 @@
     <string name="app_notification_beta">பயன்பாடு %1$s க்கு புதுப்பிக்கப்பட்டது\nஜெல்லிஃபின் பீட்டா திட்டத்தில் பங்கேற்றதற்கு நன்றி.</string>
     <string name="item_deleted">%1$s நீக்கப்பட்டது</string>
     <string name="item_deletion_failed">%1$sஐ நீக்க முடியவில்லை</string>
-    <string name="item_delete_confirm_title">உருப்படியை நீக்கு</string>
     <string name="pref_screensaver_inapp_enabled">பயன்பாட்டில் உள்ள ஸ்கிரீன்சேவரைப் பயன்படுத்தவும்</string>
     <plurals name="minutes">
         <item quantity="one">%1$s நிமிடம்</item>
