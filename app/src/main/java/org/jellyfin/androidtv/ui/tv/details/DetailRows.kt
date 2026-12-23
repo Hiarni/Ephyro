@@ -29,7 +29,6 @@ data class DetailRowSettings(
 /** The rows below the header of a details page, by what it shows. The technical details follow after them. */
 object DetailRows {
 	private const val PAGE = 100
-	private const val NEXT_EPISODES = 20
 	private const val HEIGHT_NEXT_UP = 130
 	private const val HEIGHT_SMALL = 120
 
@@ -163,11 +162,12 @@ object DetailRows {
 	}
 
 	private fun nextEpisodes(item: BaseItemDto): BrowseRowSpec? {
+		val series = item.seriesId ?: return null
 		val season = item.seasonId ?: return null
 		return row(
 			key = "next",
 			title = R.string.lbl_next_episode,
-			query = BrowseRowQuery.Following(BrowsingUtils.createNextEpisodesRequest(season), item.id, NEXT_EPISODES),
+			query = BrowseRowQuery.Following(BrowsingUtils.createNextEpisodesRequest(series, season, item.id)),
 			cards = style(HEIGHT_SMALL, static = true),
 			triggers = episodePlayed,
 		)

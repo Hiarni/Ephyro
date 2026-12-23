@@ -12,7 +12,6 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemLaunchRules
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.browse.BrowseContent
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
-import org.jellyfin.androidtv.ui.tv.browse.following
 import org.jellyfin.androidtv.ui.tv.browse.rowItem
 import org.jellyfin.androidtv.ui.tv.browse.withFollowing
 import org.jellyfin.androidtv.ui.tv.details.DetailRowSettings
@@ -75,7 +74,7 @@ class DetailRowsTests : FunSpec({
 	}
 
 	test("an episode shows what follows and its guest stars only") {
-		val rows = DetailRows.of(detailItem(BaseItemKind.EPISODE).copy(seasonId = UUID.randomUUID(), people = people), settings)
+		val rows = DetailRows.of(detailItem(BaseItemKind.EPISODE).copy(seriesId = UUID.randomUUID(), seasonId = UUID.randomUUID(), people = people), settings)
 		rows.map { it.key } shouldContainExactly listOf("next", "guests")
 		(rows.last().query as BrowseRowQuery.People).people.map { it.name } shouldContainExactly listOf("g")
 	}
@@ -99,20 +98,23 @@ class DetailRowsTests : FunSpec({
 		rows.first { it.key == "chapters" }.query.known?.map { it.id } shouldBe listOf("chapter-0", "chapter-5")
 	}
 
-	test("only what follows an episode, and nothing when it is not in its season") {
-		val season = List(5) { detailItem(BaseItemKind.EPISODE, "$it") }
-		season.following(season[1].id, 2).map { it.name } shouldBe listOf("2", "3")
-		season.following(season.last().id, 2).shouldBeEmpty()
-		season.following(UUID.randomUUID(), 2).shouldBeEmpty()
+	test("what follows an episode is asked for from there on, not the whole season") {
+		val episode = detailItem(BaseItemKind.EPISODE).copy(seriesId = UUID.randomUUID(), seasonId = UUID.randomUUID())
+		val request = (DetailRows.of(episode, settings).first { it.key == "next" }.query as BrowseRowQuery.Following).request
+		request.seriesId shouldBe episode.seriesId
+		request.seasonId shouldBe episode.seasonId
+		request.startItemId shouldBe episode.id
+		// The episode itself comes along and is left out
+		request.limit shouldBe 21
 	}
 
 	test("a single next episode brings the rest of its season, once") {
 		runTest {
 			val season = List(3) { detailItem(BaseItemKind.EPISODE, "$it").copy(seasonId = UUID.randomUUID()) }
-			withFollowing(listOf(season[0])) { season }.map { it.name } shouldBe listOf("0", "1", "2")
-			withFollowing(season.take(2)) { error("not asked") } shouldBe season.take(2)
-			withFollowing(listOf(season[0].copy(seasonId = null))) { error("not asked") }.size shouldBe 1
-			withFollowing(emptyList()) { error("not asked") }.shouldBeEmpty()
+			withFollowing(listOf(season[0])) { _, _ -> season }.map { it.name } shouldBe listOf("0", "1", "2")
+			withFollowing(season.take(2)) { _, _ -> error("not asked") } shouldBe season.take(2)
+			withFollowing(listOf(season[0].copy(seasonId = null))) { _, _ -> error("not asked") }.size shouldBe 1
+			withFollowing(emptyList()) { _, _ -> error("not asked") }.shouldBeEmpty()
 		}
 	}
 })

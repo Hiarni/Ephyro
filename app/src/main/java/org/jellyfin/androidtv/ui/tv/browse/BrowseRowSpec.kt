@@ -12,6 +12,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItemSelectAction
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
+import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
@@ -71,8 +72,8 @@ sealed interface BrowseRowQuery {
 		override val queryType get() = QueryType.NextUp
 	}
 
-	/** At most [limit] items of [request] after [itemId], which is one of them. */
-	data class Following(val request: GetItemsRequest, val itemId: UUID, val limit: Int) : BrowseRowQuery {
+	/** The episodes of [request] without the one it starts with. */
+	data class Following(val request: GetEpisodesRequest) : BrowseRowQuery {
 		override val queryType get() = QueryType.Items
 	}
 

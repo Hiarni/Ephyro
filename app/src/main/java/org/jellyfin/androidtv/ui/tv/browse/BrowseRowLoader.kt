@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.browse
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.libraryApi
@@ -57,19 +58,14 @@ fun apiBrowseRowLoader(api: ApiClient) = BrowseRowLoader { query, start, limit -
 			is BrowseRowQuery.Seasons -> page(api.tvShowsApi.getSeasons(query.request).content.items)
 			is BrowseRowQuery.Upcoming -> page(api.tvShowsApi.getUpcomingEpisodes(query.request).content.items)
 			is BrowseRowQuery.SeriesNextUp -> page(
-				withFollowing(api.tvShowsApi.getNextUp(query.request).content.items) { next ->
-					// Starting at the item itself, not at its number, keeps this right with absolute numbering or gaps
-					api.tvShowsApi.getEpisodes(
-						seriesId = requireNotNull(query.request.seriesId),
-						seasonId = next.seasonId,
-						startItemId = next.id,
-						isMissing = false,
-					).content.items
+				withFollowing(api.tvShowsApi.getNextUp(query.request).content.items) { next, seasonId ->
+					val request = BrowsingUtils.createNextEpisodesRequest(requireNotNull(query.request.seriesId), seasonId, next.id)
+					api.tvShowsApi.getEpisodes(request.copy(isMissing = false)).content.items
 				}
 			)
 
 			is BrowseRowQuery.Following -> page(
-				api.itemsApi.getItems(query.request).content.items.following(query.itemId, query.limit)
+				api.tvShowsApi.getEpisodes(query.request).content.items.filterNot { it.id == query.request.startItemId }
 			)
 
 			is BrowseRowQuery.People,
@@ -83,16 +79,11 @@ fun apiBrowseRowLoader(api: ApiClient) = BrowseRowLoader { query, start, limit -
 /** A single next episode is shown with the rest of its season ([season] starts with it), several stay as they are. */
 internal suspend fun withFollowing(
 	nextUp: List<BaseItemDto>,
-	season: suspend (BaseItemDto) -> List<BaseItemDto>,
+	season: suspend (next: BaseItemDto, seasonId: UUID) -> List<BaseItemDto>,
 ): List<BaseItemDto> {
-	val next = nextUp.singleOrNull()?.takeIf { it.seasonId != null } ?: return nextUp
-	return listOf(next) + season(next).filterNot { it.id == next.id }
-}
-
-/** At most [limit] items after the one with [id]; none when it is not in the list. */
-internal fun List<BaseItemDto>.following(id: UUID, limit: Int): List<BaseItemDto> {
-	val index = indexOfFirst { it.id == id }
-	return if (index < 0) emptyList() else drop(index + 1).take(limit)
+	val next = nextUp.singleOrNull() ?: return nextUp
+	val seasonId = next.seasonId ?: return nextUp
+	return listOf(next) + season(next, seasonId).filterNot { it.id == next.id }
 }
 
 private fun page(items: List<BaseItemDto>) = BrowseRowPage(items.map { BrowseContent.Item(it) })

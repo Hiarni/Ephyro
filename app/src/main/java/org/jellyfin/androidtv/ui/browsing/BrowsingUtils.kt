@@ -9,6 +9,7 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetArtistsRequest
+import org.jellyfin.sdk.model.api.request.GetEpisodesRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
@@ -21,6 +22,9 @@ import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest
 import java.util.UUID
 
 object BrowsingUtils {
+	/** Episodes shown after one of them. */
+	private const val NEXT_EPISODES = 20
+
 	@JvmStatic
 	fun createGetNextUpRequest(parentId: UUID) = GetNextUpRequest(
 		limit = 50,
@@ -165,14 +169,14 @@ object BrowsingUtils {
 		sortOrder = setOf(SortOrder.ASCENDING, SortOrder.ASCENDING),
 	)
 
-	@JvmStatic
-	// The whole season in episode order; the row keeps only what follows the current episode (see
-	// the start item of the row). Skipping by episode number broke with absolute numbering or gaps.
-	fun createNextEpisodesRequest(seasonId: UUID) = GetItemsRequest(
+	/** The episode with [episodeId] and at most [NEXT_EPISODES] after it in its season, a season can have hundreds. */
+	// Starting at the episode itself, not at its number, keeps this right with absolute numbering or gaps
+	fun createNextEpisodesRequest(seriesId: UUID, seasonId: UUID, episodeId: UUID) = GetEpisodesRequest(
 		fields = ItemRepository.itemFields,
-		parentId = seasonId,
-		includeItemTypes = setOf(BaseItemKind.EPISODE),
-		sortBy = setOf(ItemSortBy.PARENT_INDEX_NUMBER, ItemSortBy.INDEX_NUMBER, ItemSortBy.SORT_NAME),
+		seriesId = seriesId,
+		seasonId = seasonId,
+		startItemId = episodeId,
+		limit = 1 + NEXT_EPISODES,
 	)
 
 	@JvmStatic
