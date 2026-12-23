@@ -37,10 +37,11 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Where to start in the [found] titles when [index] of the [requested] ones is asked for: at that title, or at the first one
- * when it is missing. Null when there is nothing to play.
+ * when it is missing. Null when there is nothing to play: the server leaves out titles it does not know, and asked for none it
+ * answers with the libraries.
  */
 internal fun startIndexOf(requested: List<UUID>, found: List<UUID>, index: Int?): Int? {
-	if (found.isEmpty()) return null
+	if (requested.isEmpty() || found.isEmpty()) return null
 	return found.indexOf(requested.getOrNull(index ?: 0)).coerceAtLeast(0)
 }
 

@@ -14,6 +14,10 @@ class SdkPlaybackHelperTests : FunSpec({
 		startIndexOf(all, emptyList(), 2).shouldBeNull()
 	}
 
+	test("no titles asked for play nothing, whatever the server answers") {
+		startIndexOf(emptyList(), all, null).shouldBeNull()
+	}
+
 	test("playback starts at the title asked for, also when others are missing") {
 		startIndexOf(all, all, null) shouldBe 0
 		startIndexOf(all, all, 2) shouldBe 2
