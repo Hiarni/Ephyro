@@ -77,6 +77,12 @@ class NowPlayingProgressTests : FunSpec({
 			runCurrent()
 			player.seen.size shouldBe count
 			player.seen.last() shouldBe (id to 0.5f)
+
+			// A jump while paused shows as well
+			player.position = 80.seconds
+			advanceTimeBy(1.seconds)
+			runCurrent()
+			player.seen.last() shouldBe (id to 0.8f)
 		}
 	}
 

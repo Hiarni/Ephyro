@@ -28,6 +28,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.transformLatest
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -106,7 +107,7 @@ class NowPlayingState {
 	}
 }
 
-/** The song that plays right now and how far it is, every second while it plays; null and NaN without one. */
+/** The song that plays right now and how far it is, null and NaN without one. Also when paused: jumps show from here. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun nowPlayingProgress(
 	entry: Flow<QueueEntry?>,
@@ -119,8 +120,8 @@ internal fun nowPlayingProgress(
 		val info = if (song != null && entry.mediaStream != null) position() else PositionInfo.EMPTY
 		emit(song?.id to if (info.duration > Duration.ZERO) (info.active / info.duration).toFloat() else Float.NaN)
 		delay(NOW_PLAYING_POLL)
-	} while (song != null && playState == PlayState.PLAYING)
-}
+	} while (song != null && playState != PlayState.ERROR)
+}.distinctUntilChanged()
 
 private val NOW_PLAYING_POLL = 1.seconds
 
