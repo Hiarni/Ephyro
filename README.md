@@ -112,6 +112,9 @@ Einstellungen ein Hinweis „Update“. Ein Klick darauf oder **Einstellungen �
 installiert sie direkt. Installiert wird nur ein
 Paket, dessen Signatur zum fest eingebauten Schlüssel passt.
 
+Auf Android 7 bis 11 (Fire OS 6 bis 8) lässt sich Ephyro nach jedem Update einmal im Hintergrund vollständig
+vorübersetzen und läuft danach gleich mit vollem Tempo. Das dauert etwa eine Minute.
+
 ## Grundlage
 
 Ephyro baut auf [Jellyfin für Android TV](https://github.com/jellyfin/jellyfin-androidtv) 0.20.2 auf, geschrieben von den

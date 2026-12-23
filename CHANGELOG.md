@@ -10,6 +10,21 @@
 
 </div>
 
+## 1.0.1
+
+- Nach einem Update gleich mit vollem Tempo: Ephyro lässt sich auf Android 7 bis 11 (Fire OS 6 bis 8) einmal im Hintergrund vollständig vorübersetzen, statt bis zur nächsten Nacht langsamer zu laufen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Beim Blättern nach links und rechts rutscht das Raster nicht mehr bei jedem Schritt ein Stück nach oben und zurück |
+
+</details>
+
 ## 1.0.0
 
 - Von Grund auf neu gebaut: Die alte Fernseh-Bibliothek Leanback ist weg, jede Seite läuft mit Jetpack Compose, der eigene Code ist komplett in Kotlin

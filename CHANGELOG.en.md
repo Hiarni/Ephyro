@@ -10,6 +10,21 @@
 
 </div>
 
+## 1.0.1
+
+- Full speed right after an update: on Android 7 to 11 (Fire OS 6 to 8) Ephyro has itself compiled completely once in the background, instead of running slower until the following night
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Moving left and right no longer makes the grid slide up a little and back with every step |
+
+</details>
+
 ## 1.0.0
 
 - Rebuilt from the ground up: the old TV library Leanback is gone, every page runs on Jetpack Compose, Ephyro's own code is entirely Kotlin

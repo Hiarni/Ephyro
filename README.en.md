@@ -112,6 +112,9 @@ next to the settings. Clicking it or **Settings › Check for updates** (at the 
 away. Only a package whose signature
 matches the built-in key gets installed.
 
+On Android 7 to 11 (Fire OS 6 to 8) Ephyro has itself compiled completely once in the background after every update
+and then runs at full speed right away. This takes about a minute.
+
 ## Based on
 
 Ephyro builds on [Jellyfin for Android TV](https://github.com/jellyfin/jellyfin-androidtv) 0.20.2, written by the
