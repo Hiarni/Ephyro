@@ -18,6 +18,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.jellyfin.preference.store.AsyncPreferenceStore
 import org.jellyfin.sdk.api.client.ApiClient
 import timber.log.Timber
 import kotlin.time.Duration.Companion.minutes
@@ -62,7 +63,7 @@ class PreferencesRepository internal constructor(
 	// Per store: a commit is running, and whether another one has to follow with the newer values
 	private class CommitState(var again: Boolean = false)
 
-	private val commitStates = mutableMapOf<LibraryPreferences, CommitState>()
+	private val commitStates = mutableMapOf<AsyncPreferenceStore<*, *>, CommitState>()
 
 	private val _libraryPreferencesRevision = MutableStateFlow(0)
 
@@ -115,13 +116,17 @@ class PreferencesRepository internal constructor(
 		}
 	}
 
+	/** [commit] for the settings of a library. */
+	fun commitLibraryPreferences(preferences: LibraryPreferences) {
+		_libraryPreferencesRevision.update { it + 1 }
+		commit(preferences)
+	}
+
 	/**
 	 * Saves the current values of [preferences] in the background, independent of the calling screen. While a save
 	 * of the same store runs, further calls are combined into exactly one more save with the newest values.
 	 */
-	fun commitLibraryPreferences(preferences: LibraryPreferences) {
-		_libraryPreferencesRevision.update { it + 1 }
-
+	fun commit(preferences: AsyncPreferenceStore<*, *>) {
 		val state = synchronized(commitStates) {
 			commitStates[preferences]?.let { running ->
 				running.again = true
@@ -142,7 +147,7 @@ class PreferencesRepository internal constructor(
 	}
 
 	// Decides under the same lock that new calls take, so a change arriving now is either picked up or starts anew
-	private fun repeatCommit(preferences: LibraryPreferences, state: CommitState): Boolean = synchronized(commitStates) {
+	private fun repeatCommit(preferences: AsyncPreferenceStore<*, *>, state: CommitState): Boolean = synchronized(commitStates) {
 		if (state.again) {
 			state.again = false
 			true
@@ -162,14 +167,14 @@ class PreferencesRepository internal constructor(
 	}
 
 	@Suppress("TooGenericExceptionCaught")
-	private suspend fun commitNow(preferences: LibraryPreferences): Boolean = withContext(ioDispatcher) {
+	private suspend fun commitNow(preferences: AsyncPreferenceStore<*, *>): Boolean = withContext(ioDispatcher) {
 		libraryMutex.withLock {
 			try {
 				preferences.commit()
 			} catch (err: CancellationException) {
 				throw err
 			} catch (err: Exception) {
-				Timber.e(err, "Unable to save library preferences")
+				Timber.e(err, "Unable to save preferences")
 				false
 			}
 		}

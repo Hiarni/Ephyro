@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.preference
 
+import androidx.compose.runtime.mutableStateOf
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.constant.PosterSize
+import org.jellyfin.androidtv.ui.settings.compat.StoredState
 import kotlin.time.Duration.Companion.seconds
 
 class PreferencesRepositoryTests : FunSpec({
@@ -221,6 +223,43 @@ class PreferencesRepositoryTests : FunSpec({
 			advanceUntilIdle()
 			remote.updates.map { it.second.customPrefs["PosterScale"] } shouldBe listOf("80", "90")
 		}
+	}
+
+	test("a setting on the server is saved although its screen closes in the same moment") {
+		runTest {
+			val remote = FakeDisplayPreferencesRemote()
+			val settings = LiveTvPreferences(mockk(relaxed = true)).apply { this.remote = remote }
+			settings.update()
+			val repository = repository(remote, liveTvPreferences = settings)
+			val saves = SaveGate(remote)
+
+			val screen = launch {
+				val favorites = StoredState(mutableStateOf(settings[LiveTvPreferences.favsAtTop])) {
+					settings[LiveTvPreferences.favsAtTop] = it
+					repository.commit(settings)
+				}
+				favorites.value = !favorites.value
+				awaitCancellation()
+			}
+			runCurrent()
+			screen.cancel()
+
+			saves.open()
+			advanceUntilIdle()
+			remote.updates.map { it.second.customPrefs[LiveTvPreferences.favsAtTop.key] } shouldBe
+				listOf((!LiveTvPreferences.favsAtTop.defaultValue).toString())
+		}
+	}
+
+	test("a setting is stored in the moment it is set, once per change") {
+		val stored = mutableListOf<Int>()
+		val state = StoredState(mutableStateOf(1)) { stored += it }
+		state.value = 1
+		state.value = 2
+		val (_, set) = state
+		set(3)
+		stored shouldBe listOf(2, 3)
+		state.value shouldBe 3
 	}
 
 	test("saveLibraryPreferences reports whether the server took the values") {
