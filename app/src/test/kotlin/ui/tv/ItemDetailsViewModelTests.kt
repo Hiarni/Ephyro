@@ -174,10 +174,10 @@ class ItemDetailsViewModelTests : FunSpec({
 	val series = detailItem(BaseItemKind.SERIES)
 	val episode = detailItem(BaseItemKind.EPISODE, "1").copy(seriesId = series.id)
 
-	test("a title that cannot be loaded leads back at once") {
+	test("a title that cannot be loaded says so and leads back at once") {
 		page({ DetailArguments(UUID.randomUUID()) }) {
 			model.state.value.shouldBeNull()
-			events shouldContainExactly listOf(DetailEvent.Leave)
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.server_connection_failed), DetailEvent.Leave)
 		}
 	}
 
@@ -353,6 +353,11 @@ class ItemDetailsViewModelTests : FunSpec({
 			settle()
 			item.userData?.isFavorite shouldBe false
 			refresh.lastFavoriteUpdate.shouldBeNull()
+			model.togglePlayed()
+			settle()
+			item.userData?.played shouldBe false
+			events shouldContainExactly
+				listOf(DetailEvent.Message(R.string.favorite_change_failed), DetailEvent.Message(R.string.played_change_failed))
 
 			server.fail = false
 			server.requests.clear()
@@ -403,6 +408,7 @@ class ItemDetailsViewModelTests : FunSpec({
 			model.chooseVersion(1)
 			settle()
 			state.version shouldBe 0
+			events shouldContainExactly listOf(DetailEvent.Message(R.string.server_connection_failed))
 			server.put(other.copy(mediaSources = listOf(b, a)))
 			model.chooseVersion(1)
 			settle()

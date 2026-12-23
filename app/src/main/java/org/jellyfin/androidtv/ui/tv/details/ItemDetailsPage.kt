@@ -267,7 +267,14 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	@Suppress("DEPRECATION")
 	private fun onItems(block: (List<BaseItemDto>) -> Unit) = object : Response<List<BaseItemDto>>(lifecycle) {
 		override fun onResponse(response: List<BaseItemDto>) {
-			if (isActive && response.isNotEmpty()) block(response)
+			if (!isActive) return
+			if (response.isNotEmpty()) block(response)
+			else Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
+		}
+
+		override fun onError(exception: Exception) {
+			Timber.w(exception, "Unable to get the items to play")
+			if (isActive) Toast.makeText(context, R.string.msg_cannot_play_time, Toast.LENGTH_LONG).show()
 		}
 	}
 

@@ -136,7 +136,7 @@ class ItemDetailsViewModel(
 				showTimer(timer)
 				return@launch
 			}
-			val state = attempt("the title") { loadState() }
+			val state = attempt("the title", R.string.server_connection_failed) { loadState() }
 			when {
 				state == null -> _events.trySend(DetailEvent.Leave)
 				state.item.type == BaseItemKind.MUSIC_ALBUM || state.item.type == BaseItemKind.PLAYLIST ->
@@ -267,7 +267,7 @@ class ItemDetailsViewModel(
 		versionJob?.cancel()
 		versionJob = viewModelScope.launch {
 			// Every version is a title of its own with its own position and played mark
-			val item = attempt("the version") { server.item(id) } ?: return@launch
+			val item = attempt("the version", R.string.server_connection_failed) { server.item(id) } ?: return@launch
 			val shown = _state.value ?: return@launch
 			if (shown.versions != state.versions) return@launch
 			_state.value = shown.copy(item = item, version = index)
@@ -305,7 +305,7 @@ class ItemDetailsViewModel(
 	fun toggleFavorite(): Unit = run(DetailAction.FAVORITE) {
 		val item = _state.value?.item ?: return@run
 		val favorite = item.userData?.isFavorite != true
-		val userData = attempt("the favorite") { server.setFavorite(item.id, favorite) } ?: return@run
+		val userData = attempt("the favorite", R.string.favorite_change_failed) { server.setFavorite(item.id, favorite) } ?: return@run
 		setUserData(item.id, userData)
 		refresh.lastFavoriteUpdate = now()
 	}
@@ -313,7 +313,7 @@ class ItemDetailsViewModel(
 	fun togglePlayed(): Unit = run(DetailAction.WATCHED) {
 		val item = _state.value?.item ?: return@run
 		val played = item.userData?.played != true
-		val userData = attempt("the played mark") { server.setPlayed(item.id, played) } ?: return@run
+		val userData = attempt("the played mark", R.string.played_change_failed) { server.setPlayed(item.id, played) } ?: return@run
 		setUserData(item.id, userData)
 		// Lists elsewhere load anew on the way back
 		refresh.lastPlayback = now()
@@ -473,13 +473,14 @@ class ItemDetailsViewModel(
 		}
 	}
 
-	/** Null when the server refuses or does not answer; what is shown stays. */
-	private suspend fun <T : Any> attempt(name: String, request: suspend () -> T?): T? = try {
+	/** Null when the server refuses or does not answer; what is shown stays. [message] tells the user. */
+	private suspend fun <T : Any> attempt(name: String, @StringRes message: Int? = null, request: suspend () -> T?): T? = try {
 		request()
 	} catch (error: CancellationException) {
 		throw error
 	} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 		Timber.w(error, "Unable to load or change %s of a details page", name)
+		message?.let { _events.trySend(DetailEvent.Message(it)) }
 		null
 	}
 }

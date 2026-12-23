@@ -61,7 +61,7 @@ class TrackListViewModel(
 		viewModelScope.launch {
 			val parent = arguments.favoritesOf
 			val item = if (parent != null) favorites(parent)
-			else arguments.itemId?.let { id -> attempt("the list") { server.item(id) } }
+			else arguments.itemId?.let { id -> attempt("the list", R.string.server_connection_failed) { server.item(id) } }
 			if (item == null) {
 				_events.trySend(TrackListEvent.Leave)
 				return@launch
@@ -136,7 +136,7 @@ class TrackListViewModel(
 		if (favoriteJob?.isActive == true) return
 		favoriteJob = viewModelScope.launch {
 			val item = _state.value?.item ?: return@launch
-			val userData = attempt("the favorite") { server.setFavorite(item.id, item.userData?.isFavorite != true) } ?: return@launch
+			val userData = attempt("the favorite", R.string.favorite_change_failed) { server.setFavorite(item.id, item.userData?.isFavorite != true) } ?: return@launch
 			_state.value = _state.value?.let { it.copy(item = it.item.copy(userData = userData)) }
 			refresh.lastFavoriteUpdate = now()
 		}
@@ -158,13 +158,14 @@ class TrackListViewModel(
 		}
 	}
 
-	/** Null when the server refuses or does not answer; what is shown stays. */
-	private suspend fun <T : Any> attempt(name: String, request: suspend () -> T?): T? = try {
+	/** Null when the server refuses or does not answer; what is shown stays. [message] tells the user. */
+	private suspend fun <T : Any> attempt(name: String, @StringRes message: Int? = null, request: suspend () -> T?): T? = try {
 		request()
 	} catch (error: CancellationException) {
 		throw error
 	} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 		Timber.w(error, "Unable to load or change %s of a track list", name)
+		message?.let { _events.trySend(TrackListEvent.Message(it)) }
 		null
 	}
 }

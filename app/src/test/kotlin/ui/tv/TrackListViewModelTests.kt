@@ -122,10 +122,10 @@ class TrackListViewModelTests : FunSpec({
 		}
 	}
 
-	test("a list that cannot be loaded leads back") {
+	test("a list that cannot be loaded says so and leads back") {
 		page(prepare = { failItem = true }) {
 			model.state.value.shouldBeNull()
-			events shouldContainExactly listOf(TrackListEvent.Leave)
+			events shouldContainExactly listOf(TrackListEvent.Message(R.string.server_connection_failed), TrackListEvent.Leave)
 		}
 	}
 
@@ -202,10 +202,12 @@ class TrackListViewModelTests : FunSpec({
 			settle()
 			state.item.userData?.isFavorite shouldBe true
 			(refresh.lastFavoriteUpdate != null) shouldBe true
+			events.shouldBeEmpty()
 			server.failItem = true
 			model.toggleFavorite()
 			settle()
 			state.item.userData?.isFavorite shouldBe true
+			events shouldContainExactly listOf(TrackListEvent.Message(R.string.favorite_change_failed))
 		}
 	}
 
