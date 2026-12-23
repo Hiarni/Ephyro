@@ -6,9 +6,14 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.ui.itemhandling.AudioState
+import org.jellyfin.androidtv.ui.itemhandling.ItemLaunchAction
+import org.jellyfin.androidtv.ui.itemhandling.ItemLaunchRules
+import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.browse.BrowseContent
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
 import org.jellyfin.androidtv.ui.tv.browse.following
+import org.jellyfin.androidtv.ui.tv.browse.rowItem
 import org.jellyfin.androidtv.ui.tv.browse.withFollowing
 import org.jellyfin.androidtv.ui.tv.details.DetailRowSettings
 import org.jellyfin.androidtv.ui.tv.details.DetailRows
@@ -37,6 +42,18 @@ class DetailRowsTests : FunSpec({
 		keys(full) shouldContainExactly listOf("parts", "cast", "specials", "trailers", "chapters", "similar")
 		// One trailer has its button
 		keys(movie.copy(localTrailerCount = 1)) shouldContainExactly listOf("similar")
+	}
+
+	test("OK plays a trailer, everything else opens its page") {
+		val movie = detailItem(BaseItemKind.MOVIE).copy(localTrailerCount = 2, partCount = 2)
+		val rows = DetailRows.of(movie, settings).associateBy { it.key }
+		fun ok(row: String, item: BaseItemDto) =
+			ItemLaunchRules.decide(BrowseContent.Item(item).rowItem(rows.getValue(row).cards), LaunchContext(), AudioState())
+
+		val trailer = detailItem(BaseItemKind.TRAILER)
+		ok("trailers", trailer) shouldBe ItemLaunchAction.Play(trailer, allowIntros = false)
+		ok("similar", movie) shouldBe ItemLaunchAction.Details(movie.id)
+		ok("parts", movie) shouldBe ItemLaunchAction.Details(movie.id)
 	}
 
 	test("the settings hide cast and chapters and size the pictures of people") {

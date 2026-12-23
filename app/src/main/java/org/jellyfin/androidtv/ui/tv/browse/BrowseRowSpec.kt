@@ -8,6 +8,7 @@ import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.constant.LiveTvOption
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.data.model.ChapterItemInfo
+import org.jellyfin.androidtv.ui.itemhandling.BaseRowItemSelectAction
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemPerson
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -202,6 +203,8 @@ data class BrowseCardStyle(
 	val showSeries: Boolean = false,
 	/** Recordings, which the server sends as movies, episodes and videos. */
 	val recordings: Boolean = false,
+	/** What OK does on an item that is not opened anyway. */
+	val selectAction: BaseRowItemSelectAction = BaseRowItemSelectAction.ShowDetails,
 ) {
 	companion object {
 		const val OVERVIEW_HEIGHT = 140

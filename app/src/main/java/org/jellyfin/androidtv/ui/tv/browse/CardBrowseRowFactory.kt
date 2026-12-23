@@ -37,13 +37,7 @@ class CardBrowseRowFactory(
 			recordings = style.recordings,
 		)
 		return when (content) {
-			is BrowseContent.Item -> BaseItemDtoBaseRowItem(
-				item = content.item,
-				preferParentThumb = style.preferParentThumb,
-				staticHeight = style.staticHeight,
-				preferSeriesPoster = style.showSeries,
-				showParentTitle = style.showSeries,
-			).let { RowEntry(it, cards.create(it, list, key)) }
+			is BrowseContent.Item -> content.rowItem(style).let { RowEntry(it, cards.create(it, list, key)) }
 
 			is BrowseContent.Timer ->
 				SeriesTimerInfoDtoBaseRowItem(content.timer).let { RowEntry(it, cards.create(it, list, key)) }
@@ -60,3 +54,12 @@ class CardBrowseRowFactory(
 		}
 	}
 }
+
+internal fun BrowseContent.Item.rowItem(style: BrowseCardStyle) = BaseItemDtoBaseRowItem(
+	item = item,
+	preferParentThumb = style.preferParentThumb,
+	staticHeight = style.staticHeight,
+	selectAction = style.selectAction,
+	preferSeriesPoster = style.showSeries,
+	showParentTitle = style.showSeries,
+)

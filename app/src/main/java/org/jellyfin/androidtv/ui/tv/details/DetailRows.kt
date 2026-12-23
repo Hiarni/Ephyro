@@ -4,6 +4,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
+import org.jellyfin.androidtv.ui.itemhandling.BaseRowItemSelectAction
 import org.jellyfin.androidtv.ui.tv.browse.BrowseCardStyle
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
@@ -133,9 +134,9 @@ object DetailRows {
 	private fun specials(item: BaseItemDto) = if ((item.specialFeatureCount ?: 0) <= 0) null else
 		row("specials", R.string.lbl_specials, BrowseRowQuery.Specials(item.id))
 
-	/** A single trailer has its button. */
+	/** A single trailer has its button. OK plays them: a trailer has no page of its own worth a stop. */
 	private fun trailers(item: BaseItemDto) = if ((item.localTrailerCount ?: 0) <= 1) null else
-		row("trailers", R.string.lbl_trailers, BrowseRowQuery.LocalTrailers(item.id))
+		row("trailers", R.string.lbl_trailers, BrowseRowQuery.LocalTrailers(item.id), style().copy(selectAction = BaseRowItemSelectAction.Play))
 
 	private fun similar(item: BaseItemDto, type: QueryType, settings: DetailRowSettings) = row(
 		key = "similar",
