@@ -50,7 +50,8 @@ class ItemListStore(
 
 	suspend fun write(key: String, items: List<BaseItemDto>) {
 		val limited = items.take(MAX_ITEMS)
-		if (memory.put(key, limited) == limited) return
+		// Still in use: a list that never changes must not look forgotten to [prune]
+		if (memory.put(key, limited) == limited && withContext(ioContext) { file(key).setLastModified(now()) }) return
 
 		// To the end also when the screen is left meanwhile: the list in memory already counts as stored
 		withContext(NonCancellable + ioContext) {

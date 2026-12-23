@@ -41,6 +41,7 @@ import org.jellyfin.androidtv.ui.tv.home.HomeRowQuery
 import org.jellyfin.androidtv.ui.tv.home.HomeRowSettings
 import org.jellyfin.androidtv.ui.tv.home.HomeStatus
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
+import org.jellyfin.androidtv.ui.tv.home.LIBRARIES_LATE_MS
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowEntry
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -88,6 +89,7 @@ class HomeViewModelTests : FunSpec({
 			settings = { settingsReady.await(); settings },
 			userViews = object : UserViewsRepository {
 				override val views: Flow<Collection<BaseItemDto>> = libraries.filterNotNull()
+				override val knownViews get() = libraries.value.orEmpty()
 				override fun refresh() = Unit
 				override fun isSupported(collectionType: CollectionType?) = true
 				override fun allowViewSelection(collectionType: CollectionType?) = true
@@ -318,6 +320,41 @@ class HomeViewModelTests : FunSpec({
 			rows().map { it.key } shouldBe listOf("nextup", "resume")
 			names("nextup") shouldBe listOf("C")
 			requests shouldBe listOf(HomeRowQuery.NextUp(7))
+		}
+	}
+
+	test("a changed row keeps its cards until the new answer is there") {
+		home(sections) {
+			answers[nextUp] = { listOf(film("B")) }
+			start()
+			settings = settings.copy(nextUpMaxDays = 7)
+			answers[HomeRowQuery.NextUp(7)] = { error("offline") }
+			model.refreshSettings()
+			settle()
+			names("nextup") shouldBe listOf("B")
+		}
+	}
+
+	test("a row the user may not see is empty, not asked for again and again") {
+		home(sections) {
+			answers[resume] = { throw InvalidStatusException(403) }
+			start()
+			model.status.value shouldBe HomeStatus.EMPTY
+			settle(120_000)
+			requests.count { it == resume } shouldBe 1
+		}
+	}
+
+	test("only latest rows and no libraries: says that the server does not answer") {
+		home(listOf(HomeSectionType.LATEST_MEDIA)) {
+			libraries.value = null
+			start()
+			model.status.value shouldBe HomeStatus.LOADING
+			settle(LIBRARIES_LATE_MS)
+			model.status.value shouldBe HomeStatus.UNREACHABLE
+			libraries.value = emptyList()
+			settle()
+			model.status.value shouldBe HomeStatus.EMPTY
 		}
 	}
 

@@ -6,29 +6,20 @@ import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.fragment.compose.content
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.ui.base.EphyroColors
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
-import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.rows.CardGroupRowFactory
+import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
+import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
@@ -68,12 +59,11 @@ class FavoritesFragment : TvRowsFragment() {
 		savedInstanceState: Bundle?
 	) = content {
 		val state by viewModel.state.collectAsState()
-		val toolbarFocus = remember { FocusRequester() }
-		val focusToolbar = remember { { runCatching { toolbarFocus.requestFocus() }.getOrDefault(false) } }
+		val toolbarFocus = remember { ToolbarFocus() }
 
 		Column {
-			Box(modifier = Modifier.focusRequester(toolbarFocus)) {
-				MainToolbar(MainToolbarActiveButton.Favorites)
+			Box(modifier = remember { toolbarFocus.modifier { rows.isEmpty() } }) {
+				MainToolbar(MainToolbarActiveButton.Favorites, activeButtonFocus = toolbarFocus.activeButton)
 			}
 
 			Box(modifier = Modifier.fillMaxSize()) {
@@ -84,26 +74,16 @@ class FavoritesFragment : TvRowsFragment() {
 						gap = gap.intValue,
 						actions = actions,
 						menus = menus,
-						fallbackFocus = focusToolbar,
+						fallbackFocus = toolbarFocus::request,
 						modifier = Modifier.fillMaxSize(),
+						takeFocus = !toolbarFocus.used,
 					)
 				}
-				if (state.rows?.isEmpty() == true) FavoritesMessage(state.unreachable, focusToolbar)
+				if (state.rows?.isEmpty() == true) RowsMessage(
+					text = stringResource(if (state.unreachable) R.string.server_connection_failed else R.string.favorites_empty),
+					toolbar = toolbarFocus,
+				)
 			}
-		}
-	}
-
-	@Composable
-	private fun FavoritesMessage(unreachable: Boolean, focusToolbar: () -> Boolean) {
-		LaunchedEffect(Unit) { focusToolbar() }
-		Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-			Text(
-				text = stringResource(if (unreachable) R.string.server_connection_failed else R.string.favorites_empty),
-				style = JellyfinTheme.typography.default,
-				color = EphyroColors.TextSecondary,
-				textAlign = TextAlign.Center,
-				modifier = Modifier.padding(horizontal = 96.dp),
-			)
 		}
 	}
 }

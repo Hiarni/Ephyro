@@ -36,6 +36,7 @@ import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import kotlinx.coroutines.Job
@@ -86,6 +87,8 @@ enum class MainToolbarActiveButton {
 fun MainToolbar(
 	activeButton: MainToolbarActiveButton = MainToolbarActiveButton.None,
 	onActiveButtonClicked: (() -> Unit)? = null,
+	/** Asks for the focus on the active button. */
+	activeButtonFocus: FocusRequester = remember { FocusRequester() },
 ) {
 	val userRepository = koinInject<UserRepository>()
 	val api = koinInject<ApiClient>()
@@ -98,6 +101,7 @@ fun MainToolbar(
 		userImage = userImage,
 		activeButton = activeButton,
 		onActiveButtonClicked = onActiveButtonClicked,
+		activeButtonFocus = activeButtonFocus,
 	)
 }
 
@@ -107,6 +111,7 @@ private fun MainToolbar(
 	userImage: String? = null,
 	activeButton: MainToolbarActiveButton,
 	onActiveButtonClicked: (() -> Unit)? = null,
+	activeButtonFocus: FocusRequester,
 ) {
 	val focusRequester = remember { FocusRequester() }
 	val navigationRepository = koinInject<NavigationRepository>()
@@ -115,7 +120,8 @@ private fun MainToolbar(
 	val settingsViewModel = koinActivityViewModel<SettingsViewModel>()
 	val activity = LocalActivity.current
 	val userViewsRepository = koinInject<UserViewsRepository>()
-	val libraries by remember { userViewsRepository.views }.collectAsState(initial = emptyList())
+	// Known from the screen before, so the buttons do not slide in late; nothing is asked while the app is in the background
+	val libraries by remember { userViewsRepository.views }.collectAsStateWithLifecycle(remember { userViewsRepository.knownViews })
 	val scope = rememberCoroutineScope()
 	val openingLibrary = remember { AtomicReference<Job?>(null) }
 	val activeButtonColors = ButtonDefaults.colors(
@@ -125,7 +131,17 @@ private fun MainToolbar(
 
 	Toolbar(
 		modifier = Modifier
-			.focusRestorer(focusRequester)
+			// Coming in starts at the open screen, if it has a button here
+			.focusRestorer(
+				when (activeButton) {
+					MainToolbarActiveButton.Home,
+					MainToolbarActiveButton.Favorites,
+					MainToolbarActiveButton.Search -> activeButtonFocus
+
+					MainToolbarActiveButton.User,
+					MainToolbarActiveButton.None -> focusRequester
+				}
+			)
 			.focusGroup(),
 		start = {
 			ToolbarButtons {
@@ -184,6 +200,7 @@ private fun MainToolbar(
 									onActiveButtonClicked?.invoke()
 								}
 							},
+							modifier = if (activeButton == MainToolbarActiveButton.Home) Modifier.focusRequester(activeButtonFocus) else Modifier,
 							colors = if (activeButton == MainToolbarActiveButton.Home) activeButtonColors else ButtonDefaults.colors(),
 							content = { Text(stringResource(R.string.lbl_home)) }
 						)
@@ -216,6 +233,7 @@ private fun MainToolbar(
 									navigationRepository.navigate(Destinations.favorites)
 								}
 							},
+							modifier = if (activeButton == MainToolbarActiveButton.Favorites) Modifier.focusRequester(activeButtonFocus) else Modifier,
 							colors = if (activeButton == MainToolbarActiveButton.Favorites) activeButtonColors else ButtonDefaults.colors(),
 							content = { Text(stringResource(R.string.lbl_favorites)) }
 						)
@@ -225,6 +243,7 @@ private fun MainToolbar(
 									navigationRepository.navigate(Destinations.search())
 								}
 							},
+							modifier = if (activeButton == MainToolbarActiveButton.Search) Modifier.focusRequester(activeButtonFocus) else Modifier,
 							colors = if (activeButton == MainToolbarActiveButton.Search) activeButtonColors else ButtonDefaults.colors(),
 							content = { Text(stringResource(R.string.lbl_search)) }
 						)

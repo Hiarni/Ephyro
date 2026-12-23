@@ -31,6 +31,9 @@ interface UserViewsRepository {
 	 */
 	val views: Flow<Collection<BaseItemDto>>
 
+	/** What [views] would give at once, empty when nothing is known yet. */
+	val knownViews: Collection<BaseItemDto>
+
 	/** Asks the server again, also when the libraries were loaded a moment ago. */
 	fun refresh()
 
@@ -57,6 +60,8 @@ class UserViewsRepositoryImpl(
 	private val loader: UserViewsLoader,
 	private val store: ItemListStore,
 	private val owner: Flow<String?>,
+	/** The value of [owner] right now. */
+	private val currentOwner: () -> String?,
 	private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
 	private val now: () -> Long = System::currentTimeMillis,
 ) : UserViewsRepository {
@@ -74,6 +79,9 @@ class UserViewsRepositoryImpl(
 			.mapNotNull { it?.takeIf { loaded -> loaded.owner == current }?.views }
 			.onStart { scope.launch { load(current, force = false) } }
 	}.distinctUntilChanged()
+
+	override val knownViews: Collection<BaseItemDto>
+		get() = loaded.value?.takeIf { it.owner == currentOwner() }?.views.orEmpty()
 
 	override fun refresh() {
 		scope.launch { owner.first()?.let { load(it, force = true) } }

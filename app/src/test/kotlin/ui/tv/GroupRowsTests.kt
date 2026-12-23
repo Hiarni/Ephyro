@@ -61,12 +61,18 @@ class GroupRowsTests : FunSpec({
 		var requests = 0
 		fun names(model: FavoritesViewModel) = model.state.value.rows?.map { row -> row.entries.map { it.row.baseItem?.name } }
 
-		fun favorites(block: suspend TestScope.(FavoritesViewModel) -> Unit) {
+		fun favorites(duration: Long = 0, block: suspend TestScope.(FavoritesViewModel) -> Unit) {
 			answers.clear()
 			requests = 0
 			screen({
 				FavoritesViewModel(
-					loader = { kind -> requests++; answers[kind]?.invoke().orEmpty() },
+					loader = { kind ->
+						requests++
+						// What the server knew when it was asked
+						val answer = runCatching { answers[kind]?.invoke().orEmpty() }
+						delay(duration)
+						answer.getOrThrow()
+					},
 					itemLoader = { items.getValue(it)() },
 					workContext = StandardTestDispatcher(testScheduler),
 				).also { it.setFactory(GroupCards) }
@@ -125,6 +131,37 @@ class GroupRowsTests : FunSpec({
 				val before = requests
 				advanceTimeBy(120_000)
 				requests shouldBe before
+			}
+		}
+
+		test("only the kinds that failed are asked again") {
+			favorites { model ->
+				answers[BaseItemKind.MOVIE] = { error("offline") }
+				answers[BaseItemKind.SERIES] = { throw InvalidStatusException(403) }
+				model.onResumed()
+				runCurrent()
+				requests shouldBe 12
+				advanceTimeBy(FavoritesViewModel.RETRY_DELAYS_MS.first() + 1)
+				requests shouldBe 13
+			}
+		}
+
+		test("a heart taken away while the page still loads does not come back") {
+			val film = item("Film")
+			var favorite = true
+			favorites(duration = 1_000) { model ->
+				answers[BaseItemKind.MOVIE] = { if (favorite) listOf(film) else emptyList() }
+				model.onResumed()
+				advanceTimeBy(1_001)
+				names(model) shouldBe listOf(listOf("Film"))
+				model.onPaused()
+				model.onResumed()
+				advanceTimeBy(500)
+				favorite = false
+				items[film.id] = { film.copy(userData = userData(favorite = false, played = false)) }
+				model.onItemChanged(film.id)
+				advanceTimeBy(5_000)
+				names(model) shouldBe emptyList()
 			}
 		}
 

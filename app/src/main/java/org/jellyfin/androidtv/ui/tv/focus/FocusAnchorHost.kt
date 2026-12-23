@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.focus
 
+import android.view.View
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.runtime.Composable
@@ -25,6 +26,7 @@ import androidx.compose.ui.node.TraversableNode.Companion.TraverseDescendantsAct
 import androidx.compose.ui.node.traverseAncestors
 import androidx.compose.ui.node.traverseDescendants
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -365,9 +367,10 @@ fun FocusAnchorHost.FollowFocusOnRemoval(keys: AnchorKeys, fallback: (() -> Bool
 
 /**
  * Puts the focus back on the remembered item when the screen is resumed with its views kept: a details page laid over
- * it closes, and the view that had the focus leaves with that page, so the focus would be nowhere. Only if the list had
- * the focus when the screen was paused: a focus in the toolbar or the chips stays there. The first resume is the
- * screen's own start, its first focus comes from the screen.
+ * it closes, and the view that had the focus leaves with that page, so the focus would be nowhere. A screen that never
+ * left the window (settings or another app over it) keeps a focus in the toolbar or the chips; one that did comes back
+ * on the remembered item like one built anew, as it is not up to the screen which of the two happens. The first resume
+ * is the screen's own start, its first focus comes from the screen.
  */
 @Composable
 fun FocusAnchorHost.RestoreFocusOnResume(keys: AnchorKeys, fallback: (() -> Boolean)? = null) {
@@ -375,13 +378,25 @@ fun FocusAnchorHost.RestoreFocusOnResume(keys: AnchorKeys, fallback: (() -> Bool
 	val currentFallback = rememberUpdatedState(fallback)
 	val scope = rememberCoroutineScope()
 	val state = remember(this) { ResumeState() }
+	val view = LocalView.current
+	DisposableEffect(view, state) {
+		val listener = object : View.OnAttachStateChangeListener {
+			override fun onViewAttachedToWindow(v: View) = Unit
+			override fun onViewDetachedFromWindow(v: View) {
+				state.leftWindow = true
+			}
+		}
+		view.addOnAttachStateChangeListener(listener)
+		onDispose { view.removeOnAttachStateChangeListener(listener) }
+	}
 	LifecycleResumeEffect(this) {
-		val job = if (state.started && state.hadFocus) {
+		val job = if (state.started && (state.hadFocus || state.leftWindow)) {
 			scope.launch { restoreFocus(currentKeys.value, currentFallback.value) }
 		} else {
 			null
 		}
 		state.started = true
+		state.leftWindow = false
 		onPauseOrDispose {
 			job?.cancel()
 			state.hadFocus = hasFocus
@@ -393,6 +408,7 @@ fun FocusAnchorHost.RestoreFocusOnResume(keys: AnchorKeys, fallback: (() -> Bool
 private class ResumeState {
 	var started = false
 	var hadFocus = false
+	var leftWindow = false
 }
 
 /** Whether a focus handover of [FollowFocusOnRemoval] is under way. Plain field, only touched by its effect. */

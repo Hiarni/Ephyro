@@ -23,6 +23,7 @@ import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowSelector
 import org.jellyfin.androidtv.ui.tv.rows.buildGroupRows
 import org.jellyfin.androidtv.ui.tv.rows.replaceItem
+import org.jellyfin.androidtv.util.apiclient.isFinalAnswer
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -109,14 +110,15 @@ class FavoritesViewModel(
 		job?.cancel()
 		job = viewModelScope.launch {
 			var failures = 0
+			var missing = kinds
 			while (true) {
+				val answers = coroutineScope { missing.map { (label, kind) -> async { label to request(kind) } }.awaitAll() }.toMap()
 				val before = groups.orEmpty().associateBy { it.labelRes }
-				val answers = coroutineScope { kinds.map { (_, kind) -> async { request(kind) } }.awaitAll() }
-				val failed = answers.any { it == null }
-				val loaded = kinds.zip(answers) { (label, _), items -> SearchResultGroup(label, items ?: before[label]?.items.orEmpty()) }
+				val loaded = kinds.map { (label, _) -> SearchResultGroup(label, answers[label] ?: before[label]?.items.orEmpty()) }
+				missing = missing.filter { (label, _) -> answers[label] == null }
 				groups = loaded
-				show(loaded, unreachable = failed)
-				if (!failed) return@launch
+				show(loaded, unreachable = missing.isNotEmpty())
+				if (missing.isEmpty()) return@launch
 				delay(RETRY_DELAYS_MS[failures.coerceAtMost(RETRY_DELAYS_MS.lastIndex)])
 				failures++
 				visible.first { it }
@@ -130,7 +132,7 @@ class FavoritesViewModel(
 		throw error
 	} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 		Timber.w(error, "Failed to load favourite %s", kind)
-		null
+		if (error.isFinalAnswer) emptyList() else null
 	}
 
 	private fun show(groups: List<SearchResultGroup>, unreachable: Boolean, reuse: Boolean = true) {
@@ -161,6 +163,8 @@ class FavoritesViewModel(
 			val changed = groups.orEmpty().replaceItem(id, item)
 			groups = changed
 			show(changed, unreachable = _state.value.unreachable)
+			// An answer still on its way may be older than this change
+			if (job?.isActive == true) load()
 		}
 	}
 

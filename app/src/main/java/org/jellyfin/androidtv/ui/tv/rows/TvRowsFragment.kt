@@ -11,7 +11,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -100,7 +99,8 @@ abstract class TvRowsFragment : Fragment() {
 		// Header and backdrop follow the same delayed selection, not every card a held key passes
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
-				selector.selection.filterNotNull().collect(::showBackdrop)
+				// Nothing selected: the backdrop of the screen before does not belong here
+				selector.selection.collect { showBackdrop(it ?: RowSelection.None) }
 			}
 		}
 

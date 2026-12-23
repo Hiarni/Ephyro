@@ -185,6 +185,7 @@ val appModule = module {
 			loader = apiUserViewsLoader(get()),
 			store = get(),
 			owner = get<SessionRepository>().currentSession.map { it?.listOwner },
+			currentOwner = { get<SessionRepository>().currentSession.value?.listOwner },
 		)
 	}
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }

@@ -32,6 +32,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.constant.HomeSectionType
@@ -65,7 +66,6 @@ import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.model.api.LibraryChangedMessage
 import org.jellyfin.sdk.model.api.UserDataChangedMessage
@@ -149,17 +149,13 @@ class HomeRowsFragment : RowsSupportFragment(), AudioEventListener, View.OnKeyLi
 
 			// Libraries are needed for "latest media" and to prepare their display preferences, so opening
 			// a library later doesn't wait for the server on the main thread
-			val views = try {
-				userViewsRepository.views.first()
-			} catch (err: ApiClientException) {
-				Timber.w(err, "Unable to load libraries for prefetching")
-				null
-			}
+			// Without the server the libraries never come: show the other rows then
+			val views = withTimeoutOrNull(5.seconds) { userViewsRepository.views.first() }
 			views?.mapNotNull { it.displayPreferencesId }?.let(preferencesRepository::prefetchLibraryPreferences)
 
 			// Actually add the sections
 			for (section in homesections) when (section) {
-				HomeSectionType.LATEST_MEDIA -> rows.add(section to helper.loadRecentlyAdded(views ?: userViewsRepository.views.first()))
+				HomeSectionType.LATEST_MEDIA -> rows.add(section to helper.loadRecentlyAdded(views.orEmpty()))
 				// The libraries are in the toolbar at the top, so the tile row only shows when the user turned it on
 				HomeSectionType.LIBRARY_TILES_SMALL -> if (userPreferences[UserPreferences.homeLibraryTilesEnabled]) rows.add(section to HomeFragmentViewsRow(small = false))
 				HomeSectionType.LIBRARY_BUTTONS -> if (userPreferences[UserPreferences.homeLibraryTilesEnabled]) rows.add(section to HomeFragmentViewsRow(small = true))

@@ -7,16 +7,12 @@ import android.view.ViewGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.sp
 import androidx.fragment.compose.content
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.flowWithLifecycle
@@ -29,8 +25,6 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.ui.base.EphyroColors
-import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
 import org.jellyfin.androidtv.ui.tv.home.CardHomeRowFactory
@@ -39,6 +33,8 @@ import org.jellyfin.androidtv.ui.tv.home.HomeNotificationsRow
 import org.jellyfin.androidtv.ui.tv.home.HomeStatus
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
+import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
+import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsFragment
@@ -98,13 +94,12 @@ class HomeFragment : TvRowsFragment() {
 
 	@Composable
 	private fun Home() {
-		val toolbarFocus = remember { FocusRequester() }
+		val toolbarFocus = remember { ToolbarFocus() }
 		val items = remember { viewModel.selector.selection.map { selection -> selection?.entry?.row?.takeUnless { it is GridButtonBaseRowItem } } }
 
-		HomeFrame(items = items, onReload = viewModel::reload, toolbarFocus = toolbarFocus) {
+		HomeFrame(items = items, onReload = viewModel::reload, toolbarFocus = toolbarFocus, waiting = { rows.isEmpty() }) {
 			val rows by viewModel.column.collectAsState()
 			val status by viewModel.status.collectAsState()
-			val focusToolbar = remember { { runCatching { toolbarFocus.requestFocus() }.getOrDefault(false) } }
 
 			Box(modifier = Modifier.fillMaxSize()) {
 				ProvideCardEnvironment {
@@ -114,8 +109,9 @@ class HomeFragment : TvRowsFragment() {
 						gap = gap.intValue,
 						actions = actions,
 						menus = menus,
-						fallbackFocus = focusToolbar,
+						fallbackFocus = toolbarFocus::request,
 						modifier = Modifier.fillMaxSize(),
+						takeFocus = !toolbarFocus.used,
 					) { row ->
 						if (row is HomeNotificationsRow) HomeNotificationCards(
 							row = row,
@@ -124,24 +120,17 @@ class HomeFragment : TvRowsFragment() {
 						)
 					}
 				}
-				if (rows.isEmpty()) HomeMessage(status, focusToolbar)
+				if (rows.isEmpty()) HomeMessage(status, toolbarFocus)
 			}
 		}
 	}
 
-	/** Said in place of the rows when there are none; the toolbar then has the focus, so the remote still works. */
 	@Composable
-	private fun HomeMessage(status: HomeStatus, focusToolbar: () -> Boolean) {
-		val text = when (status) {
-			HomeStatus.EMPTY -> stringResource(R.string.lbl_no_items)
-			HomeStatus.UNREACHABLE -> stringResource(R.string.server_connection_failed)
-			HomeStatus.LOADING,
-			HomeStatus.READY -> return
-		}
-		LaunchedEffect(Unit) { focusToolbar() }
-		Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-			Text(text = text, fontSize = 18.sp, color = EphyroColors.Text)
-		}
+	private fun HomeMessage(status: HomeStatus, toolbar: ToolbarFocus) = when (status) {
+		HomeStatus.EMPTY -> RowsMessage(stringResource(R.string.lbl_no_items), toolbar)
+		HomeStatus.UNREACHABLE -> RowsMessage(stringResource(R.string.server_connection_failed), toolbar)
+		HomeStatus.LOADING,
+		HomeStatus.READY -> Unit
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

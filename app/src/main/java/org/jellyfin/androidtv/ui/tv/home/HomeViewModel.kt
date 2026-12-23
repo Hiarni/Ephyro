@@ -39,6 +39,7 @@ import org.jellyfin.androidtv.ui.tv.rows.RowSelector
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.buildRowEntries
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
+import org.jellyfin.androidtv.util.apiclient.isFinalAnswer
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import timber.log.Timber
@@ -90,6 +91,9 @@ const val HOME_SERVER_CHANGE_DEBOUNCE_MS = 2_000L
 /** The first rows wait this long for the libraries, so the "Latest" rows are there from the start when they are known. */
 private const val LIBRARIES_WAIT_MS = 500L
 
+/** Without the libraries for this long the server counts as not answering. */
+const val LIBRARIES_LATE_MS = 5_000L
+
 /**
  * The rows of the home screen: which there are ([settings], libraries), what they show and when they load again. Every
  * row shows its last known items at once ([store]) and then the server's answer; a row without items is not shown. A
@@ -138,6 +142,9 @@ class HomeViewModel(
 	private var libraries: Collection<BaseItemDto>? = null
 	private var current: HomeRowSettings? = null
 	private var started = false
+
+	/** The libraries should be here by now. */
+	private var librariesLate = false
 	private val updateLock = Mutex()
 	private var settingsJob: Job? = null
 	private var returnJob: Job? = null
@@ -189,7 +196,13 @@ class HomeViewModel(
 			// The libraries of the last start are there at once
 			libraries = withTimeoutOrNull(LIBRARIES_WAIT_MS) { userViews.views.first() }?.also(onLibraries)
 			refreshSettings()
-			userViews.views.collect { views ->
+			if (libraries == null) launch {
+				delay(LIBRARIES_LATE_MS)
+				librariesLate = true
+				publish()
+			}
+			// Not asked for behind another screen or in the background
+			visible.flatMapLatest { if (it) userViews.views else emptyFlow() }.collect { views ->
 				if (views == libraries) return@collect
 				libraries = views
 				onLibraries(views)
@@ -200,7 +213,7 @@ class HomeViewModel(
 		viewModelScope.launch {
 			visible.flatMapLatest { if (it) serverChanges else emptyFlow() }
 				.debounce(HOME_SERVER_CHANGE_DEBOUNCE_MS)
-				.collect { if (visible.value) reloadRows() }
+				.collect { if (visible.value) reload() }
 		}
 
 		viewModelScope.launch { store.prune() }
@@ -228,7 +241,8 @@ class HomeViewModel(
 		// The last known items of all new rows first, shown together, then the server
 		val new = next.filter { before[it.def.key] !== it }
 		for (row in new) {
-			val items = row.def.query.cacheName?.let(store::key)?.let { store.read(it) } ?: continue
+			// A row that only changed (other days for "Next up") keeps its cards until the answer is there
+			val items = row.def.query.cacheName?.let(store::key)?.let { store.read(it) } ?: before[row.def.key]?.items ?: continue
 			row.items = items
 			row.entries = build(row, items, reuse = true)
 		}
@@ -273,7 +287,7 @@ class HomeViewModel(
 		throw error
 	} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 		Timber.w(error, "Unable to load the home row %s", def.key)
-		null
+		if (error.isFinalAnswer) emptyList() else null
 	}
 
 	private fun answer(row: Row, items: List<BaseItemDto>) {
@@ -342,7 +356,7 @@ class HomeViewModel(
 			current == null -> HomeStatus.LOADING
 			waiting.any { !it.failed } -> HomeStatus.LOADING
 			waiting.isNotEmpty() -> HomeStatus.UNREACHABLE
-			libraries == null -> HomeStatus.LOADING
+			libraries == null -> if (librariesLate) HomeStatus.UNREACHABLE else HomeStatus.LOADING
 			// Answered with items whose cards are still being built
 			rows.any { it.entries.isEmpty() && !it.items.isNullOrEmpty() } -> HomeStatus.LOADING
 			else -> HomeStatus.EMPTY

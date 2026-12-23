@@ -11,8 +11,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.LinearGradientShader
@@ -21,6 +19,7 @@ import kotlinx.coroutines.flow.Flow
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
+import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 
 // Background colour of the app (colorGrey975) at 92 %, so text stays readable on bright backdrops
 private val HeroScrim = Color(0xEB0A0E1C)
@@ -31,7 +30,9 @@ fun HomeFrame(
 	/** The selected item, once the selection rests. */
 	items: Flow<BaseRowItem?>,
 	onReload: () -> Unit,
-	toolbarFocus: FocusRequester = remember { FocusRequester() },
+	toolbarFocus: ToolbarFocus = remember { ToolbarFocus() },
+	/** There are no rows (yet). */
+	waiting: () -> Boolean = { false },
 	rows: @Composable () -> Unit,
 ) {
 	// Darken the backdrop towards the left and the bottom: it shows sharp at the top right behind the header
@@ -58,10 +59,11 @@ fun HomeFrame(
 	)
 
 	Column {
-		Box(modifier = Modifier.focusRequester(toolbarFocus)) {
+		Box(modifier = remember(toolbarFocus) { toolbarFocus.modifier(waiting) }) {
 			MainToolbar(
 				activeButton = MainToolbarActiveButton.Home,
 				onActiveButtonClicked = onReload,
+				activeButtonFocus = toolbarFocus.activeButton,
 			)
 		}
 

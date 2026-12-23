@@ -34,6 +34,7 @@ class UserViewsRepositoryTests : FunSpec({
 			loader = { requests++; answer() },
 			store = store,
 			owner = owner,
+			currentOwner = { owner.value },
 			scope = kotlinx.coroutines.CoroutineScope(scope.backgroundScope.coroutineContext + UnconfinedTestDispatcher(scope.testScheduler)),
 			now = { scope.testScheduler.currentTime + UserViewsRepositoryImpl.FRESH_MS },
 		)
@@ -82,6 +83,7 @@ class UserViewsRepositoryTests : FunSpec({
 			setup.owner.value = "server|other"
 			advanceTimeBy(1_000)
 			seen shouldBe listOf(listOf("First"))
+			setup.repository.knownViews shouldBe emptyList()
 			setup.answer = { listOf(library("Second")) }
 			advanceTimeBy(5_000)
 			seen shouldBe listOf(listOf("First"), listOf("Second"))
@@ -104,7 +106,14 @@ class UserViewsRepositoryTests : FunSpec({
 			store().key("row").shouldBeNull()
 			store().prune()
 			store().read(key).shouldNotBeNull()
-			time += ItemListStore.MAX_AGE_MS + 60_000
+			// Written again without a change: still in use
+			val used = store().also { it.write(key, listOf(item)) }
+			time += ItemListStore.MAX_AGE_MS - 60_000
+			used.write(key, listOf(item))
+			time += ItemListStore.MAX_AGE_MS - 60_000
+			store().prune()
+			store().read(key).shouldNotBeNull()
+			time += ItemListStore.MAX_AGE_MS
 			store().prune()
 			store().read(key).shouldBeNull()
 		}
