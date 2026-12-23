@@ -101,6 +101,9 @@ internal class CardCallbacks(
 internal class CardZoom {
 	val scale = mutableFloatStateOf(1f)
 	val onTop = mutableStateOf(false)
+
+	/** The node outside the zoom layer, which knows the card's place as laid out, see [CardZoomNode]. */
+	var outside: CardZoomNode? = null
 }
 
 /**
@@ -108,19 +111,35 @@ internal class CardZoom {
  * front of [TvCardElement] on purpose: the card's drawing then lands in this layer, and the card's redraw requests
  * reach it. With zoom and drawing in one node the drawing was recorded in the zoom layer, but redraws went to the layer
  * outside it, so a card kept showing its first frame (no cover, no focus frame).
+ *
+ * The card is scrolled into view from here as well, outside the layer: asked from inside, Compose takes the top left
+ * corner of the zoomed card with its size without zoom, so the middle moved with the zoom and a library grid went down
+ * and up again by the overhang on every step to the left or right.
  */
 internal data class CardZoomElement(val zoom: CardZoom) : ModifierNodeElement<CardZoomNode>() {
 	override fun create() = CardZoomNode(zoom)
-	override fun update(node: CardZoomNode) {
-		node.zoom = zoom
-	}
+	override fun update(node: CardZoomNode) = node.use(zoom)
 
 	override fun InspectorInfo.inspectableProperties() {
 		name = "cardZoom"
 	}
 }
 
-internal class CardZoomNode(var zoom: CardZoom) : Modifier.Node(), LayoutModifierNode {
+internal class CardZoomNode(private var zoom: CardZoom) : Modifier.Node(), LayoutModifierNode {
+	fun use(zoom: CardZoom) {
+		if (this.zoom.outside === this) this.zoom.outside = null
+		this.zoom = zoom
+		if (isAttached) zoom.outside = this
+	}
+
+	override fun onAttach() {
+		zoom.outside = this
+	}
+
+	override fun onDetach() {
+		if (zoom.outside === this) zoom.outside = null
+	}
+
 	override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
 		val placeable = measurable.measure(constraints)
 		return layout(placeable.width, placeable.height) {
@@ -303,7 +322,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		if (isFocused) {
 			callbacks.onFocused()
 			// Undispatched like foundation's focusable: the list starts scrolling in this frame, not the next one
-			coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { bringIntoView() }
+			coroutineScope.launch(start = CoroutineStart.UNDISPATCHED) { (zoom.outside ?: this@TvCardNode).bringIntoView() }
 		}
 	}
 
