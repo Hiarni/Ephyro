@@ -67,8 +67,8 @@ fun SettingsCustomizationScreen() {
 			var clockBehavior by rememberPreference(userPreferences, UserPreferences.clockBehavior)
 
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_clock_display)) },
-				captionContent = { Text(stringResource(clockBehavior.nameRes)) },
+				headingContent = { Text(stringResource(R.string.pref_clock)) },
+				captionContent = { Text("${stringResource(clockBehavior.nameRes)} · ${stringResource(R.string.pref_time_zone)}: ${timeZoneLabel()}") },
 				onClick = { router.push(Routes.CUSTOMIZATION_CLOCK) },
 				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_CLOCK)
 			)

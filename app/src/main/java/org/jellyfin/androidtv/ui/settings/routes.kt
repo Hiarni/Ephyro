@@ -16,6 +16,8 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationClockScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationThemeScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationTimeZoneRegionScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationTimeZoneScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationUiScaleScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsBackdropsScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropAreasScreen
@@ -73,6 +75,7 @@ import org.jellyfin.androidtv.ui.settings.screen.screensaver.SettingsScreensaver
 import org.jellyfin.androidtv.ui.settings.screen.screensaver.SettingsScreensaverScreen
 import org.jellyfin.androidtv.ui.settings.screen.screensaver.SettingsScreensaverTimeoutScreen
 import org.jellyfin.sdk.model.api.MediaSegmentType
+import org.jellyfin.androidtv.util.TimeZoneRegion
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 object Routes {
@@ -86,6 +89,8 @@ object Routes {
 	const val CUSTOMIZATION = "/customization"
 	const val CUSTOMIZATION_THEME = "/customization/theme"
 	const val CUSTOMIZATION_CLOCK = "/customization/clock"
+	const val CUSTOMIZATION_TIME_ZONE = "/customization/time-zone"
+	const val CUSTOMIZATION_TIME_ZONE_REGION = "/customization/time-zone/{region}"
 	const val CUSTOMIZATION_BACKDROP = "/customization/backdrop"
 	const val CUSTOMIZATION_UI_SCALE = "/customization/ui-scale"
 	const val CUSTOMIZATION_COVER_SPACING = "/customization/cover-spacing"
@@ -181,6 +186,12 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.CUSTOMIZATION_CLOCK to {
 		SettingsCustomizationClockScreen()
+	},
+	Routes.CUSTOMIZATION_TIME_ZONE to {
+		SettingsCustomizationTimeZoneScreen()
+	},
+	Routes.CUSTOMIZATION_TIME_ZONE_REGION to { context ->
+		SettingsCustomizationTimeZoneRegionScreen(TimeZoneRegion.valueOf(context.parameters["region"]!!))
 	},
 	Routes.CUSTOMIZATION_BACKDROP to {
 		SettingsCustomizationBackdropScreen()

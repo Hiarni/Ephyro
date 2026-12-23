@@ -233,6 +233,12 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var clockBehavior = enumPreference("pref_clock_behavior", ClockBehavior.ALWAYS)
 
 		/**
+		 * Id of the time zone chosen for the app, empty for the one of the device. Set with AppTimeZone.choose, which
+		 * starts the app again.
+		 */
+		var timeZone = stringPreference("pref_time_zone", "")
+
+		/**
 		 * Enable series thumbnails in home screen rows
 		 */
 		var seriesThumbnailsEnabled = booleanPreference("pref_enable_series_thumbnails", true)
