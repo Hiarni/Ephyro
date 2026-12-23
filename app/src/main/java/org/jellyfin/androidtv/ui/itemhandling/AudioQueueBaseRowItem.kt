@@ -8,6 +8,4 @@ class AudioQueueBaseRowItem(
 ) : BaseItemDtoBaseRowItem(
 	item = requireNotNull(queueEntry.baseItem) { "AudioQueueBaseRowItem requires the BaseItem to be set on QueueEntry" },
 	staticHeight = true,
-) {
-	var playing: Boolean = false
-}
+)

@@ -35,13 +35,9 @@ import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.UiScale
-import org.jellyfin.androidtv.util.perf.FrameRecorder
-import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
-import java.io.FileDescriptor
-import java.io.PrintWriter
 
 class MainActivity : ComponentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
@@ -136,16 +132,6 @@ class MainActivity : ComponentActivity() {
 		lifecycleScope.launch(Dispatchers.IO) {
 			Timber.i("MainActivity stopped")
 			sessionRepository.restoreSession(destroyOnly = true)
-		}
-	}
-
-	// Measuring scrolling on a real TV: adb shell dumpsys activity <this activity> ephyro-frames start|stop
-	// The times of the latest jump of the letter bar, the background loading and the header details: ... ephyro-dev jumptrace
-	override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
-		when (args?.firstOrNull()) {
-			"ephyro-frames" -> FrameRecorder.command(this, args.getOrNull(1), writer)
-			"ephyro-dev" -> if (args.getOrNull(1) == "jumptrace") JumpTrace.print(writer) else writer.println("usage: ephyro-dev jumptrace")
-			else -> super.dump(prefix, fd, writer, args)
 		}
 	}
 }

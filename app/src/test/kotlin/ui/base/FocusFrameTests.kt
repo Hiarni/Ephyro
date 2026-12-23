@@ -1,8 +1,11 @@
 package org.jellyfin.androidtv.ui.base
 
-import android.graphics.Canvas
-import android.graphics.Paint
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.booleans.shouldBeTrue
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -258,30 +261,31 @@ class FocusFrameTests : FunSpec({
 		}
 	}
 
-	context("classic views") {
+	context("drawing") {
 		val gold = Color(0xFFFFD98A)
+		val cover = Size(WIDTH, HEIGHT)
 
-		test("the line is drawn as on the Compose cards, moved to the card, in the frame's colour at 45 %") {
-			val canvas = mockk<Canvas>(relaxed = true)
-			val paint = mockk<Paint>(relaxed = true)
-			canvas.drawFocusFrame(FocusFrameLook(FocusFrameStyle.LINE, gold), paint, 10f, 20f, WIDTH, HEIGHT, RADIUS, DENSITY)
+		fun scope() = mockk<DrawScope>(relaxed = true) { every { density } returns DENSITY }
+
+		test("the line is one stroke just inside the edge, in the frame's colour at 45 %") {
+			val scope = scope()
+			scope.drawFocusFrame(FocusFrameLook(FocusFrameStyle.LINE, gold), cover, RADIUS)
 			// 1.5 dp = 3 px just inside the edge: the stroke's middle 1.5 px in, the corners shrunk by as much
-			verify(exactly = 1) { canvas.drawRoundRect(11.5f, 21.5f, 208.5f, 318.5f, 22.5f, 22.5f, paint) }
-			verify { paint.color = 0xFFFFD98A.toInt() }
-			verify { paint.alpha = 115 }
-			verify { paint.strokeWidth = 3f }
+			verify(exactly = 1) {
+				scope.drawRoundRect(gold, Offset(1.5f, 1.5f), Size(197f, 297f), CornerRadius(22.5f), Stroke(3f), 0.45f, any(), any())
+			}
 		}
 
 		test("every band of a glow is one stroke, nothing at all when the frame is off") {
-			val canvas = mockk<Canvas>(relaxed = true)
-			val paint = mockk<Paint>(relaxed = true)
-			canvas.drawFocusFrame(FocusFrameLook(FocusFrameStyle.MOONGLOW, gold), paint, 0f, 0f, WIDTH, HEIGHT, RADIUS, DENSITY)
-			val count = bands(FocusFrameStyle.MOONGLOW).size
-			verify(exactly = count) { canvas.drawRoundRect(any(), any(), any(), any(), any(), any(), paint) }
+			val glow = scope()
+			glow.drawFocusFrame(FocusFrameLook(FocusFrameStyle.MOONGLOW, gold), cover, RADIUS)
+			verify(exactly = bands(FocusFrameStyle.MOONGLOW).size) {
+				glow.drawRoundRect(gold, any(), any(), any(), any(), any(), any(), any())
+			}
 
-			val off = mockk<Canvas>(relaxed = true)
-			off.drawFocusFrame(FocusFrameLook(FocusFrameStyle.OFF, gold), paint, 0f, 0f, WIDTH, HEIGHT, RADIUS, DENSITY)
-			verify(exactly = 0) { off.drawRoundRect(any(), any(), any(), any(), any(), any(), any()) }
+			val off = scope()
+			off.drawFocusFrame(FocusFrameLook(FocusFrameStyle.OFF, gold), cover, RADIUS)
+			verify(exactly = 0) { off.drawRoundRect(any<Color>(), any(), any(), any(), any(), any(), any(), any()) }
 		}
 	}
 

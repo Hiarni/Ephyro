@@ -158,7 +158,7 @@ class NowPlayingViewModel(
 	/** The row item with what the entry of the queue holds now. */
 	private fun current(track: BaseRowItem): BaseRowItem {
 		if (track !is AudioQueueBaseRowItem || track.queueEntry.baseItem === track.baseItem) return track
-		return AudioQueueBaseRowItem(track.queueEntry).apply { playing = track.playing }
+		return AudioQueueBaseRowItem(track.queueEntry)
 	}
 
 	/** Favorite was set from the menu of a track: the entries keep their item, so the menu would offer it again. */

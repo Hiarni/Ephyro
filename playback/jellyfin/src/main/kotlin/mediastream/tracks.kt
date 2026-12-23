@@ -1,7 +1,6 @@
 package org.jellyfin.playback.jellyfin.mediastream
 
 import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
-import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
 import org.jellyfin.playback.core.mediastream.MediaStreamTrack
 import org.jellyfin.playback.core.mediastream.MediaStreamVideoTrack
@@ -9,10 +8,6 @@ import org.jellyfin.playback.core.mediastream.SubtitleDelivery
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
-
-fun MediaInfo.getMediaStreamContainer() = MediaStreamContainer(
-	format = requireNotNull(mediaSource.container)
-)
 
 /**
  * The audio, video and subtitle tracks of these streams of a media source. [createUrl] makes the full url of a separate subtitle

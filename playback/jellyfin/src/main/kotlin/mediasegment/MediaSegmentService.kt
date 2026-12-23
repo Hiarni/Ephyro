@@ -35,21 +35,8 @@ class MediaSegmentService(
 	private val api: ApiClient,
 	private val segmentActions: (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction>,
 ) : PlayerService() {
-	/**
-	 * Skip every segment of [skipTypes] automatically, as before the per-type actions.
-	 */
-	constructor(
-		api: ApiClient,
-		skipTypes: Set<MediaSegmentType>,
-	) : this(api, skipAll(skipTypes))
-
 	companion object {
 		const val TIMED_EVENT_PREFIX = "MediaSegment:"
-
-		private fun skipAll(types: Set<MediaSegmentType>): (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction> {
-			val actions = types.associateWith { MediaSegmentAction.SKIP }
-			return { actions }
-		}
 	}
 
 	private val _askToSkip = MutableSharedFlow<MediaSegmentAskEvent>(extraBufferCapacity = 16)

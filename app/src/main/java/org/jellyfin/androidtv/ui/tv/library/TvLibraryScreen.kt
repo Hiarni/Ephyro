@@ -119,7 +119,6 @@ import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
-import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import java.util.EnumMap
@@ -785,7 +784,6 @@ private fun LibraryGrid(
 			scrollSpec.hold = false
 			focus.restoreFocus(keysNow, fallback, force = true)
 		}
-		JumpTrace.markFor(target.id, JumpTrace.Event.FOCUS_SET, target.index, if (going) 1 else 0)
 		actions.onJumpHandled(target)
 	}
 
@@ -1086,14 +1084,6 @@ private fun LetterRail(active: () -> String?, onLetter: (String) -> Unit, entryF
 			modifier = Modifier
 				.padding(top = RailTop, end = 10.dp, start = 6.dp)
 				.width(24.dp)
-				// The time OK went down, for the trace of the jump it starts (ephyro-dev jumptrace)
-				.onPreviewKeyEvent { event ->
-					val native = event.nativeKeyEvent
-					if (native.action == KeyEvent.ACTION_DOWN && native.repeatCount == 0 && native.keyCode in RailOkKeys) {
-						JumpTrace.keyDown(native.eventTime)
-					}
-					false
-				}
 				.focusGroup(),
 			horizontalAlignment = Alignment.CenterHorizontally,
 		) {
@@ -1107,7 +1097,6 @@ private fun LetterRail(active: () -> String?, onLetter: (String) -> Unit, entryF
 
 private val RailFontSize = 10.sp
 
-private val RailOkKeys = setOf(KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)
 
 /** Longest a jump of the letter bar waits for the grid to have its card. */
 private const val JUMP_WAIT_MS = 2_000L

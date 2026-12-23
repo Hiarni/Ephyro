@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -20,8 +19,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.DpOffset
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
@@ -37,26 +34,13 @@ object PopoverDefaults {
 fun Popover(
 	expanded: Boolean,
 	onDismissRequest: () -> Unit,
+	positionProvider: PopupPositionProvider,
 	modifier: Modifier = Modifier,
-	alignment: Alignment = Alignment.TopStart,
-	offset: DpOffset = DpOffset.Zero,
 	shape: Shape = PopoverDefaults.Shape,
 	backgroundColor: Color = JellyfinTheme.colorScheme.surface,
-	/** Places the popover itself instead of [alignment] and [offset] at the parent layout. */
-	positionProvider: PopupPositionProvider? = null,
 	content: @Composable BoxScope.() -> Unit,
 ) {
 	val density = LocalDensity.current
-	val popupPositionProvider = remember(alignment, density, offset, positionProvider) {
-		positionProvider ?: PopoverPositionProvider(
-			alignment = alignment,
-			offset = IntOffset(
-				x = with(density) { offset.x.roundToPx() },
-				y = with(density) { offset.y.roundToPx() },
-			)
-		)
-	}
-
 	val transition = updateTransition(expanded)
 	val alpha by transition.animateFloat(
 		targetValueByState = { expanded -> if (expanded) 1f else 0f }
@@ -72,7 +56,7 @@ fun Popover(
 				dismissOnBackPress = true,
 				dismissOnClickOutside = true,
 			),
-			popupPositionProvider = popupPositionProvider
+			popupPositionProvider = positionProvider
 		) {
 			Box(
 				modifier = modifier

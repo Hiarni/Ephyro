@@ -31,7 +31,7 @@ private val SKIP_END_THRESHOLD = 100.milliseconds
 private val RELATIVE_END_DISTANCE = 1.seconds
 
 /**
- * Seek to [target] with the thresholds of the legacy player (PlaybackController.seek and Utils.getSafeSeekPosition): a skip that ends
+ * Seek to [target] with the thresholds of the legacy player (PlaybackController.seek): a skip that ends
  * in the last 100 ms goes on with the next item, any other seek ends at the [duration], and fast forward one second before it.
  * [duration] is null when unknown. [seekable] is null until the player knows, it keeps the position then.
  *

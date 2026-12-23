@@ -44,14 +44,5 @@ object Utils : KoinComponent {
 	fun convertDpToPixel(ctx: Context, dp: Int): Int = (dp * ctx.resources.displayMetrics.density).roundToInt()
 
 	@JvmStatic
-	fun isEmpty(value: String?): Boolean = value.isNullOrEmpty()
-
-	@JvmStatic
-	fun getSafeSeekPosition(position: Long, duration: Long): Long = when {
-		position >= duration -> (duration - 1000).coerceAtLeast(0)
-		else -> position.coerceAtLeast(0)
-	}
-
-	@JvmStatic
 	fun canManageRecordings(user: UserDto?): Boolean = user?.policy?.enableLiveTvManagement == true
 }

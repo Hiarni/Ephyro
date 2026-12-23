@@ -23,7 +23,6 @@ import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchors
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
-import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -367,28 +366,21 @@ class LibraryBrowseViewModel(
 		jumpJob?.cancel()
 		_jumpPreview.value = null
 		val id = ++jumpCount
-		JumpTrace.begin(letter, id)
 		jumpJob = viewModelScope.launch {
 			var jumped = false
 			try {
 				val range = libraryLetterRange(letter, query.sort.order, alphabet)
-				val (target, from) = placeOf(source, range) ?: return@launch
-				JumpTrace.markFor(id, JumpTrace.Event.TARGET, target, from.ordinal)
+				val (target, fromIndex) = placeOf(source, range) ?: return@launch
 				val loadTo: suspend (Int) -> Int? = { place -> loadJumpPages(place, window, generation, id) }
 				val index = loadTo(target)
-					?.let { loaded -> checkPlace(loaded, target, from, range, source, query, generation, loadTo) } ?: return@launch
+					?.let { loaded -> checkPlace(loaded, target, fromIndex, range, source, query, generation, loadTo) } ?: return@launch
 				if (page.value.generation != generation || _query.value != query) return@launch
 				_jump.value = LibraryJump(letter, index, generation, id)
-				JumpTrace.markFor(id, JumpTrace.Event.TARGET_SET, index)
 				jumped = true
 			} finally {
 				// A jump that does not come about (failed, dropped) leaves no covers to load; one that does keeps them until
 				// the grid went there (onJumpHandled)
-				if (!jumped) {
-					dropJumpPreview(id)
-					// Runs after a newer jump began when this one was replaced: it only shows when nothing replaced it
-					JumpTrace.markFor(id, JumpTrace.Event.DROPPED, id)
-				}
+				if (!jumped) dropJumpPreview(id)
 			}
 		}
 	}
@@ -422,33 +414,32 @@ class LibraryBrowseViewModel(
 	/*
 	 * The place of a letter: the number of titles in [range], 0 without one (the start). From the letter index when it is
 	 * there; while it still loads a count on the server races it; without one (failed, too many titles, another sorting)
-	 * the server counts. Null when neither can tell.
+	 * the server counts. Second is whether it comes from the letter index. Null when neither can tell.
 	 */
-	private suspend fun placeOf(source: LibrarySource, range: LibraryNameRange?): Pair<Int, JumpTrace.Source>? {
-		if (range == null) return 0 to JumpTrace.Source.START
+	private suspend fun placeOf(source: LibrarySource, range: LibraryNameRange?): Pair<Int, Boolean>? {
+		if (range == null) return 0 to false
 		val pending = letterIndex
 		if (pending == null || (pending.isCompleted && pending.await() == null)) {
-			return countBefore(source, range)?.let { it to JumpTrace.Source.COUNT }
+			return countBefore(source, range)?.let { it to false }
 		}
-		if (pending.isCompleted) return pending.await()?.let { it.count(range) to JumpTrace.Source.LETTER_INDEX }
-		JumpTrace.mark(JumpTrace.Event.INDEX_WAIT)
+		if (pending.isCompleted) return pending.await()?.let { it.count(range) to true }
 		return coroutineScope {
 			val count = async { countBefore(source, range) }
 			select {
 				pending.onAwait { index ->
 					if (index != null) {
 						count.cancel()
-						index.count(range) to JumpTrace.Source.LETTER_INDEX
+						index.count(range) to true
 					} else {
-						count.await()?.let { it to JumpTrace.Source.COUNT }
+						count.await()?.let { it to false }
 					}
 				}
 				count.onAwait { counted ->
 					// The index goes on loading for the next jump
 					if (counted != null) {
-						counted to JumpTrace.Source.COUNT
+						counted to false
 					} else {
-						pending.await()?.let { it.count(range) to JumpTrace.Source.LETTER_INDEX }
+						pending.await()?.let { it.count(range) to true }
 					}
 				}
 			}
@@ -467,24 +458,22 @@ class LibraryBrowseViewModel(
 	private suspend fun checkPlace(
 		loaded: Int,
 		target: Int,
-		from: JumpTrace.Source,
+		fromIndex: Boolean,
 		range: LibraryNameRange?,
 		source: LibrarySource,
 		query: LibraryQueryState,
 		generation: Int,
 		loadTo: suspend (Int) -> Int?,
 	): Int? {
-		if (from != JumpTrace.Source.LETTER_INDEX || range == null || loaded != target) return loaded
+		if (!fromIndex || range == null || loaded != target) return loaded
 		val place = libraryLetterPlace(loaded, page.value.entries, range)
 		if (place == loaded || page.value.generation != generation || _query.value != query) return place
-		JumpTrace.mark(JumpTrace.Event.CORRECTED, loaded, place ?: -1)
 		if (letterIndexRenewed != generation) {
 			letterIndexRenewed = generation
 			loadLetterIndex(source, query, generation, delayMs = 0)
 		}
 		if (place != null) return place
 		val counted = countBefore(source, range) ?: return null
-		JumpTrace.mark(JumpTrace.Event.TARGET, counted, JumpTrace.Source.COUNT.ordinal)
 		return loadTo(counted)
 	}
 
@@ -498,7 +487,6 @@ class LibraryBrowseViewModel(
 	private fun loadLetterIndex(source: LibrarySource, query: LibraryQueryState, generation: Int, delayMs: Long) {
 		letterIndexJob?.cancel()
 		letterIndex = null
-		JumpTrace.noIndex()
 		if (query.sort.value != ItemSortBy.SORT_NAME) return
 		// Never cancelled itself: a jump waiting for it gets null (and counts) when the load is dropped
 		var result = CompletableDeferred<LibraryLetterIndex?>()
@@ -569,10 +557,9 @@ class LibraryBrowseViewModel(
 	private suspend fun makeLetterIndex(source: LibrarySource, generation: Int, delayMs: Long): LibraryLetterIndex? {
 		val first = page.first { it.generation != generation || (!it.loading && it.total >= 0) || it.error != null }
 		if (first.generation != generation || first.error != null) return null
-		if (first.fullyLoaded) return LibraryLetterIndex.of(first.entries).also { JumpTrace.index(it.size, System.nanoTime()) }
+		if (first.fullyLoaded) return LibraryLetterIndex.of(first.entries)
 		if (first.total > LibraryLetterIndex.MAX_TITLES) return null
 		delay(delayMs)
-		val started = System.nanoTime()
 		val names = try {
 			source.sortNames()
 		} catch (error: CancellationException) {
@@ -582,12 +569,11 @@ class LibraryBrowseViewModel(
 			null
 		} ?: return null
 		// Thousands of names in lower case: not on the main thread, the grid has just opened and scrolls
-		return withContext(workContext) { LibraryLetterIndex(names) }.also { JumpTrace.index(it.size, started) }
+		return withContext(workContext) { LibraryLetterIndex(names) }
 	}
 
 	// The number of titles in [range] (the place of a letter) counted by the server, null when it can not be counted
 	private suspend fun countBefore(source: LibrarySource, range: LibraryNameRange): Int? {
-		JumpTrace.mark(JumpTrace.Event.COUNT_START)
 		return try {
 			source.count(range)
 		} catch (error: CancellationException) {
@@ -595,7 +581,7 @@ class LibraryBrowseViewModel(
 		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 			Timber.w(error, "Unable to find the place of a letter")
 			null
-		}.also { JumpTrace.mark(JumpTrace.Event.COUNT_END, it ?: -1) }
+		}
 	}
 
 	/** The screen went to [jump] (or gave it up): it is not carried out again, and its covers are no longer loaded ahead. */
@@ -639,7 +625,7 @@ class LibraryBrowseViewModel(
 		_focusedIndex.value = index
 		focusedKey = entry?.model?.key
 		_selection.value = LibrarySelection(index, entry, settled = false)
-		requestMediaDetails(index, entry)
+		requestMediaDetails(entry)
 		selectionJob?.cancel()
 		selectionJob = viewModelScope.launch {
 			delay(SELECTION_DELAY_MS)
@@ -653,7 +639,7 @@ class LibraryBrowseViewModel(
 	 * else asked for once the focus rested [MEDIA_DETAILS_DELAY_MS] on it. Moving on cancels the request; the same title
 	 * again keeps it. A failure shows none and asks again next time.
 	 */
-	private fun requestMediaDetails(index: Int, entry: LibraryEntry?) {
+	private fun requestMediaDetails(entry: LibraryEntry?) {
 		val item = entry?.item
 		if (item != null && item.id == mediaDetailsId && mediaDetailsJob?.isActive == true) return
 		mediaDetailsJob?.cancel()
@@ -667,21 +653,14 @@ class LibraryBrowseViewModel(
 		}
 		mediaDetailsJob = viewModelScope.launch {
 			delay(MEDIA_DETAILS_DELAY_MS)
-			val trace = JumpTrace.currentQuery()
-			JumpTrace.details(trace, JumpTrace.LoadEvent.DETAILS_START, index)
-			var result = JumpTrace.DetailsResult.CANCELLED
 			try {
 				val details = LibraryMediaDetails(id, mediaDetailsLoader.load(id))
 				mediaDetailsCache[id] = details
 				_mediaDetails.value = details
-				result = if (details.source != null) JumpTrace.DetailsResult.FOUND else JumpTrace.DetailsResult.NONE
 			} catch (error: CancellationException) {
 				throw error
 			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 				Timber.w(error, "Unable to load the media details of the selected title")
-				result = JumpTrace.DetailsResult.FAILED
-			} finally {
-				JumpTrace.details(trace, JumpTrace.LoadEvent.DETAILS_END, index, result.ordinal)
 			}
 		}
 	}

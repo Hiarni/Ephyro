@@ -6,7 +6,6 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
 import kotlinx.coroutines.CoroutineDispatcher
@@ -38,7 +37,6 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryLetterIndex
 import org.jellyfin.androidtv.ui.tv.library.LibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.MEDIA_DETAILS_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.library.hasLibraryMediaDetails
-import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.androidtv.ui.tv.library.LETTER_INDEX_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
@@ -60,8 +58,6 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
-import java.io.PrintWriter
-import java.io.StringWriter
 import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
@@ -1650,24 +1646,6 @@ class LibraryBrowseViewModelTests : FunSpec({
 			harness.close()
 		}
 	}
-
-	test("the times of the header's media details show in the jump trace") {
-		libraryTest {
-			val harness = open(Harness(items = videos(30)))
-			harness.details.delayMs = 300
-			harness.viewModel.onFocused(4)
-			advanceTimeBy(MEDIA_DETAILS_DELAY_MS + 100)
-			harness.viewModel.onFocused(5)
-			advanceUntilIdle()
-
-			val text = StringWriter().also { writer -> PrintWriter(writer).use { JumpTrace.print(it) } }.toString()
-			text shouldContain "details of card 4 started"
-			text shouldContain "details of card 4 cancelled (focus moved on)"
-			text shouldContain "details of card 5 answered with media details ("
-			harness.close()
-		}
-	}
-
 
 	test("a library loads whole in the background once its first page and letter index are there, then a jump only scrolls") {
 		libraryTest {

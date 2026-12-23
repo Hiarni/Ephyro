@@ -56,7 +56,6 @@ import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.newMessages
-import org.jellyfin.androidtv.util.perf.FrameRecorder
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -382,7 +381,6 @@ class TvLibraryPage(
 	)
 
 	private fun onFocused(index: Int) {
-		FrameRecorder.markStep()
 		focusedIndex.intValue = index
 		viewModel.onFocused(index)
 		viewModel.focusedKey?.let { key -> focusMemory.list.anchor = FocusAnchor(key, index) }

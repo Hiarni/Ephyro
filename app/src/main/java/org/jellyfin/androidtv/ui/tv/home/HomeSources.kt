@@ -74,7 +74,7 @@ fun nowPlayingTracks(playbackManager: PlaybackManager): Flow<List<BaseRowItem>> 
 ) { current, _, _, _, _ -> current }.mapLatest { current ->
 	if (current?.baseItem?.mediaType != MediaType.AUDIO) emptyList()
 	else buildList {
-		add(AudioQueueBaseRowItem(current).apply { playing = true })
+		add(AudioQueueBaseRowItem(current))
 		// Suspends in case the queue still has to load items
 		playbackManager.queue.peekNext(UPCOMING_TRACKS).forEach { if (it.baseItem != null) add(AudioQueueBaseRowItem(it)) }
 	}

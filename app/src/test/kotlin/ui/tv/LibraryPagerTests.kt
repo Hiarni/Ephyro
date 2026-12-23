@@ -3,7 +3,6 @@ package org.jellyfin.androidtv.ui.tv
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
-import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
@@ -27,13 +26,10 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryPager
 import org.jellyfin.androidtv.ui.tv.library.LibrarySource
 import org.jellyfin.androidtv.ui.tv.library.LibrarySourcePage
 import org.jellyfin.androidtv.ui.tv.library.mergeLibraryFirstPage
-import org.jellyfin.androidtv.util.perf.JumpTrace
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
-import java.io.PrintWriter
-import java.io.StringWriter
 import java.util.UUID
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -621,33 +617,18 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
-	test("a jump to a card on the next page waits for it and shows the wait in the trace") {
+	test("a jump to a card on the next page waits for it") {
 		runTest {
 			val pager = pager()
 			val source = SlowSource(pagerItems(100))
 			pager.load(source)
 			advanceUntilIdle()
 			pager.loadMore()
-			JumpTrace.begin("S", 9)
 
 			val result = async { pager.loadThrough(15) }
 			advanceUntilIdle()
 			result.await() shouldBe 15
 			source.starts shouldBe listOf(0, 10)
-
-			val text = StringWriter()
-			PrintWriter(text).use { JumpTrace.print(it) }
-			val lines = text.toString().lines()
-				.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
-				.map { it.trim() }
-				.filter { it.isNotEmpty() }
-				.drop(2)
-				.map { it.substringAfter("  ") }
-			lines shouldBe listOf(
-				"letter picked (jump 9)",
-				"waiting for a load that runs already (10 items loaded)",
-				"that load is over (20 items loaded)",
-			)
 		}
 	}
 
@@ -662,7 +643,6 @@ class LibraryPagerTests : FunSpec({
 			pager.loadMore()
 			runCurrent()
 			source.delays.clear()
-			JumpTrace.begin("S", 9)
 			val start = currentTime
 
 			val result = async { pager.loadThrough(45, 40 until 50) }
@@ -674,21 +654,6 @@ class LibraryPagerTests : FunSpec({
 			source.starts shouldBe listOf(0, 10, 40, 25, 10)
 			pager.state.value.entries.map { it.id } shouldBe source.items.take(50).map { it.id }
 			pager.state.value.loading shouldBe false
-
-			val text = StringWriter()
-			PrintWriter(text).use { JumpTrace.print(it) }
-			val lines = text.toString().lines()
-				.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
-				.map { it.trim() }
-				.filter { it.isNotEmpty() }
-				.drop(2)
-				.map { it.substringAfter("  ") }
-			lines.take(2) shouldBe listOf(
-				"letter picked (jump 9)",
-				"next page on its way dropped, the jump asks for its items (10 items loaded)",
-			)
-			lines.drop(2).all { it.startsWith("request ") } shouldBe true
-			lines.drop(2).first() shouldBe "request 40+10 started"
 		}
 	}
 
@@ -811,7 +776,7 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
-	test("the background loads up to the end in equal parts and shows its times in the trace") {
+	test("the background loads up to the end in equal parts") {
 		runTest {
 			val pager = pager()
 			val source = SlowSource(pagerItems(70))
@@ -823,19 +788,6 @@ class LibraryPagerTests : FunSpec({
 
 			source.asked() shouldBe listOf(0 until 10, 10 until 40, 40 until 70)
 			pager.state.value.fullyLoaded shouldBe true
-			val text = StringWriter().also { writer -> PrintWriter(writer).use { JumpTrace.print(it) } }.toString()
-			val loading = text.lines().dropWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }.drop(1)
-				.takeWhile { it.isNotBlank() }
-				.map { it.trim().substringAfter("  ").substringBefore(" (") }
-			loading shouldBe listOf(
-				"first page 0+10 started",
-				"first page answered: 10 items",
-				"background request 10+30 started",
-				"background request 40+30 started",
-				"background request 10 answered: 30 items",
-				"background request 40 answered: 30 items",
-				"background loading done, all 70 titles there",
-			)
 		}
 	}
 
@@ -875,7 +827,6 @@ class LibraryPagerTests : FunSpec({
 			pager.loadInBackground(limit = 1_000)
 			advanceTimeBy(50)
 			source.asked().drop(1) shouldBe listOf(10 until 50, 50 until 90)
-			JumpTrace.begin("M", 21)
 			val start = currentTime
 
 			var landed = 0L
@@ -890,14 +841,6 @@ class LibraryPagerTests : FunSpec({
 			// The background went on after the jump, from where it ended
 			source.askedOnce(200)
 			pager.state.value.entries.map { it.id } shouldBe source.items.map { it.id }
-
-			val lines = StringWriter().also { writer -> PrintWriter(writer).use { JumpTrace.print(it) } }.toString().lines()
-				.takeWhile { !it.startsWith(JumpTrace.LOAD_TITLE) }
-				.map { it.trim().substringAfter("  ") }
-			lines shouldContain "uses background request 10+40"
-			lines shouldContain "uses background request 50+40"
-			lines shouldContain "background request 50 answered: 40 items"
-			lines shouldContain "request 115+10 started"
 		}
 	}
 
@@ -976,7 +919,6 @@ class LibraryPagerTests : FunSpec({
 			first.await() shouldBe 30
 			pager.state.value.entries.size shouldBe 50
 
-			JumpTrace.begin("S", 70)
 			val second = async { pager.loadThrough(70, 65 until 75) }
 			runCurrent()
 			source.asked() shouldBe listOf(0 until 10, 10 until 50, 50 until 90)

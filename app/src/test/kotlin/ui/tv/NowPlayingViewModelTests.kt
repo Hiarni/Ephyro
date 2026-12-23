@@ -170,7 +170,7 @@ class NowPlayingViewModelTests : FunSpec({
 	test("Setting a favorite reaches the menu of the track") {
 		page { player, model ->
 			val item = song("One")
-			val playing = track(item).apply { playing = true }
+			val playing = track(item)
 			player.loader = LibraryItemLoader { id -> song("Renamed", id).copy(userData = userData(favorite = true, played = false)) }
 			player.tracks.value = listOf(playing, track(song("Two")))
 			model.setFactory(::card)
@@ -182,7 +182,6 @@ class NowPlayingViewModelTests : FunSpec({
 			val row = model.queue.value.shouldNotBeNull().entries.first().row as AudioQueueBaseRowItem
 			row.baseItem?.userData?.isFavorite shouldBe true
 			row.baseItem?.name shouldBe "One"
-			row.playing shouldBe true
 			row.queueEntry shouldBe playing.queueEntry
 		}
 	}

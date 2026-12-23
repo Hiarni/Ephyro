@@ -10,7 +10,6 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
 import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
-import org.jellyfin.androidtv.util.perf.FrameRecorder
 
 /** What every screen of rows does with its cards: OK opens or plays, MENU and holding OK open the menu, PLAY plays. */
 class ItemRowActions(
@@ -25,7 +24,6 @@ class ItemRowActions(
 	private val onButton: (GridButton) -> Boolean = { false },
 ) : TvRowActions {
 	override fun onFocused(rowKey: String, key: String?) {
-		FrameRecorder.markStep()
 		focused(rowKey, key)
 	}
 

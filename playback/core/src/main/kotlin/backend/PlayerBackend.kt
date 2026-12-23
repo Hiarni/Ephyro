@@ -1,11 +1,9 @@
 package org.jellyfin.playback.core.backend
 
-import org.jellyfin.playback.core.mediastream.MediaStream
 import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
 import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
 import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.playback.core.queue.QueueEntry
-import org.jellyfin.playback.core.support.PlaySupportReport
 import org.jellyfin.playback.core.timedevent.TimedEvent
 import org.jellyfin.playback.core.ui.PlayerSubtitleView
 import org.jellyfin.playback.core.ui.PlayerSurfaceView
@@ -22,9 +20,6 @@ data class TrackSelectionResult(
  * preload items.
  */
 interface PlayerBackend {
-	// Testing
-	fun supportsStream(stream: MediaStream): PlaySupportReport
-
 	// UI
 	fun setSurfaceView(surfaceView: PlayerSurfaceView?)
 	fun setSubtitleView(surfaceView: PlayerSubtitleView?)

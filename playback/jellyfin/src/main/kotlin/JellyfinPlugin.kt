@@ -19,25 +19,6 @@ import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaSegmentType
 
 /**
- * Jellyfin plugin that skips every media segment of [mediaSegmentSkipTypes] automatically.
- */
-fun jellyfinPlugin(
-	api: ApiClient,
-	deviceProfileBuilder: () -> DeviceProfile,
-	mediaSegmentSkipTypes: Set<MediaSegmentType> = emptySet(),
-	lifecycle: Lifecycle? = null,
-) = createJellyfinPlugin(
-	api = api,
-	deviceProfileBuilder = deviceProfileBuilder,
-	createMediaSegmentService = if (mediaSegmentSkipTypes.isNotEmpty()) {
-		{ MediaSegmentService(api, mediaSegmentSkipTypes) }
-	} else {
-		null
-	},
-	lifecycle = lifecycle,
-)
-
-/**
  * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each entry when it starts.
  * [languages] keeps the audio and subtitle language chosen last.
  */
@@ -46,20 +27,6 @@ fun jellyfinPlugin(
 	deviceProfileBuilder: () -> DeviceProfile,
 	segmentActions: (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction>,
 	lifecycle: Lifecycle? = null,
-	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
-) = createJellyfinPlugin(
-	api = api,
-	deviceProfileBuilder = deviceProfileBuilder,
-	createMediaSegmentService = { MediaSegmentService(api, segmentActions) },
-	lifecycle = lifecycle,
-	languages = languages,
-)
-
-private fun createJellyfinPlugin(
-	api: ApiClient,
-	deviceProfileBuilder: () -> DeviceProfile,
-	createMediaSegmentService: (() -> MediaSegmentService)?,
-	lifecycle: Lifecycle?,
 	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
 ) = playbackPlugin {
 	provide(JellyfinMediaStreamResolver(api, deviceProfileBuilder, languages))
@@ -76,5 +43,5 @@ private fun createJellyfinPlugin(
 
 	provide(LyricsPlayerService(api))
 
-	if (createMediaSegmentService != null) provide(createMediaSegmentService())
+	provide(MediaSegmentService(api, segmentActions))
 }
