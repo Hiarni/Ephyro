@@ -141,24 +141,31 @@ class ServerRepositoryImpl(
 
 			// Get branding info
 			val api = jellyfin.createApi(chosenRecommendation.address)
-			val branding = api.getBrandingOptionsOrDefault()
+			val branding = try {
+				api.getBrandingOptionsOrDefault()
+			} catch (err: ApiClientException) {
+				// The server answered before: it is added without them, the next update asks again
+				Timber.w(err, "Unable to load branding options")
+				null
+			}
 
 			val id = systemInfo.id!!.toUUID()
 
-			val server = authenticationStore.getServer(id)?.copy(
+			val storedServer = authenticationStore.getServer(id)
+			val server = storedServer?.copy(
 				name = systemInfo.serverName ?: "Jellyfin Server",
 				address = chosenRecommendation.address,
 				version = systemInfo.version,
-				loginDisclaimer = branding.loginDisclaimer,
-				splashscreenEnabled = branding.splashscreenEnabled,
+				loginDisclaimer = if (branding == null) storedServer.loginDisclaimer else branding.loginDisclaimer,
+				splashscreenEnabled = branding?.splashscreenEnabled ?: storedServer.splashscreenEnabled,
 				setupCompleted = systemInfo.startupWizardCompleted ?: true,
 				lastUsed = Instant.now().toEpochMilli()
 			) ?: AuthenticationStoreServer(
 				name = systemInfo.serverName ?: "Jellyfin Server",
 				address = chosenRecommendation.address,
 				version = systemInfo.version,
-				loginDisclaimer = branding.loginDisclaimer,
-				splashscreenEnabled = branding.splashscreenEnabled,
+				loginDisclaimer = branding?.loginDisclaimer,
+				splashscreenEnabled = branding?.splashscreenEnabled ?: false,
 				setupCompleted = systemInfo.startupWizardCompleted ?: true,
 			)
 
