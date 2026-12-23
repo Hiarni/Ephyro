@@ -10,6 +10,99 @@
 
 </div>
 
+## 1.0.0
+
+- Von Grund auf neu gebaut: Die alte Fernseh-Bibliothek Leanback ist weg, jede Seite läuft mit Jetpack Compose, der eigene Code ist komplett in Kotlin
+- Deutlich flüssiger: Beim Blättern durch Filme sinkt der längste Hänger von 620 auf 98 ms, auf der Startseite fallen über 60 % weniger Bilder aus
+- Ein neuer Player statt zwei, mit drei Stilen: Die Pause zeigt Beschreibung, Formate und Kapitel oder die nächsten Folgen, ein OK spielt weiter
+- Bibliotheken laden im Hintergrund ganz nach; die Buchstabenleiste springt sofort zum Titel, statt die Liste zu filtern
+- Detailseiten, Musik, Programmführer und Anmeldung neu gebaut, lange Playlists öffnen sofort
+- Technische Details zeigen, ob direkt abgespielt oder umgewandelt wird und warum, dazu Dolby-Vision-Profil, HDR10+, Bildformat, Spieldauer und mehr
+- Vier Farbschemas färben die ganze App und wechseln sofort, neu ist Schwarz für OLED-Fernseher
+- Fokusrahmen, Abzeichen auf den Covern und acht Uhr-Stile mit eigener Größe und Farbe, Abzeichen für jede Medienart einzeln
+- Oberfläche bis 50 % verkleinerbar, eigene Größen für jede Reihe der Startseite und der Musik, für Kapitel und „Ähnliches“
+- Navigation oben, Startseite der App, Knöpfe und Reihen der Detailseite lassen sich ordnen und ausblenden
+- Spoiler-Schutz zum Einschalten: Bild und Beschreibung ungesehener Folgen bleiben verborgen
+- Einstellungen beim eigenen Benutzer auf dem Server sichern und auf einem anderen Gerät einlesen
+- Bildschirmschoner mit Einbrennschutz und eigener Uhr, Zeitzone selbst wählbar
+- Kontextmenü und PLAY-Taste jetzt auch in Favoriten, Suche und Übersichten
+- Neue Installationen starten mit einem überarbeiteten Aussehen. Updates behalten ihre Einstellungen, zwei Dinge sehen aber anders aus: die Abzeichen auf den Covern, und die Startseite beginnt mit neu hinzugefügten Titeln, wenn ihre Reihen nie geändert wurden. Beides lässt sich in den Einstellungen umstellen
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-65.svg" alt="65 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | „Erste ungesehene abspielen“ zeigt bei einem Serverfehler die Fehlermeldung, statt die App abstürzen zu lassen |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Nach „Als gesehen markieren“ oder „Favorit“ zeigt die Karte auch bei langsamer Verbindung den neuen Zustand; wer gleich weiterblättert, sieht die richtige Karte aktualisiert (bei „Nur ungesehene“ verschwindet sie) |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Wird nach „Als gesehen markieren“ oder „Favorit“ eine andere Karte aus der gefilterten Übersicht entfernt, zeigt der Zähler weiter die Stelle der fokussierten Karte |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Nach dem Zurückkommen aus einer Detailseite verschwinden inzwischen gesehene oder entfernte Favoriten aus gefilterten Ansichten wieder, neue Titel erscheinen |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Nach einem Ladefehler lädt Runter/Rechts am Ende des Rasters neu, und eine leer gebliebene Bibliothek lädt bei der Rückkehr auf die Seite erneut |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Bibliotheks-Einstellungen gehen nach einem fehlgeschlagenen Laden nicht mehr verloren, das Öffnen einer Bibliothek friert nicht mehr kurz ein |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Der Zähler unten rechts steht übereinander mit Trennstrich und berührt keine Cover mehr |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Die gewählte Karte wird in den Reihen von Detailseite, Suche und Favoriten nicht mehr abgeschnitten |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Zweimal OK auf eine Bibliothek oder einen Titel öffnet oder startet nur noch einmal |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Cover mit anderem Format (quadratische Alben bei Bildtyp Miniatur, Folgen in gemischten Ordnern) stehen mittig in ihrem Platz und überdecken keine Nachbarn mehr |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Rechts von der letzten Karte einer nicht vollen Reihe springt der Fokus nicht mehr schräg nach oben, sondern zur Buchstabenleiste |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Antwortet der Server beim Öffnen zu langsam, bleibt die Bibliothek nicht mehr leer, sondern fragt selbst wieder nach |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Wer einen Kanal, ein Kapitel, eine Aufnahme oder ein direkt startendes Video anklickt und sofort Zurück drückt, landet nicht mehr nachträglich in einer Wiedergabe |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Abspielen, Alle zufällig und Instant Mix zeigen bei einem Serverfehler eine Meldung, statt die App zu beenden |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Ein OK spielt aus jeder Pausenanzeige sofort weiter, bisher waren zwei nötig |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | „Pause“ vom Handy setzt ein pausiertes Video nicht mehr fort, „Fortsetzen“ hält ein laufendes nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Musik startet nach einem schneller abgespielten Film wieder in normalem Tempo |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Wer in der Pause Qualität, Ton oder Untertitel ändert, bleibt in der Pause |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Mit Home verlassen und zurückgekehrt: kein schwarzer Player mehr |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Die Fortsetzen-Stelle wird laufend am Server gespeichert und übersteht Stromausfall, Absturz und WLAN-Abbruch |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-EF4444?style=flat-square" alt="Wiedergabe"></picture> | Startet das Handy einen gelöschten Titel, kommt ein Hinweis statt eines Absturzes |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Am 31. Dezember zeigen Leitfaden, Datumswahl, Programm-Popup und Zeitplan den 1. Januar als „Morgen“ und die folgenden Tage als Wochentag statt als nacktes Datum |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Kanalzahl und Filterbeschreibung unter dem Leitfaden erscheinen in der App-Sprache statt immer auf Englisch |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | „Vorheriger Kanal“ führt auch nach einem Neuversuch oder zweimaligem Öffnen zum richtigen Kanal; ohne vorherigen Kanal tut die Taste nichts, statt die Wiedergabe zu beenden |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Nach einem Profilwechsel kennt Live-TV nur noch die Kanäle des neuen Profils |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Übersicht und Aufnahmen sind beim Zurückkommen aktuell |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Eine geplante Aufnahme ohne Startzeit bringt Ephyro nicht mehr zum Absturz |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Eine abgesagte Aufnahme taucht beim Zurückkommen nicht noch einmal auf |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Eine einzelne Sendung aufnehmen klappt jetzt (der Server lehnte es bisher immer ab), abgelehnte Aufnahmen werden gemeldet |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Das Fenster einer Sendung ist lesbar, Texte und Knöpfe ragen nicht mehr hinaus |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | „Live-Sendungen markieren“ wirkt jetzt, die deutschen Optionen heißen richtig (Nachrichten, Wiederholungen) |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Programmführer: Sendungen bleiben stehen, wenn der Server beim Auffrischen nicht antwortet, und gehaltenes Hoch/Runter läuft der Auswahl nicht mehr davon |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Eine abgesagte Aufnahme nimmt die laufende Sendung nicht mehr aus „Läuft gerade“ |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Die Y-Taste eines Gamepads öffnet den Programmführer nur noch bei Live-TV, nicht mehr über einem Film |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Sender, deren Tonspur der Server nicht nummeriert (M3U ohne Untersuchung), starten nicht mehr endlos neu |
+| <picture><img src="https://img.shields.io/badge/Live--TV-F59E0B?style=flat-square" alt="Live-TV"></picture> | Das Abzeichen „Wiederholung“ auf der Seite einer Sendung bricht nicht mehr buchstabenweise um |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Ohne Verbindung zum Server stürzt die Startseite nicht mehr ab, sondern zeigt den letzten Stand und fragt selbst wieder nach |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | „Als Nächstes“ erscheint beim Start sofort aus dem Zwischenspeicher |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Kopfbereich zeigt nach dem Aktualisieren sofort die neuen Daten |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Neue Bibliotheken erscheinen auf der offenen Startseite, zurück aus einem Titel steht die Auswahl immer auf derselben Karte |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Beschreibungen zeigen keine Markdown-Zeichen mehr |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | „Weiterschauen“ stimmt auch nach dem Umschalten von Gesehen oder der Version; nach einer Folge zeigt Zurück wieder die richtige Folge |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Löschen trifft immer den gewählten Titel, die Rückfrage nennt ihn beim Namen |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Musik setzt die Wiedergabe-Marken nicht mehr, wodurch die Detailseite einer Serie auf eine früher geschaute Folge springen konnte; ein im Video gestellter Schlaf-Timer pausiert keine Musik |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | „Jetzt läuft“ zeigt angehängte Titel sofort, Spulen bei Pause beginnt an der richtigen Stelle |
+| <picture><img src="https://img.shields.io/badge/%C3%9Cbersichten-14B8A6?style=flat-square" alt="Übersichten"></picture> | „Zuletzt wiedergegeben“ in der Musik frischt sich nach dem Hören auf |
+| <picture><img src="https://img.shields.io/badge/%C3%9Cbersichten-14B8A6?style=flat-square" alt="Übersichten"></picture> | Genres und Buchstaben laden nur die Reihen in der Nähe, statt alle auf einmal |
+| <picture><img src="https://img.shields.io/badge/%C3%9Cbersichten-14B8A6?style=flat-square" alt="Übersichten"></picture> | Antwortet der Server nicht, laden die Reihen von selbst nach, sobald er wieder da ist |
+| <picture><img src="https://img.shields.io/badge/%C3%9Cbersichten-14B8A6?style=flat-square" alt="Übersichten"></picture> | Kommt eine Reihe dazu, verschwinden die übrigen nicht mehr kurz, die Auswahl bleibt stehen |
+| <picture><img src="https://img.shields.io/badge/%C3%9Cbersichten-14B8A6?style=flat-square" alt="Übersichten"></picture> | „Nach Buchstabe“ stürzt in Sprachen mit doppelten Buchstaben im Alphabet nicht mehr ab |
+| <picture><img src="https://img.shields.io/badge/Suche-F43F5E?style=flat-square" alt="Suche"></picture> | Bestätigen während der Tipp-Pause sucht sofort |
+| <picture><img src="https://img.shields.io/badge/Suche-F43F5E?style=flat-square" alt="Suche"></picture> | Zweite Sprachsuche mit demselben Text springt wieder in die Treffer |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | Passen nicht alle Kategorien in die obere Leiste, läuft sie weich aus statt hart abgeschnitten zu werden |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | Bibliotheken in der oberen Leiste erscheinen sofort und verschwinden nach einem Netzfehler nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | Die obere Leiste beginnt beim Knopf der offenen Seite |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | Rechts am Ende einer kurzen Reihe springt der Fokus nicht mehr nach oben |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Falsches Passwort: es steht jetzt „Falscher Nutzername und/oder Passwort“ da statt „Verbindung zum Server nicht möglich“ |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Der Quick-Connect-Code bleibt beim Wechsel zum Passwort und zurück gleich, eine abgebrochene Anmeldung meldet später niemanden mehr an |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Die Netzwerksuche zeigt, dass sie läuft, und meldet „keine gefunden“ erst danach; ein neues Profilbild kommt auch in der Benutzerwahl an |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Kein Absturz mehr beim Hinzufügen eines Servers, der nur teilweise antwortet |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Bildtyp und Rasterrichtung einer Bibliothek gehen bei langsamem Server nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Bildschirmschoner-A855F7?style=flat-square" alt="Bildschirmschoner"></picture> | Ein ungültiger Bild-Platzhalter (BlurHash) vom Server lässt den Bildschirmschoner nicht mehr abstürzen |
+| <picture><img src="https://img.shields.io/badge/Bildschirmschoner-A855F7?style=flat-square" alt="Bildschirmschoner"></picture> | Der Bildschirmschoner in der App startet auch dann noch, wenn die App verlassen und wieder geöffnet wurde |
+| <picture><img src="https://img.shields.io/badge/Fotos-84CC16?style=flat-square" alt="Fotos"></picture> | Die Fotoanzeige hängt nicht mehr, wenn der Server ein Foto nicht liefert, und die Diaschau startet nicht mehrfach |
+| <picture><img src="https://img.shields.io/badge/Oberfl%C3%A4che-D946EF?style=flat-square" alt="Oberfläche"></picture> | Das Profilbild links oben ist scharf statt pixelig |
+
+</details>
+
 ## 0.7.0
 
 - Einstellungen neu gegliedert: „Nach Updates suchen“ ganz oben, darunter Darstellung, Wiedergabe und Konto sowie App

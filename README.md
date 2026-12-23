@@ -2,7 +2,7 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <b>Deutsch</b> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <a href="README.en.md">English</a>
 
-<img src=".github/icon.png" width="96" alt="">
+<img src=".github/screenshots/banner.webp" width="100%" alt="Ephyro">
 
 # Ephyro
 
@@ -17,7 +17,65 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 
 [**APK herunterladen**](../../releases/latest) · [**Alle Versionen**](../../releases) · [**Änderungen**](CHANGELOG.md)
 
-<img src=".github/screenshots/titelbild.webp" width="100%" alt="Ephyro">
+</div>
+
+## Highlights
+
+### Flüssig, und zwar gemessen
+
+<img src=".github/screenshots/tempo.webp" width="100%" alt="Filme: längster Hänger 620 ms bisher, 98 ms neu. Filme: verpasste Bilder je Sekunde 19,7 bisher, 7,8 neu. Startseite: verpasste Bilder je Sekunde 24,8 bisher, 9,3 neu.">
+
+<sub>Gemessen auf einem Google-TV-Fernseher mit rund 700 Filmen, Ephyro 0.7.0 gegen die neu gebauten Seiten, beim Blättern.</sub>
+
+- **Bibliotheken laden im Hintergrund ganz nach**, danach springt die Buchstabenleiste sofort zum Ziel
+- **Startseite sofort da:** Weiterschauen, Als Nächstes und neue Titel kommen aus dem Zwischenspeicher, noch bevor der Server antwortet
+- **Sparsam mit Speicher:** Hintergrundbilder in Bildschirmgröße statt in voller 4K-Auflösung
+
+### Altlasten über Bord
+
+<img src=".github/screenshots/altlasten.webp" width="100%" alt="Ballast abgeworfen: 13.529 Zeilen Java, Leanback, 36 XML-Layouts und der alte Player sind weg.">
+
+Ephyro ist komplett in Kotlin geschrieben, im eigenen Code steht keine Zeile Java mehr. Die alte Fernseh-Bibliothek
+Leanback ist raus, jede Seite ist mit Jetpack Compose neu gebaut, und statt zweier Player gibt es einen.
+
+### Alles nach deinem Geschmack
+
+<img src=".github/screenshots/farben.webp" width="100%" alt="Vier Farbschemas: Dunkel, Klassischer Smaragd, Gedämpftes Violett und Schwarz">
+
+- **Vier Farbschemas** für die ganze App, darunter Schwarz für OLED-Fernseher
+- **Größe von 50 bis 120 %** für die Oberfläche, dazu eigene Cover-Größen je Bibliothek und je Reihe
+- **Fokusrahmen, Abzeichen und Uhr** in vielen Formen und Farben, Abzeichen für jede Medienart einzeln
+- **Reihenfolge selbst bestimmen:** Leiste oben, Knöpfe und Reihen der Detailseite, Knöpfe im Player
+- **Einstellungen mitnehmen:** beim eigenen Benutzer auf dem Server sichern und auf dem nächsten Gerät einlesen
+
+### Sehen, was wirklich passiert
+
+<img src=".github/screenshots/technik.webp" width="100%" alt="Technische Details: Wiedergabe direkt oder umgewandelt, Video, Ton und Untertitel als Karten">
+
+Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft oder der Server ihn umwandelt, und warum.
+
+## Was noch drinsteckt
+
+| | |
+|:--|:--|
+| **Ein Player, drei Stile** | Info-Pause, Kino-Leiste oder Leiste mit Seitenfach; die Pause zeigt Beschreibung, Formate und Kapitel oder die nächsten Folgen |
+| **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle, wenn der Server welche hat; gedrückt halten wird schneller |
+| **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert |
+| **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
+| **Spoiler-Schutz** | Auf Wunsch bleiben Bild und Beschreibung ungesehener Folgen verborgen |
+| **Programmführer** | Lädt Sendungen in Portionen und bleibt auch mit über hundert Sendern flüssig; Zeitzone selbst wählbar |
+| **Favoriten und Filter** | Eigener Reiter für alle Favoriten; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z |
+| **Transkodieren im Griff** | Automatisch, Nie oder Immer |
+| **Großer Puffer** | Nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
+| **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
+| **Bildschirmschoner mit Einbrennschutz** | Bilder, Titel und Uhr bewegen sich langsam |
+| **Für schwache Sticks** | Der Leichtmodus lässt Überblendungen und Unschärfe weg, Tunnel-Wiedergabe gibt es als Option |
+| **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
+| **Updates direkt aus der App** | Prüft GitHub alle paar Stunden und installiert nur Versionen mit gültiger Signatur |
+
+## Ein Blick in die App
+
+<div align="center">
 
 | Startseite | Bibliothek |
 | :---: | :---: |
@@ -27,35 +85,17 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 | :---: | :---: |
 | <img src=".github/screenshots/details.webp" width="420" alt="Detailseite"> | <img src=".github/screenshots/serie.webp" width="420" alt="Serie"> |
 
-| Technische Details | Einstellungen |
+| Pause im Player | Programmführer |
 | :---: | :---: |
-| <img src=".github/screenshots/technik.webp" width="420" alt="Technische Details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Einstellungen"> |
+| <img src=".github/screenshots/player.webp" width="420" alt="Pause im Player"> | <img src=".github/screenshots/livetv.webp" width="420" alt="Programmführer"> |
+
+| Musik | Bildschirmschoner |
+| :---: | :---: |
+| <img src=".github/screenshots/musik.webp" width="420" alt="Musik"> | <img src=".github/screenshots/schoner.webp" width="420" alt="Bildschirmschoner"> |
 
 <sub>Alle Titel, Cover und Personen in den Bildern sind erfunden.</sub>
 
 </div>
-
-## Was Ephyro anders macht
-
-| | |
-|:--|:--|
-| **Flüssige Übersicht** | Filme und Serien lassen sich ohne Ruckeln durchblättern, auch auf schwachen Sticks |
-| **Sparsam mit Speicher** | Hintergrundbilder in Bildschirmgröße statt in voller 4K-Auflösung |
-| **Läuft neben der offiziellen App** | Eigenes Paket und eigene Geräte-ID, keine gegenseitige Abmeldung am Server |
-| **Updates direkt aus der App** | Prüft GitHub alle paar Stunden, zeigt eine neue Version oben in der Leiste und ganz oben in den Einstellungen, installiert nur Versionen mit gültiger Signatur |
-| **Puffer, der hält, was er verspricht** | „Großer“ Puffer nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
-| **Bibliotheken in der Leiste** | Filme, Serien, Musik und alle eigenen Bibliotheken stehen oben neben Startseite und Favoriten, auch bei anderen Namen |
-| **Detailseite im Kino-Stil** | Scharfes Hintergrundbild, Logo des Titels, alle Angaben in einer Spalte, technische Details als Karten je Spur; Darsteller in vier Größen, Darsteller und Kapitel ausblendbar |
-| **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
-| **Größe nach Wunsch** | Die ganze Oberfläche von 80 bis 120 %, Cover je Bibliothek stufenlos von 50 bis 200 % (auf Wunsch für alle Bibliotheken auf einmal), rund oder eckig, Abstand zwischen den Covern, Hintergrund für jede Reihe der Startseite und jede Bibliothek einzeln |
-| **Eigener Look „Tiefsee“** | Nachtblauer Grund, runde Knöpfe in Lavendel und Violett, großer Kopfbereich auf der Startseite, dezenter Rahmen um den gewählten Titel |
-| **Favoriten und Filter** | Eigener Reiter für alle Favoriten; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z sowie eine Buchstabenleiste |
-| **Transkodieren im Griff** | Automatisch, Nie oder Immer, mit Hinweis, warum der Server gerade umwandelt |
-| **Tunnel-Wiedergabe** | Als Option gegen Ruckeln und Versatz von Ton und Bild |
-| **Leichtmodus** | Für schwache Sticks: keine Überblendungen, keine unscharfen Platzhalter und Hintergründe |
-| **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle; gedrückt halten wird schneller |
-| **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
-| **Startseite sofort da** | Weiterschauen und neue Titel erscheinen aus dem Zwischenspeicher, noch bevor der Server antwortet |
 
 ## Installieren
 

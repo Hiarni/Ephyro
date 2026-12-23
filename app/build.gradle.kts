@@ -15,7 +15,7 @@ android {
 
 		// Release version
 		applicationId = "dev.hiarni.ephyro"
-		versionName = project.getVersionName(fallback = "0.7.0")
+		versionName = project.getVersionName(fallback = "1.0.0")
 		versionCode = getVersionCode(versionName!!)
 	}
 

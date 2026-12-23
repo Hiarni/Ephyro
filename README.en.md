@@ -2,7 +2,7 @@
 
 <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1e9-1f1ea.svg" width="18" alt="DE"> <a href="README.md">Deutsch</a> &nbsp;·&nbsp; <img src="https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f1ec-1f1e7.svg" width="18" alt="GB"> <b>English</b>
 
-<img src=".github/icon.png" width="96" alt="">
+<img src=".github/screenshots/banner-en.webp" width="100%" alt="Ephyro">
 
 # Ephyro
 
@@ -17,7 +17,65 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 
 [**Download APK**](../../releases/latest) · [**All versions**](../../releases) · [**Changelog**](CHANGELOG.en.md)
 
-<img src=".github/screenshots/titelbild-en.webp" width="100%" alt="Ephyro">
+</div>
+
+## Highlights
+
+### Smooth, and measured
+
+<img src=".github/screenshots/tempo-en.webp" width="100%" alt="Movies: longest freeze 620 ms before, 98 ms now. Movies: dropped frames per second 19.7 before, 7.8 now. Home screen: dropped frames per second 24.8 before, 9.3 now.">
+
+<sub>Measured on a Google TV set with about 700 movies, Ephyro 0.7.0 against the rebuilt pages, while browsing.</sub>
+
+- **Libraries finish loading in the background**, after that the letter rail jumps to its target at once
+- **Home screen right away:** Continue watching, Next up and new titles come from the cache before the server answers
+- **Easy on memory:** backdrops at screen size instead of full 4K resolution
+
+### Old baggage overboard
+
+<img src=".github/screenshots/altlasten-en.webp" width="100%" alt="Ballast dropped: 13,529 lines of Java, Leanback, 36 XML layouts and the old player are gone.">
+
+Ephyro is written entirely in Kotlin, there is not a line of Java left in its own code. The old TV library Leanback is
+gone, every page is rebuilt with Jetpack Compose, and there is one player instead of two.
+
+### Everything the way you like it
+
+<img src=".github/screenshots/farben-en.webp" width="100%" alt="Four color themes: Dark, Classic emerald, Muted purple and Black">
+
+- **Four color themes** for the whole app, including Black for OLED TVs
+- **Size from 50 to 120 %** for the interface, plus separate cover sizes for each library and each row
+- **Focus frame, badges and clock** in many shapes and colors, badges set separately for each kind of media
+- **Pick your own order:** top bar, buttons and rows of the details page, buttons in the player
+- **Take your settings along:** back them up with your user on the server and load them on the next device
+
+### See what really happens
+
+<img src=".github/screenshots/technik.webp" width="100%" alt="Technical details: playback direct or converted, video, audio and subtitles as cards">
+
+Even before you start, the technical details show whether a movie plays directly or the server converts it, and why.
+
+## What else is inside
+
+| | |
+|:--|:--|
+| **One player, three styles** | Info pause, cinema bar or bar with side drawer; pausing shows the description, formats and chapters or the next episodes |
+| **Skipping with the remote** | Left/right skips directly, with a preview image of the target if the server has them; holding the key gets faster |
+| **Resume, even after a power cut** | The position is saved on the server all along |
+| **Sleep timer and night mode** | Pause after 15 to 90 minutes or at the end of the episode; night mode evens out loud and quiet parts |
+| **Spoiler protection** | If you like, picture and description of unwatched episodes stay hidden |
+| **TV guide** | Loads programs in batches and stays smooth even with more than a hundred channels; time zone of your choice |
+| **Favorites and filters** | Own tab for all favorites; in the library chips for sorting, unwatched, favorites, genre and A–Z |
+| **Transcoding under control** | Automatic, Never or Always |
+| **Large buffer** | Uses the device's memory instead of stopping after a few seconds of 4K |
+| **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |
+| **Screensaver with burn-in protection** | Pictures, title and clock move slowly |
+| **For weak sticks** | Light mode leaves out crossfades and blur, tunneled playback is available as an option |
+| **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
+| **Updates from within the app** | Checks GitHub every few hours and installs only versions with a valid signature |
+
+## A look at the app
+
+<div align="center">
 
 | Home | Library |
 | :---: | :---: |
@@ -27,35 +85,17 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 | :---: | :---: |
 | <img src=".github/screenshots/details.webp" width="420" alt="Details page"> | <img src=".github/screenshots/serie.webp" width="420" alt="Series"> |
 
-| Technical details | Settings |
+| Paused player | TV guide |
 | :---: | :---: |
-| <img src=".github/screenshots/technik.webp" width="420" alt="Technical details"> | <img src=".github/screenshots/einstellungen.webp" width="420" alt="Settings"> |
+| <img src=".github/screenshots/player.webp" width="420" alt="Paused player"> | <img src=".github/screenshots/livetv.webp" width="420" alt="TV guide"> |
+
+| Music | Screensaver |
+| :---: | :---: |
+| <img src=".github/screenshots/musik.webp" width="420" alt="Music"> | <img src=".github/screenshots/schoner.webp" width="420" alt="Screensaver"> |
 
 <sub>All titles, covers and people in these pictures are made up.</sub>
 
 </div>
-
-## What Ephyro does differently
-
-| | |
-|:--|:--|
-| **Smooth library view** | Scroll through movies and shows without stutter, even on weak sticks |
-| **Easy on memory** | Backdrops at screen size instead of full 4K resolution |
-| **Runs next to the official app** | Own package and device id, the two no longer sign each other out of the server |
-| **Updates from within the app** | Checks GitHub every few hours, shows a new version in the top bar and at the top of the settings, installs only versions with a valid signature |
-| **A buffer that keeps its promise** | "Large" buffer uses the device's memory instead of stopping after a few seconds of 4K |
-| **Libraries in the top bar** | Movies, shows, music and all your own libraries sit at the top next to Home and Favorites, whatever their names |
-| **Cinema-style detail page** | Sharp backdrop, title logo, all details in one column, technical details as cards per track; cast in four sizes, cast and chapters can be hidden |
-| **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |
-| **Size as you like it** | The whole interface from 80 to 120 %, covers per library from 50 to 200 % in fine steps (for all libraries at once if you like), round or square, gap between covers, backdrop for each home row and each library on its own |
-| **A look of its own, "Deep Sea"** | Night-blue background, round buttons in lavender and violet, large header on the home screen, subtle frame around the selected title |
-| **Favorites and filters** | Own tab for all favorites; in the library chips for sorting, unwatched, favorites, genre and A–Z plus a letter rail |
-| **Transcoding under control** | Automatic, Never or Always, with a note on why the server is converting |
-| **Tunneled playback** | As an option against stutter and audio/video drift |
-| **Light mode** | For weak sticks: no crossfades, no blurred placeholders and backdrops |
-| **Skipping with the remote** | Left/right skips directly, with a preview image of the target; holding the key gets faster |
-| **Sleep timer and night mode** | Pause after 15 to 90 minutes or at the end of the episode; night mode evens out loud and quiet parts |
-| **Home screen right away** | Continue watching and new titles appear from the cache before the server answers |
 
 ## Install
 

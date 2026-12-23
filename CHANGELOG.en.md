@@ -10,6 +10,99 @@
 
 </div>
 
+## 1.0.0
+
+- Rebuilt from the ground up: the old TV library Leanback is gone, every page runs on Jetpack Compose, Ephyro's own code is entirely Kotlin
+- Much smoother: browsing movies, the longest freeze drops from 620 to 98 ms, the home screen drops over 60 % fewer frames
+- One new player instead of two, with three styles: pausing shows the description, formats and chapters or the next episodes, one press of OK plays on
+- Libraries finish loading in the background; the letter rail jumps to the title at once instead of filtering the list
+- Details pages, music, TV guide and sign-in rebuilt, long playlists open at once
+- Technical details show whether a file plays directly or is converted and why, plus Dolby Vision profile, HDR10+, aspect ratio, runtime and more
+- Four color themes paint the whole app and switch at once, new is Black for OLED TVs
+- Focus frame, badges on the covers and eight clock styles with their own size and color, badges set separately for each kind of media
+- The interface can be made as small as 50 %, separate sizes for each row of the home screen and of music, for chapters and “More like this”
+- The top bar, the page the app opens with, and the buttons and rows of the details page can be reordered and hidden
+- Optional spoiler protection: picture and description of unwatched episodes stay hidden
+- Back up your settings with your user on the server and load them on another device
+- Screensaver with burn-in protection and its own clock, time zone of your choice
+- Context menu and PLAY key now also in favorites, search and overviews
+- New installations start with a revised look. Updates keep their settings, but two things look different: the badges on the covers, and the home screen starts with recently added titles if its rows were never changed. Both can be changed in the settings
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-65.svg" alt="65 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | “Play first unwatched” shows its error message on a server error instead of crashing the app |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | After “Mark as played” or “Favorite” the card shows the new state even on a slow connection; moving on right away updates the right card (with “unwatched only” it disappears) |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | When marking as watched or favorite removes another card from a filtered overview, the counter keeps showing the position of the focused card |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | After returning from a details page, items watched or unfavorited meanwhile leave filtered views and new titles appear |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | After a load error, Down/Right at the end of the grid loads again, and a library that stayed empty loads again when you come back to it |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Library settings are no longer lost after a failed load, opening a library no longer freezes briefly |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The counter in the bottom right is stacked with a divider and no longer touches covers |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | The selected card is no longer clipped in the rows of details, search and favorites |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Pressing OK twice on a library or title opens or starts it only once |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Covers of a different shape (square albums with the thumbnail image type, episodes in mixed folders) are centred in their place and no longer cover their neighbours |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Right of the last card in an unfilled row the focus no longer jumps diagonally up but goes to the letter bar |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | When the server answers too slowly on opening, the library no longer stays empty but asks again by itself |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | Clicking a channel, chapter, recording or directly starting video and pressing Back right away no longer starts playback afterwards |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | Play, Shuffle and Instant Mix show a message on a server error instead of closing the app |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | One press of OK goes on playing from every pause screen, it took two before |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | "Pause" from the phone no longer resumes a paused video, and "resume" no longer pauses a playing one |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | Music starts at normal speed again after a film that was played faster |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | Changing quality, audio or subtitles while paused keeps the video paused |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | No more black player when coming back after leaving with the home button |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | The resume position is saved on the server all along and survives power cuts, crashes and lost Wi-Fi |
+| <picture><img src="https://img.shields.io/badge/Playback-EF4444?style=flat-square" alt="Playback"></picture> | Starting a deleted title from the phone shows a message instead of crashing |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | On 31 December the guide, date picker, program popup and schedule show 1 January as “Tomorrow” and the following days as weekdays instead of plain dates |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | The channel count and filter description below the guide appear in the app language instead of always in English |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | “Previous channel” goes to the right channel even after a retry or opening a channel twice; without a previous channel the button does nothing instead of ending playback |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | After switching profiles, live TV only knows the channels of the new profile |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | Overview and recordings are up to date when you come back |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | A scheduled recording without a start time no longer crashes Ephyro |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | A cancelled recording no longer reappears when you come back |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | Recording a single broadcast works now (the server always refused it before), refused recordings are reported |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | The window of a broadcast is readable, texts and buttons no longer stick out |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | "Mark live broadcasts" takes effect now, wrong German option names corrected |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | TV guide: programs stay when the server does not answer while refreshing, and holding up/down no longer runs away from the selection |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | Cancelling a recording no longer removes the running program from “On now” |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | The Y button of a gamepad opens the guide with live TV only, no longer on top of a film |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | Channels whose audio track the server does not number (M3U without probing) no longer restart endlessly |
+| <picture><img src="https://img.shields.io/badge/Live_TV-F59E0B?style=flat-square" alt="Live TV"></picture> | The “repeat” badge on the page of a program no longer wraps letter by letter |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | Without a connection the home screen no longer crashes but shows its last state and asks again by itself |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | “Next up” shows right away on start from the cache |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | The header shows new data right after a refresh |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | New libraries show up on the open home screen, coming back from a title always lands on the same card |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | Descriptions no longer show Markdown characters |
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | "Continue watching" stays right after changing watched or the version; Back after an episode shows the right episode again |
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | Deleting always hits the chosen title, and the question names it |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | Music no longer sets playback markers that could make a series details page jump to an earlier episode; a sleep timer set in a video no longer pauses music |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | “Now playing” shows added tracks at once, seeking while paused starts at the right place |
+| <picture><img src="https://img.shields.io/badge/Overviews-14B8A6?style=flat-square" alt="Overviews"></picture> | “Last played” in music refreshes after listening |
+| <picture><img src="https://img.shields.io/badge/Overviews-14B8A6?style=flat-square" alt="Overviews"></picture> | Genres and letters only load the rows close by instead of all at once |
+| <picture><img src="https://img.shields.io/badge/Overviews-14B8A6?style=flat-square" alt="Overviews"></picture> | When the server does not answer, rows load by themselves once it is back |
+| <picture><img src="https://img.shields.io/badge/Overviews-14B8A6?style=flat-square" alt="Overviews"></picture> | When a row is added the others no longer vanish for a moment, the selection stays |
+| <picture><img src="https://img.shields.io/badge/Overviews-14B8A6?style=flat-square" alt="Overviews"></picture> | “By letter” no longer crashes in languages with a repeated letter in the alphabet |
+| <picture><img src="https://img.shields.io/badge/Search-F43F5E?style=flat-square" alt="Search"></picture> | Submitting during the typing pause searches at once |
+| <picture><img src="https://img.shields.io/badge/Search-F43F5E?style=flat-square" alt="Search"></picture> | A second voice search with the same text moves into the results again |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | When not all categories fit in the top bar it fades out softly instead of being cut off |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | Libraries in the top bar appear at once and no longer vanish after a network error |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | The top bar starts at the button of the open page |
+| <picture><img src="https://img.shields.io/badge/Navigation-6366F1?style=flat-square" alt="Navigation"></picture> | At the right end of a short row the focus no longer jumps to the top |
+| <picture><img src="https://img.shields.io/badge/Sign_in-22C55E?style=flat-square" alt="Sign in"></picture> | A wrong password now says so instead of "Unable to connect to server" |
+| <picture><img src="https://img.shields.io/badge/Sign_in-22C55E?style=flat-square" alt="Sign in"></picture> | The Quick Connect code stays the same when switching to the password and back, a cancelled sign in no longer signs anyone in later |
+| <picture><img src="https://img.shields.io/badge/Sign_in-22C55E?style=flat-square" alt="Sign in"></picture> | The network search shows that it is running and only then says "none found"; a new profile picture also reaches the list of users |
+| <picture><img src="https://img.shields.io/badge/Sign_in-22C55E?style=flat-square" alt="Sign in"></picture> | No more crash when adding a server that answers only in part |
+| <picture><img src="https://img.shields.io/badge/Settings-64748B?style=flat-square" alt="Settings"></picture> | Image type and grid direction of a library are no longer lost on a slow server |
+| <picture><img src="https://img.shields.io/badge/Screensaver-A855F7?style=flat-square" alt="Screensaver"></picture> | An invalid image placeholder (BlurHash) from the server no longer crashes the screensaver |
+| <picture><img src="https://img.shields.io/badge/Screensaver-A855F7?style=flat-square" alt="Screensaver"></picture> | The in-app screensaver still starts after leaving and reopening the app |
+| <picture><img src="https://img.shields.io/badge/Photos-84CC16?style=flat-square" alt="Photos"></picture> | The photo viewer no longer hangs when the server fails to deliver a photo, and the slideshow does not start twice |
+| <picture><img src="https://img.shields.io/badge/Interface-D946EF?style=flat-square" alt="Interface"></picture> | The profile picture at the top left is sharp instead of pixelated |
+
+</details>
+
 ## 0.7.0
 
 - Settings reorganised: "Check for updates" at the very top, below it Appearance, Playback and account, and App
