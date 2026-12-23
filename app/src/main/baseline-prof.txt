@@ -1,6 +1,4 @@
-# Startup profile: our own code, the Jellyfin SDK and the Leanback grid are compiled ahead of time at install,
-# so the first start and the first scrolling through a library don't wait for the JIT.
+# Startup profile: our own code and the Jellyfin SDK are compiled ahead of time at install, so the first start and
+# the first scrolling through a library don't wait for the JIT.
 HSPLorg/jellyfin/**->**(**)**
 Lorg/jellyfin/**;
-HSPLandroidx/leanback/**->**(**)**
-Landroidx/leanback/**;

@@ -7,7 +7,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Terugspeel</string>
     <string name="pref_max_bitrate_title">Maks stroom bitkoers</string>
-    <string name="pref_authentication_cat">Verifikasie</string>
     <string name="chapters">Hoofstukke</string>
     <string name="state_disabled">Gestremd</string>
     <string name="lbl_settings">Voorkeure</string>
@@ -43,9 +42,7 @@
     <string name="lbl_record_series">Neem reeks op</string>
     <string name="lbl_record">Opneem</string>
     <string name="msg_set_to_record">Program ingestel om op te neem</string>
-    <string name="msg_unable_to_create_recording">Kan nie opname skep nie</string>
     <string name="msg_recording_cancelled">Opname gekanselleer</string>
-    <string name="msg_unable_to_cancel">Kan nie opname kanselleer nie</string>
     <string name="lbl_cast_crew">Rolverdeling &amp; span</string>
     <string name="lbl_additional_parts">Bykomende onderdele</string>
     <string name="lbl_chapters">Hoofstukke</string>
@@ -57,8 +54,6 @@
     <string name="lbl_favorite">Gunsteling</string>
     <string name="lbl_watched">Gekyk</string>
     <string name="lbl_sd">SD</string>
-    <string name="runtime_hours_minutes">%1$dh %2$dm</string>
-    <string name="runtime_minutes">%1$dm</string>
     <string name="lbl_ends">Eindig</string>
     <string name="lbl_directed_by">Geregisseer deur</string>
 </resources>

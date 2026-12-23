@@ -8,30 +8,25 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.UserItemDataDto
 
-/** What a card menu entry does. [id] is the menu item id of the leanback popup (the former KeyProcessor.MENU_*). */
-enum class ItemMenuAction(val id: Int) {
-	MarkFavorite(0),
-	UnmarkFavorite(1),
-	MarkPlayed(2),
-	UnmarkPlayed(3),
-	Play(4),
-	PlayShuffle(5),
-	PlayFirstUnwatched(6),
-	AddToQueue(7),
-	PlayFromHere(8),
-	RemoveFromQueue(9),
-	GoToNowPlaying(10),
-	InstantMix(11),
-	ClearQueue(12),
-	ShuffleQueue(13),
+/** What a card menu entry does. */
+enum class ItemMenuAction {
+	MarkFavorite,
+	UnmarkFavorite,
+	MarkPlayed,
+	UnmarkPlayed,
+	Play,
+	PlayShuffle,
+	PlayFirstUnwatched,
+	AddToQueue,
+	PlayFromHere,
+	RemoveFromQueue,
+	GoToNowPlaying,
+	InstantMix,
+	ClearQueue,
+	ShuffleQueue,
 
 	/** Only in track lists, on titles with a page of their own. */
-	Open(14),
-	;
-
-	companion object {
-		fun fromId(id: Int): ItemMenuAction? = entries.firstOrNull { it.id == id }
-	}
+	Open,
 }
 
 /** One entry of a card menu, in the order the menu shows it. */
@@ -50,7 +45,7 @@ data class AudioState(
 
 /**
  * The entries of the card menus: the item menu (MENU, Y, long press), the play menu (PLAY on containers) and the menu of
- * an entry of the music queue. Plain Kotlin, the popup (leanback) or popover (Compose) only shows the entries.
+ * an entry of the music queue. Plain Kotlin, the popover only shows the entries.
  */
 object ItemMenuModel {
 	private val noFirstUnwatched = setOf(BaseItemKind.MUSIC_ALBUM, BaseItemKind.PLAYLIST, BaseItemKind.MUSIC_ARTIST)

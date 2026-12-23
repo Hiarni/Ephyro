@@ -99,19 +99,6 @@ abstract class DisplayPreferencesStore(
 	}
 
 	/**
-	 * Clear local copy of display preferences and require an update for new modifications.
-	 */
-	fun clearCache(): Boolean {
-		if (displayPreferencesDto == null) return false
-
-		displayPreferencesDto = null
-		loadedSession = null
-		cachedPreferences = Collections.synchronizedMap(mutableMapOf())
-
-		return true
-	}
-
-	/**
 	 * Takes over the values [source] loaded, so everyone already holding this store sees them and it can save again.
 	 * Does nothing while [source] isn't loaded.
 	 */

@@ -10,10 +10,6 @@ android {
 		minSdk = libs.versions.android.minSdk.get().toInt()
 	}
 
-	buildFeatures {
-		viewBinding = true
-	}
-
 	lint {
 		lintConfig = file("$rootDir/android-lint.xml")
 		abortOnError = false
@@ -30,6 +26,9 @@ dependencies {
 
 	// Logging
 	implementation(libs.timber)
+
+	// Android(x)
+	implementation(libs.androidx.core)
 
 	// Testing
 	testImplementation(libs.kotest.runner.junit5)

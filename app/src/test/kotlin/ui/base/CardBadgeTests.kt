@@ -37,7 +37,6 @@ import org.jellyfin.androidtv.ui.base.badge.cardBadgeColor
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCornerLeg
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCornerLift
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountKey
-import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountLabel
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeCountText
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeData
 import org.jellyfin.androidtv.ui.base.badge.cardBadgeInset
@@ -63,6 +62,8 @@ private class Box(val left: Float, val top: Float, val width: Float, val height:
 
 	fun overlaps(other: Box) = left < other.right && other.left < right && top < other.bottom && other.top < bottom
 }
+
+private fun cardBadgeCountLabel(count: Int, from: Int, capped: Boolean) = cardBadgeCountText(cardBadgeCountKey(count, from, capped))
 
 class CardBadgeTests : FunSpec({
 	fun place(

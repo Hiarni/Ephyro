@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
-import java.util.UUID
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.badge.CardBadgeArt
@@ -32,6 +31,7 @@ import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.motion.Motion
 import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.koin.compose.koinInject
+import java.util.UUID
 
 /**
  * What every card of a screen shares, read once per screen instead of once per card: the image loader, the cover
@@ -79,8 +79,6 @@ class CardArtwork(
 class NowPlayingState {
 	internal val playingId = mutableStateOf<UUID?>(null)
 	internal val progress = mutableFloatStateOf(0f)
-
-	val playingIdState: State<UUID?> get() = playingId
 
 	fun update(id: UUID?, progress: Float) {
 		if (playingId.value != id) playingId.value = id

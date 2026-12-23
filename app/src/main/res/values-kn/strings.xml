@@ -3,7 +3,6 @@
     <string name="lbl_settings">ಆದ್ಯತೆಗಳು</string>
     <string name="state_disabled">ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಲಾಗಿದೆ</string>
     <string name="chapters">ಅಧ್ಯಾಯಗಳು</string>
-    <string name="pref_authentication_cat">ದೃಢೀಕರಣ</string>
     <string name="settings_title">ಆದ್ಯತೆಗಳು</string>
     <string name="pref_max_bitrate_title">ಗರಿಷ್ಠ ಸ್ಟ್ರೀಮಿಂಗ್ ಬಿಟ್ರೇಟ್</string>
     <string name="pref_playback">ಪುನ್ಹಾ ಪ್ಲೇ ಮಾಡು</string>
@@ -23,11 +22,9 @@
     <string name="lbl_suggested">ಸಲಹೆ</string>
     <string name="lbl_favorites">ಮೆಚ್ಚಿನವುಗಳು</string>
     <string name="lbl_coming_up">ಮುಂದೆ ಬರಲಿದೆ</string>
-    <string name="msg_not_implemented">" ಅಳವಡಿಸಿಲ್ಲ"</string>
     <string name="lbl_latest">ಇತ್ತೀಚೆಗೆ ಸೇರಿಸಲಾಗಿದೆ</string>
     <string name="lbl_movies">ಚಲನಚಿತ್ರಗಳು</string>
     <string name="lbl_collections">ಸಂಗ್ರಹಗಳು</string>
-    <string name="lbl_status">%1$s / %2$s</string>
     <string name="lbl_latest_in">%1$s ನಲ್ಲಿ ಇತ್ತೀಚೆಗೆ ಸೇರಿಸಲಾಗಿದೆ</string>
     <string name="lbl_by_name">ಹೆಸರಿನಿಂದ</string>
     <string name="lbl_favorite_channels">ನೆಚ್ಚಿನ ಚಾನಲ್‌ಗಳು</string>
@@ -46,24 +43,18 @@
     <string name="lbl_record_series">ಧಾರಾವಾಹಿಯನ್ನು ರೆಕಾರ್ಡ್ ಮಾಡು</string>
     <string name="lbl_record">ರೆಕಾರ್ಡ್</string>
     <string name="msg_set_to_record">ಕಾರ್ಯಕ್ರಮವನ್ನು ರೆಕಾರ್ಡ್ ಮಾಡಲು ಹೊಂದಿಸಲಾಗಿದೆ</string>
-    <string name="msg_unable_to_create_recording">ರೆಕಾರ್ಡ್ ಮಾಡಲು ಆಗಲಿಲ್ಲ</string>
     <string name="msg_recording_cancelled">ರೆಕಾರ್ಡ್ ಮಾಡುವುದು ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ</string>
-    <string name="msg_unable_to_cancel">ರೆಕಾರ್ಡ್ ಮಾಡುವುದು ರದ್ದುಗೊಳಿಸಲಾಗಲಿಲ್ಲ</string>
     <string name="lbl_cast_crew">ಪಾತ್ರವರ್ಗ ಮತ್ತು ಸಿಬ್ಬಂದಿ</string>
     <string name="lbl_additional_parts">ಇತರೆ ಭಾಗಗಳು</string>
     <string name="lbl_chapters">ಅಧ್ಯಾಯಗಳು</string>
     <string name="lbl_specials">ವಿಶೇಷ ಕಾರ್ಯಕ್ರಮಗಳು</string>
     <string name="lbl_trailers">ಟ್ರೇಲರ್‌ಗಳು</string>
-    <string name="lbl_items">ವಸ್ತುಗಳು</string>
-    <string name="lbl_item">ವಸ್ತು</string>
     <string name="lbl_series">ಧಾರಾವಾಹಿ</string>
     <string name="lbl_seasons">ಹಂಗಾಮುಗಳು</string>
     <string name="lbl_upcoming">ಮುಂಬರುವುದು</string>
     <string name="lbl_favorite">ನೆಚ್ಚಿನ</string>
     <string name="lbl_watched">ವೀಕ್ಷಿಸಲಾಗಿದೆ</string>
     <string name="lbl_sd">ಎಸ.ಡಿ.</string>
-    <string name="runtime_hours_minutes">%1$dಗಂ %2$dನಿ</string>
-    <string name="runtime_minutes">%1$dನಿ</string>
     <string name="lbl_ends">ಕೊನೆಗೊಳ್ಳುತ್ತದೆ</string>
     <string name="lbl_directed_by">ನಿರ್ದೇಶಕ</string>
     <string name="lbl_last_played">"ಕೊನೆಯದಾಗಿ ವೀಕ್ಷಿಸಲ್ಪಟ್ಟದ್ದು "</string>
@@ -97,14 +88,6 @@
         <item quantity="one">%1$s ವಸ್ತು</item>
         <item quantity="other">%1$s ವಸ್ತುಗಳು</item>
     </plurals>
-    <plurals name="movies">
-        <item quantity="one">%1$s ಚಲನಚಿತ್ರ</item>
-        <item quantity="other">%1$s ಚಲನಚಿತ್ರಗಳು</item>
-    </plurals>
-    <plurals name="tv_series">
-        <item quantity="one">%1$s ಧಾರಾವಾಹಿ</item>
-        <item quantity="other">%1$s ಧಾರಾವಾಹಿಗಳು</item>
-    </plurals>
     <plurals name="songs">
         <item quantity="one">%1$s ಹಾಡು</item>
         <item quantity="other">%1$s ಹಾಡುಗಳು</item>
@@ -113,5 +96,4 @@
         <item quantity="one">%1$s ಆಲ್ಬಮ್</item>
         <item quantity="other">%1$s ಆಲ್ಬಮ್‌ಗಳು</item>
     </plurals>
-    <string name="lbl_runs">ರನ್‌ಗಳು</string>
 </resources>

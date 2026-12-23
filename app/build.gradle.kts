@@ -21,7 +21,6 @@ android {
 
 	buildFeatures {
 		buildConfig = true
-		viewBinding = true
 		compose = true
 		resValues = true
 	}
@@ -138,20 +137,10 @@ dependencies {
 	implementation(libs.androidx.core)
 	implementation(libs.androidx.activity)
 	implementation(libs.androidx.activity.compose)
-	implementation(libs.androidx.fragment)
-	implementation(libs.androidx.fragment.compose)
-	implementation(libs.androidx.leanback.core)
-	implementation(libs.androidx.leanback.preference)
 	implementation(libs.androidx.navigation3.ui)
-	implementation(libs.androidx.preference)
-	implementation(libs.androidx.appcompat)
 	implementation(libs.androidx.tvprovider)
-	implementation(libs.androidx.constraintlayout)
-	implementation(libs.androidx.recyclerview)
 	implementation(libs.androidx.work.runtime)
 	implementation(libs.bundles.androidx.lifecycle)
-	implementation(libs.androidx.window)
-	implementation(libs.androidx.cardview)
 	implementation(libs.androidx.startup)
 	implementation(libs.bundles.androidx.compose)
 	implementation(libs.accompanist.permissions)

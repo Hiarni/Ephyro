@@ -4,9 +4,12 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
@@ -46,8 +49,19 @@ internal class TestPlayer(private val job: Job) {
 
 	val refreshes = mutableListOf<Refresh>()
 
+	private val streamCollected = CompletableDeferred<Unit>()
+
+	/** [currentStream] as the services see it. Tells when a collector is done with the first value and waits for the next. */
+	@OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+	private val collectedStream = object : StateFlow<PlayableMediaStream?> by currentStream {
+		override suspend fun collect(collector: FlowCollector<PlayableMediaStream?>): Nothing = currentStream.collect { stream ->
+			collector.emit(stream)
+			streamCollected.complete(Unit)
+		}
+	}
+
 	val mediaStreamService = mockk<MediaStreamService> {
-		every { currentStream } returns this@TestPlayer.currentStream
+		every { currentStream } returns collectedStream
 		coEvery { refreshStream(any(), any()) } coAnswers {
 			Refresh(firstArg(), secondArg()).also(refreshes::add).done.await()
 		}
@@ -74,7 +88,7 @@ internal class TestPlayer(private val job: Job) {
 	}
 
 	suspend fun awaitEventCollector() = events.subscriptionCount.first { it > 0 }
-	suspend fun awaitStreamCollector() = currentStream.subscriptionCount.first { it > 0 }
+	suspend fun awaitStreamCollector() = streamCollected.await()
 
 	/** Make [stream] the one that plays. */
 	fun play(stream: PlayableMediaStream) {

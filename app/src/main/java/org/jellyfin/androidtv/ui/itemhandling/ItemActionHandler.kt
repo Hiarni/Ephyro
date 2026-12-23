@@ -57,7 +57,7 @@ suspend fun PlaybackHelper.itemsToPlay(context: Context, item: BaseItemDto, allo
 
 /**
  * Carries out what the card menus and keys ask for: the PLAY and MENU rules of [ItemKeyRules] and the entries of
- * [ItemMenuModel]. Shared by the leanback popup (KeyProcessor) and the Compose screens.
+ * [ItemMenuModel], for every screen.
  */
 class ItemActionHandler(
 	private val api: ApiClient,

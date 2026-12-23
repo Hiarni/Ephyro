@@ -1,52 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Jellyfin" parent="@style/Theme.AppCompat.Leanback">
-        <!-- Colors -->
+    <!-- The screens are Compose; what is left here is for the window, system dialogs and drawables with theme colors -->
+    <style name="Theme.Jellyfin" parent="android:Theme.Material.NoActionBar">
         <item name="android:colorPrimary">@color/tiefsee_surface</item>
         <item name="android:colorPrimaryDark">@color/tiefsee_background</item>
         <item name="android:colorAccent">@color/ephyro_violet</item>
-        <!-- Background resource or color -->
         <item name="android:windowBackground">@android:color/transparent</item>
+        <!-- Background resource or color -->
         <item name="defaultBackground">@color/tiefsee_background</item>
-        <!-- Background color for CardViews -->
-        <item name="cardImageBackground">@color/tiefsee_tile</item>
-        <item name="cardViewBackground">@android:color/transparent</item>
-        <!-- Search FAB color -->
-        <item name="defaultSearchColor">@color/ephyro_violet</item>
-        <!-- Default (non-active) button color -->
-        <item name="android:colorButtonNormal">@color/tiefsee_surface_high</item>
-        <item name="buttonDefaultNormalBackground">@color/button_default_normal_background</item>
-        <item name="buttonDefaultHighlightBackground">@color/button_default_highlight_background</item>
-        <!-- Default (non-active) input -->
-        <item name="inputDefaultStrokeWidth">2dp</item>
-        <item name="inputDefaultStrokeColor">@color/input_default_stroke</item>
-        <item name="inputDefaultHighlightBackground">@color/input_default_highlight_background</item>
-        <!-- Default popup menu -->
-        <item name="popupMenuBackground">@color/popup_menu_background</item>
-        <!-- Header text color -->
-        <item name="headerTextColor">@color/white</item>
-
-        <!-- Progress Bar -->
-        <item name="progressBackground">@color/grey_transparent</item>
-        <item name="progressPrimary">@color/ephyro_violet</item>
-        <item name="progressSecondary">@color/ephyro_pink</item>
-
-        <!-- Custom Styles for Elements -->
-        <item name="android:datePickerStyle">@style/DatePickerCustom</item>
-        <item name="rowHeaderStyle">@style/Widget.Jellyfin.Row.Header</item>
-
-        <item name="android:popupMenuStyle">@style/PopupMenu</item>
-        <item name="android:popupWindowStyle">@style/PopupWindow</item>
-
-        <!-- Rounding Values -->
-        <item name="cardRounding">6dp</item>
-        <item name="buttonRounding">20dp</item>
-        <item name="inputRounding">10dp</item>
-        <item name="popupMenuRounding">10dp</item>
-
-        <!-- Dim level of non-focus grid items -->
-        <item name="overlayDimDimmedLevel">30%</item>
 
         <!-- Control icons -->
         <item name="controlIconBackground">@color/button_default_normal_background</item>
@@ -58,40 +20,6 @@
         <item name="qrForeground">@color/black</item>
 
         <!-- Tile colors -->
-        <item name="tile_port_person_bg">@color/tiefsee_tile</item>
-        <item name="tile_port_video_bg">@color/tiefsee_tile</item>
-        <item name="tile_land_folder_bg">@color/tiefsee_tile</item>
-        <item name="tile_chapter_bg">@color/tiefsee_tile</item>
         <item name="tile_land_tv_bg">@color/tiefsee_tile</item>
-        <item name="tile_port_tv_bg">@color/tiefsee_tile</item>
-        <item name="tile_actors_bg">@color/tiefsee_tile</item>
-        <item name="tile_land_photo_bg">@color/tiefsee_tile</item>
-        <item name="tile_port_folder_bg">@color/tiefsee_tile</item>
-        <item name="tile_land_series_timer_bg">@color/tiefsee_tile</item>
-
-        <item name="tile_audio_bg">@color/tiefsee_tile</item>
-        <item name="tile_artists_bg">@color/tiefsee_tile</item>
-        <item name="tile_genres_bg">@color/tiefsee_tile</item>
-        <item name="tile_search_bg">@color/tiefsee_tile</item>
-
-        <item name="tile_suggestions_bg">@color/tiefsee_tile</item>
-        <item name="tile_port_grid_bg">@color/tiefsee_tile</item>
-        <item name="tile_letters_bg">@color/tiefsee_tile</item>
-
-        <item name="tile_port_guide_bg">@color/tiefsee_tile</item>
-        <item name="tile_port_series_timer_bg">@color/tiefsee_tile</item>
-        <item name="tile_port_time_bg">@color/tiefsee_tile</item>
-
-        <item name="android:dialogTheme">@style/Theme.Jellyfin.Dialog</item>
-    
-        <!-- Player (Tiefsee): violet bar, lavender buffer, violet circle behind the focused button -->
-        <item name="playbackProgressPrimaryColor">@color/ephyro_violet</item>
-        <item name="playbackProgressSecondaryColor">@color/tiefsee_buffer</item>
-        <item name="playbackControlsIconHighlightColor">@color/ephyro_violet</item>
-    </style>
-
-    <style name="Theme.Jellyfin.Dialog" parent="Theme.AppCompat.Dialog">
-        <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowAnimationStyle">@null</item>
     </style>
 </resources>

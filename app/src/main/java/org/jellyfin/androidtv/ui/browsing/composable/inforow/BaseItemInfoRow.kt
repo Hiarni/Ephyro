@@ -1,28 +1,23 @@
 package org.jellyfin.androidtv.ui.browsing.composable.inforow
 
-import android.content.Context
-import android.util.AttributeSet
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.AbstractComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
@@ -38,7 +33,6 @@ import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.SeriesStatus
 import org.jellyfin.sdk.model.api.VideoRangeType
-import org.jellyfin.sdk.model.api.Video3dFormat
 import org.jellyfin.sdk.model.extensions.ticks
 import org.koin.compose.koinInject
 import java.time.LocalDateTime
@@ -425,49 +419,5 @@ fun BaseItemInfoRow(
 				InfoRowMediaDetailsOf(mediaSource, fadeInMediaDetails)
 			}
 		}
-	}
-}
-
-/**
- * Exposes the [BaseItemInfoRow] composable as Android view.
- */
-class BaseItemInfoRowView @JvmOverloads constructor(
-	context: Context,
-	attrs: AttributeSet? = null,
-) : AbstractComposeView(context, attrs) {
-	private val _item = MutableStateFlow<BaseItemDto?>(null)
-	private val _mediaSource = MutableStateFlow<MediaSourceInfo?>(null)
-	private val _includeRuntime = MutableStateFlow(false)
-
-	var item: BaseItemDto?
-		get() = _item.value
-		set(value) {
-			_item.value = value
-		}
-
-	var mediaSource: MediaSourceInfo?
-		get() = _mediaSource.value
-		set(value) {
-			_mediaSource.value = value
-		}
-
-	var includeRuntime: Boolean
-		get() = _includeRuntime.value
-		set(value) {
-			_includeRuntime.value = value
-		}
-
-	init {
-		isFocusable = false
-		descendantFocusability = FOCUS_BLOCK_DESCENDANTS
-	}
-
-	@Composable
-	override fun Content() {
-		val item by _item.collectAsState()
-		val mediaSource by _mediaSource.collectAsState()
-		val includeRuntime by _includeRuntime.collectAsState()
-
-		item?.let { BaseItemInfoRow(it, mediaSource, includeRuntime) }
 	}
 }

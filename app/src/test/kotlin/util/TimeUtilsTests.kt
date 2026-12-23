@@ -52,15 +52,6 @@ private fun fullDate(date: LocalDateTime) =
 	DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(Locale.US).format(date)
 
 class TimeUtilsTests : FunSpec({
-	test("TimeUtils.secondsToMillis() works correctly") {
-		TimeUtils.secondsToMillis(0.0) shouldBe 0
-		TimeUtils.secondsToMillis(1.0) shouldBe 1000
-		TimeUtils.secondsToMillis(1.25) shouldBe 1250
-		TimeUtils.secondsToMillis(0.0004) shouldBe 0
-		TimeUtils.secondsToMillis(0.0005) shouldBe 1
-		TimeUtils.secondsToMillis(Double.NaN) shouldBe 0
-	}
-
 	test("TimeUtils.formatMillis() works correctly") {
 		TimeUtils.formatMillis(0) shouldBe "0:00"
 		TimeUtils.formatMillis(13000) shouldBe "0:13"

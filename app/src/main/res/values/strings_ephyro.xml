@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="update_title">Updates</string>
     <string name="update_check">Check for updates</string>
     <string name="update_checking">Checking…</string>
     <string name="update_up_to_date">Ephyro is up to date</string>
@@ -40,13 +39,10 @@
     <string name="hero_runtime_hours">%1$d h %2$d min</string>
     <string name="hero_runtime_minutes">%1$d min</string>
     <string name="sleep_timer">Sleep timer</string>
-    <string name="sleep_timer_off">Off</string>
     <string name="sleep_timer_minutes">%1$d minutes</string>
-    <string name="sleep_timer_end_of_item">End of this episode</string>
     <string name="sleep_timer_pause_at">Pause at %1$s</string>
     <string name="sleep_timer_pause_at_end">Pause at the end</string>
     <string name="sleep_timer_expired">Sleep timer: playback paused</string>
-    <string name="seek_preview_offset">(%1$s)</string>
     <string name="series_continue_episode">Continue S%1$d:E%2$d</string>
     <string name="favorites_empty">No favourites yet. Mark films, series or people with the heart on their page and they show up here.</string>
     <string name="genre_filter_all">All genres</string>
@@ -144,7 +140,6 @@
 	<string name="backdrop_areas_libraries">Libraries</string>
 	<string name="pref_details_page">Details page</string>
 	<string name="pref_details_page_caption">Backdrop, cast, chapters, technical details, trailers</string>
-	<string name="pref_cast_enabled">Show cast and crew</string>
 	<string name="pref_chapter_size">Size of chapter pictures</string>
 	<string name="pref_similar_size">Size of covers in More like this</string>
 	<string name="pref_size_default">Default</string>
@@ -153,7 +148,6 @@
 	<string name="pref_cast_size_normal">Normal</string>
 	<string name="pref_cast_size_large">Large</string>
 	<string name="pref_cast_size_very_large">Very large</string>
-	<string name="pref_chapters_enabled">Show chapters</string>
 	<string name="pref_trailer_player">Play trailers with</string>
 	<string name="pref_trailer_player_description">For trailers from the internet. Trailers stored on the server always play in Ephyro.</string>
 	<string name="pref_trailer_player_default">Default app (default)</string>
@@ -341,14 +335,11 @@
 	<string name="player_more">More</string>
 	<string name="player_settings">Settings</string>
 	<string name="player_off">Off</string>
-	<string name="player_direct">Automatic</string>
 	<string name="player_ends_at">ends at %1$s</string>
 	<string name="player_next_episode">Next episodes</string>
-	<string name="player_resume_here">Continue from here</string>
 	<string name="player_channels">Channels</string>
 	<string name="player_previous_channel">Previous channel</string>
 	<string name="player_chapter_of">%1$d of %2$d</string>
-	<string name="player_no_tracks">Nothing to choose</string>
 	<string name="pref_github">Ephyro on GitHub</string>
 	<string name="pref_github_caption">Project page, news, report a problem</string>
 	<string name="github_scan">Scan with your phone, or press OK to open it in the browser</string>

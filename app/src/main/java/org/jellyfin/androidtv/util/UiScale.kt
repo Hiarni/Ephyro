@@ -2,7 +2,6 @@ package org.jellyfin.androidtv.util
 
 import android.content.Context
 import android.content.res.Configuration
-import androidx.preference.PreferenceManager
 import org.jellyfin.androidtv.preference.UserPreferences
 import kotlin.math.roundToInt
 
@@ -21,7 +20,7 @@ object UiScale {
 	 * The chosen size in percent.
 	 */
 	@JvmStatic
-	fun current(context: Context): Int = PreferenceManager.getDefaultSharedPreferences(context)
+	fun current(context: Context): Int = context.defaultSharedPreferences
 		.getInt(UserPreferences.uiScalePercent.key, UserPreferences.uiScalePercent.defaultValue)
 		.coerceIn(options.first(), options.last())
 

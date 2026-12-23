@@ -3,9 +3,7 @@ package org.jellyfin.androidtv.util
 import android.content.Context
 import android.widget.Toast
 import org.jellyfin.sdk.model.api.UserDto
-import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.core.component.KoinComponent
-import java.util.UUID
 import kotlin.math.roundToInt
 
 /**
@@ -46,21 +44,7 @@ object Utils : KoinComponent {
 	fun convertDpToPixel(ctx: Context, dp: Int): Int = (dp * ctx.resources.displayMetrics.density).roundToInt()
 
 	@JvmStatic
-	fun isTrue(value: Boolean?): Boolean = value == true
-
-	@JvmStatic
-	fun <T> getSafeValue(value: T?, defaultValue: T): T = value ?: defaultValue
-
-	@JvmStatic
 	fun isEmpty(value: String?): Boolean = value.isNullOrEmpty()
-
-	@JvmStatic
-	fun getThemeColor(context: Context, resourceId: Int): Int {
-		val styledAttributes = context.theme.obtainStyledAttributes(intArrayOf(resourceId))
-		val themeColor = styledAttributes.getColor(0, 0)
-		styledAttributes.recycle()
-		return themeColor
-	}
 
 	@JvmStatic
 	fun getSafeSeekPosition(position: Long, duration: Long): Long = when {
@@ -70,7 +54,4 @@ object Utils : KoinComponent {
 
 	@JvmStatic
 	fun canManageRecordings(user: UserDto?): Boolean = user?.policy?.enableLiveTvManagement == true
-
-	@JvmStatic
-	fun uuidOrNull(string: String?): UUID? = string?.toUUIDOrNull()
 }

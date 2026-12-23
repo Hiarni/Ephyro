@@ -19,9 +19,6 @@ class KeyProcessor(
 	 */
 	fun takesKey(key: Int, rowItem: BaseRowItem): Boolean = actions.decide(key, rowItem) != ItemKeyResult.Pass
 
-	/** The entries of the card's menu. */
-	fun menuEntries(rowItem: BaseRowItem): List<ItemMenuEntry> = actions.menu(rowItem)
-
 	/** Runs the entry the user picked. */
 	fun perform(entry: ItemMenuEntry, rowItem: BaseRowItem, activity: ComponentActivity): Boolean =
 		actions.perform(entry.action, rowItem, activity)

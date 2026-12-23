@@ -109,7 +109,7 @@ object ItemLaunchRules {
 	 * photos the queue would otherwise try to play those too. The start position counts the tracks before the click.
 	 */
 	private fun playTracks(item: BaseItemDto, context: LaunchContext): ItemLaunchAction {
-		// The context position, unless it points elsewhere (a leanback adapter position counts cards without an item)
+		// The context position, unless it points elsewhere (a position in the row may count cards without an item)
 		val clicked = context.index.takeIf { context.items.getOrNull(it)?.baseItem?.id == item.id }
 			?: context.items.indexOfFirst { it.baseItem?.id == item.id }
 		// Not part of the row: it is all there is to play

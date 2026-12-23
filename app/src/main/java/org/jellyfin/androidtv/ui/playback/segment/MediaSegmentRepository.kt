@@ -4,14 +4,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.sdk.duration
+import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentDecision
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
-import kotlin.time.Duration.Companion.seconds
-import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
 
 interface MediaSegmentRepository {
 	companion object {
@@ -41,11 +40,6 @@ interface MediaSegmentRepository {
 		 * The minimum duration for a media segment to allow the [MediaSegmentAction.ASK_TO_SKIP] action.
 		 */
 		val AskToSkipMinDuration = MediaSegmentDecision.AskToSkipMinDuration
-
-		/**
-		 * The duration to wait before automatically hiding the "ask to skip" UI.
-		 */
-		val AskToSkipAutoHideDuration = 8.seconds
 	}
 
 	fun getDefaultSegmentTypeAction(type: MediaSegmentType): MediaSegmentAction

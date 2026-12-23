@@ -1,6 +1,6 @@
 package org.jellyfin.androidtv.di
 
-import androidx.preference.PreferenceManager
+import android.content.Context
 import org.jellyfin.androidtv.preference.LiveTvPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.SettingsBackup
@@ -14,6 +14,7 @@ import org.jellyfin.androidtv.ui.base.clock.ClockSettings
 import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
 import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.shared.toolbar.ToolbarSettings
+import org.jellyfin.androidtv.util.defaultSharedPreferences
 import org.koin.dsl.module
 
 val preferenceModule = module {
@@ -29,6 +30,6 @@ val preferenceModule = module {
 	single { MotionSettings(get()) }
 	single { ClockSettings(get()) }
 	single { SystemPreferences(get()) }
-	single { SettingsBackup(PreferenceManager.getDefaultSharedPreferences(get()), ApiDisplayPreferencesRemote(get())) }
+	single { SettingsBackup(get<Context>().defaultSharedPreferences, ApiDisplayPreferencesRemote(get())) }
 	single { TelemetryPreferences(get()) }
 }

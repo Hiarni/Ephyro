@@ -35,22 +35,6 @@ class VideoQueueManager {
 
 	fun getCurrentMediaPosition() = _currentMediaPosition
 
-	fun getLastPlayedAudioLanguageIsoCode(): String? {
-		return _lastPlayedAudioLanguageIsoCode
-	}
-
-	fun setLastPlayedAudioLanguageIsoCode(isoCode: String) {
-		_lastPlayedAudioLanguageIsoCode = isoCode
-	}
-
-	fun getLastPlayedSubtitleLanguageIsoCode(): String? {
-		return _lastPlayedSubtitleLanguageIsoCode
-	}
-
-	fun setLastPlayedSubtitleLanguageIsoCode(isoCode: String?) {
-		_lastPlayedSubtitleLanguageIsoCode = isoCode
-	}
-
 	/** The languages chosen last for the new player, shared with the legacy one: both use the same queue. */
 	val trackLanguages = object : TrackLanguageMemory {
 		override var audioLanguage: String? by ::_lastPlayedAudioLanguageIsoCode

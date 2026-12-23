@@ -7,7 +7,6 @@
     <string name="pref_playback">Oxutma</string>
     <string name="pref_max_bitrate_title">Maksimum axın sürəti (bitrate)</string>
     <string name="settings_title">Seçimlər</string>
-    <string name="pref_authentication_cat">Giriş təsdiqlənməsi</string>
     <string name="chapters">Fəsillər</string>
     <string name="state_disabled">Söndürülüb</string>
     <string name="lbl_settings">Seçimlər</string>
@@ -19,10 +18,8 @@
     <string name="lbl_views">İzlənmələr</string>
     <string name="lbl_by_letter">Hərfə görə</string>
     <string name="lbl_suggested">Tövsiyə olunanlar</string>
-    <string name="lbl_status">%1$s / %2$s</string>
     <string name="lbl_genres">Janrlar</string>
     <string name="lbl_search">Axtarış</string>
-    <string name="msg_not_implemented">" Həyata keçirilməyib"</string>
     <string name="lbl_latest">Yeni əlavə edilənlər</string>
     <string name="lbl_latest_in">%1$s daxilində yeni əlavə edilənlər</string>
     <string name="lbl_by_name">Ada görə</string>
@@ -46,16 +43,12 @@
     <string name="lbl_record_series">Serialı yaz</string>
     <string name="lbl_record">Yaz</string>
     <string name="msg_set_to_record">Proqram yazılmaq üçün təyin edildi</string>
-    <string name="msg_unable_to_create_recording">Yazmanı yaratmaq mümkün olmadı</string>
     <string name="msg_recording_cancelled">Yazma ləğv edildi</string>
-    <string name="msg_unable_to_cancel">Yazmanı ləğv etmək mümkün olmadı</string>
     <string name="lbl_cast_crew">Aktyorlar və heyət</string>
     <string name="lbl_additional_parts">Əlavə hissələr</string>
     <string name="lbl_chapters">Fəsillər</string>
     <string name="lbl_specials">Xüsusi bölmələr</string>
     <string name="lbl_trailers">Treylerlər</string>
-    <string name="lbl_items">Elementlər</string>
-    <string name="lbl_item">Element</string>
     <string name="lbl_series">Seriallar</string>
     <string name="lbl_seasons">Sezonlar</string>
     <string name="lbl_upcoming">Yaxın gələcək</string>
@@ -65,7 +58,6 @@
     <string name="lbl_people">İnsanlar</string>
     <string name="lbl_videos">Videolar</string>
     <string name="lbl_recordings">Səsyazmalar</string>
-    <string name="lbl_bracket_unknown">Bilinməyən</string>
     <string name="lbl_no">yox</string>
     <string name="lbl_yes">Bəli</string>
     <string name="lbl_enter_server_address">Server ünvanını daxil edin</string>
@@ -78,7 +70,4 @@
     <string name="msg_cannot_play_time">Hazırda bu elementi oynamaq mümkün deyil</string>
     <string name="msg_cannot_play">Bu element ifa edilə bilməz</string>
     <string name="lbl_no_items">Element yoxdur</string>
-    <string name="lbl_empty">Boş</string>
-    <string name="lbl_tv_queuing">Növbəti epizodu avtomatik oynayın</string>
-    <string name="lbl_search_hint">Mətni axtarın (klaviatura üçün seçin)</string>
 </resources>

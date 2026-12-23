@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.icu.text.TimeZoneNames
 import androidx.core.content.ContextCompat
-import androidx.preference.PreferenceManager
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.startup.StartupActivity
 import java.text.Collator
@@ -31,7 +30,7 @@ object AppTimeZone {
 		private set
 
 	/** The chosen zone, or [AUTOMATIC]; one this device does not know counts as not chosen. */
-	fun chosen(context: Context): String = PreferenceManager.getDefaultSharedPreferences(context)
+	fun chosen(context: Context): String = context.defaultSharedPreferences
 		.getString(UserPreferences.timeZone.key, AUTOMATIC).orEmpty()
 		.let { if (isKnown(it)) it else AUTOMATIC }
 
@@ -66,7 +65,7 @@ object AppTimeZone {
 	/** Stores [id] and starts the app again with it. */
 	fun choose(context: Context, id: String) {
 		// Written at once: the process ends right after
-		PreferenceManager.getDefaultSharedPreferences(context).edit().putString(UserPreferences.timeZone.key, id).commit()
+		context.defaultSharedPreferences.edit().putString(UserPreferences.timeZone.key, id).commit()
 		context.startActivity(Intent(context, StartupActivity::class.java).apply {
 			addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
 		})

@@ -33,12 +33,6 @@ import org.jellyfin.sdk.model.api.MediaType
 class ItemMenuModelTests : FunSpec({
 	fun actions(item: BaseItemDto) = ItemMenuModel.itemMenu(item, item.userData).map { it.action }
 
-	test("the menu ids stay those of the old KeyProcessor constants") {
-		ItemMenuAction.entries.map { it.id } shouldBe (0..14).toList()
-		ItemMenuAction.fromId(8) shouldBe PlayFromHere
-		ItemMenuAction.fromId(15) shouldBe null
-	}
-
 	test("a movie offers play, mark played and favorite") {
 		val movie = item(BaseItemKind.MOVIE)
 		ItemMenuModel.itemMenu(movie, movie.userData) shouldBe listOf(

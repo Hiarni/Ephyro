@@ -11,7 +11,6 @@ import java.time.temporal.ChronoUnit
 import java.util.concurrent.TimeUnit
 
 object TimeUtils {
-	private const val MILLIS_PER_SEC = 1000
 	private val MILLIS_PER_MIN = TimeUnit.MINUTES.toMillis(1)
 	private val MILLIS_PER_HR = TimeUnit.HOURS.toMillis(1)
 
@@ -23,9 +22,6 @@ object TimeUtils {
 
 	// Within this many days a date shows its weekday instead of the full date
 	private const val WEEKDAY_DAYS = 7
-
-	@JvmStatic
-	fun secondsToMillis(seconds: Double): Long = Math.round(seconds * MILLIS_PER_SEC)
 
 	/**
 	 * Formats time in milliseconds to hh:mm:ss string format.

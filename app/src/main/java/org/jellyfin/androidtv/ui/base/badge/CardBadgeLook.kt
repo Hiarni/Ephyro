@@ -216,10 +216,6 @@ fun cardBadgeCountText(key: Int): String? = when {
 	else -> key.toString()
 }
 
-/** The text of the number badge for [count] unwatched episodes, see [cardBadgeCountKey]. */
-fun cardBadgeCountLabel(count: Int, from: Int, capped: Boolean): String? =
-	cardBadgeCountText(cardBadgeCountKey(count, from, capped))
-
 /**
  * How much the badges grow or shrink on a cover of [widthDp] x [heightDp]: covers of the usual sizes (short side
  * 100–150 dp, the posters, thumbs, squares and banners of the rows) keep the chosen size, very small ones (small cover

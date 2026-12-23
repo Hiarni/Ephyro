@@ -26,16 +26,4 @@ data class LaunchContext(
 	val sortOrder: SortOrder? = null,
 	/** Set when the card is an entry of the music queue. */
 	val audioQueue: AudioQueue? = null,
-) {
-	companion object {
-		internal fun fromRow(rowItem: BaseRowItem, rowItems: List<Any>): LaunchContext {
-			// Position by equality: cards are equal when their item ids are
-			val index = rowItems.indexOf(rowItem)
-			return LaunchContext(
-				items = rowItems.filterIsInstance<BaseRowItem>(),
-				index = index,
-				audioQueue = (rowItem as? AudioQueueBaseRowItem)?.let { AudioQueue(it.queueEntry, index) },
-			)
-		}
-	}
-}
+)

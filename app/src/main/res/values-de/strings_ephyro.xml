@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="update_title">Updates</string>
     <string name="update_check">Nach Updates suchen</string>
     <string name="update_checking">Suche …</string>
     <string name="update_up_to_date">Ephyro ist aktuell</string>
@@ -40,13 +39,10 @@
     <string name="hero_runtime_hours">%1$d Std. %2$d Min.</string>
     <string name="hero_runtime_minutes">%1$d Min.</string>
     <string name="sleep_timer">Schlaf-Timer</string>
-    <string name="sleep_timer_off">Aus</string>
     <string name="sleep_timer_minutes">%1$d Minuten</string>
-    <string name="sleep_timer_end_of_item">Ende dieser Folge</string>
     <string name="sleep_timer_pause_at">Pause um %1$s</string>
     <string name="sleep_timer_pause_at_end">Pause am Ende</string>
     <string name="sleep_timer_expired">Schlaf-Timer: Wiedergabe angehalten</string>
-    <string name="seek_preview_offset">(%1$s)</string>
     <string name="series_continue_episode">S%1$d:E%2$d weiterschauen</string>
     <string name="favorites_empty">Noch keine Favoriten. Markiere Filme, Serien oder Personen auf ihrer Seite mit dem Herz, dann erscheinen sie hier.</string>
     <string name="genre_filter_all">Alle Genres</string>
@@ -144,7 +140,6 @@
 	<string name="backdrop_areas_libraries">Bibliotheken</string>
 	<string name="pref_details_page">Detailseite</string>
 	<string name="pref_details_page_caption">Hintergrund, Darsteller, Kapitel, technische Details, Trailer</string>
-	<string name="pref_cast_enabled">Darsteller und Mitwirkende anzeigen</string>
 	<string name="pref_chapter_size">Größe der Kapitelbilder</string>
 	<string name="pref_similar_size">Größe der Cover bei Ähnliches</string>
 	<string name="pref_size_default">Standard</string>
@@ -153,7 +148,6 @@
 	<string name="pref_cast_size_normal">Normal</string>
 	<string name="pref_cast_size_large">Groß</string>
 	<string name="pref_cast_size_very_large">Sehr groß</string>
-	<string name="pref_chapters_enabled">Kapitel anzeigen</string>
 	<string name="pref_trailer_player">Trailer abspielen mit</string>
 	<string name="pref_trailer_player_description">Für Trailer aus dem Internet. Trailer, die auf dem Server liegen, spielt immer Ephyro ab.</string>
 	<string name="pref_trailer_player_default">Standard-App (Standard)</string>
@@ -341,14 +335,11 @@
 	<string name="player_more">Mehr</string>
 	<string name="player_settings">Einstellungen</string>
 	<string name="player_off">Aus</string>
-	<string name="player_direct">Automatisch</string>
 	<string name="player_ends_at">endet um %1$s</string>
 	<string name="player_next_episode">Nächste Folgen</string>
-	<string name="player_resume_here">Ab hier weiter</string>
 	<string name="player_channels">Sender</string>
 	<string name="player_previous_channel">Vorheriger Sender</string>
 	<string name="player_chapter_of">%1$d von %2$d</string>
-	<string name="player_no_tracks">Keine Auswahl</string>
 	<string name="pref_github">Ephyro auf GitHub</string>
 	<string name="pref_github_caption">Projektseite, Neuigkeiten, Fehler melden</string>
 	<string name="github_scan">Mit dem Handy scannen oder mit OK im Browser öffnen</string>

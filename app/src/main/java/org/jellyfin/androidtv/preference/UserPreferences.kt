@@ -2,7 +2,6 @@ package org.jellyfin.androidtv.preference
 
 import android.content.Context
 import android.content.SharedPreferences
-import androidx.preference.PreferenceManager
 import org.jellyfin.androidtv.preference.constant.AVCLevel
 import org.jellyfin.androidtv.preference.constant.AppTheme
 import org.jellyfin.androidtv.preference.constant.AudioBehavior
@@ -41,6 +40,7 @@ import org.jellyfin.androidtv.ui.base.clock.CLOCK_SIZE_DEFAULT
 import org.jellyfin.androidtv.ui.base.clock.ClockPreferences
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActionsString
+import org.jellyfin.androidtv.util.defaultSharedPreferences
 import org.jellyfin.preference.booleanPreference
 import org.jellyfin.preference.enumPreference
 import org.jellyfin.preference.floatPreference
@@ -58,7 +58,7 @@ import kotlin.time.Duration.Companion.minutes
  * @param context Context to get the SharedPreferences from
  */
 class UserPreferences(context: Context) : SharedPreferenceStore(
-	sharedPreferences = PreferenceManager.getDefaultSharedPreferences(context)
+	sharedPreferences = context.defaultSharedPreferences
 ) {
 	companion object {
 		/* Display */
