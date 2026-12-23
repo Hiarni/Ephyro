@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
+import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.koin.compose.koinInject
@@ -104,8 +105,9 @@ private fun HomeHeroContent(item: BaseItemDto?) {
 		}
 
 		item.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+			val markdown = koinInject<MarkdownRenderer>()
 			Text(
-				text = overview,
+				text = remember(overview) { markdown.toAnnotatedString(overview) },
 				fontSize = 14.sp,
 				lineHeight = 20.sp,
 				color = EphyroColors.TextSecondary,

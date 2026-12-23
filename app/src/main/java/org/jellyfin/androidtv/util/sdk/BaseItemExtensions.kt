@@ -76,17 +76,14 @@ fun BaseItemDto.getProgramSubText(context: Context) = buildString {
 	episodeTitle?.let { append(episodeTitle, " ") }
 
 	// If the start time is on a different day, add the date
-	if (startDate?.dayOfYear != LocalDateTime.now().dayOfYear)
-		append(TimeUtils.getFriendlyDate(context, startDate!!), " ")
+	val start = startDate ?: return@buildString
+	if (start.dayOfYear != LocalDateTime.now().dayOfYear)
+		append(TimeUtils.getFriendlyDate(context, start), " ")
 
-	// Add the start and end time
-	append(
-		context.getString(
-			R.string.lbl_time_range,
-			context.getTimeFormatter().format(startDate),
-			context.getTimeFormatter().format(endDate),
-		)
-	)
+	// Add the start and end time; a timer may come without an end
+	val end = endDate
+	val format = context.getTimeFormatter()
+	append(if (end == null) format.format(start) else context.getString(R.string.lbl_time_range, format.format(start), format.format(end)))
 }
 
 fun BaseItemDto.getFirstPerson(searchedType: PersonKind) = people?.firstOrNull { it.type == searchedType }

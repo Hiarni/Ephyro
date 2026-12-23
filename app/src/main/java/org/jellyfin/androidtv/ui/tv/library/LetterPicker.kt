@@ -46,8 +46,11 @@ const val ALL_LETTERS = "#"
 private const val SLIDE_MS = 150
 private val LetterShape = RoundedCornerShape(8.dp)
 
-/** The entries of the letter bar: [ALL_LETTERS], then the letters of [alphabet] (R.string.byletter_letters). */
-fun letterPickerLetters(alphabet: String): List<String> = listOf(ALL_LETTERS) + alphabet.map(Char::toString)
+/** The letters of [alphabet] (R.string.byletter_letters): some languages separate them by spaces or have one twice. */
+fun alphabetLetters(alphabet: String): List<String> = alphabet.filterNot(Char::isWhitespace).toSet().map(Char::toString)
+
+/** The entries of the letter bar: [ALL_LETTERS], then the letters of [alphabet]. */
+fun letterPickerLetters(alphabet: String): List<String> = listOf(ALL_LETTERS) + alphabetLetters(alphabet)
 
 /**
  * The start letter a pick of [letter] filters the grid by: null (no filter) for [ALL_LETTERS]. It does not know the

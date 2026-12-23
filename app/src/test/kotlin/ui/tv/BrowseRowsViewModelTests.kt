@@ -11,8 +11,11 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -89,6 +92,7 @@ class BrowseRowsViewModelTests : FunSpec({
 		val items = mutableMapOf<UUID, () -> BaseItemDto>()
 		var deleted: UUID? = null
 		val happened = mutableMapOf<ChangeTriggerType, Instant>()
+		val scheduler get() = scope.testScheduler
 		val now: Instant get() = Instant.ofEpochMilli(scope.testScheduler.currentTime)
 
 		val model = BrowseRowsViewModel(
@@ -389,7 +393,7 @@ class BrowseRowsViewModelTests : FunSpec({
 	}
 
 	test("a planned recording is not looked up, the server does not know it") {
-		val planned = movie("Planned").copy(locationType = LocationType.VIRTUAL)
+		val planned = movie("Planned").copy(type = BaseItemKind.PROGRAM, locationType = LocationType.VIRTUAL)
 		browse(rows(spec("day").copy(query = BrowseRowQuery.Fixed(listOf(planned))))) {
 			start()
 			focus("day", 0)
@@ -398,6 +402,95 @@ class BrowseRowsViewModelTests : FunSpec({
 			comeBack()
 			asked shouldBe false
 			names("day") shouldBe listOf("Planned")
+		}
+	}
+
+	test("a missing episode is refreshed like any other item") {
+		val missing = movie("Missing").copy(type = BaseItemKind.EPISODE, locationType = LocationType.VIRTUAL)
+		browse(rows(spec("a"))) {
+			server["a"] = listOf(missing)
+			start()
+			items[missing.id] = { missing.copy(name = "Seen") }
+			model.onItemChanged(missing.id)
+			settle()
+			names("a") shouldBe listOf("Seen")
+		}
+	}
+
+	test("a row that comes above the shown ones or fills later never takes them off the screen") {
+		var top = emptyList<BaseItemDto>()
+		val base = listOf(spec("empty"), spec("on"), buttons)
+		val source = BrowseRowsSource(base, changing = true) {
+			(if (top.isEmpty()) emptyList() else listOf(spec("top").copy(query = BrowseRowQuery.Fixed(top)))) + base
+		}
+		browse(source) {
+			server["on"] = listOf(movie("Now"))
+			start()
+			shown() shouldBe listOf("on", "views")
+			val seen = mutableListOf<List<String>>()
+			val watch = model.viewModelScope.launch(UnconfinedTestDispatcher(scheduler)) {
+				model.column.collect { rows -> seen += rows.map { it.key } }
+			}
+			top = listOf(movie("Rec"))
+			server["empty"] = listOf(movie("Half seen"))
+			before["on"] = { delay(100) }
+			comeBack()
+			watch.cancel()
+			shown() shouldBe listOf("top", "empty", "on", "views")
+			seen.forEach { it.takeLast(2) shouldBe listOf("on", "views") }
+		}
+	}
+
+	test("a cancelled recording does not come back while the list of recordings is asked for") {
+		val rec = movie("Rec")
+		var answer: suspend () -> List<BaseItemDto> = { listOf(rec) }
+		val source = BrowseRowsSource(listOf(buttons), changing = true) {
+			listOf(spec("top").copy(query = BrowseRowQuery.Fixed(answer()))) + buttons
+		}
+		browse(source) {
+			start()
+			shown() shouldBe listOf("top", "views")
+			deleted = rec.id
+			answer = { error("offline") }
+			comeBack()
+			shown() shouldBe listOf("views")
+		}
+	}
+
+	test("a title that changes with the day changes on the shown row") {
+		var day = "Tomorrow"
+		val cards = object : BrowseRowFactory by BrowseCards {
+			override fun title(title: BrowseRowTitle) = day
+		}
+		browse(rows(spec("a", triggers = setOf(ChangeTriggerType.LibraryUpdated)))) {
+			server["a"] = listOf(movie("A"))
+			model.setFactory(cards)
+			model.onResumed()
+			settle()
+			row("a").title shouldBe "Tomorrow"
+			day = "Today"
+			happened[ChangeTriggerType.LibraryUpdated] = now.plusMillis(1)
+			comeBack()
+			row("a").title shouldBe "Today"
+		}
+	}
+
+	test("cards of another factory are never taken over, also when an answer comes in between") {
+		fun cards(size: Float) = object : BrowseRowFactory by BrowseCards {
+			override fun entry(style: BrowseCardStyle, content: BrowseContent, key: String) =
+				BrowseCards.entry(style, content, key).let { RowEntry(it.row, it.model.copy(widthDp = size)) }
+		}
+		browse(rows(spec("a"))) {
+			val item = movie("A")
+			server["a"] = listOf(item, movie("B"))
+			model.setFactory(cards(1f))
+			model.onResumed()
+			settle()
+			items[item.id] = { item.copy(name = "A2") }
+			model.setFactory(cards(2f))
+			model.onItemChanged(item.id)
+			settle()
+			row("a").entries.map { it.model.widthDp } shouldBe listOf(2f, 2f)
 		}
 	}
 })

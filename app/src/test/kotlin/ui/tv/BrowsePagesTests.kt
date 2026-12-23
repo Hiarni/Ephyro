@@ -172,6 +172,10 @@ class BrowsePagesTests : FunSpec({
 		BrowsePages.letters(folder(childCount = 0), "Series", "ABC").shouldBeEmpty()
 	}
 
+	test("letters: an alphabet with spaces or a letter twice gives every letter one row") {
+		BrowsePages.letters(folder(), "Series", "A B GGH").keys() shouldBe listOf("letter-#", "letter-A", "letter-B", "letter-G", "letter-H")
+	}
+
 	test("genres ask by name, also two genres of the same name keep rows of their own") {
 		val rock = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.GENRE, name = "Rock")
 		val rows = BrowsePages.genres(folder(), "MusicAlbum", listOf(rock, rock.copy(id = UUID.randomUUID())))

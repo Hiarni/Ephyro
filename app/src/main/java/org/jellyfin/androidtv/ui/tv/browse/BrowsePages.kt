@@ -10,6 +10,7 @@ import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.androidtv.ui.livetv.toProgram
+import org.jellyfin.androidtv.ui.tv.library.alphabetLetters
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.genresApi
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -408,9 +409,10 @@ object BrowsePages {
 	fun letters(folder: BaseItemDto, includeType: String?, letters: String): List<BrowseRowSpec> {
 		if ((folder.childCount ?: 0) <= 0) return emptyList()
 		val request = splitRequest(folder, includeType)
+		val alphabet = alphabetLetters(letters)
 		return buildList {
-			add(split("letter-#", "#", request.copy(nameLessThan = letters.take(1))))
-			letters.forEach { letter -> add(split("letter-$letter", "$letter", request.copy(nameStartsWith = "$letter"))) }
+			add(split("letter-#", "#", request.copy(nameLessThan = alphabet.firstOrNull())))
+			alphabet.forEach { letter -> add(split("letter-$letter", letter, request.copy(nameStartsWith = letter))) }
 		}
 	}
 

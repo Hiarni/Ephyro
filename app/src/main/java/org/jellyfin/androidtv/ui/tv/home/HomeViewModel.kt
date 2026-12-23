@@ -109,6 +109,9 @@ class HomeViewModel(
 		var items: List<BaseItemDto>? = null
 		var entries: List<RowEntry> = emptyList()
 
+		/** The factory that made [entries]: another one makes all cards anew. */
+		var builtWith: HomeRowFactory? = null
+
 		/** The row as it was published last; the same object while nothing changed. */
 		var shown: ItemRow? = null
 		var answered = false
@@ -170,7 +173,7 @@ class HomeViewModel(
 	fun setFactory(factory: HomeRowFactory) {
 		this.factory.value = factory
 		if (started) {
-			rows.forEach { row -> row.items?.let { show(row, it, reuse = false) } ?: showButtons(row) }
+			rows.forEach { row -> row.items?.let { show(row, it) } ?: showButtons(row) }
 			return
 		}
 		started = true
@@ -227,7 +230,9 @@ class HomeViewModel(
 			// A row that only changed (other days for "Next up") keeps its cards until the answer is there
 			val items = row.def.query.cacheName?.let(store::key)?.let { store.read(it) } ?: before[row.def.key]?.items ?: continue
 			row.items = items
-			row.entries = build(row, items, reuse = true)
+			val factory = factory.value
+			row.entries = build(row, items)
+			row.builtWith = factory
 		}
 		publish()
 		new.forEach(::load)
@@ -279,20 +284,22 @@ class HomeViewModel(
 		show(row, items)
 	}
 
-	private fun show(row: Row, items: List<BaseItemDto>, reuse: Boolean = true) {
+	private fun show(row: Row, items: List<BaseItemDto>) {
 		row.items = items
 		val build = ++row.build
 		viewModelScope.launch {
-			val entries = build(row, items, reuse)
+			val factory = factory.value
+			val entries = build(row, items)
 			if (row.build != build) return@launch
 			row.entries = entries
+			row.builtWith = factory
 			publish()
 		}
 	}
 
-	private suspend fun build(row: Row, items: List<BaseItemDto>, reuse: Boolean): List<RowEntry> {
+	private suspend fun build(row: Row, items: List<BaseItemDto>): List<RowEntry> {
 		val factory = factory.value ?: return emptyList()
-		val previous = if (reuse) row.entries else emptyList()
+		val previous = if (row.builtWith === factory) row.entries else emptyList()
 		return withContext(workContext) {
 			buildRowEntries(
 				items = items,

@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.ui.tv.rows.buildRowEntries
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
 import org.jellyfin.androidtv.util.apiclient.isFinalAnswer
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.LocationType
 import timber.log.Timber
 import java.time.Instant
@@ -72,6 +73,9 @@ class BrowseRowsViewModel(
 		var contents: List<BrowseContent>? = null
 		var total = 0
 		var entries: List<RowEntry> = emptyList()
+
+		/** The factory that made [entries]: another one makes all cards anew. */
+		var builtWith: BrowseRowFactory? = null
 
 		/** The row as it was published last; the same object while nothing changed. */
 		var shown: ItemRow? = null
@@ -130,7 +134,7 @@ class BrowseRowsViewModel(
 		if (first) {
 			source.initial?.let(::apply)
 			loadRows()
-		} else rows?.forEach { row -> if (row.contents != null) show(row, reuse = false) }
+		} else rows?.forEach { row -> if (row.contents != null) show(row) }
 	}
 
 	/** Asks which rows there are; the known ones stay until then. */
@@ -156,6 +160,9 @@ class BrowseRowsViewModel(
 			if (old?.spec == spec) old else Row(spec).also { row ->
 				row.contents = old?.contents
 				row.entries = old?.entries.orEmpty()
+				row.builtWith = old?.builtWith
+				// It joins the rows that are shown already: they do not wait for it
+				row.late = column.value.isNotEmpty()
 			}
 		}
 		before.values.filter { it !in next }.forEach { row ->
@@ -189,6 +196,8 @@ class BrowseRowsViewModel(
 		row.job?.cancel()
 		row.pageJob?.cancel()
 		row.requestedAt = now()
+		// Only the first answer is waited for: an empty row that fills later must not take the others off the screen
+		if (row.contents != null) row.late = true
 		row.job = viewModelScope.launch {
 			val patience = launch {
 				delay(BROWSE_ROW_PATIENCE_MS)
@@ -251,10 +260,10 @@ class BrowseRowsViewModel(
 		Result.failure(error)
 	}
 
-	private fun show(row: Row, reuse: Boolean = true) {
+	private fun show(row: Row) {
 		val factory = factory ?: return
 		val cards = row.cards()
-		val previous = if (reuse) row.entries else emptyList()
+		val previous = if (row.builtWith === factory) row.entries else emptyList()
 		val build = ++row.build
 		viewModelScope.launch {
 			val entries = withContext(workContext) {
@@ -267,6 +276,7 @@ class BrowseRowsViewModel(
 				)
 			}
 			if (row.build != build) return@launch
+			row.builtWith = factory
 			// An answer without news leaves the row as it is
 			if (entries.size != row.entries.size || entries.indices.any { entries[it] !== row.entries[it] }) row.entries = entries
 			publish()
@@ -287,9 +297,11 @@ class BrowseRowsViewModel(
 			.takeWhile { !it.isAwaited }
 			.filter { it.entries.isNotEmpty() }
 			.map { row ->
-				row.shown?.takeIf { it.entries === row.entries } ?: ItemRow(
+				// A day's title changes at midnight ("Tomorrow")
+				val title = factory?.title(row.spec.title)
+				row.shown?.takeIf { it.entries === row.entries && it.title == title } ?: ItemRow(
 					key = row.spec.key,
-					title = factory?.title(row.spec.title),
+					title = title,
 					entries = row.entries,
 					queryType = row.spec.query.queryType,
 				).also { row.shown = it }
@@ -320,7 +332,10 @@ class BrowseRowsViewModel(
 			focusedItem()?.let { refreshItem(it) }
 			delay(ROW_RETURN_DELAY_MS)
 			if (source.changing) loadRows()
-			rows.orEmpty().filter { it.requestedAt != null && (source.changing || isOutdated(it)) }.forEach(::load)
+			rows.orEmpty()
+				// Items that came with the list of rows come anew with it: here they would be the old ones
+				.filter { it.requestedAt != null && it.spec.query.known == null && (source.changing || isOutdated(it)) }
+				.forEach(::load)
 		}
 	}
 
@@ -375,7 +390,8 @@ class BrowseRowsViewModel(
 
 	// A planned recording is no item of the server (yet), it would only be told that there is none
 	private fun BrowseContent.isRefreshable(id: UUID) =
-		this is BrowseContent.Item && item.id == id && item.locationType != LocationType.VIRTUAL
+		this is BrowseContent.Item && item.id == id &&
+			!(item.type == BaseItemKind.PROGRAM && item.locationType == LocationType.VIRTUAL)
 
 	private companion object {
 		const val NOT_FOUND = 404
