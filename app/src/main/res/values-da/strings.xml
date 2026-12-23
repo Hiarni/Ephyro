@@ -176,8 +176,6 @@
     <string name="lbl_clear_queue">Ryd afspilningskø</string>
     <string name="lbl_bitstream_ac3">Bitstream Dolby Digital lyd</string>
     <string name="desc_automatic_fav_songs">Automatisk playliste af favoritsange</string>
-    <string name="lbl_song_title">Sangtitel</string>
-    <string name="lbl_album_name">Albumnavn</string>
     <string name="lbl_next_episode">Næste episode</string>
     <string name="lbl_previous_episode">Forrige episode</string>
     <string name="lbl_more_like_this">Mere som dette</string>

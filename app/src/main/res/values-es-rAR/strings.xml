@@ -127,8 +127,6 @@
     <string name="lbl_news">Noticias</string>
     <string name="lbl_tv_filter_status">Durante las %1$d horas siguientes</string>
     <string name="lbl_tv_channel_status">%1$d de %2$d canales</string>
-    <string name="lbl_song_title">Título de la canción</string>
-    <string name="lbl_album_name">Nombre del álbum</string>
     <string name="lbl_next_episode">Siguiente episodio</string>
     <string name="lbl_previous_episode">Episodio anterior</string>
     <string name="lbl_more_like_this">Más como este</string>

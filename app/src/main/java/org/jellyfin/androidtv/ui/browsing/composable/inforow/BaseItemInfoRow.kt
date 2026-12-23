@@ -353,14 +353,12 @@ fun BaseItemInfoRow(
 					) {
 						Text(stringResource(R.string.lbl_new))
 					}
-				}
-
-				if (item.isSeries == true && item.isNews != true) {
+				} else if (item.isSeries == true && item.isNews != true) {
 					InfoRowItem(
 						contentDescription = null,
 						colors = InfoRowColors.Default,
 					) {
-						Text(stringResource(R.string.lbl_repeat))
+						Text(stringResource(R.string.lbl_repeat_program))
 					}
 				}
 

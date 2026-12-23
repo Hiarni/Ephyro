@@ -204,9 +204,7 @@
         <item quantity="other">%1$s элементаў</item>
     </plurals>
     <string name="lbl_zoom">Маштабаванне</string>
-    <string name="lbl_song_title">Назва песні</string>
     <string name="lbl_news">Навіны</string>
-    <string name="lbl_album_name">Назва альбома</string>
     <string name="bitrate_mbit">%1$,.0f Мбіт/с</string>
     <string name="watch_count_overflow">99+</string>
     <string name="pref_clock_display_playback">Падчас прайгравання</string>

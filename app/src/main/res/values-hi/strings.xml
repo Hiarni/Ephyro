@@ -213,7 +213,6 @@
     <string name="lbl_guide_option_played">आखरी चलाया गया</string>
     <string name="lbl_resume_preroll">प्री-रोल फिर शुरू करें</string>
     <string name="pref_clock_display_browsing">ब्राउज़ करते समय</string>
-    <string name="lbl_album_name">एल्बम का नाम</string>
     <string name="lbl_next_episode">अगला एपिसोड</string>
     <string name="server_connecting">%1$s से जोड़ा जा रहा</string>
     <string name="lbl_tv_channel_status">%2$d में से %1$d चैनल</string>
@@ -276,7 +275,6 @@
     <string name="lbl_schedule">शेड्यूल</string>
     <string name="lbl_sort_by">क्रम में लगाएं</string>
     <string name="lbl_previous_episode">पिछला एपिसोड</string>
-    <string name="lbl_song_title">गाने का शीर्षक</string>
     <string name="lbl_news">न्यूज़</string>
     <string name="lbl_subtitle_delay">सबटाइटल देरी</string>
     <string name="lbl_hd_programs">HD कार्यक्रम</string>

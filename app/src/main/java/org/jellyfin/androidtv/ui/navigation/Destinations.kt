@@ -5,8 +5,7 @@ import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
 import org.jellyfin.androidtv.ui.home.HomeFragment
-import org.jellyfin.androidtv.ui.livetv.LiveTvGuideFragment
-import org.jellyfin.androidtv.ui.playback.AudioNowPlayingFragment
+import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuideFragment
 import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingFragment
@@ -17,6 +16,7 @@ import org.jellyfin.androidtv.ui.tv.browse.BrowsePage
 import org.jellyfin.androidtv.ui.tv.browse.TvBrowseFragment
 import org.jellyfin.androidtv.ui.tv.library.TvLibraryFragment
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsFragment
+import org.jellyfin.androidtv.ui.tv.music.NowPlayingFragment
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListFragment
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.ItemSortBy
@@ -111,7 +111,7 @@ object Destinations {
 	val liveTvSeriesRecordings = browseDestination(BrowsePage.SERIES_RECORDINGS)
 
 	// Playback
-	val nowPlaying = fragmentDestination<AudioNowPlayingFragment>()
+	val nowPlaying = fragmentDestination<NowPlayingFragment>()
 
 	/**
 	 * The photo player for [item], its album sorted by [albumSortBy] (name if null) in [albumSortOrder]. The player adds

@@ -181,8 +181,6 @@
     <string name="lbl_news">الأخبار</string>
     <string name="lbl_tv_filter_status">للـ %1$d ساعات القادمة</string>
     <string name="lbl_tv_channel_status">%1$d من %2$d قنوات</string>
-    <string name="lbl_song_title">عنوان الأغنية</string>
-    <string name="lbl_album_name">اسم الألبوم</string>
     <string name="lbl_next_episode">الحلقة التالية</string>
     <string name="lbl_previous_episode">الحلقة السابقة</string>
     <string name="lbl_more_like_this">مشابه لهذا</string>

@@ -176,7 +176,6 @@
     <string name="lbl_now_playing_track">%1$s van %2$s</string>
     <string name="lbl_status">%1$s / %2$s</string>
     <string name="lbl_news">Nieuws</string>
-    <string name="lbl_album_name">Albumtitel</string>
     <string name="lbl_next_episode">Volgende aflevering</string>
     <string name="lbl_previous_episode">Vorige aflevering</string>
     <string name="lbl_sort_by">Sorteren op</string>
@@ -195,7 +194,6 @@
     <string name="lbl_repeat_episodes">Afleveringen herhalen</string>
     <string name="lbl_new_episodes">Nieuwe afleveringen</string>
     <string name="lbl_new_only">Alleen nieuwe</string>
-    <string name="lbl_song_title">Nummertitel</string>
     <string name="lbl_more_like_this">Meer zoals dit</string>
     <string name="lbl_resume_from">Hervatten vanaf %1$s</string>
     <string name="lbl_resume_preroll">Terugspoelen bij hervatten</string>

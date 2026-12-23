@@ -29,7 +29,7 @@ class ItemRowActions(
 		focused(rowKey, key)
 	}
 
-	override fun onClick(rowKey: String, key: String) {
+	override fun onClick(rowKey: String, key: String, anchor: TvMenuAnchorSource) {
 		val row = rows().firstOrNull { it.key == rowKey } as? ItemRow ?: return
 		val index = row.entries.indexOfFirst { it.model.key == key }
 		val item = row.entries.getOrNull(index)?.row ?: return

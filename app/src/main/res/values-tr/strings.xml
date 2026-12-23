@@ -244,8 +244,6 @@
     <string name="lbl_news">Yeniler</string>
     <string name="lbl_tv_filter_status">sonraki %1$d saat için</string>
     <string name="lbl_tv_channel_status">kanal %1$d / %2$d</string>
-    <string name="lbl_song_title">Şarkı başlığı</string>
-    <string name="lbl_album_name">Albüm ismi</string>
     <string name="lbl_next_episode">Sonraki bölüm</string>
     <string name="lbl_previous_episode">Önceki bölüm</string>
     <string name="lbl_more_like_this">Benzerleri</string>

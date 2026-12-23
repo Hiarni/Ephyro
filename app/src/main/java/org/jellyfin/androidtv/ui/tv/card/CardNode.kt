@@ -89,7 +89,7 @@ private const val CROSSFADE_MS = 100f
 
 /** What a card does when used; kept apart from the look, so a new lambda only swaps the reference. */
 internal class CardCallbacks(
-	val onClick: () -> Unit,
+	val onClick: (TvMenuAnchorSource) -> Unit,
 	val onFocused: () -> Unit,
 	val onMenu: (TvMenuAnchorSource) -> Unit,
 	val onPlay: (TvMenuAnchorSource) -> Unit,
@@ -501,7 +501,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 
 					// A release the system cancelled (the window lost the focus, e.g. to a menu that just opened) is no click
 					KeyEvent.ACTION_UP -> {
-						if (enterPressed && !longPressed && !native.isCanceled) callbacks.onClick()
+						if (enterPressed && !longPressed && !native.isCanceled) callbacks.onClick(anchorSource)
 						enterPressed = false
 						longPressed = false
 					}
@@ -594,7 +594,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 			PointerEventType.Release -> {
 				if (pointerDown && !change.isConsumed && change.isInside(bounds)) {
 					change.consume()
-					if (!pointerLongPressed) callbacks.onClick()
+					if (!pointerLongPressed) callbacks.onClick(anchorSource)
 				}
 				cancelPointer()
 			}
@@ -621,7 +621,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		model.title?.let { contentDescription = it }
 		this.focused = this@TvCardNode.focused
 		requestFocus { focusTarget.requestFocus() }
-		onClick { callbacks.onClick(); true }
+		onClick { callbacks.onClick(anchorSource); true }
 		onLongClick { openMenu(); true }
 	}
 }

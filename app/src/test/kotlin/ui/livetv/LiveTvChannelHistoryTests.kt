@@ -2,9 +2,6 @@ package org.jellyfin.androidtv.ui.livetv
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import io.mockk.every
-import io.mockk.mockk
-import org.jellyfin.androidtv.preference.SystemPreferences
 import org.koin.core.context.startKoin
 import org.koin.core.context.stopKoin
 import org.koin.dsl.module
@@ -32,14 +29,8 @@ class LiveTvChannelHistoryTests : FunSpec({
 	test("both players store it through TvManager") {
 		val a = UUID.randomUUID()
 		val b = UUID.randomUUID()
-		val stored = mutableMapOf<Any, String>()
-		val preferences = mockk<SystemPreferences> {
-			for (preference in listOf(SystemPreferences.liveTvLastChannel, SystemPreferences.liveTvPrevChannel)) {
-				every { get(preference) } answers { stored[preference].orEmpty() }
-				every { set(preference, any()) } answers { stored[preference] = secondArg() }
-			}
-		}
-		startKoin { modules(module { single { preferences } }) }
+		val repository = LiveTvRepository(FakeLiveTvServer(), liveTvPreferences()) { ChannelSorting(byLastPlayed = false, favoritesFirst = false) }
+		startKoin { modules(module { single { repository } }) }
 
 		try {
 			TvManager.setLastLiveTvChannel(a)

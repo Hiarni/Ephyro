@@ -153,8 +153,6 @@
     <string name="lbl_guide_option_played">最後に再生</string>
     <string name="lbl_previous_episode">前のエピソード</string>
     <string name="lbl_next_episode">次のエピソード</string>
-    <string name="lbl_album_name">アルバム名</string>
-    <string name="lbl_song_title">曲名</string>
     <string name="lbl_start_favorites">お気に入りを最初に配置</string>
     <string name="lbl_image_size">画像サイズ</string>
     <string name="lbl_image_type">画像形式</string>

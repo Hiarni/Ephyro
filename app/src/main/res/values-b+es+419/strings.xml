@@ -126,8 +126,6 @@
     <string name="lbl_start_favorites">Colocar los favoritos al principio</string>
     <string name="lbl_hd_programs">Programas en HD</string>
     <string name="lbl_new_only">Solo nuevos</string>
-    <string name="lbl_song_title">Título de la canción</string>
-    <string name="lbl_album_name">Nombre del álbum</string>
     <string name="lbl_next_episode">Siguiente episodio</string>
     <string name="lbl_guide_option_number">Número de canal</string>
     <string name="lbl_guide_option_played">Última reproducción</string>

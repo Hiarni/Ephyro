@@ -166,7 +166,6 @@
     <string name="lbl_refresh_switching">Jañartu jiılıgın auystyrudy qosu</string>
     <string name="lbl_show_premieres">Mausym tūsaukeserlerın körsetu</string>
     <string name="desc_premieres">Qaraludağy telehikaialar üşın telebölımder jolynda tek jañasyn körsetu</string>
-    <string name="lbl_album_name">Älbom aty</string>
     <string name="lbl_more_like_this">Osy siaqty köbırek</string>
     <string name="lbl_resume_from">%1$s bastap jalğastyru</string>
     <string name="lbl_guide_option_number">Arna nömırı</string>
@@ -204,7 +203,6 @@
     <string name="lbl_new_episodes">Jaña telebölımder</string>
     <string name="lbl_new_only">Tek qana jaña</string>
     <string name="lbl_news">Jañalar</string>
-    <string name="lbl_song_title">Äuen atauy</string>
     <string name="lbl_next_episode">Kelesı telebölım</string>
     <string name="lbl_previous_episode">Aldyñğy telebölım</string>
     <string name="lbl_resume_preroll">Jalğastyru üşın oralu</string>

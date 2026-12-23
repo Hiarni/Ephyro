@@ -39,9 +39,6 @@ class RewriteMediaManager(
 	override val currentAudioQueueSize: Int
 		get() = playbackManager.queue.estimatedSize
 
-	override val currentAudioQueuePosition: Int
-		get() = if ((playbackManager.queue.entryIndex.value) >= 0) 0 else -1
-
 	override val currentAudioPosition: Long
 		get() = playbackManager.state.positionInfo.active.inWholeMilliseconds
 
@@ -67,7 +64,6 @@ class RewriteMediaManager(
 
 	override val isRepeatMode get() = playbackManager.state.repeatMode.value != RepeatMode.NONE
 
-	override val isAudioPlayerInitialized: Boolean = true
 	override val isShuffleMode: Boolean
 		get() = playbackManager.state.playbackOrder.value != PlaybackOrder.DEFAULT
 
@@ -120,9 +116,6 @@ class RewriteMediaManager(
 				onQueueStatusChanged(baseItem?.mediaType == MediaType.AUDIO)
 			}
 		}.launchIn(this)
-
-		playbackManager.queue.entry.onEach { notifyListeners { onQueueReplaced() } }.launchIn(this)
-		playbackManager.state.playbackOrder.onEach { notifyListeners { onQueueReplaced() } }.launchIn(this)
 	}
 
 	private fun notifyListeners(body: AudioEventListener.() -> Unit) {

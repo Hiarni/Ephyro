@@ -1,0 +1,333 @@
+package org.jellyfin.androidtv.ui.tv.guide
+
+import androidx.lifecycle.viewModelScope
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.livetv.FakeLiveTvServer
+import org.jellyfin.androidtv.ui.livetv.GuideFilters
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
+import org.jellyfin.androidtv.ui.livetv.liveTvPreferences
+import org.jellyfin.androidtv.ui.livetv.tvChannel
+import org.jellyfin.androidtv.ui.livetv.tvProgram
+import org.jellyfin.androidtv.ui.tv.FakeServer
+import org.jellyfin.sdk.model.api.BaseItemDto
+import java.time.LocalDateTime
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class LiveTvGuideViewModelTests : FunSpec({
+	class Page(val scope: TestScope, count: Int = 3, prepare: Page.() -> Unit = {}) {
+		var now: LocalDateTime = GUIDE_START
+		var options = guideOptions()
+		val tv = FakeLiveTvServer().apply { channels = List(count) { tvChannel("Kanal $it") } }
+		val server = FakeServer()
+		val refresh = DataRefreshService()
+		val repository = LiveTvRepository(tv, liveTvPreferences()) { options.sorting }
+		val events = mutableListOf<GuideEvent>()
+		val model: LiveTvGuideViewModel
+
+		init {
+			// Every channel an hour, and an hour, and so on; the first one began before
+			tv.programs = tv.channels.flatMap { channel -> List(40) { tvProgram(channel, GUIDE_START.minusMinutes(10).plusHours(it.toLong()), 60, "S$it") } }
+			prepare()
+			model = LiveTvGuideViewModel(repository, server, refresh, { options }, { now }, StandardTestDispatcher(scope.testScheduler))
+			model.viewModelScope.launch { model.events.collect { events += it } }
+			model.onResumed()
+			settle()
+		}
+
+		val state get() = model.state.value
+		val cursor get() = model.cursor
+		val selected get() = model.selected()?.program?.name
+
+		fun settle(ms: Long = 100) {
+			scope.testScheduler.advanceTimeBy(ms)
+			scope.testScheduler.runCurrent()
+		}
+
+		fun move(vararg moves: GuideMove) = moves.map { model.move(it) }.also { settle() }
+
+		fun program(channel: Int, name: String): BaseItemDto = tv.programs.first { it.channelId == tv.channels[channel].id && it.name == name }
+	}
+
+	fun page(name: String, count: Int = 3, prepare: Page.() -> Unit = {}, block: Page.() -> Unit) = test(name) {
+		runTest {
+			Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+			try {
+				Page(this, count, prepare).run {
+					block()
+					model.viewModelScope.cancel()
+					// What it still does on the main thread, before that is gone
+					settle()
+				}
+			} finally {
+				Dispatchers.resetMain()
+			}
+		}
+	}
+
+	page("shows all channels and starts at what runs now") {
+		state.status shouldBe GuideStatus.READY
+		state.rows.map { it.channel } shouldBe tv.channels
+		state.channels shouldBe 3
+		state.ahead shouldBe false
+		selected shouldBe "S0"
+	}
+
+	page("starts at the channel watched last", prepare = { repository.watched(tv.channels[2].id) }) {
+		cursor.row shouldBe 2
+	}
+
+	page("without channels it is empty", count = 0) { state.status shouldBe GuideStatus.EMPTY }
+
+	page("without an answer it says so, and coming back tries again", prepare = { tv.fail = true }) {
+		state.status shouldBe GuideStatus.UNREACHABLE
+		tv.fail = false
+		model.onResumed()
+		settle()
+		state.status shouldBe GuideStatus.READY
+	}
+
+	page("programs that did not come are asked for on the next return", prepare = { tv.failPrograms = true }) {
+		state.status shouldBe GuideStatus.READY
+		state.rows.first().cells?.all { it.program == null } shouldBe true
+		tv.failPrograms = false
+		model.onResumed()
+		settle()
+		selected shouldBe "S0"
+	}
+
+	page("up and down keep the time, whatever the rows between have") {
+		move(GuideMove.RIGHT, GuideMove.RIGHT)
+		selected shouldBe "S2"
+		val minute = cursor.minute
+		move(GuideMove.DOWN, GuideMove.DOWN, GuideMove.UP)
+		cursor.row shouldBe 1
+		cursor.minute shouldBe minute
+		selected shouldBe "S2"
+	}
+
+	page("up from the first channel leads out, but not while the key is held") {
+		model.move(GuideMove.UP) shouldBe false
+		model.move(GuideMove.UP, held = true) shouldBe true
+		move(GuideMove.DOWN)
+		model.move(GuideMove.UP) shouldBe true
+	}
+
+	page("pages stop at the ends") {
+		model.move(GuideMove.PAGE_DOWN, page = 6)
+		cursor.row shouldBe 2
+		model.move(GuideMove.PAGE_UP, page = 6)
+		cursor.row shouldBe 0
+	}
+
+	page("left of the first program is the channel") {
+		move(GuideMove.LEFT)
+		cursor.onChannel shouldBe true
+		selected shouldBe "S0"
+		move(GuideMove.LEFT, GuideMove.RIGHT)
+		cursor.onChannel shouldBe false
+		selected shouldBe "S0"
+	}
+
+	page("after the last program it asks for the next hours") {
+		repeat(9) { move(GuideMove.RIGHT) }
+		selected shouldBe "S9"
+		model.move(GuideMove.RIGHT, held = true)
+		model.question.value shouldBe null
+		move(GuideMove.RIGHT)
+		model.question.value shouldBe GuideQuestion.NEXT
+
+		model.answer(true)
+		model.answer(false)
+		settle()
+		state.window.start shouldBe GUIDE_START.plusHours(9)
+		state.ahead shouldBe true
+		selected shouldBe "S9"
+	}
+
+	page("no leads to the channel, yes to the hours before") {
+		repeat(10) { move(GuideMove.RIGHT) }
+		model.answer(true)
+		settle()
+		move(GuideMove.LEFT)
+		model.question.value shouldBe GuideQuestion.PREVIOUS
+		model.answer(false)
+		cursor.onChannel shouldBe true
+
+		move(GuideMove.RIGHT, GuideMove.LEFT)
+		model.answer(true)
+		settle()
+		state.window.start shouldBe GUIDE_START
+		state.ahead shouldBe false
+		selected shouldBe "S9"
+	}
+
+	page("another day, and back to now") {
+		model.pickDay(1)
+		settle()
+		state.ahead shouldBe true
+		selected shouldBe "S24"
+		model.reset()
+		settle()
+		state.ahead shouldBe false
+		selected shouldBe "S0"
+	}
+
+	page("many channels: only the batches near the screen are asked for", count = 200) {
+		tv.requests.map { it.channels.size } shouldContainExactly listOf(75)
+		state.rows[74].cells?.isNotEmpty() shouldBe true
+		state.rows[75].cells shouldBe null
+
+		model.onVisible(58, 65)
+		settle()
+		tv.requests.map { it.channels.size } shouldContainExactly listOf(75, 75)
+		state.rows[75].cells?.isNotEmpty() shouldBe true
+		state.rows[150].cells shouldBe null
+
+		model.onVisible(0, 7)
+		settle()
+		tv.requests.size shouldBe 2
+	}
+
+	page("the selection keeps its place while its programs load", count = 200) {
+		move(GuideMove.RIGHT, GuideMove.RIGHT)
+		model.move(GuideMove.PAGE_DOWN, page = 180)
+		selected shouldBe null
+		model.onVisible(176, 183)
+		settle()
+		selected shouldBe "S2"
+	}
+
+	page("a filter keeps only channels with a match, and asks for fewer hours", prepare = {
+		val sports = tv.programs.first { it.channelId == tv.channels[1].id && it.name == "S1" }
+		tv.programs = tv.programs.map { if (it.id == sports.id) it.copy(isSports = true) else it }
+		options = guideOptions(filters = mockk<GuideFilters> {
+			every { this@mockk.any() } returns true
+			every { passesFilter(any()) } answers { firstArg<BaseItemDto>().isSports == true }
+		})
+	}) {
+		state.window.hours shouldBe 4
+		state.rows.map { it.channel } shouldContainExactly listOf(tv.channels[1])
+		state.channels shouldBe 3
+		state.status shouldBe GuideStatus.READY
+	}
+
+	page("closing the options loads only when something changed") {
+		model.onOptionsClosed()
+		settle()
+		tv.channelRequests shouldBe 1
+		tv.requests.size shouldBe 1
+
+		options = guideOptions(badges = emptySet())
+		model.onOptionsClosed()
+		settle()
+		tv.channelRequests shouldBe 1
+		tv.requests.size shouldBe 2
+
+		options = guideOptions(badges = emptySet(), favoritesFirst = true)
+		model.onOptionsClosed()
+		settle()
+		tv.channelRequests shouldBe 2
+	}
+
+	page("coming back soon keeps everything, after half an hour it loads anew") {
+		move(GuideMove.DOWN)
+		model.onResumed()
+		settle()
+		tv.requests.size shouldBe 1
+		cursor.row shouldBe 1
+
+		now = GUIDE_START.plusMinutes(31)
+		model.onResumed()
+		settle()
+		tv.requests.size shouldBe 2
+		state.window.start shouldBe now
+	}
+
+	page("the header follows once the selection rests, then with everything about it") {
+		val full = program(0, "S2").copy(overview = "Text")
+		server.put(full)
+		settle(500)
+		move(GuideMove.RIGHT)
+		move(GuideMove.RIGHT)
+		model.details.value?.program?.name shouldBe "S0"
+		settle(500)
+		model.details.value?.program shouldBe full
+		server.requests.count { it == "item" } shouldBe 2
+	}
+
+	page("a favorite shows everywhere") {
+		val channel = tv.channels[0].id
+		settle(500)
+		model.toggleFavorite(channel)
+		settle()
+		state.rows[0].channel.userData?.isFavorite shouldBe true
+		model.details.value?.channel?.userData?.isFavorite shouldBe true
+		repository.channel(channel)?.userData?.isFavorite shouldBe true
+
+		model.toggleFavorite(channel)
+		settle()
+		server.requests.filter { it.startsWith("favorite") } shouldContainExactly listOf("favorite true", "favorite false")
+	}
+
+	page("a favorite the server refuses says so") {
+		server.failing = "favorite true"
+		model.toggleFavorite(tv.channels[0].id)
+		settle()
+		events shouldContainExactly listOf(GuideEvent.Message(R.string.favorite_change_failed))
+		state.rows[0].channel.userData?.isFavorite shouldBe null
+	}
+
+	page("a recording shows in the guide") {
+		val program = program(0, "S1")
+		server.put(program.copy(timerId = "t"))
+		model.record(program.id)
+		settle()
+		events shouldContainExactly listOf(GuideEvent.Message(R.string.msg_set_to_record), GuideEvent.Done)
+		state.rows[0].cells?.get(1)?.recording shouldBe GuideRecording.PROGRAM
+	}
+
+	page("a refused recording keeps the window open") {
+		server.failing = "record"
+		model.record(program(0, "S1").id)
+		settle()
+		events shouldContainExactly listOf(GuideEvent.Message(R.string.recording_change_failed))
+	}
+
+	page("a series recording loads the programs again and keeps the selection") {
+		val program = program(1, "S3")
+		server.put(program.copy(seriesTimerId = "s"))
+		move(GuideMove.DOWN, GuideMove.RIGHT, GuideMove.RIGHT, GuideMove.RIGHT)
+		model.recordSeries(program.id)
+		tv.programs = tv.programs.map { if (it.channelId == program.channelId) it.copy(seriesTimerId = "s") else it }
+		settle(10_000)
+		tv.requests.size shouldBe 2
+		state.rows[1].cells?.all { it.program == null || it.recording == GuideRecording.SERIES } shouldBe true
+		cursor.row shouldBe 1
+		selected shouldBe "S3"
+	}
+
+	page("cancelling tells the other pages") {
+		val program = program(0, "S1")
+		server.put(program)
+		model.cancelRecording(program.id, "t")
+		settle()
+		server.requests shouldContain "cancel t"
+		refresh.lastDeletedItemId shouldBe program.id
+	}
+})

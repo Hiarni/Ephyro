@@ -14,6 +14,7 @@ enum class LiveTvChannelOrder(
 	companion object {
 		fun fromString(value: String) = entries
 			.firstOrNull { it.stringValue.equals(value, ignoreCase = true) }
-			?: LAST_PLAYED
+			// What nobody chose is by number: the guide always took it that way
+			?: CHANNEL_NUMBER
 	}
 }

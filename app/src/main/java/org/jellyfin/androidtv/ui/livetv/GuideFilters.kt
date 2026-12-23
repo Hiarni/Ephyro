@@ -41,7 +41,12 @@ class GuideFilters(private val systemPreferences: SystemPreferences) {
 		isPremiere = systemPreferences[SystemPreferences.liveTvGuideFilterPremiere]
 	}
 
-	fun any() = isMovies || isNews || isSeries || isKids || isSports || isPremiere
+	private val flags get() = listOf(isMovies, isNews, isSeries, isKids, isSports, isPremiere)
+
+	fun any() = flags.any { it }
+
+	override fun equals(other: Any?) = other is GuideFilters && flags == other.flags
+	override fun hashCode() = flags.hashCode()
 
 	@Suppress("ComplexCondition", "ReturnCount")
 	fun passesFilter(program: BaseItemDto): Boolean {

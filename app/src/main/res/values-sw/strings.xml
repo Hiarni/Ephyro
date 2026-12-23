@@ -188,8 +188,6 @@
     <string name="lbl_more_like_this">Zinazofanana na hii</string>
     <string name="lbl_previous_episode">Kipindi kilichopita</string>
     <string name="lbl_next_episode">Kipindi kinachofuata</string>
-    <string name="lbl_album_name">Jina la albamu</string>
-    <string name="lbl_song_title">Jina la wimbo</string>
     <string name="lbl_tv_channel_status">Chaneli %1$d kati ya %2$d</string>
     <string name="lbl_tv_filter_status">Kwa saa %1$d zijazo</string>
     <string name="lbl_news">Habari</string>

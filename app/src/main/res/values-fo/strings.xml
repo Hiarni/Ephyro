@@ -126,7 +126,6 @@
     <string name="lbl_from_beginning">Spæl frá byrjanini</string>
     <string name="lbl_previous_episode">Undanfarni partur</string>
     <string name="lbl_next_episode">Næsti partur</string>
-    <string name="lbl_album_name">Útgávunavn</string>
     <string name="lbl_tv_channel_status">%1$d av %2$d rásum</string>
     <string name="lbl_news">Tíðindasendingar</string>
     <string name="lbl_subtitle_delay">Undirtekstaseinkan</string>
@@ -381,7 +380,6 @@
     <string name="lbl_next_item">Næsti miðil</string>
     <string name="msg_item_added">" miðil innlagdur"</string>
     <string name="lbl_bitstream_ac3">Bitstroym Dolby Digital-ljóð</string>
-    <string name="lbl_song_title">Sangheiti</string>
     <string name="lbl_hd_programs">HD-sendingar</string>
     <string name="msg_live_tv_next">Innles næstu %1$d tímarnar?</string>
     <string name="msg_live_tv_prev">Innles undanfarnu %1$d tímarnar?</string>

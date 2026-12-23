@@ -36,7 +36,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
 
-private class FakeServer : DetailServer {
+internal class FakeServer : DetailServer {
 	val items = mutableMapOf<UUID, BaseItemDto>()
 	val requests = mutableListOf<String>()
 	var fail = false

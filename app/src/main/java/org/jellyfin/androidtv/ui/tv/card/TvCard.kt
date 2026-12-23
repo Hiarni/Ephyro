@@ -52,13 +52,13 @@ private val OverlayTitleStyle = TextStyle(color = Tokens.Color.colorWhite, textA
  * and for the rare card without an image URL. The text space below row cards is always reserved, so rows keep their
  * height, but unfocused cards compose no text.
  *
- * [onMenu] (MENU, Y, holding OK) and [onPlay] (PLAY released) get a way to measure where the card is, for a menu
+ * [onClick], [onMenu] (MENU, Y, holding OK) and [onPlay] (PLAY released) get a way to measure where the card is, for a menu
  * beside it that follows the card while a list still scrolls it into place (TvItemMenu); [takesPlay] is asked when PLAY goes down whether the card keeps the key or lets it travel on.
  */
 @Composable
 fun TvCard(
 	model: CardModel,
-	onClick: () -> Unit,
+	onClick: (TvMenuAnchorSource) -> Unit,
 	modifier: Modifier = Modifier,
 	onFocused: () -> Unit = {},
 	onMenu: (TvMenuAnchorSource) -> Unit = {},

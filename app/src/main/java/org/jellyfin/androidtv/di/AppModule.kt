@@ -10,9 +10,11 @@ import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.Logger
+import java.io.File
 import kotlinx.coroutines.flow.map
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
+import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
@@ -33,12 +35,18 @@ import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
 import org.jellyfin.androidtv.data.repository.apiUserViewsLoader
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
+import org.jellyfin.androidtv.preference.LiveTvPreferences
 import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
 import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
 import org.jellyfin.androidtv.ui.itemhandling.ItemActionHandler
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
+import org.jellyfin.androidtv.ui.livetv.ApiLiveTvServer
+import org.jellyfin.androidtv.ui.livetv.ChannelSorting
+import org.jellyfin.androidtv.ui.livetv.GuideFilters
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
+import org.jellyfin.androidtv.ui.livetv.LiveTvServer
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.NavigationRepositoryImpl
@@ -65,8 +73,15 @@ import org.jellyfin.androidtv.ui.startup.StartupViewModel
 import org.jellyfin.androidtv.ui.startup.UserLoginViewModel
 import org.jellyfin.androidtv.ui.tv.browse.BrowseArguments
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
+import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsSource
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsViewModel
 import org.jellyfin.androidtv.ui.tv.browse.apiBrowseRowLoader
+import org.jellyfin.androidtv.ui.tv.details.ApiDetailServer
+import org.jellyfin.androidtv.ui.tv.details.DETAIL_ROWS
+import org.jellyfin.androidtv.ui.tv.details.DetailArguments
+import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
+import org.jellyfin.androidtv.ui.tv.guide.GuideOptions
+import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuideViewModel
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
 import org.jellyfin.androidtv.ui.tv.home.apiHomeRowLoader
 import org.jellyfin.androidtv.ui.tv.home.homeRowSettings
@@ -79,13 +94,19 @@ import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
+import org.jellyfin.androidtv.ui.tv.music.NowPlayingViewModel
+import org.jellyfin.androidtv.ui.tv.music.nowPlayingChanges
 import org.jellyfin.androidtv.ui.tv.rows.DataRefreshRowSignals
+import org.jellyfin.androidtv.ui.tv.tracks.ApiTrackListServer
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
+import org.jellyfin.androidtv.ui.tv.tracks.TrackListViewModel
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.ReportingHelper
+import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
 import org.jellyfin.androidtv.util.coil.CoilTimberLogger
 import org.jellyfin.androidtv.util.coil.createCoilConnectivityChecker
 import org.jellyfin.androidtv.util.coil.imageDiskCache
@@ -98,16 +119,6 @@ import org.jellyfin.sdk.api.okhttp.OkHttpFactory
 import org.jellyfin.sdk.createJellyfin
 import org.jellyfin.sdk.model.ClientInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsSource
-import org.jellyfin.androidtv.ui.tv.details.ApiDetailServer
-import org.jellyfin.androidtv.ui.tv.details.DETAIL_ROWS
-import org.jellyfin.androidtv.ui.tv.details.DetailArguments
-import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
-import org.jellyfin.androidtv.ui.tv.tracks.ApiTrackListServer
-import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
-import org.jellyfin.androidtv.ui.tv.tracks.TrackListViewModel
-import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
-import org.jellyfin.androidtv.R
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import org.koin.android.ext.koin.androidContext
@@ -115,7 +126,6 @@ import org.koin.core.module.dsl.viewModel
 import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
-import java.io.File
 
 val defaultDeviceInfo = named("defaultDeviceInfo")
 
@@ -246,6 +256,7 @@ val appModule = module {
 			},
 		)
 	}
+	viewModel { NowPlayingViewModel(get(), nowPlayingChanges(get()), nowPlayingTracks(get()), apiLibraryItemLoader(get())) }
 	viewModel { DreamViewModel(get(), get(), get(), get(), get()) }
 	viewModel { SettingsViewModel() }
 	viewModel { SettingsLibrariesScreenViewModel(get()) }
@@ -294,6 +305,17 @@ val appModule = module {
 			server = ApiDetailServer(get(), get()),
 			refresh = get(),
 			seriesOverview = { timer -> timer.getSeriesOverview(androidContext()) },
+		)
+	}
+
+	single<LiveTvServer> { ApiLiveTvServer(get()) }
+	single { LiveTvRepository(server = get(), systemPreferences = get(), sorting = { ChannelSorting(get<LiveTvPreferences>()) }) }
+	viewModel {
+		LiveTvGuideViewModel(
+			repository = get(),
+			server = ApiDetailServer(get(), get()),
+			refresh = get(),
+			options = { GuideOptions(get<LiveTvPreferences>(), GuideFilters(get())) },
 		)
 	}
 

@@ -7,14 +7,12 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 interface MediaManager {
 	fun hasAudioQueueItems(): Boolean
 	val currentAudioQueueSize: Int
-	val currentAudioQueuePosition: Int
 	val currentAudioPosition: Long
 	val currentAudioQueueDisplayPosition: String?
 	val currentAudioQueueDisplaySize: String?
 	val currentAudioItem: BaseItemDto?
 	fun toggleRepeat(): Boolean
 	val isRepeatMode: Boolean
-	val isAudioPlayerInitialized: Boolean
 	val isShuffleMode: Boolean
 	fun addAudioEventListener(listener: AudioEventListener)
 	fun removeAudioEventListener(listener: AudioEventListener)

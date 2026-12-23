@@ -192,8 +192,6 @@
     <string name="msg_settings_updated">Preferenze aggiornate</string>
     <string name="lbl_series_settings">Preferenze Serie TV</string>
     <string name="lbl_schedule">Programmazione</string>
-    <string name="lbl_song_title">Titolo brano</string>
-    <string name="lbl_album_name">Nome Album</string>
     <string name="lbl_next_episode">Prossimo episodio</string>
     <string name="lbl_previous_episode">Episodio precedente</string>
     <string name="lbl_more_like_this">Simili a questo</string>

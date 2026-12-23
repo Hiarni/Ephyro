@@ -33,8 +33,6 @@
     <string name="msg_will_record">Akan merekam</string>
     <string name="lbl_tune_to_channel">Setel ke saluran</string>
     <string name="lbl_last_played">"Diputar terakhir kali "</string>
-    <string name="lbl_song_title">Judul lagu</string>
-    <string name="lbl_album_name">Nama album</string>
     <string name="lbl_next_episode">Episode berikutnya</string>
     <string name="lbl_previous_episode">Episode sebelumnya</string>
     <string name="lbl_resume_from">Lanjutkan dari %1$s</string>

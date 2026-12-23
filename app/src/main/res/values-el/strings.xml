@@ -171,8 +171,6 @@
     <string name="pref_theme_dark">Σκοτεινό (Προεπιλογή)</string>
     <string name="lbl_my_media">Τα πολυμέσα μου</string>
     <string name="lbl_unwatched">Δεν προβλήθηκε</string>
-    <string name="lbl_song_title">Τίτλος τραγουδιού</string>
-    <string name="lbl_album_name">Όνομα φακέλου</string>
     <string name="lbl_next_episode">Επόμενο Επεισόδιο</string>
     <string name="lbl_previous_episode">Προηγούμενο επισόδιο</string>
     <string name="lbl_more_like_this">Περισσότερα σαν αυτό</string>

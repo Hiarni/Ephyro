@@ -148,7 +148,6 @@
     <string name="lbl_record_any_channel">Salvesta mis tahes kanalil</string>
     <string name="lbl_from">alates</string>
     <string name="lbl_rating">Hinne</string>
-    <string name="lbl_album_name">Albumi nimi</string>
     <string name="lbl_today">Täna</string>
     <string name="lbl_all_items">Kõik üksused</string>
     <string name="lbl_sorted_by">järgi sorteeritud</string>
@@ -165,7 +164,6 @@
     <string name="pref_app_theme">Rakenduse teema</string>
     <string name="lbl_Reset">Lähtesta</string>
     <string name="lbl_resume_from">Jätka alates %1$s</string>
-    <string name="lbl_song_title">Loo nimi</string>
     <string name="lbl_new_episodes">Uued episoodid</string>
     <string name="lbl_colored_backgrounds">Värvikoodiga taustad</string>
     <string name="pref_theme_dark">Tume (Vaikimisi)</string>

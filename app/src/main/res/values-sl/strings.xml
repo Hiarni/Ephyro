@@ -202,8 +202,6 @@
     <string name="lbl_news">Novice</string>
     <string name="lbl_tv_filter_status">naslednjih %1$d ur</string>
     <string name="lbl_tv_channel_status">%1$d od %2$d kanalov</string>
-    <string name="lbl_song_title">Naslov pesmi</string>
-    <string name="lbl_album_name">Ime albuma</string>
     <string name="lbl_next_episode">Naslednja epizoda</string>
     <string name="lbl_previous_episode">Prejšnja epizoda</string>
     <string name="lbl_resume_from">Nadaljuj od %1$s</string>

@@ -6,8 +6,6 @@
     <string name="lbl_add_favorite">Add favourite</string>
     <string name="lbl_starting_with">beginning with those whose name starts with</string>
     <string name="lbl_mark_unplayed">Mark unplayed</string>
-    <string name="lbl_song_title">Song title</string>
-    <string name="lbl_album_name">Album name</string>
     <string name="lbl_next_episode">Next episode</string>
     <string name="lbl_previous_episode">Previous episode</string>
     <string name="lbl_more_like_this">More like this</string>

@@ -209,8 +209,6 @@
     <string name="lbl_on_schedule">طبق برنامه</string>
     <string name="lbl_at_any_time">در هر زمان</string>
     <string name="lbl_series_recordings">ضبط های سریال</string>
-    <string name="lbl_song_title">عنوان آهنگ</string>
-    <string name="lbl_album_name">نام آلبوم</string>
     <string name="home_section_resume_book">ادامه خواندن</string>
     <string name="pref_direct_stream_live_on">تغییر کدگذاری غیرفعال است</string>
     <string name="pref_direct_stream_live_off">در صورت لزوم از تغییر کدگذاری استفاده می شود</string>

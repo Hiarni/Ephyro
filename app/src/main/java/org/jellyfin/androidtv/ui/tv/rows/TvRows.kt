@@ -90,7 +90,7 @@ private val FocusDirection.isSideways get() = this == FocusDirection.Left || thi
 interface TvRowActions {
 	/** A card got the focus; [key] null: something in the row that is no item (a notification). */
 	fun onFocused(rowKey: String, key: String?)
-	fun onClick(rowKey: String, key: String)
+	fun onClick(rowKey: String, key: String, anchor: TvMenuAnchorSource)
 	fun onMenu(rowKey: String, key: String, anchor: TvMenuAnchorSource)
 	fun onPlay(rowKey: String, key: String, anchor: TvMenuAnchorSource)
 	fun takesPlay(rowKey: String, key: String): Boolean
@@ -331,7 +331,7 @@ private fun TvRowScope.CardRow(row: ItemRow, actions: TvRowActions) {
 					TvCard(
 						model = entry.model,
 						focusScale = ROW_FOCUS_SCALE,
-						onClick = { actions.onClick(rowKey, cardKey) },
+						onClick = { anchor -> actions.onClick(rowKey, cardKey, anchor) },
 						onFocused = {
 							focusedIndex.intValue = index
 							rowScope.focused(rowKey, cardKey, index)

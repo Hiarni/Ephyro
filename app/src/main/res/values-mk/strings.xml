@@ -194,7 +194,6 @@
     <string name="lbl_enable_cinema_mode">Кино режим</string>
     <string name="sum_enable_cinema_mode">Пушти достапни воведи и прегледи пред почеток на филм</string>
     <string name="lbl_repeat">Повтори</string>
-    <string name="lbl_album_name">Име на албум</string>
     <string name="pref_next_up_timeout_summary">Колку да се чека пред пуштање на следната ставка</string>
     <string name="player_error">Дојде до грешка со плеерот. Обидување повторно…</string>
     <string name="alphabetical">По азбучен ред</string>
@@ -308,7 +307,6 @@
     <string name="lbl_guest_stars">Гостински ѕвезди</string>
     <string name="lbl_show_indicators">Прикажи показатели за</string>
     <string name="lbl_guide_option_number">Број на канал</string>
-    <string name="lbl_song_title">Име на песна</string>
     <string name="lbl_new_only">Само ново</string>
     <string name="lbl_subtitle_delay">Доцнење на превод</string>
     <string name="lbl_new_episodes">Нови епизоди</string>

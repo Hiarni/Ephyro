@@ -79,7 +79,7 @@ private const val MINUTES_PER_HOUR = 60
 /** Up to this many minutes a padding is told in minutes: 90 minutes are no whole hours. */
 private const val MAX_MINUTES = 90
 
-/** Asks before something that cannot be undone; the focus starts on [dismiss]. */
+/** Asks before something is done; the focus starts on [dismiss], or with [harmless] on [confirm]. */
 @Composable
 fun ConfirmDialog(
 	title: String,
@@ -88,6 +88,7 @@ fun ConfirmDialog(
 	dismiss: String,
 	onConfirm: () -> Unit,
 	onClose: () -> Unit,
+	harmless: Boolean = false,
 ) = DialogBase(visible = true, onDismissRequest = onClose) {
 	val initial = remember { FocusRequester() }
 	Column(
@@ -108,12 +109,14 @@ fun ConfirmDialog(
 			horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
 			modifier = Modifier.fillMaxWidth(),
 		) {
-			Button(onClick = onClose, modifier = Modifier.focusRequester(initial)) { Text(dismiss) }
+			Button(onClick = onClose, modifier = if (harmless) Modifier else Modifier.focusRequester(initial)) { Text(dismiss) }
 			Button(
 				onClick = {
-					onClose()
+					// First, so closing cannot count as a no
 					onConfirm()
+					onClose()
 				},
+				modifier = if (harmless) Modifier.focusRequester(initial) else Modifier,
 			) { Text(confirm) }
 		}
 	}

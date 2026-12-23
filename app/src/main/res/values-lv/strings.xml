@@ -14,8 +14,6 @@
     <string name="lbl_new_episodes">Jaunas epizodes</string>
     <string name="lbl_new_only">Tikai ziņas</string>
     <string name="lbl_news">Ziņas</string>
-    <string name="lbl_song_title">Dziesmas nosaukums</string>
-    <string name="lbl_album_name">Albuma nosaukums</string>
     <string name="lbl_next_episode">Nākamā epizode</string>
     <string name="lbl_previous_episode">Iepriekšējā epizode</string>
     <string name="lbl_more_like_this">Vairāk kā šis</string>

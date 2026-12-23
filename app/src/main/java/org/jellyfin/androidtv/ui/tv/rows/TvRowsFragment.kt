@@ -68,7 +68,7 @@ abstract class TvRowsFragment : Fragment() {
 		RowPrefetcher(CardImagePrefetcher(requireContext().applicationContext, imageLoader), focusMemory.rows)
 	}
 
-	protected val actions by lazy {
+	protected open val actions: TvRowActions by lazy {
 		ItemRowActions(
 			context = requireActivity(),
 			rows = { rows },

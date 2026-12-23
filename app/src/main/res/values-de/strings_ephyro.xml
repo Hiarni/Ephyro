@@ -226,4 +226,7 @@
 	<string name="time_zone_antarctica">Antarktis</string>
 	<string name="recording_change_failed">Die Aufnahme konnte nicht geändert werden</string>
     <string name="button_queue">Warteschlange</string>
+	<string name="favorite_change_failed">Der Favorit konnte nicht geändert werden</string>
+	<string name="lbl_repeat_program">Wiederholung</string>
+	<string name="lbl_guide_now">Zurück zu jetzt</string>
 </resources>

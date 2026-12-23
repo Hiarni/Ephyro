@@ -24,8 +24,6 @@
     <string name="lbl_new_episodes">Nya avsnitt</string>
     <string name="lbl_new_only">Endast nya</string>
     <string name="lbl_news">Nyheter</string>
-    <string name="lbl_song_title">Låttitel</string>
-    <string name="lbl_album_name">Albumnamn</string>
     <string name="lbl_next_episode">Nästa avsnitt</string>
     <string name="lbl_previous_episode">Föregående avsnitt</string>
     <string name="lbl_more_like_this">Mer som detta</string>

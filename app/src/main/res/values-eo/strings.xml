@@ -256,8 +256,6 @@
     <string name="pref_theme_dark">Malhela (Defaŭlta)</string>
     <string name="lbl_image_size">Bilda Grandeco</string>
     <string name="lbl_new_only">Nova Nur</string>
-    <string name="lbl_song_title">Kanta Titolo</string>
-    <string name="lbl_album_name">Albumnomo</string>
     <string name="lbl_next_episode">Sekva Epizodo</string>
     <string name="lbl_previous_episode">Antaŭa Epizodo</string>
     <string name="lbl_resume_preroll">Daŭriga retrorulo</string>
