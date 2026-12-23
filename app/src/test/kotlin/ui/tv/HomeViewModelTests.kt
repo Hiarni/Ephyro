@@ -271,6 +271,20 @@ class HomeViewModelTests : FunSpec({
 		}
 	}
 
+	test("a program whose recording was cancelled goes on running") {
+		home(sections) {
+			val program = film("Running").copy(type = BaseItemKind.PROGRAM)
+			answers[resume] = { listOf(program) }
+			start()
+			model.onPaused()
+			deleted = program.id
+			model.onResumed()
+			settle()
+			names("resume") shouldBe listOf("Running")
+			deleted shouldBe program.id
+		}
+	}
+
 	test("a changed item is refreshed in every row and in the header, one that is gone is removed") {
 		home(sections) {
 			val item = film("Item")

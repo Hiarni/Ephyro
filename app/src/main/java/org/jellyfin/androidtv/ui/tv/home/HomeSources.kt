@@ -67,9 +67,10 @@ fun homeServerChanges(api: ApiClient): Flow<Unit> = merge(
 fun nowPlayingTracks(playbackManager: PlaybackManager): Flow<List<BaseRowItem>> = combine(
 	playbackManager.queue.entry,
 	playbackManager.queue.entries,
+	playbackManager.queue.additions,
 	playbackManager.state.playbackOrder,
 	playbackManager.state.repeatMode,
-) { current, _, _, _ -> current }.mapLatest { current ->
+) { current, _, _, _, _ -> current }.mapLatest { current ->
 	if (current?.baseItem?.mediaType != MediaType.AUDIO) emptyList()
 	else buildList {
 		add(AudioQueueBaseRowItem(current).apply { playing = true })

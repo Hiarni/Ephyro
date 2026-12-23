@@ -93,10 +93,21 @@ private const val SUMMARY_LINES = 4
 
 /** What lies over the guide. */
 private sealed interface GuideOverlay {
-	data class Program(val selection: GuideSelection) : GuideOverlay
-	data class CancelSeries(val program: UUID, val timer: String) : GuideOverlay
-	data class SeriesOptions(val program: BaseItemDto, val timer: SeriesTimerInfoDto) : GuideOverlay
-	data object Days : GuideOverlay
+	/** The program it is about. */
+	val programId: UUID?
+
+	data class Program(val selection: GuideSelection) : GuideOverlay {
+		override val programId get() = selection.program?.id
+	}
+
+	data class CancelSeries(override val programId: UUID, val timer: String) : GuideOverlay
+	data class SeriesOptions(val program: BaseItemDto, val timer: SeriesTimerInfoDto) : GuideOverlay {
+		override val programId get() = program.id
+	}
+
+	data object Days : GuideOverlay {
+		override val programId get() = null
+	}
 }
 
 /** The guide of live TV. */
@@ -141,7 +152,8 @@ class LiveTvGuideFragment : Fragment() {
 				model.events.collect { event ->
 					when (event) {
 						is GuideEvent.Message -> Toast.makeText(requireContext(), event.text, Toast.LENGTH_LONG).show()
-						GuideEvent.Done -> overlay = null
+						// The user may have opened another window meanwhile
+						is GuideEvent.Done -> if (overlay?.programId == event.program) overlay = null
 					}
 				}
 			}
@@ -176,7 +188,7 @@ class LiveTvGuideFragment : Fragment() {
 		}
 		LaunchedEffect(Unit) { runCatching { grid.requestFocus() } }
 
-		Column(modifier = Modifier.fillMaxSize().onKeyEvent(::onMenuKey)) {
+		Column(modifier = Modifier.fillMaxSize().onKeyEvent { onMenuKey(it) || onPlayKey(it) }) {
 			Box(modifier = Modifier.fillMaxWidth().height(HeaderHeight)) {
 				Details()
 				GuideButtons(state.ahead, Modifier.align(Alignment.BottomEnd), buttons, up = bar, down = grid)
@@ -209,6 +221,14 @@ class LiveTvGuideFragment : Fragment() {
 		val menu = event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_MENU
 		if (menu && event.nativeKeyEvent.action == KeyEvent.ACTION_UP) actions.onMenu()
 		return menu
+	}
+
+	/** PLAY on the buttons shows the selected channel; the guide itself takes it first. */
+	private fun onPlayKey(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+		val key = event.nativeKeyEvent
+		val play = key.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY || key.keyCode == KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE
+		if (play && key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) actions.onPlay()
+		return play
 	}
 
 	@Composable
@@ -368,13 +388,13 @@ class LiveTvGuideFragment : Fragment() {
 				message = stringResource(R.string.msg_cancel_entire_series),
 				confirm = stringResource(R.string.lbl_yes),
 				dismiss = stringResource(R.string.lbl_no),
-				onConfirm = { model.cancelSeries(open.program, open.timer) },
+				onConfirm = { model.cancelSeries(open.programId, open.timer) },
 				onClose = close,
 			)
 			is GuideOverlay.SeriesOptions -> RecordingOptionsDialog(
 				program = open.program,
 				options = remember(open) { RecordingOptions.of(open.timer) },
-				onSave = { model.saveSeriesTimer(it.applyTo(open.timer)) },
+				onSave = { model.saveSeriesTimer(open.program.id, it.applyTo(open.timer)) },
 				onClose = close,
 			)
 		}
@@ -405,8 +425,8 @@ class LiveTvGuideFragment : Fragment() {
 			ProgramAction.SERIES_SETTINGS -> program?.seriesTimerId?.let { timer ->
 				lifecycleScope.launch {
 					val options = model.seriesTimer(timer) ?: return@launch
-					// Closed meanwhile
-					if (overlay is GuideOverlay.Program) overlay = GuideOverlay.SeriesOptions(program, options)
+					// Closed meanwhile, or that of another program is open
+					if (overlay is GuideOverlay.Program && overlay?.programId == program.id) overlay = GuideOverlay.SeriesOptions(program, options)
 				}
 			}
 		}

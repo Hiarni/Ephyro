@@ -376,6 +376,20 @@ class BrowseRowsViewModelTests : FunSpec({
 		}
 	}
 
+	test("a cancelled recording leaves the list of recordings, not what is on now") {
+		browse(rows(spec("timers"), spec("now"), buttons)) {
+			val program = movie("P").copy(type = BaseItemKind.PROGRAM)
+			server["timers"] = listOf(program.copy(locationType = LocationType.VIRTUAL), movie("T"))
+			server["now"] = listOf(program)
+			start()
+			deleted = program.id
+			comeBack()
+			names("timers") shouldBe listOf("T")
+			names("now") shouldBe listOf("P")
+			deleted.shouldBeNull()
+		}
+	}
+
 	test("a changed item is refreshed in every row, one the server no longer knows is removed") {
 		browse(rows(spec("a"), spec("b"))) {
 			val item = movie("X")

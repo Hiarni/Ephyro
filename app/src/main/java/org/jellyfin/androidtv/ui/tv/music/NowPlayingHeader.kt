@@ -106,10 +106,7 @@ private val ButtonGap = 10.dp
 private val TimeWidth = 58.dp
 
 /** The bar moves less than a pixel in this time. */
-private const val POLL_PLAYING_MS = 250L
-
-/** Paused, the position only changes by seeking. */
-private const val POLL_PAUSED_MS = 1_000L
+private const val POLL_MS = 250L
 
 @Immutable
 data class NowPlayingHeaderRow(val state: NowPlayingState) : TvColumnRow {
@@ -261,7 +258,8 @@ private fun rememberPosition(playbackManager: PlaybackManager): PositionInfo {
 		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
 			while (true) {
 				value = playbackManager.state.positionInfo
-				delay(if (playState == PlayState.PLAYING) POLL_PLAYING_MS else POLL_PAUSED_MS)
+				// Also when paused: the bar shows a jump from here, and the next one starts at it
+				delay(POLL_MS)
 			}
 		}
 	}

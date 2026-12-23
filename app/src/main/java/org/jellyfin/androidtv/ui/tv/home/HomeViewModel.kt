@@ -43,6 +43,7 @@ import org.jellyfin.androidtv.ui.tv.rows.RowsStatus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.buildRowEntries
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
+import org.jellyfin.androidtv.ui.tv.rows.isDeleted
 import org.jellyfin.androidtv.util.apiclient.isFinalAnswer
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -393,8 +394,11 @@ class HomeViewModel(
 
 	private fun removeDeleted() {
 		val id = signals.deletedItemId() ?: return
-		if (rows.none { row -> row.items.orEmpty().any { it.id == id } }) return
-		removeItem(id)
+		if (rows.none { row -> row.items.orEmpty().any { it.isDeleted(id) } }) return
+		rows.forEach { row ->
+			val items = row.items ?: return@forEach
+			if (items.any { it.isDeleted(id) }) show(row, items.filterNot { it.isDeleted(id) })
+		}
 		signals.deletionHandled()
 	}
 

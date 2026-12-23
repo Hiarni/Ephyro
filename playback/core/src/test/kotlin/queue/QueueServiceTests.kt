@@ -55,6 +55,18 @@ class QueueServiceTests : FunSpec({
 		queue.entry.value shouldBeSameInstanceAs entries[2]
 	}
 
+	test("entries added while one plays are told") {
+		val queue = createQueue(job)
+		queue.addSupplier(ListQueueSupplier(entries.take(1)))
+		val additions = queue.additions.value
+		val fetched = queue.entries.value
+		queue.addSupplier(ListQueueSupplier(entries.drop(1)))
+
+		queue.entries.value shouldBe fetched
+		queue.additions.value shouldBe additions + 1
+		queue.estimatedSize shouldBe 5
+	}
+
 	test("next after a start in the middle plays the following entry") {
 		val queue = createQueue(job)
 		queue.addSupplier(ListQueueSupplier(entries), 2)

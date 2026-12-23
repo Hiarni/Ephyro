@@ -42,6 +42,9 @@ class QueueService internal constructor(
 
 	override val estimatedSize get() = max(fetchedEntries.size, suppliers.sumOf { it.size } - removedEntries)
 
+	private val _additions = MutableStateFlow(0)
+	override val additions: StateFlow<Int> get() = _additions.asStateFlow()
+
 	private val _entryIndex = MutableStateFlow(Queue.INDEX_NONE)
 	override val entryIndex: StateFlow<Int> get() = _entryIndex.asStateFlow()
 
@@ -99,6 +102,7 @@ class QueueService internal constructor(
 
 	override fun addSupplier(supplier: QueueSupplier, startIndex: Int) {
 		suppliers.add(supplier)
+		_additions.value++
 
 		if (_entryIndex.value == Queue.INDEX_NONE) {
 			// The chosen entry (e.g. the episode picked in a season list), the first one if the index lies outside the queue

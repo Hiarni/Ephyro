@@ -77,13 +77,20 @@ class LiveTvRepositoryTests : FunSpec({
 			val server = FakeLiveTvServer().apply { channels = listOf(tvChannel(), tvChannel()) }
 			val repository = repository(server)
 			repository.loadChannels() shouldBe true
-			repository.outdated shouldBe false
-
 			server.fail = true
 			repository.loadChannels() shouldBe false
 			repository.channels.value shouldBe server.channels
-			repository.outdated shouldBe true
 			server.sortings.first() shouldBe sorting
+		}
+	}
+
+	test("loading the channels does not use up a change") {
+		runTest {
+			val repository = repository(FakeLiveTvServer().apply { channels = listOf(tvChannel()) })
+			val before = repository.changes
+			repository.invalidate()
+			repository.loadChannels()
+			repository.changes shouldBe before + 1
 		}
 	}
 

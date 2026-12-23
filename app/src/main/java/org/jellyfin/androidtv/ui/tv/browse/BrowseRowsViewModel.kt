@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.ui.tv.rows.RowsStatus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.buildRowEntries
 import org.jellyfin.androidtv.ui.tv.rows.findEntry
+import org.jellyfin.androidtv.ui.tv.rows.isDeleted
 import org.jellyfin.androidtv.util.apiclient.isFinalAnswer
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -373,10 +374,12 @@ class BrowseRowsViewModel(
 
 	private fun removeDeleted() {
 		val id = signals.deletedItemId() ?: return
-		if (rows.orEmpty().none { row -> row.contents.orEmpty().any { it.itemId == id } }) return
-		removeItem(id)
+		if (rows.orEmpty().none { row -> row.contents.orEmpty().any { it.isDeleted(id) } }) return
+		change { contents -> contents.filterNot { it.isDeleted(id) } }
 		signals.deletionHandled()
 	}
+
+	private fun BrowseContent.isDeleted(id: UUID) = if (this is BrowseContent.Item) item.isDeleted(id) else itemId == id
 
 	private fun removeItem(id: UUID) = change { contents -> contents.filterNot { it.itemId == id } }
 

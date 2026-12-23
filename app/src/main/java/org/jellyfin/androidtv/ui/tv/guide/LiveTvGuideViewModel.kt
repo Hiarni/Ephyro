@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.livetv.ChannelSorting
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.livetv.PROGRAM_CHANNEL_BATCH
 import org.jellyfin.androidtv.ui.tv.details.DetailServer
@@ -95,8 +96,8 @@ enum class GuideQuestion { NEXT, PREVIOUS }
 sealed interface GuideEvent {
 	data class Message(@StringRes val text: Int) : GuideEvent
 
-	/** The recording was changed: the window of the program is done. */
-	data object Done : GuideEvent
+	/** The recording of [program] was changed: its window is done. */
+	data class Done(val program: UUID) : GuideEvent
 }
 
 /**
@@ -144,19 +145,34 @@ class LiveTvGuideViewModel(
 	/** The selection was moved since the guide loads: it stays where it is. */
 	private var moved = false
 
-	/** A recording or favorite is being changed: a second press is dropped. */
-	private var changing = false
+	/** The channels and programs being changed: a second press on one of them is dropped. */
+	private val changing = mutableSetOf<UUID>()
+
+	/** What the order of the channels was loaded for, null while it has to be loaded (again). */
+	private var loadedOrder: Pair<ChannelSorting, Int>? = null
+
+	/** The channel to select, also while there is no row for it. */
+	private var wanted: UUID? = null
+
+	private fun order() = _state.value.options.sorting to repository.changes
 
 	init {
 		viewModelScope.launch {
 			selection.collectLatest { selected ->
 				delay(DETAIL_DELAY_MS)
-				_details.value = selected
+				_details.value = withKnownText(selected)
 				val program = selected?.program ?: return@collectLatest
 				val full = attempt("a program") { server.item(program.id) } ?: return@collectLatest
 				_details.value = selected.copy(program = full)
 			}
 		}
+	}
+
+	/** The guide has no text for a program: what the header has stays until the server answers, only the rest is new. */
+	private fun withKnownText(selected: GuideSelection?): GuideSelection? {
+		val known = _details.value?.program ?: return selected
+		val program = selected?.program?.takeIf { it.id == known.id } ?: return selected
+		return selected.copy(program = known.copy(timerId = program.timerId, seriesTimerId = program.seriesTimerId))
 	}
 
 	/** The guide is on the screen (again). */
@@ -165,15 +181,17 @@ class LiveTvGuideViewModel(
 		val time = now()
 		val old = state.window.start.plusMinutes(MAX_AGE_MINUTES).isBefore(time)
 		if (loadJob?.isActive == true && state.status == GuideStatus.LOADING && !old) return
-		val current = state.status == GuideStatus.READY && !old && !incomplete && !repository.outdated && !state.window.start.isAfter(time)
-		if (!current) load(time, focus = repository.lastChannel, channels = true)
+		val current = state.status == GuideStatus.READY && !old && !incomplete && loadedOrder == order() && !state.window.start.isAfter(time)
+		if (current) return
+		loadedOrder = null
+		load(time, focus = repository.lastChannel)
 	}
 
 	/** The user closed the options or the filters. */
 	fun onOptionsClosed() {
 		val state = _state.value
 		val changed = options()
-		if (changed != state.options) load(maxOf(state.window.start, now()), channels = changed.sorting != state.options.sorting)
+		if (changed != state.options) load(maxOf(state.window.start, now()))
 	}
 
 	/** Shows the guide from [days] days after now. */
@@ -196,8 +214,10 @@ class LiveTvGuideViewModel(
 		}
 	}
 
-	private fun load(from: LocalDateTime, focus: UUID? = selectedRow()?.channel?.id, atEnd: Boolean = false, channels: Boolean = false) {
+	private fun load(from: LocalDateTime, focus: UUID? = selectedRow()?.channel?.id, atEnd: Boolean = false) {
 		loadJob?.cancel()
+		val channel = focus ?: wanted ?: repository.lastChannel
+		wanted = channel
 		again.tryReceive()
 		incomplete = false
 		moved = false
@@ -212,14 +232,18 @@ class LiveTvGuideViewModel(
 		_state.value = GuideState(window, options, rows, _state.value.channels, GuideStatus.LOADING, window.start.isAfter(time))
 		selection.value = null
 		loadJob = viewModelScope.launch {
-			val answered = if (channels || repository.channels.value.isEmpty()) repository.loadChannels() else true
+			// Only noted once they are there: this load may be cancelled by the next one
+			val order = order()
+			val known = loadedOrder == order && repository.channels.value.isNotEmpty()
+			val answered = known || repository.loadChannels()
+			if (answered) loadedOrder = order
 			val all = repository.channels.value
 			_state.value = _state.value.copy(channels = all.size)
 			when {
 				all.isEmpty() -> _state.value =
 					_state.value.copy(rows = emptyList(), status = if (answered) GuideStatus.EMPTY else GuideStatus.UNREACHABLE)
-				options.filters.any() -> loadFiltered(all, focus)
-				else -> loadVisible(all, focus)
+				options.filters.any() -> loadFiltered(all, channel)
+				else -> loadVisible(all, channel)
 			}
 		}
 	}
@@ -249,9 +273,18 @@ class LiveTvGuideViewModel(
 
 	private suspend fun loadBatch(all: List<BaseItemDto>, batch: Int) {
 		val from = batch * PROGRAM_CHANNEL_BATCH
-		val cells = cellsOf(all.subList(from, minOf(from + PROGRAM_CHANNEL_BATCH, all.size)))
+		val channels = all.subList(from, minOf(from + PROGRAM_CHANNEL_BATCH, all.size))
+		val cells = cellsOf(channels)
+		val unknown = if (cells == null) guideCells(emptyList(), _state.value.window, _state.value.options) else null
 		_state.value = _state.value.copy(
-			rows = _state.value.rows.mapIndexed { index, row -> cells.getOrNull(index - from)?.let { row.copy(cells = it) } ?: row },
+			rows = _state.value.rows.mapIndexed { index, row ->
+				when {
+					index - from !in channels.indices -> row
+					cells != null -> row.copy(cells = cells[index - from])
+					// Loaded again without an answer: what was there is still better than nothing
+					else -> row.copy(cells = row.cells ?: unknown)
+				}
+			},
 		)
 		updateSelection()
 	}
@@ -260,16 +293,26 @@ class LiveTvGuideViewModel(
 		while (true) {
 			// The first time the rows appear as they come, later the old ones stay until all are there
 			val first = _state.value.status == GuideStatus.LOADING
+			incomplete = false
 			val rows = mutableListOf<GuideRow>()
 			for (channels in all.chunked(PROGRAM_CHANNEL_BATCH)) {
 				val cells = cellsOf(channels)
-				channels.zip(cells).filter { (_, cells) -> cells.any(::matches) }.mapTo(rows) { (channel, cells) ->
+				if (cells != null) channels.zip(cells).filter { (_, cells) -> cells.any(::matches) }.mapTo(rows) { (channel, cells) ->
 					GuideRow(repository.channel(channel.id) ?: channel, cells)
+				} else if (!first) {
+					// Loaded again without an answer: these channels stay as they are
+					val ids = channels.mapTo(mutableSetOf()) { it.id }
+					_state.value.rows.filterTo(rows) { it.channel.id in ids }
 				}
 				if (first) showFiltered(rows.toList(), GuideStatus.LOADING, focus.takeUnless { moved })
 			}
 			val selected = selectedRow()?.channel?.id
-			showFiltered(rows, if (rows.isEmpty()) GuideStatus.EMPTY else GuideStatus.READY, selected)
+			val status = when {
+				rows.isNotEmpty() -> GuideStatus.READY
+				incomplete -> GuideStatus.UNREACHABLE
+				else -> GuideStatus.EMPTY
+			}
+			showFiltered(rows, status, selected)
 			again.receive()
 		}
 	}
@@ -283,12 +326,15 @@ class LiveTvGuideViewModel(
 		updateSelection()
 	}
 
-	/** The cells of [channels], without programs when the server does not answer. */
-	private suspend fun cellsOf(channels: List<BaseItemDto>): List<List<GuideCell>> {
+	/** The cells of [channels], null when the server does not answer. */
+	private suspend fun cellsOf(channels: List<BaseItemDto>): List<List<GuideCell>>? {
 		val (window, options) = _state.value
 		val programs = repository.loadPrograms(channels.map { it.id }, window.start, window.end)
-		if (programs == null) incomplete = true
-		return withContext(compute) { channels.map { guideCells(programs?.get(it.id).orEmpty(), window, options) } }
+		if (programs == null) {
+			incomplete = true
+			return null
+		}
+		return withContext(compute) { channels.map { guideCells(programs[it.id].orEmpty(), window, options) } }
 	}
 
 	/** Rows [first] to [last] are on the screen. */
@@ -377,7 +423,7 @@ class LiveTvGuideViewModel(
 
 	// Favorites
 
-	fun toggleFavorite(channel: UUID) = change {
+	fun toggleFavorite(channel: UUID) = change(channel) {
 		val favorite = repository.channel(channel)?.userData?.isFavorite == true
 		val userData = attempt("a favorite") { server.setFavorite(channel, !favorite) }
 		if (userData == null) {
@@ -401,15 +447,15 @@ class LiveTvGuideViewModel(
 	fun cancelRecording(program: UUID, timer: String) = changeRecording(program, cancel = true, series = false) { server.cancelTimer(timer) }
 	fun cancelSeries(program: UUID, timer: String) = changeRecording(program, cancel = true, series = true) { server.cancelSeriesTimer(timer) }
 
-	private fun changeRecording(program: UUID, cancel: Boolean, series: Boolean, request: suspend () -> Unit) = change {
+	private fun changeRecording(program: UUID, cancel: Boolean, series: Boolean, request: suspend () -> Unit) = change(program) {
 		if (attempt("a recording") { request() } == null) {
 			_events.trySend(GuideEvent.Message(R.string.recording_change_failed))
 			return@change
 		}
 		if (cancel) refresh.lastDeletedItemId = program
 		_events.trySend(GuideEvent.Message(if (cancel) R.string.msg_recording_cancelled else R.string.msg_set_to_record))
-		_events.trySend(GuideEvent.Done)
-		// Which timers there are now only the server knows
+		_events.trySend(GuideEvent.Done(program))
+		// Which timers there are now only the server knows. A press on this program before that would do the wrong thing
 		repeat(PROGRAM_ATTEMPTS) { attempt ->
 			if (attempt > 0) delay(PROGRAM_RETRY_MS)
 			val changed = attempt("a program") { server.program(program) } ?: return@repeat
@@ -447,24 +493,23 @@ class LiveTvGuideViewModel(
 		return timer
 	}
 
-	fun saveSeriesTimer(timer: SeriesTimerInfoDto) = change {
+	fun saveSeriesTimer(program: UUID, timer: SeriesTimerInfoDto) = change(program) {
 		if (attempt("a series recording") { server.saveSeriesTimer(timer) } == null) {
 			_events.trySend(GuideEvent.Message(R.string.recording_change_failed))
 			return@change
 		}
 		_events.trySend(GuideEvent.Message(R.string.msg_settings_updated))
-		_events.trySend(GuideEvent.Done)
+		_events.trySend(GuideEvent.Done(program))
 		reloadPrograms()
 	}
 
-	private fun change(action: suspend () -> Unit) {
-		if (changing) return
-		changing = true
+	private fun change(id: UUID, action: suspend () -> Unit) {
+		if (!changing.add(id)) return
 		viewModelScope.launch {
 			try {
 				action()
 			} finally {
-				changing = false
+				changing.remove(id)
 			}
 		}
 	}

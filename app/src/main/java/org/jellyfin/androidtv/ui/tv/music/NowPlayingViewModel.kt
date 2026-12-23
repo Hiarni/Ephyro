@@ -93,7 +93,7 @@ fun nowPlayingChanges(playbackManager: PlaybackManager): Flow<Unit> = combine(
 	playbackManager.queue.entries,
 	playbackManager.queue.entryIndex,
 	playbackManager.state.playState,
-	combine(playbackManager.state.repeatMode, playbackManager.state.playbackOrder) { _, _ -> },
+	combine(playbackManager.state.repeatMode, playbackManager.state.playbackOrder, playbackManager.queue.additions) { _, _, _ -> },
 ) { _ -> }
 
 /** Builds the card of a track of the queue. */

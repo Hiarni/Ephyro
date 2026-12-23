@@ -14,6 +14,11 @@ interface Queue {
 	val estimatedSize: Int
 
 	/**
+	 * Counts the suppliers that were added: entries at the end of the queue change neither [entry] nor [entries] at first.
+	 */
+	val additions: StateFlow<Int>
+
+	/**
 	 * Index of the currently playing entry, or -1 if none.
 	 */
 	val entryIndex: StateFlow<Int>

@@ -2,6 +2,9 @@ package org.jellyfin.androidtv.ui.tv.rows
 
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.LocationType
 import java.time.Instant
 import java.util.UUID
 
@@ -35,6 +38,13 @@ interface RowRefreshSignals {
 	/** When [trigger] happened last, or null. */
 	fun last(trigger: ChangeTriggerType): Instant?
 }
+
+/**
+ * Whether this is the item [id] that was deleted. A cancelled recording is told by its program: that leaves the lists of
+ * what will be recorded (made with TimerInfoDto.toProgram, virtual), but goes on running in all others.
+ */
+fun BaseItemDto.isDeleted(id: UUID): Boolean =
+	this.id == id && (type != BaseItemKind.PROGRAM || locationType == LocationType.VIRTUAL)
 
 class DataRefreshRowSignals(private val service: DataRefreshService) : RowRefreshSignals {
 	override fun deletedItemId(): UUID? = service.lastDeletedItemId

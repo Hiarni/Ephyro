@@ -7,6 +7,7 @@ import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -298,7 +299,7 @@ class LiveTvGuideViewModelTests : FunSpec({
 		server.put(program.copy(timerId = "t"))
 		model.record(program.id)
 		settle()
-		events shouldContainExactly listOf(GuideEvent.Message(R.string.msg_set_to_record), GuideEvent.Done)
+		events shouldContainExactly listOf(GuideEvent.Message(R.string.msg_set_to_record), GuideEvent.Done(program.id))
 		state.rows[0].cells?.get(1)?.recording shouldBe GuideRecording.PROGRAM
 	}
 
@@ -329,5 +330,106 @@ class LiveTvGuideViewModelTests : FunSpec({
 		settle()
 		server.requests shouldContain "cancel t"
 		refresh.lastDeletedItemId shouldBe program.id
+	}
+
+	page("coming back after a change loads the channels, even when a player loaded them meanwhile") {
+		tv.channels = tv.channels.reversed()
+		repository.invalidate()
+		scope.backgroundScope.launch { repository.loadChannels() }
+		settle()
+		state.rows.first().channel shouldBe tv.channels.last()
+
+		model.onResumed()
+		settle()
+		state.rows.map { it.channel } shouldBe tv.channels
+		val requests = tv.channelRequests
+		model.onResumed()
+		settle()
+		tv.channelRequests shouldBe requests
+	}
+
+	page("a new order is not lost when another day is picked before it came") {
+		options = guideOptions(favoritesFirst = true)
+		tv.channels = tv.channels.reversed()
+		tv.wait = CompletableDeferred()
+		model.onOptionsClosed()
+		settle()
+		tv.wait = null
+		model.pickDay(1)
+		settle()
+		state.rows.map { it.channel } shouldBe tv.channels
+	}
+
+	page("programs stay when loading them again fails") {
+		val program = program(0, "S1")
+		server.put(program.copy(seriesTimerId = "s"))
+		model.recordSeries(program.id)
+		tv.failPrograms = true
+		settle(10_000)
+		tv.requests.size shouldBe 2
+		selected shouldBe "S0"
+		state.rows[2].cells?.first()?.program?.name shouldBe "S0"
+	}
+
+	val onlySports = mockk<GuideFilters> {
+		every { this@mockk.any() } returns true
+		every { passesFilter(any()) } answers { firstArg<BaseItemDto>().isSports == true }
+	}
+
+	page("with a filter the channels stay when loading them again fails", prepare = {
+		tv.programs = tv.programs.map { if (it.channelId == tv.channels[1].id) it.copy(isSports = true) else it }
+		options = guideOptions(filters = onlySports)
+	}) {
+		val program = program(1, "S1")
+		server.put(program.copy(seriesTimerId = "s"))
+		model.recordSeries(program.id)
+		tv.failPrograms = true
+		settle(10_000)
+		state.rows.map { it.channel } shouldContainExactly listOf(tv.channels[1])
+		state.status shouldBe GuideStatus.READY
+	}
+
+	page("with a filter a server that does not answer is not an empty guide", prepare = {
+		tv.failPrograms = true
+		options = guideOptions(filters = onlySports)
+	}) {
+		state.status shouldBe GuideStatus.UNREACHABLE
+	}
+
+	page("a filter without a match does not lose the channel") {
+		move(GuideMove.DOWN, GuideMove.DOWN)
+		options = guideOptions(filters = onlySports)
+		model.onOptionsClosed()
+		settle()
+		state.status shouldBe GuideStatus.EMPTY
+		options = guideOptions()
+		model.onOptionsClosed()
+		settle()
+		cursor.row shouldBe 2
+	}
+
+	page("while one recording is still being looked up another one can be changed") {
+		val first = program(0, "S1")
+		val second = program(1, "S1")
+		// Not known to the server: it is asked again, with pauses
+		model.record(first.id)
+		settle()
+		model.record(first.id)
+		model.record(second.id)
+		settle()
+		events.filterIsInstance<GuideEvent.Done>() shouldContainExactly listOf(GuideEvent.Done(first.id), GuideEvent.Done(second.id))
+	}
+
+	page("the text of a program stays while it is asked for again") {
+		val program = program(0, "S0")
+		server.put(program.copy(overview = "Text"))
+		move(GuideMove.RIGHT, GuideMove.LEFT)
+		settle(500)
+		model.details.value?.program?.overview shouldBe "Text"
+		server.failing = "item"
+		model.toggleFavorite(tv.channels[0].id)
+		settle(1_000)
+		model.details.value?.program?.overview shouldBe "Text"
+		model.details.value?.channel?.userData?.isFavorite shouldBe true
 	}
 })

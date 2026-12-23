@@ -74,6 +74,7 @@ import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.RemoteImage
+import org.jellyfin.androidtv.ui.tv.list.keyRepeatBrakeList
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.TimeUtils
 import org.jellyfin.androidtv.util.getTimeFormatter
@@ -148,6 +149,7 @@ fun GuideGrid(state: GuideState, model: LiveTvGuideViewModel, actions: GuideActi
 				modifier = gridModifier
 					.fillMaxSize()
 					.onFocusChanged { focused = it.isFocused }
+					.keyRepeatBrakeList(list::layoutInfo) { cursor.row }
 					.guideKeys(model, actions, page = { list.layoutInfo.visibleItemsInfo.size - 1 })
 					.focusable()
 					.semantics {
@@ -180,7 +182,8 @@ fun GuideGrid(state: GuideState, model: LiveTvGuideViewModel, actions: GuideActi
 						)
 					},
 			) {
-				itemsIndexed(state.rows, key = { _, row -> row.channel.id }, contentType = { _, _ -> 0 }) { index, row ->
+				// Without a key: in another order the list has to stay where it is, not follow the channel at its top
+				itemsIndexed(state.rows, contentType = { _, _ -> 0 }) { index, row ->
 					val selectedMinute = remember(index) { derivedStateOf { if (cursor.row == index && !cursor.onChannel) cursor.minute else -1 } }
 					val onChannel by remember(index) { derivedStateOf { cursor.row == index && cursor.onChannel } }
 					Row(modifier = Modifier.fillMaxWidth().height(GuideRowHeight)) {

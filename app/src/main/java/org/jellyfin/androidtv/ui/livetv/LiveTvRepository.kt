@@ -76,8 +76,11 @@ class LiveTvRepository(
 	/** Empty until they were loaded once. */
 	val channels: StateFlow<List<BaseItemDto>> = _channels.asStateFlow()
 
-	/** The order of the channels may have changed: the guide loads them again, once, when it is opened or returned to. */
-	var outdated = false
+	/**
+	 * Raised when the order of the channels or the planned recordings may have changed. The guide compares it with the one it
+	 * loaded at: the players load the channels too, and must not use up what the guide still has to do.
+	 */
+	var changes = 0
 		private set
 
 	/** Counts the users: an answer for the one before must not reach the next. */
@@ -109,26 +112,20 @@ class LiveTvRepository(
 	}
 
 	fun invalidate() {
-		outdated = true
+		changes++
 	}
 
 	/** Forgets everything of the previous user: another one may see other channels. */
 	fun clear() {
 		session++
 		_channels.value = emptyList()
-		outdated = false
 	}
 
 	/** False when the server does not answer; the channels known so far stay. */
 	suspend fun loadChannels(): Boolean {
 		val session = session
-		outdated = false
 		val loaded = attempt("the channels") { server.channels(sorting()) }
-		if (session != this.session) return false
-		if (loaded == null) {
-			outdated = true
-			return false
-		}
+		if (session != this.session || loaded == null) return false
 		_channels.value = loaded
 		return true
 	}

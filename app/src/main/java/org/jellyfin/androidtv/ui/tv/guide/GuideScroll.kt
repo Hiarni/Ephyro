@@ -51,6 +51,9 @@ internal fun guideRowTarget(position: Float, visible: Int, row: Int, rows: Int, 
 internal class GuideRowScroller(private val list: LazyListState) {
 	private val animation = Animatable(0f)
 
+	/** Of the animation the next key press cut off; [Animatable] itself forgets it then. */
+	private var velocity = 0f
+
 	suspend fun show(row: Int, rows: Int, rowHeight: Int, animate: Boolean) {
 		val layout = list.layoutInfo
 		val visible = layout.viewportEndOffset - layout.viewportStartOffset
@@ -58,16 +61,22 @@ internal class GuideRowScroller(private val list: LazyListState) {
 		val position = (list.firstVisibleItemIndex * rowHeight + list.firstVisibleItemScrollOffset).toFloat()
 		val target = guideRowTarget(position, visible, row, rows, rowHeight)
 		if (!animate || abs(target - position) > JUMP_SCREENS * visible) {
+			velocity = 0f
 			list.scrollToItem((target / rowHeight).toInt(), (target % rowHeight).toInt())
 			return
 		}
-		if (abs(animation.value - position) > TOLERANCE_PX) animation.snapTo(position)
+		if (abs(animation.value - position) > TOLERANCE_PX) {
+			animation.snapTo(position)
+			velocity = 0f
+		}
 		if (target == animation.value) return
 		var last = animation.value
-		animation.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow)) {
+		animation.animateTo(target, spring(stiffness = Spring.StiffnessMediumLow), initialVelocity = velocity) {
 			val value = value
 			list.dispatchRawDelta(value - last)
 			last = value
+			this@GuideRowScroller.velocity = this.velocity
 		}
+		velocity = 0f
 	}
 }
