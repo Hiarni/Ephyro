@@ -189,7 +189,7 @@ private const val SIGN_NUMBER = 2
  * Draws the badges, the recording icon and the progress bar of a card over its cover of [coverSize] with [radius] px
  * corners at the origin, as [look] says. [progress] is the progress to show (saved or live, NaN for none);
  * [titleHeight] px at the bottom are taken by the title of a focused card, the bar and bottom badges stay above it.
- * Shared by every card of the app (Compose cards, leanback cards, the settings preview). Allocates nothing once the
+ * Shared by every card of the app (the cards and the settings preview). Allocates nothing once the
  * numbers and icons of a size are cached; main thread only.
  */
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")

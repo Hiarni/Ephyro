@@ -4,7 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
-import org.jellyfin.androidtv.ui.createProgramTimerInfo
+import org.jellyfin.androidtv.ui.livetv.createProgramTimerInfo
 import org.jellyfin.playback.jellyfin.mediastream.createPlaybackInfoDto
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.libraryApi

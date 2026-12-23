@@ -12,9 +12,6 @@ import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.preference.SystemPreferences
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import java.io.IOException
 import java.time.LocalDateTime
 import java.util.UUID
@@ -134,27 +131,18 @@ class LiveTvRepositoryTests : FunSpec({
 		}
 	}
 
-	test("the old player finds the channels through TvManager, and another user does not") {
+	test("another user does not find the channels of the one before") {
 		runTest {
 			val channels = listOf(tvChannel("a"), tvChannel("b"))
 			val repository = repository(FakeLiveTvServer().apply { this.channels = channels })
-			startKoin { modules(module { single { repository } }) }
-			try {
-				TvManager.getAllChannels() shouldBe emptyList()
-				TvManager.getChannel(0) shouldBe null
+			repository.indexOf(channels[1].id) shouldBe -1
 
-				repository.loadChannels()
-				TvManager.getAllChannelsIndex(channels[1].id) shouldBe 1
-				TvManager.getChannel(1) shouldBe channels[1]
-				TvManager.getChannel(-1) shouldBe null
-				TvManager.getChannel(2) shouldBe null
+			repository.loadChannels()
+			repository.indexOf(channels[1].id) shouldBe 1
 
-				TvManager.onSessionChanged()
-				TvManager.getAllChannels() shouldBe emptyList()
-				TvManager.getAllChannelsIndex(channels[0].id) shouldBe -1
-			} finally {
-				stopKoin()
-			}
+			repository.clear()
+			repository.channels.value shouldBe emptyList()
+			repository.indexOf(channels[0].id) shouldBe -1
 		}
 	}
 })

@@ -2,9 +2,6 @@ package org.jellyfin.androidtv.ui.livetv
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
-import org.koin.core.context.startKoin
-import org.koin.core.context.stopKoin
-import org.koin.dsl.module
 import java.util.UUID
 
 class LiveTvChannelHistoryTests : FunSpec({
@@ -26,21 +23,16 @@ class LiveTvChannelHistoryTests : FunSpec({
 		history.watch(history.previous) shouldBe LiveTvChannelHistory(last = "a", previous = "b")
 	}
 
-	test("both players store it through TvManager") {
+	test("the repository keeps it, and watching a channel again changes nothing") {
 		val a = UUID.randomUUID()
 		val b = UUID.randomUUID()
 		val repository = LiveTvRepository(FakeLiveTvServer(), liveTvPreferences()) { ChannelSorting(byLastPlayed = false, favoritesFirst = false) }
-		startKoin { modules(module { single { repository } }) }
 
-		try {
-			TvManager.setLastLiveTvChannel(a)
-			TvManager.getPrevLiveTvChannel() shouldBe null
+		repository.watched(a)
+		repository.previousChannel shouldBe null
 
-			for (id in listOf(b, b, b)) TvManager.setLastLiveTvChannel(id)
-			TvManager.getLastLiveTvChannel() shouldBe b
-			TvManager.getPrevLiveTvChannel() shouldBe a
-		} finally {
-			stopKoin()
-		}
+		for (id in listOf(b, b, b)) repository.watched(id)
+		repository.lastChannel shouldBe b
+		repository.previousChannel shouldBe a
 	}
 })

@@ -240,11 +240,6 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var debuggingEnabled = booleanPreference("pref_enable_debug", false)
 
 		/**
-		 * Play videos with the old player. Not in the settings, a way back while the new one is young
-		 */
-		var legacyPlayerFallback = booleanPreference("player_legacy_fallback", false)
-
-		/**
 		 * When to show the clock.
 		 */
 		var clockBehavior = enumPreference("pref_clock_behavior", ClockBehavior.ALWAYS)

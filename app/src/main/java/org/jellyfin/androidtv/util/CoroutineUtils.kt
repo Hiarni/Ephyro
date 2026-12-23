@@ -8,8 +8,6 @@ import androidx.lifecycle.flowWithLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageEvent
@@ -49,14 +47,4 @@ internal fun Flow<CustomMessageEvent?>.unhandledSince(handled: CustomMessageEven
 		last = event
 		emit(event.message)
 	}
-}
-
-fun readCustomMessagesOnLifecycle(
-	lifecycle: Lifecycle,
-	customMessageRepository: CustomMessageRepository,
-	listener: (message: CustomMessage) -> Unit,
-) {
-	customMessageRepository.newMessages(lifecycle)
-		.onEach { listener(it) }
-		.launchIn(lifecycle.coroutineScope)
 }

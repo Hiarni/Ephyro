@@ -12,8 +12,8 @@ import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.apiclient.JellyfinImage
 import org.jellyfin.sdk.model.api.BaseItemKind
 
-// How a row item looks as a card: image, aspect ratio, placeholder icon and size. Shared by the leanback CardPresenter and
-// the Compose cards (ui/tv), so both show the same image in the same size until the leanback presenters are gone.
+// How a row item looks as a card: image, aspect ratio, placeholder icon and size. Used by
+// the cards of ui/tv.
 
 internal data class BaseRowItemDisplayConfig(
 	val image: JellyfinImage?,

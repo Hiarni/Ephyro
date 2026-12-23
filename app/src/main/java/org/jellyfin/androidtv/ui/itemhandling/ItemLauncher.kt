@@ -14,7 +14,6 @@ import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
-import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.getActivity
 import org.jellyfin.sdk.api.client.ApiClient
@@ -33,10 +32,6 @@ class ItemLauncher(
 	private val playbackHelper: PlaybackHelper,
 ) {
 	private var loading: Job? = null
-
-	/** Leanback screens: the adapter of the clicked row stands for the launch context (until stage 7). */
-	fun launch(rowItem: BaseRowItem, adapter: MutableObjectAdapter<Any>?, context: Context) =
-		launch(rowItem, LaunchContext.fromAdapter(rowItem, adapter), context)
 
 	/**
 	 * Opens or plays [rowItem], the card clicked in [launchContext]. What has to be loaded first is bound to [owner], by

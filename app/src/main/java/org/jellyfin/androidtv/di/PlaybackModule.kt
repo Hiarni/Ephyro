@@ -15,6 +15,7 @@ import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.preference.constant.BufferLength
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.browsing.MainActivity
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
@@ -24,7 +25,6 @@ import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
-import org.jellyfin.androidtv.ui.playback.rewrite.newPlayerNightMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
@@ -46,10 +46,8 @@ import org.koin.core.scope.Scope
 import org.koin.dsl.module
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
-import org.jellyfin.androidtv.ui.playback.PlaybackManager as LegacyPlaybackManager
 
 val playbackModule = module {
-	single { LegacyPlaybackManager(get()) }
 	single { VideoQueueManager() }
 	single<MediaManager> { RewriteMediaManager(get(), get()) }
 
@@ -102,10 +100,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			targetBufferBytes = bufferLength.targetBufferBytes(context),
 			tunneling = userPreferences[UserPreferences.tunnelingEnabled],
 			// Applied to videos only by the player, and not to those of the music path
-			audioNightMode = newPlayerNightMode(
-				nightModeEnabled = userPreferences[UserPreferences.audioNightMode],
-				newVideoPlayerEnabled = !userPreferences[UserPreferences.legacyPlayerFallback],
-			),
+			audioNightMode = userPreferences[UserPreferences.audioNightMode],
 			subtitleLook = SubtitleLook(
 				textColor = userPreferences[UserPreferences.subtitlesTextColor].toInt(),
 				backgroundColor = userPreferences[UserPreferences.subtitlesBackgroundColor].toInt(),
@@ -143,7 +138,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	val dataRefreshService = get<DataRefreshService>()
 	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService)) })
 
-	// The shared sleep timer pauses the new player too, with the legacy player's toast
+	// The shared sleep timer pauses the new player too, with a toast
 	install(playbackPlugin { provide(SleepTimerPlayerService.withToast(context)) })
 
 	// What follows a video that ended: next up, still watching, the next item or the end. The tracker needs this player itself, so it
@@ -154,7 +149,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			stillWatchingDue = { get<InteractionTrackerViewModel>().getShowStillWatching() },
 			stillWatchingDueAfter = { duration -> get<InteractionTrackerViewModel>().getShowStillWatchingAfter(duration) },
 		))
-		provide(LiveTvPlayerService(get<ApiClient>()))
+		provide(LiveTvPlayerService(get<ApiClient>(), get<LiveTvRepository>()))
 	})
 
 	// Options

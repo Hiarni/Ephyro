@@ -5,7 +5,6 @@ import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
-import org.jellyfin.androidtv.ui.playback.rewrite.newPlayerNightMode
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.toMediaSegmentActions
@@ -104,9 +103,9 @@ class MediaSegmentActionsTests : FunSpec({
 		isMusicPath(entry(BaseItemKind.AUDIO, MediaType.AUDIO, StreamOptions())) shouldBe true
 	}
 
-	test("a video the music path queued stays on it, also with the new video player switched on") {
-		// PlaybackLauncher sends the whole list to the music screen once one item is audio, whatever the switch says; it has no ask
-		// to skip, and before the rewrite such a video skipped intros
+	test("a video the music path queued stays on it") {
+		// PlaybackLauncher sends the whole list to the music screen once one item is audio; it has no
+		// ask to skip
 		val defaults = FakeRepository(UserPreferences.mediaSegmentActions.defaultValue.toMediaSegmentActions())
 
 		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.VIDEO, BaseItemKind.EPISODE)) {
@@ -125,13 +124,5 @@ class MediaSegmentActionsTests : FunSpec({
 			isMusicPath(queued) shouldBe false
 			defaults.getPlayerSegmentActions(isMusicPath(queued))[MediaSegmentType.INTRO] shouldBe PlayerMediaSegmentAction.ASK_TO_SKIP
 		}
-	}
-
-	test("night mode in the new player only with the new video player switched on") {
-		// Switched off, the new player only plays the music path, where a video from a mixed list never had night mode
-		newPlayerNightMode(nightModeEnabled = true, newVideoPlayerEnabled = false) shouldBe false
-		newPlayerNightMode(nightModeEnabled = true, newVideoPlayerEnabled = true) shouldBe true
-		newPlayerNightMode(nightModeEnabled = false, newVideoPlayerEnabled = true) shouldBe false
-		newPlayerNightMode(nightModeEnabled = false, newVideoPlayerEnabled = false) shouldBe false
 	}
 })

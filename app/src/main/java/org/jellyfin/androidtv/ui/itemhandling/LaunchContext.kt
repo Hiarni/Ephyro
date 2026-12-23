@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.itemhandling
 
 import org.jellyfin.androidtv.constant.QueryType
-import org.jellyfin.androidtv.ui.presentation.MutableObjectAdapter
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
@@ -19,7 +18,7 @@ data class AudioQueue(
 data class LaunchContext(
 	/** The cards of the row or grid the click came from. */
 	val items: List<BaseRowItem> = emptyList(),
-	/** Position of the clicked card in its row (with a leanback adapter its adapter position, as before), -1 if unknown. */
+	/** Position of the clicked card in its row, -1 if unknown. */
 	val index: Int = -1,
 	/** The query behind [items]; null for plain lists, where a photo click does nothing (as before). */
 	val queryType: QueryType? = null,
@@ -29,12 +28,8 @@ data class LaunchContext(
 	val audioQueue: AudioQueue? = null,
 ) {
 	companion object {
-		/** The leanback way: the adapter of the clicked row stands for the context (until stage 7). */
-		fun fromAdapter(rowItem: BaseRowItem, adapter: MutableObjectAdapter<Any>?): LaunchContext =
-			fromRow(rowItem, adapter?.toList().orEmpty())
-
 		internal fun fromRow(rowItem: BaseRowItem, rowItems: List<Any>): LaunchContext {
-			// Position by equality like adapter.indexOf before: cards are equal when their item ids are
+			// Position by equality: cards are equal when their item ids are
 			val index = rowItems.indexOf(rowItem)
 			return LaunchContext(
 				items = rowItems.filterIsInstance<BaseRowItem>(),

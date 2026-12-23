@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -29,13 +28,12 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Tracks user interaction for the in-app screensaver and watched episodes for "still watching". The legacy player reports start and
- * end itself; with [playbackManager] the new player's start, end and duration are read from its state.
+ * Tracks user interaction for the in-app screensaver and watched episodes for "still watching". Start, end and
+ * duration of the videos are read from the state of [playbackManager].
  */
 class InteractionTrackerViewModel(
 	private val userPreferences: UserPreferences,
-	private val playbackControllerContainer: PlaybackControllerContainer,
-	private val playbackManager: PlaybackManager? = null,
+	playbackManager: PlaybackManager?,
 ) : ViewModel() {
 	// This view model is a singleton that activities also put in their store, so finishing one clears its viewModelScope while the
 	// tracker lives on: everything here runs in a scope that lives as long as the tracker
@@ -75,7 +73,7 @@ class InteractionTrackerViewModel(
 
 	init {
 		notifyInteraction(canCancel = true, userInitiated = false)
-		playbackManager?.let(::trackNewPlayer)
+		playbackManager?.let(::trackPlayer)
 	}
 
 	fun getShowStillWatching(): Boolean = isStillWatchingDue(episodeCount, watchTime.milliseconds)
@@ -105,8 +103,6 @@ class InteractionTrackerViewModel(
 		resetSession()
 	}
 
-	fun onEpisodeWatched() = countWatched(playbackControllerContainer.playbackController?.duration ?: 0)
-
 	private fun countWatched(durationMs: Long) {
 		if (!episodeWasInterrupted) episodeCount++
 		watchTime += durationMs
@@ -114,12 +110,10 @@ class InteractionTrackerViewModel(
 	}
 
 	/**
-	 * The new player reports nothing itself: count its videos when they start playing and when they end on their own, like the
-	 * legacy player does when prepared and on completion.
-	 * The music path is not counted (see [org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath]): a video a mixed music list
-	 * brought along was never counted before either.
+	 * Counts the videos when they start playing and when they end on their own. The music path is not counted (see
+	 * [org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath]), nor is a video that a mixed music list brought along.
 	 */
-	private fun trackNewPlayer(manager: PlaybackManager) {
+	private fun trackPlayer(manager: PlaybackManager) {
 		var startedEntry: QueueEntry? = null
 
 		manager.state.backendEvents

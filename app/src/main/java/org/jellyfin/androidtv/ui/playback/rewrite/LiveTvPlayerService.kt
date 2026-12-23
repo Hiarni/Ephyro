@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import org.jellyfin.androidtv.ui.livetv.TvManager
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
@@ -49,20 +49,24 @@ private const val LIVE_SPEED = 1f
  * Everything the new player does for live TV beside playing the stream. It acts on the channels of the video player only (entries with
  * [isLiveChannel]) and leaves files and music alone:
  *
- * - remembers the last and previous channel in [TvManager], which the guide, the channel bar and the legacy player share,
+ * - remembers the last and previous channel in the [LiveTvRepository], which the guide and the channel bar share,
  * - keeps the speed at 1.0, playing faster would only run into the end of the broadcast. The speed set before comes back afterwards,
  * - follows the current [program] and its [progress],
  * - changes the channel within the queue: [channelUp], [channelDown], [previousChannel] and [switchTo].
  */
 class LiveTvPlayerService(
 	private val loadChannel: suspend (UUID) -> BaseItemDto,
-	private val onChannelWatched: (UUID) -> Unit = TvManager::setLastLiveTvChannel,
-	private val previousChannelId: () -> UUID? = TvManager::getPrevLiveTvChannel,
+	private val onChannelWatched: (UUID) -> Unit,
+	private val previousChannelId: () -> UUID?,
 	private val clock: Clock = Clock.systemDefaultZone(),
 	private val mainContext: CoroutineContext = Dispatchers.Main,
 	private val ioContext: CoroutineContext = Dispatchers.IO,
 ) : PlayerService() {
-	constructor(api: ApiClient) : this(loadChannel = { id -> api.liveTvApi.getChannel(id).content })
+	constructor(api: ApiClient, repository: LiveTvRepository) : this(
+		loadChannel = { id -> api.liveTvApi.getChannel(id).content },
+		onChannelWatched = { id -> repository.watched(id) },
+		previousChannelId = { repository.previousChannel },
+	)
 
 	private val _program = MutableStateFlow<LiveTvProgram?>(null)
 

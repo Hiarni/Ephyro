@@ -65,7 +65,7 @@ class ApiLiveTvServer(private val api: ApiClient) : LiveTvServer {
 	}
 }
 
-/** The channels of the user, shared by the guide and both players, and the way to their programs. */
+/** The channels of the user, shared by the guide and the player, and the way to their programs. */
 class LiveTvRepository(
 	private val server: LiveTvServer,
 	private val systemPreferences: SystemPreferences,

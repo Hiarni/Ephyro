@@ -13,10 +13,10 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.BaseScreen
-import org.jellyfin.androidtv.ui.livetv.TvManager
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
-import org.jellyfin.androidtv.ui.playback.PlaybackControllerContainer
+import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.VideoQueueStart
 import org.jellyfin.androidtv.ui.playback.awaitStartStream
@@ -55,7 +55,8 @@ class VideoPlayerFragment : Fragment() {
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
 	private val navigationRepository by inject<NavigationRepository>()
-	private val playbackControllerContainer by inject<PlaybackControllerContainer>()
+	private val openVideoPlayers by inject<OpenVideoPlayers>()
+	private val liveTvRepository by inject<LiveTvRepository>()
 
 	private var leaving = false
 
@@ -69,13 +70,13 @@ class VideoPlayerFragment : Fragment() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		playbackControllerContainer.openPlayers++
+		openVideoPlayers.opened()
 		releaseImageMemory()
 
 		// Create a queue from the items added to the legacy video queue, starting at the chosen item. A live channel gets the other
 		// channels around it
 		val launched = videoQueueManager.toVideoQueueStart()
-		val start = liveTvQueueStart(launched, TvManager.getAllChannels())
+		val start = liveTvQueueStart(launched, liveTvRepository.channels.value)
 		val startPosition = arguments?.getInt(EXTRA_POSITION)?.takeIf { it > 0 }?.milliseconds
 		val queueSupplier = VideoQueueSupplier(api, start.items) { index, item ->
 			// The start position goes into the request of the chosen item only, so a transcode starts there
@@ -156,16 +157,16 @@ class VideoPlayerFragment : Fragment() {
 		// Opened from a row or the search the channel list may never have been loaded: play the channel, add the others when they are there
 		val launched = videoQueueManager.toVideoQueueStart()
 		val channel = launched.items.singleOrNull()?.takeIf { it.isLiveTvChannel } ?: return
-		if (TvManager.getAllChannelsIndex(channel.id) != -1) return
+		if (liveTvRepository.indexOf(channel.id) != -1) return
 
-		TvManager.loadAllChannels(this) {
-			viewLifecycleOwner.lifecycleScope.launch { surroundWithChannels(launched) }
-			null
+		viewLifecycleOwner.lifecycleScope.launch {
+			liveTvRepository.loadChannels()
+			surroundWithChannels(launched)
 		}
 	}
 
 	private suspend fun surroundWithChannels(launched: VideoQueueStart) {
-		val start = liveTvQueueStart(launched, TvManager.getAllChannels())
+		val start = liveTvQueueStart(launched, liveTvRepository.channels.value)
 		if (start === launched) return
 
 		val entry = playbackManager.queue.entry.value ?: return
@@ -188,12 +189,12 @@ class VideoPlayerFragment : Fragment() {
 
 			is EndOfItemEvent.NextUp -> {
 				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)
-				navigationRepository.navigate(Destinations.nextUp(event.nextItemId, newPlayer = true), true)
+				navigationRepository.navigate(Destinations.nextUp(event.nextItemId), true)
 			}
 
 			is EndOfItemEvent.StillWatching -> {
 				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)
-				navigationRepository.navigate(Destinations.stillWatching(event.nextItemId, newPlayer = true), true)
+				navigationRepository.navigate(Destinations.stillWatching(event.nextItemId), true)
 			}
 		}
 	}
@@ -266,6 +267,6 @@ class VideoPlayerFragment : Fragment() {
 
 	override fun onDestroy() {
 		super.onDestroy()
-		playbackControllerContainer.openPlayers--
+		openVideoPlayers.closed()
 	}
 }

@@ -45,7 +45,8 @@ fun TvRowScope.HomeNotificationCards(
 	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
 		LazyRow(
 			state = rowState,
-			contentPadding = PaddingValues(horizontal = RowPaddingStart, vertical = 8.dp),
+			// Below: the focused card grows, and must not cover the title of the next row
+			contentPadding = PaddingValues(start = RowPaddingStart, top = 8.dp, end = RowPaddingStart, bottom = 20.dp),
 			horizontalArrangement = Arrangement.spacedBy(gap.dp),
 			modifier = Modifier
 				.focusAnchor(rowKey)

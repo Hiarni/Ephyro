@@ -62,7 +62,7 @@ class PlaySessionSocketService(
 			}
 		}.launchIn(coroutineScope)
 
-		// Tracks, ignored unless a video plays here (the legacy player listens on its own)
+		// Tracks, ignored unless a video plays here
 		api.webSocket.subscribeGeneralCommand(GeneralCommandType.SET_AUDIO_STREAM_INDEX).onEach { message ->
 			val index = message["index"]?.toIntOrNull() ?: return@onEach
 			coroutineScope.launch(Dispatchers.Main) {

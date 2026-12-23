@@ -6,7 +6,6 @@ import org.jellyfin.androidtv.constant.Extras
 import org.jellyfin.androidtv.ui.favorites.FavoritesFragment
 import org.jellyfin.androidtv.ui.home.HomeFragment
 import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuideFragment
-import org.jellyfin.androidtv.ui.playback.CustomPlaybackOverlayFragment
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpFragment
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingFragment
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerFragment
@@ -129,30 +128,20 @@ object Destinations {
 		putBoolean(PhotoPlayerFragment.ARGUMENT_AUTO_PLAY, autoPlay)
 	}
 
-	fun videoPlayer(position: Int?) = fragmentDestination<CustomPlaybackOverlayFragment> {
-		putInt("Position", position ?: 0)
-	}
-
-	fun videoPlayerNew(position: Int?) = fragmentDestination<VideoPlayerFragment> {
+	fun videoPlayer(position: Int?) = fragmentDestination<VideoPlayerFragment> {
 		putInt(VideoPlayerFragment.EXTRA_POSITION, position ?: 0)
 	}
 
-	/** @param newPlayer Whether the new player opens it, and plays the item afterwards. */
-	@JvmOverloads
-	fun nextUp(item: UUID, newPlayer: Boolean = false) = fragmentDestination<NextUpFragment> {
+	fun nextUp(item: UUID) = fragmentDestination<NextUpFragment> {
 		putString(NextUpFragment.ARGUMENT_ITEM_ID, item.toString())
-		putBoolean(NextUpFragment.ARGUMENT_NEW_PLAYER, newPlayer)
 	}
 
-	/** @param newPlayer Whether the new player opens it, and plays the item afterwards. */
-	@JvmOverloads
-	fun stillWatching(item: UUID, newPlayer: Boolean = false) = fragmentDestination<StillWatchingFragment> {
+	fun stillWatching(item: UUID) = fragmentDestination<StillWatchingFragment> {
 		putString(StillWatchingFragment.ARGUMENT_ITEM_ID, item.toString())
-		putBoolean(StillWatchingFragment.ARGUMENT_NEW_PLAYER, newPlayer)
 	}
 
 	/** Back into the player that asked with [nextUp] or [stillWatching], at the current item of the video queue. */
-	fun continueVideo(newPlayer: Boolean) = if (newPlayer) videoPlayerNew(0) else videoPlayer(0)
+	fun continueVideo() = videoPlayer(0)
 
 	private fun browseDestination(page: BrowsePage, arguments: Bundle.() -> Unit = {}) =
 		fragmentDestination<TvBrowseFragment> {

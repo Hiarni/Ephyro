@@ -35,7 +35,6 @@ class PlaybackLauncher(
 			else -> false
 		}
 
-	@JvmOverloads
 	fun launch(
 		context: Context,
 		items: List<BaseItemDto>,
@@ -59,12 +58,8 @@ class PlaybackLauncher(
 
 			if (userPreferences[UserPreferences.useExternalPlayer] && items.all { it.supportsExternalPlayer }) {
 				context.startActivity(ActivityDestinations.externalPlayer(context, position?.milliseconds ?: Duration.ZERO))
-			} else if (!userPreferences[UserPreferences.legacyPlayerFallback]) {
-				val destination = Destinations.videoPlayerNew(position)
-				navigationRepository.navigate(destination, replace)
 			} else {
-				val destination = Destinations.videoPlayer(position)
-				navigationRepository.navigate(destination, replace)
+				navigationRepository.navigate(Destinations.videoPlayer(position), replace)
 			}
 		}
 	}

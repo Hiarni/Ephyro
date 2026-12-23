@@ -41,11 +41,12 @@ class CustomMessageTests : FunSpec({
 	}
 
 	test("a message pushed again after it was handled is handled again") {
-		val first = CustomMessageEvent(CustomMessage.ActionComplete)
-		val again = CustomMessageEvent(CustomMessage.ActionComplete)
+		val message = CustomMessage.RefreshCurrentItem(UUID.randomUUID())
+		val first = CustomMessageEvent(message)
+		val again = CustomMessageEvent(message)
 
 		val handled = flowOf(first, first, again).unhandledSince(null).toList()
 		handled.size shouldBe 2
-		handled[1] shouldBeSameInstanceAs CustomMessage.ActionComplete
+		handled[1] shouldBeSameInstanceAs message
 	}
 })

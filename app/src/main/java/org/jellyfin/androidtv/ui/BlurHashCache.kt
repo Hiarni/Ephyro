@@ -32,8 +32,7 @@ internal fun cachedBlurHash(blurHash: String, width: Int, height: Int): Bitmap? 
 	BlurHashCache.bitmaps.get(blurHashKey(blurHash, width, height))
 
 /**
- * The BlurHash as a bitmap of [width] x [height] pixels, from the cache shared by all images (cards, compose images and
- * the leanback image views). A broken hash from the server gives null: the image then shows no placeholder.
+ * The BlurHash as a bitmap of [width] x [height] pixels, from the cache shared by all images (cards and other images). A broken hash from the server gives null: the image then shows no placeholder.
  */
 internal fun decodeBlurHash(blurHash: String, width: Int, height: Int): Bitmap? {
 	// Checked before the cache, so a broken hash is neither decoded nor cached

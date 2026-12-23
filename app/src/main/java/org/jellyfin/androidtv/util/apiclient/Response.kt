@@ -9,9 +9,3 @@ abstract class Response<T>(private val lifecycle: Lifecycle? = null) {
 	abstract fun onResponse(response: T)
 	open fun onError(exception: Exception) = Unit
 }
-
-@Deprecated("Utility class for callbacks used inside Java code. Do not use for new code.")
-abstract class EmptyResponse(lifecycle: Lifecycle) : Response<Unit>(lifecycle) {
-	override fun onResponse(response: Unit) = onResponse()
-	abstract fun onResponse()
-}

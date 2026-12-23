@@ -225,7 +225,7 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 			// Two uninterrupted episodes or one hour
 			every { it[UserPreferences.stillWatchingBehavior] } returns StillWatchingBehavior.SHORT
 		}
-		val tracker = InteractionTrackerViewModel(preferences, PlaybackControllerContainer(), manager)
+		val tracker = InteractionTrackerViewModel(preferences, manager)
 
 		fun entry(type: BaseItemKind, mediaType: MediaType, fromMusicPath: Boolean = mediaType == MediaType.AUDIO) =
 			queueEntry(type, mediaType, fromMusicPath)
@@ -263,7 +263,7 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 			every { it[UserPreferences.screensaverInAppEnabled] } returns true
 			every { it[UserPreferences.screensaverInAppTimeout] } returns 30_000L
 		}
-		val tracker = InteractionTrackerViewModel(preferences, PlaybackControllerContainer())
+		val tracker = InteractionTrackerViewModel(preferences, playbackManager = null)
 
 		// The activity is finished (back on the home screen), the process and its singletons stay
 		ViewModelStore().apply { put("tracker", tracker) }.clear()
