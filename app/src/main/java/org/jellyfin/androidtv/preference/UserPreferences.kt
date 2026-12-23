@@ -270,12 +270,12 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Look of the clock on the screens and in the player, and of the one in the screensaver
 		 */
 		val clockLook = ClockPreferences(
-			style = enumPreference("clock_style", ClockStyle.PLAIN),
-			date = booleanPreference("clock_date", false),
+			style = enumPreference("clock_style", ClockStyle.BOLD),
+			date = booleanPreference("clock_date", true),
 			seconds = booleanPreference("clock_seconds", false),
 			hours = enumPreference("clock_hours", ClockHours.DEVICE),
 			size = intPreference("clock_size", CLOCK_SIZE_DEFAULT),
-			color = enumPreference("clock_color", FocusFrameColor.MOON_WHITE),
+			color = enumPreference("clock_color", FocusFrameColor.GOLD),
 			hue = intPreference("clock_hue", CLOCK_HUE_DEFAULT),
 		)
 		val screensaverClockLook = ClockPreferences(
@@ -342,7 +342,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Age rating used to filter items in the screensaver. Use -1 to disable (omits parameter from requests).
 		 */
-		var screensaverAgeRatingMax = intPreference("screensaver_agerating_max", 13)
+		var screensaverAgeRatingMax = intPreference("screensaver_agerating_max", 0)
 
 		/**
 		 * Whether items shown in the screensaver are required to have an age rating set.
@@ -361,7 +361,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 			key = "media_segment_actions",
 			defaultValue = mapOf(
 				MediaSegmentType.INTRO to MediaSegmentAction.ASK_TO_SKIP,
-				MediaSegmentType.OUTRO to MediaSegmentAction.ASK_TO_SKIP,
+				MediaSegmentType.OUTRO to MediaSegmentAction.SKIP,
 			).toMediaSegmentActionsString()
 		)
 
@@ -431,12 +431,12 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Size of the whole interface in percent, see [org.jellyfin.androidtv.util.UiScale].
 		 */
-		var uiScalePercent = intPreference("ui_scale_percent", 100)
+		var uiScalePercent = intPreference("ui_scale_percent", 80)
 
 		/**
 		 * Rounded corners on covers, off draws plain rectangular covers
 		 */
-		var coverRoundedCorners = booleanPreference("cover_rounded_corners", true)
+		var coverRoundedCorners = booleanPreference("cover_rounded_corners", false)
 
 		/**
 		 * Sharp backdrop on details pages, independent of the backdrop setting for the other pages
@@ -451,13 +451,13 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		/**
 		 * Cast and crew row on details pages, and the height of its cards in dp
 		 */
-		var castEnabled = booleanPreference("details_cast_enabled", true)
-		var castSize = intPreference("details_cast_size_dp", 130)
+		var castEnabled = booleanPreference("details_cast_enabled", false)
+		var castSize = intPreference("details_cast_size_dp", 100)
 
 		/**
 		 * Chapters row on details pages
 		 */
-		var chaptersEnabled = booleanPreference("details_chapters_enabled", true)
+		var chaptersEnabled = booleanPreference("details_chapters_enabled", false)
 
 		/**
 		 * App for trailers from the internet: "" lets Android decide, "ask" asks every time, otherwise a package name
@@ -577,6 +577,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 			migration(toVersion = 11) {
 				migrateWatchedEpisodesOnly(it)
 			}
+
+			// New defaults in 1.0.0
+			migration(toVersion = 12) {
+				keepFormerDefaults(it)
+			}
 		}
 	}
 }
@@ -589,6 +594,35 @@ private val WATCHED_ON_EPISODES_ONLY = CardBadgeCategory.entries
 	.filter { it != CardBadgeCategory.EPISODES }
 	.fold(CardBadgeHidden.Default) { hidden, category -> hidden.with(category, CardBadgeKind.WATCHED, shown = false) }
 	.serialize()
+
+/** The defaults up to 0.7.0 that 1.0.0 changed. */
+private val FORMER_DEFAULTS: Map<String, Any> = mapOf(
+	UserPreferences.clockLook.style.key to ClockStyle.PLAIN.name,
+	UserPreferences.clockLook.date.key to false,
+	UserPreferences.clockLook.color.key to FocusFrameColor.MOON_WHITE.name,
+	UserPreferences.screensaverAgeRatingMax.key to 13,
+	UserPreferences.mediaSegmentActions.key to mapOf(
+		MediaSegmentType.INTRO to MediaSegmentAction.ASK_TO_SKIP,
+		MediaSegmentType.OUTRO to MediaSegmentAction.ASK_TO_SKIP,
+	).toMediaSegmentActionsString(),
+	UserPreferences.uiScalePercent.key to 100,
+	UserPreferences.coverRoundedCorners.key to true,
+	UserPreferences.castEnabled.key to true,
+	UserPreferences.castSize.key to 130,
+	UserPreferences.chaptersEnabled.key to true,
+)
+
+/** The new defaults are for fresh installs: an update writes down the former one of every setting never changed. */
+internal fun SharedPreferences.Editor.keepFormerDefaults(preferences: SharedPreferences) {
+	for ((key, value) in FORMER_DEFAULTS) {
+		if (preferences.contains(key)) continue
+		when (value) {
+			is Boolean -> putBoolean(key, value)
+			is Int -> putInt(key, value)
+			is String -> putString(key, value)
+		}
+	}
+}
 
 /** "Watched mark on episodes only" is now set for each category. */
 internal fun SharedPreferences.Editor.migrateWatchedEpisodesOnly(preferences: SharedPreferences) {

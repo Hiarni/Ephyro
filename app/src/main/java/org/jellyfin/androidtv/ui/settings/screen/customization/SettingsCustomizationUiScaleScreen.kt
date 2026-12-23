@@ -20,7 +20,7 @@ import org.koin.compose.koinInject
 
 @Composable
 fun uiScaleLabel(percent: Int): String =
-	if (percent == UiScale.DEFAULT) stringResource(R.string.pref_ui_scale_default, percent)
+	if (percent == UserPreferences.uiScalePercent.defaultValue) stringResource(R.string.pref_ui_scale_default, percent)
 	else stringResource(R.string.pref_ui_scale_value, percent)
 
 @Composable

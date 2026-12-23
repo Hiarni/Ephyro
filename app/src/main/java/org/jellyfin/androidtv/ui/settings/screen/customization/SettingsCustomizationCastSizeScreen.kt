@@ -28,7 +28,7 @@ private val castSizeOptions = listOf(
 
 @Composable
 fun castSizeLabel(dp: Int): String = stringResource(
-	castSizeOptions.firstOrNull { it.first == dp }?.second ?: R.string.pref_cast_size_normal
+	castSizeOptions.firstOrNull { it.first == dp }?.second ?: R.string.pref_cast_size_small
 )
 
 @Composable

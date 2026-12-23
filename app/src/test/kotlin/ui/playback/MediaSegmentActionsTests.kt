@@ -49,10 +49,10 @@ class MediaSegmentActionsTests : FunSpec({
 		actions.toMediaSegmentActionsString().toMediaSegmentActions() shouldBe actions
 	}
 
-	test("by default intro and outro ask to skip") {
+	test("by default the intro asks and the outro is skipped") {
 		UserPreferences.mediaSegmentActions.defaultValue.toMediaSegmentActions() shouldBe mapOf(
 			MediaSegmentType.INTRO to MediaSegmentAction.ASK_TO_SKIP,
-			MediaSegmentType.OUTRO to MediaSegmentAction.ASK_TO_SKIP,
+			MediaSegmentType.OUTRO to MediaSegmentAction.SKIP,
 		)
 	}
 
@@ -69,7 +69,7 @@ class MediaSegmentActionsTests : FunSpec({
 
 		FakeRepository(defaults).getPlayerSegmentActions() shouldBe mapOf(
 			MediaSegmentType.INTRO to PlayerMediaSegmentAction.ASK_TO_SKIP,
-			MediaSegmentType.OUTRO to PlayerMediaSegmentAction.ASK_TO_SKIP,
+			MediaSegmentType.OUTRO to PlayerMediaSegmentAction.SKIP,
 			MediaSegmentType.PREVIEW to PlayerMediaSegmentAction.NOTHING,
 			MediaSegmentType.RECAP to PlayerMediaSegmentAction.NOTHING,
 			MediaSegmentType.COMMERCIAL to PlayerMediaSegmentAction.NOTHING,

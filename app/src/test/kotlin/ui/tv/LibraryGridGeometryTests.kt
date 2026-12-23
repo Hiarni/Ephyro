@@ -295,7 +295,7 @@ class LibraryGridGeometryTests : FunSpec({
 	context("interface size") {
 		fun scaleCount(percent: Int, count: Int): Int {
 			val preferences = mockk<SharedPreferences> {
-				every { getInt(UserPreferences.uiScalePercent.key, UiScale.DEFAULT) } returns percent
+				every { getInt(UserPreferences.uiScalePercent.key, any()) } returns percent
 			}
 			val context = mockk<Context> {
 				every { packageName } returns "org.jellyfin.androidtv"

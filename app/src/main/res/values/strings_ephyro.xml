@@ -146,8 +146,8 @@
 	<string name="pref_details_page_caption">Backdrop, cast, chapters, technical details, trailers</string>
 	<string name="pref_cast_enabled">Show cast and crew</string>
 	<string name="pref_cast_size">Size of cast pictures</string>
-	<string name="pref_cast_size_small">Small</string>
-	<string name="pref_cast_size_normal">Normal (default)</string>
+	<string name="pref_cast_size_small">Small (default)</string>
+	<string name="pref_cast_size_normal">Normal</string>
 	<string name="pref_cast_size_large">Large</string>
 	<string name="pref_cast_size_very_large">Very large</string>
 	<string name="pref_chapters_enabled">Show chapters</string>

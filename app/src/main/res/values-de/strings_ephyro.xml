@@ -146,8 +146,8 @@
 	<string name="pref_details_page_caption">Hintergrund, Darsteller, Kapitel, technische Details, Trailer</string>
 	<string name="pref_cast_enabled">Darsteller und Mitwirkende anzeigen</string>
 	<string name="pref_cast_size">Größe der Darstellerbilder</string>
-	<string name="pref_cast_size_small">Klein</string>
-	<string name="pref_cast_size_normal">Normal (Standard)</string>
+	<string name="pref_cast_size_small">Klein (Standard)</string>
+	<string name="pref_cast_size_normal">Normal</string>
 	<string name="pref_cast_size_large">Groß</string>
 	<string name="pref_cast_size_very_large">Sehr groß</string>
 	<string name="pref_chapters_enabled">Kapitel anzeigen</string>

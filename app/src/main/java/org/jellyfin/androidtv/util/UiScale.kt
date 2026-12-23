@@ -11,7 +11,9 @@ import kotlin.math.roundToInt
  * laid out again at the new size instead of being stretched, so everything stays sharp.
  */
 object UiScale {
+	/** The size everything is designed for, not the one the app comes with ([UserPreferences.uiScalePercent]). */
 	const val DEFAULT = 100
+
 	@Suppress("MagicNumber")
 	val options = (80..120 step 5).toList()
 
@@ -20,7 +22,7 @@ object UiScale {
 	 */
 	@JvmStatic
 	fun current(context: Context): Int = PreferenceManager.getDefaultSharedPreferences(context)
-		.getInt(UserPreferences.uiScalePercent.key, DEFAULT)
+		.getInt(UserPreferences.uiScalePercent.key, UserPreferences.uiScalePercent.defaultValue)
 		.coerceIn(options.first(), options.last())
 
 	/**
