@@ -104,9 +104,6 @@ class TvItemMenus(
 
 	private companion object {
 		fun defaultHeader(context: Context, rowItem: BaseRowItem): ItemMenuHeader =
-			ItemMenuHeaders.of(rowItem.baseItem, rowItem.getName(context).orEmpty()) { minutes ->
-				if (minutes >= 60) context.getString(R.string.hero_runtime_hours, minutes / 60, minutes % 60)
-				else context.getString(R.string.hero_runtime_minutes, minutes)
-			}
+			ItemMenuHeaders.of(rowItem.baseItem, rowItem.getName(context).orEmpty(), context::runtimeText)
 	}
 }

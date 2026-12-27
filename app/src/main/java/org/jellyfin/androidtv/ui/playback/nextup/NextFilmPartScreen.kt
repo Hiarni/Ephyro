@@ -38,10 +38,11 @@ import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.ProvideTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
-import org.jellyfin.androidtv.ui.browsing.composable.inforow.BaseItemInfoRow
 import org.jellyfin.androidtv.ui.composable.RemoteImage
 import org.jellyfin.androidtv.ui.composable.modifier.overscan
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.tv.menu.ItemMenuHeaders
+import org.jellyfin.androidtv.ui.tv.menu.runtimeText
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.sdk.api.client.ApiClient
@@ -148,8 +149,10 @@ private fun NextFilmPartOverlay(
 				overflow = TextOverflow.Ellipsis,
 				maxLines = 1,
 			)
-			Spacer(Modifier.height(4.dp))
-			BaseItemInfoRow(item = item, mediaSource = null, includeRuntime = true)
+			ItemMenuHeaders.subtitle(item, LocalContext.current::runtimeText)?.let { text ->
+				Spacer(Modifier.height(4.dp))
+				Text(text = text, style = LocalTextStyle.current.copy(fontSize = 16.sp))
+			}
 
 			Row(
 				horizontalArrangement = Arrangement.spacedBy(8.dp),

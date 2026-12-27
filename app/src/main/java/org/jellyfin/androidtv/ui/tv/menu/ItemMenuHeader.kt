@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.menu
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import org.jellyfin.androidtv.R
@@ -56,6 +57,11 @@ object ItemMenuHeaders {
 
 	private fun minutes(item: BaseItemDto): Int? = item.runTimeTicks?.let { (it / TICKS_PER_MINUTE).toInt() }?.takeIf { it > 0 }
 }
+
+/** A runtime in whole minutes as text, like "2 h 4 min". */
+fun Context.runtimeText(minutes: Int): String =
+	if (minutes >= 60) getString(R.string.hero_runtime_hours, minutes / 60, minutes % 60)
+	else getString(R.string.hero_runtime_minutes, minutes)
 
 /** The symbol left of a menu entry. */
 @DrawableRes
