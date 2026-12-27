@@ -87,6 +87,13 @@ class ExternalPlayerActivity : ComponentActivity() {
 
 	/** What the external player was started with and has not reported back yet. */
 	private var startedItem: ExternalPlayItem? = null
+		set(value) {
+			field = value
+			if (value != null) account = value.serverId to value.userId
+		}
+
+	/** Who started this: it stays for the next episodes, even when the session ends while the other app is open. */
+	private var account: Pair<String?, String?>? = null
 
 	private fun ExternalPlayItem.player(): ActivityInfo? = try {
 		ComponentName.unflattenFromString(component)?.let { packageManager.getActivityInfo(it, 0) }
@@ -194,14 +201,16 @@ class ExternalPlayerActivity : ComponentActivity() {
 
 		// Launch playback
 		try {
+			val session = sessionRepository.currentSession.value
+			val (serverId, userId) = account?.takeIf { it.first != null } ?: (session?.serverId?.toString() to session?.userId?.toString())
 			startedItem = ExternalPlayItem(
 				id = item.id.toString(),
 				mediaSourceId = mediaSource.id,
 				type = item.type,
 				runTimeTicks = mediaSource.runTimeTicks ?: item.runTimeTicks,
 				component = resolveInfo.activityInfo.componentName.flattenToString(),
-				serverId = sessionRepository.currentSession.value?.serverId?.toString(),
-				userId = sessionRepository.currentSession.value?.userId?.toString(),
+				serverId = serverId,
+				userId = userId,
 			)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
