@@ -71,13 +71,7 @@ fun StillWatchingScreen(
 		viewModel.setItemId(itemId)
 	}
 
-	val item by viewModel.item.collectAsState()
-	if (item == null) return
-
-	LaunchedEffect(item?.baseItem) {
-		backgroundService.setBackground(item?.baseItem)
-	}
-
+	// Before the item: without one the page only closes
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
@@ -87,6 +81,13 @@ fun StillWatchingScreen(
 			// Unknown state
 			else -> Unit
 		}
+	}
+
+	val item by viewModel.item.collectAsState()
+	if (item == null) return
+
+	LaunchedEffect(item?.baseItem) {
+		backgroundService.setBackground(item?.baseItem)
 	}
 
 	val focusRequester = remember { FocusRequester() }

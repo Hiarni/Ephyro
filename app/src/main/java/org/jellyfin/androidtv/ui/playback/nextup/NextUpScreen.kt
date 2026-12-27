@@ -31,6 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.eventFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
@@ -70,13 +73,7 @@ fun NextUpScreen(
 		viewModel.setItemId(itemId)
 	}
 
-	val item by viewModel.item.collectAsState()
-	if (item == null) return
-
-	LaunchedEffect(item?.baseItem) {
-		backgroundService.setBackground(item?.baseItem)
-	}
-
+	// Before the item: without one the page only closes
 	LaunchedEffect(state) {
 		when (state) {
 			// Open next item
@@ -86,6 +83,13 @@ fun NextUpScreen(
 			// Unknown state
 			else -> Unit
 		}
+	}
+
+	val item by viewModel.item.collectAsState()
+	if (item == null) return
+
+	LaunchedEffect(item?.baseItem) {
+		backgroundService.setBackground(item?.baseItem)
 	}
 
 	val focusRequester = remember { FocusRequester() }
@@ -149,6 +153,13 @@ fun NextUpOverlay(
 			}
 			onConfirm()
 		}
+	}
+
+	// Left with home or turned off: nothing plays on its own when the user comes back, the buttons stay
+	val lifecycleOwner = LocalLifecycleOwner.current
+	LaunchedEffect(lifecycleOwner) {
+		// The event, not the state: the page is composed before it is started
+		lifecycleOwner.lifecycle.eventFlow.collect { if (it == Lifecycle.Event.ON_STOP) confirmTimer.snapTo(0f) }
 	}
 
 	val focusRequester = remember { FocusRequester() }
