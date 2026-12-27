@@ -5,7 +5,6 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.preference.constant.PlayerChapterMarks
 import org.jellyfin.androidtv.preference.constant.PlayerControlsStyle
 import org.jellyfin.androidtv.preference.constant.PlayerDim
@@ -98,7 +97,7 @@ data class PlayerControlOptions(
 				dim = userPreferences[UserPreferences.playerDim],
 				endTime = userPreferences[UserPreferences.playerEndTime],
 				clock = userPreferences[UserPreferences.playerClock] &&
-					userPreferences[UserPreferences.clockBehavior].let { it == ClockBehavior.ALWAYS || it == ClockBehavior.IN_VIDEO },
+					userPreferences[UserPreferences.clockBehavior].inVideo,
 				chapterMarks = userPreferences[UserPreferences.playerChapterMarks],
 				seekPreview = userPreferences[UserPreferences.playerSeekPreview],
 				barButtons = buttons.filter { it in shown },

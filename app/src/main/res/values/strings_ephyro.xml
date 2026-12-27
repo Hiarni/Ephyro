@@ -316,6 +316,7 @@
 	<string name="pref_player_time_ends_at">Ends at</string>
 	<string name="pref_player_clock">Clock in the player</string>
 	<string name="pref_player_clock_description">At the top right while the controls are visible</string>
+	<string name="pref_player_clock_overruled">Stays off: \"%1$s\" is set to \"%2$s\"</string>
 	<string name="pref_player_chapters">Chapters on the seek bar</string>
 	<string name="pref_player_chapters_notches">Notches</string>
 	<string name="pref_player_chapters_preview">Notches, name while seeking</string>

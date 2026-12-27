@@ -62,7 +62,7 @@ fun SettingsPlayerControlsScreen() {
 		item { Choice(PlayerControlSetting.END_TIME, UserPreferences.playerEndTime) { it.nameRes } }
 		item { Choice(PlayerControlSetting.CHAPTERS, UserPreferences.playerChapterMarks) { it.nameRes } }
 		item { Switch(UserPreferences.playerSeekPreview, R.string.pref_player_seek_preview, R.string.pref_player_seek_preview_description) }
-		item { Switch(UserPreferences.playerClock, R.string.pref_player_clock, R.string.pref_player_clock_description) }
+		item { ClockSwitch() }
 	}
 }
 
@@ -94,12 +94,24 @@ private fun ButtonsEntry() {
 	)
 }
 
+/** The clock of the player, which "Show clock" for the whole app can overrule. */
 @Composable
-private fun Switch(preference: Preference<Boolean>, @StringRes title: Int, @StringRes description: Int) {
+private fun ClockSwitch() {
+	val behavior by rememberPreference(koinInject<UserPreferences>(), UserPreferences.clockBehavior)
+	val hint = when {
+		behavior.inVideo -> null
+		else -> stringResource(R.string.pref_player_clock_overruled, stringResource(R.string.pref_clock_display), stringResource(behavior.nameRes))
+	}
+	Switch(UserPreferences.playerClock, R.string.pref_player_clock, R.string.pref_player_clock_description, hint)
+}
+
+/** [hint] replaces the [description] while the switch has no effect. */
+@Composable
+private fun Switch(preference: Preference<Boolean>, @StringRes title: Int, @StringRes description: Int, hint: String? = null) {
 	var checked by rememberPreference(koinInject<UserPreferences>(), preference)
 	ListButton(
 		headingContent = { Text(stringResource(title)) },
-		captionContent = { Text(stringResource(description)) },
+		captionContent = { Text(hint ?: stringResource(description)) },
 		trailingContent = { Checkbox(checked = checked) },
 		onClick = { checked = !checked },
 		modifier = Modifier.focusKey(preference.key),

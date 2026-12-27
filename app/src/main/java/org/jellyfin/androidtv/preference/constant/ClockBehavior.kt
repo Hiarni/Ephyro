@@ -24,5 +24,8 @@ enum class ClockBehavior(
 	/**
 	 * Show clock never.
 	 */
-	NEVER(R.string.lbl_never),
+	NEVER(R.string.lbl_never);
+
+	/** Whether the clock may show over a video. */
+	val inVideo get() = this == ALWAYS || this == IN_VIDEO
 }
