@@ -40,6 +40,7 @@ import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
+import org.jellyfin.androidtv.ui.favorites.MarkedList
 import org.jellyfin.androidtv.ui.favorites.apiFavoritesLoader
 import org.jellyfin.androidtv.ui.itemhandling.ItemActionHandler
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
@@ -248,7 +249,7 @@ val appModule = module {
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(ApiPhotoServer(get()), get()) }
 	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get())) }
-	viewModel { FavoritesViewModel(apiFavoritesLoader(get()), apiLibraryItemLoader(get())) }
+	viewModel { (list: MarkedList) -> FavoritesViewModel(apiFavoritesLoader(get(), list), apiLibraryItemLoader(get()), list = list) }
 	viewModel {
 		HomeViewModel(
 			settings = homeRowSettings(get(), get(), get()),

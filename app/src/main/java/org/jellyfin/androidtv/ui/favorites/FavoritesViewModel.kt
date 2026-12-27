@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.ItemRepository
+import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.ui.search.SearchResultGroup
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.rows.GroupRowFactory
@@ -30,6 +31,7 @@ import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.personsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetPersonsRequest
@@ -38,7 +40,38 @@ import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
 
-/** Loads the favorites of one kind. */
+/** A list of what the user marked, with a page of its own: what is on it and which kinds have a row there. */
+enum class MarkedList(val kinds: List<Pair<Int, BaseItemKind>>) {
+	/** Everything with the heart. */
+	FAVORITES(
+		listOf(
+			R.string.lbl_movies to BaseItemKind.MOVIE,
+			R.string.lbl_series to BaseItemKind.SERIES,
+			R.string.lbl_seasons to BaseItemKind.SEASON,
+			R.string.lbl_episodes to BaseItemKind.EPISODE,
+			R.string.lbl_videos to BaseItemKind.VIDEO,
+			R.string.lbl_collections to BaseItemKind.BOX_SET,
+			R.string.lbl_playlists to BaseItemKind.PLAYLIST,
+			R.string.channels to BaseItemKind.TV_CHANNEL,
+			R.string.lbl_artists to BaseItemKind.MUSIC_ARTIST,
+			R.string.lbl_albums to BaseItemKind.MUSIC_ALBUM,
+			R.string.lbl_songs to BaseItemKind.AUDIO,
+			R.string.photos to BaseItemKind.PHOTO,
+			R.string.lbl_people to BaseItemKind.PERSON,
+		)
+	) {
+		override fun contains(item: BaseItemDto) = item.userData?.isFavorite == true
+	},
+
+	/** The films and series to watch later, without those seen by now. */
+	WATCHLIST(listOf(R.string.lbl_movies to BaseItemKind.MOVIE, R.string.lbl_series to BaseItemKind.SERIES)) {
+		override fun contains(item: BaseItemDto) = item.userData.onWatchlist && item.userData?.played != true
+	};
+
+	abstract operator fun contains(item: BaseItemDto): Boolean
+}
+
+/** Loads what is on the list, of one kind. */
 fun interface FavoritesLoader {
 	suspend fun load(kind: BaseItemKind): List<BaseItemDto>
 }
@@ -55,7 +88,7 @@ internal suspend fun allPages(size: Int = PAGE_SIZE, page: suspend (start: Int, 
 	return items
 }
 
-fun apiFavoritesLoader(api: ApiClient) = FavoritesLoader { kind ->
+fun apiFavoritesLoader(api: ApiClient, list: MarkedList) = FavoritesLoader { kind ->
 	withContext(Dispatchers.IO) {
 		if (kind == BaseItemKind.PERSON) api.personsApi.getPersons(
 			GetPersonsRequest(
@@ -66,8 +99,11 @@ fun apiFavoritesLoader(api: ApiClient) = FavoritesLoader { kind ->
 		else allPages { start, size ->
 			api.itemsApi.getItems(
 				GetItemsRequest(
-					isFavorite = true,
+					isFavorite = true.takeIf { list == MarkedList.FAVORITES },
+					filters = setOf(ItemFilter.LIKES).takeIf { list == MarkedList.WATCHLIST },
 					includeItemTypes = setOf(kind),
+					// A server that groups films into their collections would answer with those
+					collapseBoxSetItems = false,
 					recursive = true,
 					sortBy = setOf(ItemSortBy.SORT_NAME),
 					startIndex = start,
@@ -77,7 +113,7 @@ fun apiFavoritesLoader(api: ApiClient) = FavoritesLoader { kind ->
 					enableTotalRecordCount = false,
 				)
 			).content.items
-		}
+		}.filter { list == MarkedList.FAVORITES || it in list }
 	}
 }
 
@@ -85,14 +121,16 @@ fun apiFavoritesLoader(api: ApiClient) = FavoritesLoader { kind ->
 class FavoritesState(val rows: List<ItemRow>?, val unreachable: Boolean = false)
 
 /**
- * Everything the user marked with the heart, one row per kind. Loaded on every visit, so a heart set on a details page
+ * Everything the user put on the [list], one row per kind. Loaded on every visit, so a heart set on a details page
  * shows up when coming back; what is known already stays on the screen meanwhile and when the server does not answer.
  */
 class FavoritesViewModel(
 	private val loader: FavoritesLoader,
 	private val itemLoader: LibraryItemLoader,
 	private val workContext: CoroutineContext = Dispatchers.Default,
+	private val list: MarkedList = MarkedList.FAVORITES,
 ) : ViewModel() {
+	private val kinds get() = list.kinds
 	private var factory: GroupRowFactory? = null
 
 	/** The factory that made the rows of [state]: another one makes all cards anew. */
@@ -162,12 +200,12 @@ class FavoritesViewModel(
 		}
 	}
 
-	/** Played or favorite changed in the menu: refreshes the card; without the heart it leaves the page. */
+	/** Played or favorite changed in the menu: refreshes the card; without its mark it leaves the page. */
 	fun onItemChanged(id: UUID) {
 		viewModelScope.launch {
 			if (groups.orEmpty().none { group -> group.items.any { it.id == id } }) return@launch
 			val item = try {
-				itemLoader.load(id).takeIf { it.userData?.isFavorite == true }
+				itemLoader.load(id).takeIf { it in list }
 			} catch (error: CancellationException) {
 				throw error
 			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -188,21 +226,5 @@ class FavoritesViewModel(
 	companion object {
 		private const val NOT_FOUND = 404
 		val RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
-
-		private val kinds = listOf(
-			R.string.lbl_movies to BaseItemKind.MOVIE,
-			R.string.lbl_series to BaseItemKind.SERIES,
-			R.string.lbl_seasons to BaseItemKind.SEASON,
-			R.string.lbl_episodes to BaseItemKind.EPISODE,
-			R.string.lbl_videos to BaseItemKind.VIDEO,
-			R.string.lbl_collections to BaseItemKind.BOX_SET,
-			R.string.lbl_playlists to BaseItemKind.PLAYLIST,
-			R.string.channels to BaseItemKind.TV_CHANNEL,
-			R.string.lbl_artists to BaseItemKind.MUSIC_ARTIST,
-			R.string.lbl_albums to BaseItemKind.MUSIC_ALBUM,
-			R.string.lbl_songs to BaseItemKind.AUDIO,
-			R.string.photos to BaseItemKind.PHOTO,
-			R.string.lbl_people to BaseItemKind.PERSON,
-		)
 	}
 }

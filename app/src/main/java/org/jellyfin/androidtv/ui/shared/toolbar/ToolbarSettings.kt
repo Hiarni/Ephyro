@@ -27,6 +27,10 @@ sealed interface ToolbarEntry {
 		override val key = "favorites"
 	}
 
+	data object Watchlist : ToolbarEntry {
+		override val key = "watchlist"
+	}
+
 	data object Search : ToolbarEntry {
 		override val key = "search"
 	}
@@ -39,6 +43,7 @@ sealed interface ToolbarEntry {
 			add(Home)
 			libraries.distinctBy { it.id }.mapTo(this, ::Library)
 			add(Favorites)
+			add(Watchlist)
 			add(Search)
 		}
 	}

@@ -20,7 +20,9 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
+import org.jellyfin.androidtv.ui.favorites.MarkedList
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchViewModel
@@ -77,6 +79,30 @@ class GroupRowsTests : FunSpec({
 					workContext = StandardTestDispatcher(testScheduler),
 				).also { it.setFactory(GroupCards) }
 			}, block)
+		}
+
+		test("the watchlist asks for films and series only and drops what was seen or taken off") {
+			val film = item("Film")
+			fun marked(played: Boolean) = film.copy(
+				userData = ItemTestItems.userData(played = played).copy(likes = true),
+			)
+			val asked = mutableListOf<BaseItemKind>()
+			screen({
+				FavoritesViewModel(
+					loader = { kind -> asked += kind; if (kind == BaseItemKind.MOVIE) listOf(marked(played = false)) else emptyList() },
+					itemLoader = { marked(played = true) },
+					workContext = StandardTestDispatcher(testScheduler),
+					list = MarkedList.WATCHLIST,
+				).also { it.setFactory(GroupCards) }
+			}) { model ->
+				model.onResumed()
+				runCurrent()
+				asked shouldBe listOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+				names(model) shouldBe listOf(listOf("Film"))
+				model.onItemChanged(film.id)
+				runCurrent()
+				names(model) shouldBe emptyList()
+			}
 		}
 
 		test("one row per kind in a fixed order, empty kinds have none") {

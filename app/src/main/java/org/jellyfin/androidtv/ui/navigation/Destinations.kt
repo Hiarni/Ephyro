@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.navigation
 
 import org.jellyfin.androidtv.ui.favorites.FavoritesPage
+import org.jellyfin.androidtv.ui.favorites.MarkedList
 import org.jellyfin.androidtv.ui.home.HomePage
 import org.jellyfin.androidtv.ui.navigation.page.ComposePage
 import org.jellyfin.androidtv.ui.playback.nextup.NextFilmPartScreen
@@ -29,7 +30,8 @@ import kotlin.time.Duration.Companion.milliseconds
 object Destinations {
 	// General
 	val home = Destination("home", ::HomePage)
-	val favorites = Destination("favorites", ::FavoritesPage)
+	val favorites = Destination("favorites") { FavoritesPage(it, MarkedList.FAVORITES) }
+	val watchlist = Destination("watchlist") { FavoritesPage(it, MarkedList.WATCHLIST) }
 	fun search(query: String? = null) = Destination("search") { SearchPage(it, query) }
 
 	// Browsing

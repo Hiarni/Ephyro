@@ -67,6 +67,7 @@
 	<string name="watchlist_mark">Watch later</string>
 	<string name="watchlist_marked">On watchlist</string>
 	<string name="watchlist_change_failed">The watchlist could not be changed</string>
+	<string name="watchlist_empty">Nothing on your watchlist yet. Mark films or series on their page with the bookmark, then they show up here until you have seen them.</string>
 	<string name="home_section_watchlist_hint">Without a place of its own it follows what you are watching</string>
 	<string name="next_film_part">Next in the series</string>
 	<string name="next_film_part_done">Done</string>

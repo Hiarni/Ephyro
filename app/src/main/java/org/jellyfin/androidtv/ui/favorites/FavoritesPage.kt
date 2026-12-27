@@ -25,11 +25,12 @@ import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.sdk.api.client.ApiClient
 import org.koin.core.component.inject
 import java.util.UUID
+import org.koin.core.parameter.parametersOf
 
-/** All favourites in one place, reachable from the toolbar between "Home" and "Search". */
-class FavoritesPage(host: PageHost) : TvRowsPage(host) {
+/** All favourites, or the whole watchlist, in one place, reachable from the toolbar between "Home" and "Search". */
+class FavoritesPage(host: PageHost, private val list: MarkedList) : TvRowsPage(host) {
 	private val api by inject<ApiClient>()
-	private val viewModel by viewModel<FavoritesViewModel>()
+	private val viewModel by viewModel<FavoritesViewModel> { parametersOf(list) }
 	private val rowsState by lazy { TvRowsState(focusMemory.list, focusMemory.rows) }
 
 	override val rows: List<TvColumnRow> get() = viewModel.state.value.rows.orEmpty()
@@ -57,7 +58,10 @@ class FavoritesPage(host: PageHost) : TvRowsPage(host) {
 
 		Column {
 			Box(modifier = remember { toolbarFocus.modifier { rows.isEmpty() } }) {
-				MainToolbar(MainToolbarActiveButton.Favorites, activeButtonFocus = toolbarFocus.activeButton)
+				MainToolbar(when (list) {
+					MarkedList.FAVORITES -> MainToolbarActiveButton.Favorites
+					MarkedList.WATCHLIST -> MainToolbarActiveButton.Watchlist
+				}, activeButtonFocus = toolbarFocus.activeButton)
 			}
 
 			Box(modifier = Modifier.fillMaxSize()) {
@@ -74,7 +78,13 @@ class FavoritesPage(host: PageHost) : TvRowsPage(host) {
 					)
 				}
 				if (state.rows?.isEmpty() == true) RowsMessage(
-					text = stringResource(if (state.unreachable) R.string.server_connection_failed else R.string.favorites_empty),
+					text = stringResource(
+						when {
+							state.unreachable -> R.string.server_connection_failed
+							list == MarkedList.WATCHLIST -> R.string.watchlist_empty
+							else -> R.string.favorites_empty
+						}
+					),
 					toolbar = toolbarFocus,
 				)
 			}

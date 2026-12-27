@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.ui.shared.toolbar
 
 import androidx.activity.compose.LocalActivity
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
@@ -50,6 +52,7 @@ import org.jellyfin.androidtv.ui.base.ProfilePicture
 import org.jellyfin.androidtv.ui.base.ProvideTextStyle
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.Button
+import org.jellyfin.androidtv.ui.base.button.ButtonColors
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.button.IconButton
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
@@ -83,6 +86,7 @@ enum class MainToolbarActiveButton {
 	User,
 	Home,
 	Favorites,
+	Watchlist,
 	Search,
 
 	None,
@@ -92,6 +96,7 @@ private val MainToolbarActiveButton.entry: ToolbarEntry?
 	get() = when (this) {
 		MainToolbarActiveButton.Home -> ToolbarEntry.Home
 		MainToolbarActiveButton.Favorites -> ToolbarEntry.Favorites
+		MainToolbarActiveButton.Watchlist -> ToolbarEntry.Watchlist
 		MainToolbarActiveButton.Search -> ToolbarEntry.Search
 		MainToolbarActiveButton.User,
 		MainToolbarActiveButton.None -> null
@@ -152,6 +157,7 @@ private fun MainToolbar(
 				when (activeButton) {
 					MainToolbarActiveButton.Home,
 					MainToolbarActiveButton.Favorites,
+					MainToolbarActiveButton.Watchlist,
 					MainToolbarActiveButton.Search -> activeButtonFocus
 
 					MainToolbarActiveButton.User,
@@ -241,15 +247,22 @@ private fun MainToolbar(
 										}
 									)
 
-									ToolbarEntry.Favorites -> Button(
-										onClick = {
-											if (activeButton != MainToolbarActiveButton.Favorites) {
-												navigationRepository.navigate(Destinations.favorites)
-											}
-										},
-										modifier = if (activeButton == MainToolbarActiveButton.Favorites) Modifier.focusRequester(activeButtonFocus) else Modifier,
-										colors = if (activeButton == MainToolbarActiveButton.Favorites) activeButtonColors else ButtonDefaults.colors(),
-										content = { Text(stringResource(R.string.lbl_favorites)) }
+									ToolbarEntry.Favorites -> MarkedListButton(
+										icon = R.drawable.ic_heart,
+										name = R.string.lbl_favorites,
+										active = activeButton == MainToolbarActiveButton.Favorites,
+										activeFocus = activeButtonFocus,
+										activeColors = activeButtonColors,
+										onOpen = { navigationRepository.navigate(Destinations.favorites) },
+									)
+
+									ToolbarEntry.Watchlist -> MarkedListButton(
+										icon = R.drawable.ic_bookmark,
+										name = R.string.watchlist,
+										active = activeButton == MainToolbarActiveButton.Watchlist,
+										activeFocus = activeButtonFocus,
+										activeColors = activeButtonColors,
+										onOpen = { navigationRepository.navigate(Destinations.watchlist) },
 									)
 
 									ToolbarEntry.Search -> Button(
@@ -303,6 +316,26 @@ private fun MainToolbar(
 				if (showsClock()) HeaderClock()
 			}
 		}
+	)
+}
+
+/** Opens a list of what the user marked: only the sign the marks have everywhere, so the bar keeps room for the libraries. */
+@Composable
+private fun MarkedListButton(
+	@DrawableRes icon: Int,
+	@StringRes name: Int,
+	active: Boolean,
+	activeFocus: FocusRequester,
+	activeColors: ButtonColors,
+	onOpen: () -> Unit,
+) = IconButton(
+	onClick = { if (!active) onOpen() },
+	modifier = if (active) Modifier.focusRequester(activeFocus) else Modifier,
+	colors = if (active) activeColors else ButtonDefaults.colors(),
+) {
+	Icon(
+		imageVector = ImageVector.vectorResource(icon),
+		contentDescription = stringResource(name),
 	)
 }
 

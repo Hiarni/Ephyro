@@ -64,6 +64,7 @@ private fun rememberLibraries(): Collection<BaseItemDto> {
 private fun toolbarEntryName(entry: ToolbarEntry): String = when (entry) {
 	ToolbarEntry.Home -> stringResource(R.string.lbl_home)
 	ToolbarEntry.Favorites -> stringResource(R.string.lbl_favorites)
+	ToolbarEntry.Watchlist -> stringResource(R.string.watchlist)
 	ToolbarEntry.Search -> stringResource(R.string.lbl_search)
 	is ToolbarEntry.Library -> entry.item.name.orEmpty()
 }
