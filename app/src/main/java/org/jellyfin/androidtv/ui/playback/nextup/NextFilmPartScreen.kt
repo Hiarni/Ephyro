@@ -154,6 +154,8 @@ private fun NextFilmPartOverlay(
 				Text(text = text, style = LocalTextStyle.current.copy(fontSize = 16.sp))
 			}
 
+			// Stays while the page is open: taken off the list, a seen film would lose the button under the focus
+			val offersWatchlist = remember(item.id) { item.offersWatchlist() }
 			Row(
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 				modifier = Modifier
@@ -162,7 +164,7 @@ private fun NextFilmPartOverlay(
 					.focusGroup(),
 			) {
 				Button(onClick = onPlay, modifier = Modifier.focusRequester(initialFocus)) { Text(stringResource(R.string.lbl_play)) }
-				if (item.offersWatchlist()) {
+				if (offersWatchlist) {
 					val text = if (item.userData.onWatchlist) R.string.watchlist_marked else R.string.watchlist_mark
 					Button(onClick = onWatchlist) { Text(stringResource(text)) }
 				}
