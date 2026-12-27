@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
+import org.jellyfin.androidtv.ui.itemhandling.AudioQueueBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
@@ -44,6 +45,8 @@ import org.jellyfin.androidtv.ui.tv.rows.RowEntry
 import org.jellyfin.androidtv.ui.tv.rows.RowRefreshSignals
 import org.jellyfin.androidtv.ui.tv.rows.RowsStatus
 import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -449,6 +452,25 @@ class HomeViewModelTests : FunSpec({
 			playing.value = emptyList()
 			settle()
 			rows().map { it.key } shouldBe listOf("resume")
+		}
+	}
+
+	test("a track that is in the queue twice keeps its card when the queue moves up") {
+		home(sections) {
+			start()
+			val (a, b) = listOf(film("A"), film("B"))
+			val (first, second, third) = listOf(a, b, a).map { AudioQueueBaseRowItem(QueueEntry().apply { baseItem = it }) }
+			fun keys() = (rows().single { it.key == HomeViewModel.NOW_PLAYING_KEY } as ItemRow).entries.map { it.model.key }
+
+			playing.value = listOf(first, second, third)
+			settle()
+			val before = keys()
+			before.toSet().size shouldBe 3
+
+			// Built anew with every change, like the queue does it
+			playing.value = listOf(second, AudioQueueBaseRowItem(third.queueEntry))
+			settle()
+			keys() shouldBe before.drop(1)
 		}
 	}
 })

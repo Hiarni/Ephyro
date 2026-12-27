@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.util.IdentityHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -33,6 +34,7 @@ import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.music.QueueTrackKeys
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETURN_DELAY_MS
@@ -144,8 +146,10 @@ class HomeViewModel(
 	private val nowPlayingRow: Flow<ItemRow?> = flow {
 		var row: ItemRow? = null
 		var builtWith: HomeRowFactory? = null
+		val trackKeys = QueueTrackKeys()
 		emitAll(combine(nowPlaying, factory) { tracks, factory -> tracks to factory }.mapLatest { (tracks, factory) ->
 			val previous = row?.entries.orEmpty().takeIf { builtWith === factory }.orEmpty()
+			val keys = tracks.associateWithTo(IdentityHashMap(), trackKeys::of)
 			row = if (factory == null || tracks.isEmpty()) null else ItemRow(
 				key = NOW_PLAYING_KEY,
 				title = factory.nowPlayingTitle,
@@ -153,7 +157,7 @@ class HomeViewModel(
 					buildRowEntries(
 						items = tracks,
 						previous = previous,
-						id = { it.itemId.toString() },
+						id = keys::getValue,
 						unchanged = { _, _ -> false },
 						create = factory::track,
 					)
