@@ -39,3 +39,30 @@ fun trickplayTile(position: Duration, interval: Int, columns: Int, rows: Int, wi
 	val inSheet = tile % (columns * rows)
 	return TrickplayTile(sheet = tile / (columns * rows), x = inSheet % columns * width, y = inSheet / columns * height)
 }
+
+/** Decoded pixels kept of a sheet: 100 pictures of 320 x 180 px need 23 MB, 100 of 720 x 404 px would need 116 MB. */
+private const val STRIP_BYTES = 32 * 1024 * 1024
+private const val BYTES_PER_PIXEL = 4
+
+/** The largest power of two that a picture of [width] x [height] px can be made smaller by and still fills [minWidth] x [minHeight] px. */
+fun trickplaySample(width: Int, height: Int, minWidth: Int, minHeight: Int): Int {
+	var sample = 1
+	while (width / (sample * 2) >= minWidth.coerceAtLeast(1) && height / (sample * 2) >= minHeight.coerceAtLeast(1)) sample *= 2
+	return sample
+}
+
+/**
+ * The rows of pictures to decode together for the one in [row]: as many as fit into [maxBytes] on a sheet of [sheetWidth] px with
+ * [rows] rows of [height] px, made smaller by [sample]. Always at least that row.
+ */
+@Suppress("LongParameterList")
+fun trickplayStrip(row: Int, rows: Int, sheetWidth: Int, height: Int, sample: Int, maxBytes: Int = STRIP_BYTES): IntRange {
+	val rowBytes = (sheetWidth / sample).toLong() * (height / sample) * BYTES_PER_PIXEL
+	val count = (maxBytes / rowBytes.coerceAtLeast(1)).coerceIn(1, rows.coerceAtLeast(1).toLong()).toInt()
+	val first = row / count * count
+	return first..minOf(first + count - 1, rows - 1).coerceAtLeast(row)
+}
+
+/** Of the picture [widths] the server has, the smallest that fills [minWidth] px, otherwise the largest. */
+fun trickplayWidth(widths: Collection<Int>, minWidth: Int): Int? =
+	widths.filter { it >= minWidth }.minOrNull() ?: widths.maxOrNull()

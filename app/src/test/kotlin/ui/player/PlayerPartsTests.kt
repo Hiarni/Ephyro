@@ -21,7 +21,10 @@ import org.jellyfin.androidtv.ui.player.video.formatRemaining
 import org.jellyfin.androidtv.ui.player.video.playerBarItems
 import org.jellyfin.androidtv.ui.player.video.playerMenuItems
 import org.jellyfin.androidtv.ui.player.video.skipOfferTime
+import org.jellyfin.androidtv.ui.player.video.trickplaySample
+import org.jellyfin.androidtv.ui.player.video.trickplayStrip
 import org.jellyfin.androidtv.ui.player.video.trickplayTile
+import org.jellyfin.androidtv.ui.player.video.trickplayWidth
 import java.time.LocalDateTime
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -70,6 +73,35 @@ class PlayerPartsTests : FunSpec({
 		// Beyond the last one the server made
 		tile(2.hours, count = 5) shouldBe TrickplayTile(0, 4 * 320, 0)
 		trickplayTile(1.seconds, interval = 0, columns = 1, rows = 1, width = 1, height = 1, count = 0) shouldBe null
+	}
+
+	test("trickplay pictures are decoded no larger than the preview needs, and never too much at once") {
+		trickplaySample(720, 404, 360, 202) shouldBe 2
+		trickplaySample(720, 404, 480, 270) shouldBe 1
+		trickplaySample(320, 180, 480, 270) shouldBe 1
+		// Cinemascope: the width would do, the height not
+		trickplaySample(720, 300, 360, 202) shouldBe 1
+		trickplaySample(1920, 1080, 480, 270) shouldBe 4
+
+		// The sheets of 320 px stay one piece
+		trickplayStrip(row = 7, rows = 10, sheetWidth = 3200, height = 180, sample = 1) shouldBe 0..9
+		// 7200 x 4040 px are 116 MB, more than Android draws
+		for (width in listOf(320, 480, 720, 1280, 1920)) for (sample in listOf(1, 2, 4)) for (row in 0..9) {
+			val strip = trickplayStrip(row, rows = 10, sheetWidth = width * 10, height = width * 9 / 16, sample = sample)
+			(row in strip) shouldBe true
+			(strip.last <= 9) shouldBe true
+			val bytes = (width * 10 / sample).toLong() * (width * 9 / 16 / sample) * 4 * strip.count()
+			(bytes <= 32 * 1024 * 1024 || strip.count() == 1) shouldBe true
+		}
+		// Every row belongs to one strip only, or going on would decode again and again
+		(0..9).map { trickplayStrip(it, rows = 10, sheetWidth = 7200, height = 404, sample = 1) }.distinct() shouldBe
+			listOf(0..1, 2..3, 4..5, 6..7, 8..9)
+	}
+
+	test("of several trickplay sizes the smallest that is sharp enough is taken") {
+		trickplayWidth(listOf(320, 720, 1280), 480) shouldBe 720
+		trickplayWidth(listOf(320, 450), 480) shouldBe 450
+		trickplayWidth(emptyList(), 480) shouldBe null
 	}
 
 	test("times are written the same everywhere") {

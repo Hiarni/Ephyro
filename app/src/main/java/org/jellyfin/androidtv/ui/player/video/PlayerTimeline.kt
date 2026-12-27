@@ -70,8 +70,8 @@ private val NotchColor get() = EphyroColors.Background
 private val TimelineHeight = 18.dp
 private val BarHeight = 4.dp
 private val BarHeightFocused = 6.dp
-private val PreviewWidth = 240.dp
-private val PreviewHeight = 135.dp
+internal val PreviewWidth = 240.dp
+internal val PreviewHeight = 135.dp
 private val PreviewShape = RoundedCornerShape(8.dp)
 
 /** Where the video is. */

@@ -43,7 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import kotlinx.coroutines.delay
@@ -473,7 +475,8 @@ private fun rememberEndText(session: PlayerSession, paused: Boolean, visible: Bo
 private fun seekPicture(trickplay: TrickplayPictures, item: BaseItemDto?, source: String?, seek: PlayerSeek): Painter? {
 	// The one before stays until the next is there
 	var picture by remember(item?.id) { mutableStateOf<Painter?>(null) }
-	LaunchedEffect(item?.id, seek.target) { trickplay.at(item, source, seek.target)?.let { picture = it } }
+	val size = with(LocalDensity.current) { IntSize(PreviewWidth.roundToPx(), PreviewHeight.roundToPx()) }
+	LaunchedEffect(item?.id, seek.target) { trickplay.at(item, source, seek.target, size)?.let { picture = it } }
 	return picture
 }
 
