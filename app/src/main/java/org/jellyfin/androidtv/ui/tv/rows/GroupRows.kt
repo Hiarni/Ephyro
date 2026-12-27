@@ -65,3 +65,9 @@ fun Collection<SearchResultGroup>.replaceItem(id: UUID, item: BaseItemDto?): Lis
 	if (group.items.none { it.id == id }) group
 	else group.copy(items = group.items.mapNotNull { if (it.id == id) item else it })
 }
+
+/** The groups without the item [id] that was deleted and what went with it. */
+fun Collection<SearchResultGroup>.withoutDeleted(id: UUID): List<SearchResultGroup> = map { group ->
+	if (group.items.none { it.isDeleted(id) }) group
+	else group.copy(items = group.items.filterNot { it.isDeleted(id) })
+}

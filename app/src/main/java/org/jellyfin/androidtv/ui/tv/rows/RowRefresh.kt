@@ -42,9 +42,12 @@ interface RowRefreshSignals {
 /**
  * Whether this is the item [id] that was deleted. A cancelled recording is told by its program: that leaves the lists of
  * what will be recorded (made with TimerInfoDto.toProgram, virtual), but goes on running in all others.
+ * With a series or season its episodes are gone too, with an album its songs.
  */
-fun BaseItemDto.isDeleted(id: UUID): Boolean =
-	this.id == id && (type != BaseItemKind.PROGRAM || locationType == LocationType.VIRTUAL)
+fun BaseItemDto.isDeleted(id: UUID): Boolean = when (this.id) {
+	id -> type != BaseItemKind.PROGRAM || locationType == LocationType.VIRTUAL
+	else -> seriesId == id || seasonId == id || albumId == id
+}
 
 class DataRefreshRowSignals(private val service: DataRefreshService) : RowRefreshSignals {
 	override fun deletedItemId(): UUID? = service.lastDeletedItemId

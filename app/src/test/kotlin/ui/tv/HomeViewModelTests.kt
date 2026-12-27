@@ -50,6 +50,8 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.MediaType
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 private fun film(name: String, played: Boolean = false) =
@@ -268,6 +270,46 @@ class HomeViewModelTests : FunSpec({
 			names("resume") shouldBe listOf("A")
 			names("nextup").shouldBeNull()
 			deleted.shouldBeNull()
+		}
+	}
+
+	test("with a series its episodes go too") {
+		home(sections) {
+			val series = UUID.randomUUID()
+			answers[resume] = { listOf(film("Episode").copy(type = BaseItemKind.EPISODE, seriesId = series), film("A")) }
+			start()
+			model.onPaused()
+			deleted = series
+			model.onResumed()
+			settle()
+			names("resume") shouldBe listOf("A")
+			deleted.shouldBeNull()
+		}
+	}
+
+	test("a program that is on now is asked for again once it ended, only while the screen is visible") {
+		home(listOf(HomeSectionType.LIVE_TV)) {
+			settings = settings.copy(liveTvAccess = true)
+			fun program(name: String, minutes: Long) = film(name).copy(
+				type = BaseItemKind.PROGRAM,
+				endDate = LocalDateTime.ofInstant(now.plusSeconds(minutes * 60), ZoneId.systemDefault()),
+			)
+			answers[HomeRowQuery.OnNow] = { listOf(program("First", 3)) }
+			start()
+			answers[HomeRowQuery.OnNow] = { listOf(program("Second", 30)) }
+			settle(2 * 60_000)
+			names("livetv") shouldBe listOf("First")
+			model.onPaused()
+			settle(5 * 60_000)
+			names("livetv") shouldBe listOf("First")
+			model.onResumed()
+			settle(ROW_RETURN_DELAY_MS + 600)
+			names("livetv") shouldBe listOf("Second")
+			requests.count { it == HomeRowQuery.OnNow } shouldBe 2
+
+			answers[HomeRowQuery.OnNow] = { listOf(program("Third", 30)) }
+			settle(32 * 60_000)
+			names("livetv") shouldBe listOf("Third")
 		}
 	}
 

@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowSelector
 import org.jellyfin.androidtv.ui.tv.rows.buildGroupRows
 import org.jellyfin.androidtv.ui.tv.rows.replaceItem
+import org.jellyfin.androidtv.ui.tv.rows.withoutDeleted
 import org.jellyfin.androidtv.ui.tv.rows.isDeleted
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -142,7 +143,8 @@ class SearchViewModel(
 
 	/** Back from a page that deleted the item [id]. */
 	fun onItemDeleted(id: UUID) {
-		if (found.groups.any { group -> group.items.any { it.isDeleted(id) } }) replace(id, null)
+		if (found.groups.none { group -> group.items.any { it.isDeleted(id) } }) return
+		show(Found(found.query, found.generation, found.groups.withoutDeleted(id), found.failed))
 	}
 
 	/** Played or favorite changed in the menu. */

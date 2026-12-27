@@ -49,6 +49,8 @@ import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import timber.log.Timber
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -77,6 +79,9 @@ private const val LIBRARIES_WAIT_MS = 500L
 
 /** Without the libraries for this long the server counts as not answering. */
 const val LIBRARIES_LATE_MS = 5_000L
+
+/** How often the screen looks whether a program that is on now has ended. */
+const val ON_NOW_CHECK_MS = 60_000L
 
 /**
  * The rows of the home screen: which there are ([settings], libraries), what they show and when they load again. Every
@@ -369,11 +374,18 @@ class HomeViewModel(
 		removeDeleted()
 		returnJob?.cancel()
 		returnJob = viewModelScope.launch {
-			if (first) return@launch
-			refreshSettings()
-			focusedItem()?.let { refreshItem(it) }
-			delay(ROW_RETURN_DELAY_MS)
-			rows.filter(::isOutdated).forEach(::load)
+			if (!first) {
+				refreshSettings()
+				focusedItem()?.let { refreshItem(it) }
+				delay(ROW_RETURN_DELAY_MS)
+				rows.filter(::isOutdated).forEach(::load)
+			}
+			// Programs end while the screen stays open
+			while (true) {
+				delay(ON_NOW_CHECK_MS)
+				visible.first { it }
+				rows.filter { it.def.query == HomeRowQuery.OnNow && it.job?.isActive != true && isOutdated(it) }.forEach(::load)
+			}
 		}
 	}
 
@@ -389,7 +401,14 @@ class HomeViewModel(
 
 	private fun isOutdated(row: Row): Boolean {
 		val requestedAt = row.requestedAt ?: return false
+		if (row.def.query == HomeRowQuery.OnNow && row.hasEnded()) return true
 		return row.def.triggers.any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
+	}
+
+	/** A program of the row is over. The SDK tells its times in the local time of the device. */
+	private fun Row.hasEnded(): Boolean {
+		val time = LocalDateTime.ofInstant(now(), ZoneId.systemDefault())
+		return items.orEmpty().any { it.endDate?.isAfter(time) == false }
 	}
 
 	private fun removeDeleted() {
