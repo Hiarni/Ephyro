@@ -23,6 +23,7 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.composable.getResolutionName
 import org.jellyfin.androidtv.util.TimeUtils
+import org.jellyfin.androidtv.util.sdk.artistNames
 import org.jellyfin.androidtv.util.sdk.getProgramSubText
 import org.jellyfin.androidtv.util.sdk.getSeasonEpisodeName
 import org.jellyfin.androidtv.util.sdk.isNew
@@ -383,7 +384,7 @@ fun BaseItemInfoRow(
 			}
 
 			BaseItemKind.MUSIC_ALBUM -> {
-				val artist = item.albumArtist ?: item.albumArtists?.joinToString(", ")
+				val artist = item.albumArtist ?: item.artistNames
 				if (artist != null) {
 					InfoRowItem(contentDescription = null) {
 						Text(artist)

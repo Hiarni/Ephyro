@@ -4,6 +4,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Immutable
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
+import org.jellyfin.androidtv.util.sdk.artistNames
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 
@@ -34,7 +35,7 @@ object ItemMenuHeaders {
 		val parts = when (item.type) {
 			BaseItemKind.EPISODE -> listOf(item.seriesName, episodeNumber(item))
 			BaseItemKind.SEASON -> listOf(item.seriesName)
-			BaseItemKind.AUDIO -> listOf(trackArtist(item))
+			BaseItemKind.AUDIO -> listOf(item.artistNames)
 			BaseItemKind.MUSIC_ALBUM -> listOf(albumArtist(item))
 			BaseItemKind.MUSIC_ARTIST, BaseItemKind.PLAYLIST, BaseItemKind.TV_CHANNEL -> emptyList()
 			BaseItemKind.PROGRAM -> listOf(item.episodeTitle, item.channelName)
@@ -48,10 +49,6 @@ object ItemMenuHeaders {
 		val episode = item.indexNumber ?: return null
 		return "S$season:E$episode"
 	}
-
-	// A track names its own artists first, as its card does: on a sampler the album artist is only "Various Artists"
-	private fun trackArtist(item: BaseItemDto): String? =
-		names(item.artists) ?: names(item.albumArtists?.mapNotNull { it.name }) ?: item.albumArtist?.takeIf { it.isNotBlank() }
 
 	private fun albumArtist(item: BaseItemDto): String? = item.albumArtist?.takeIf { it.isNotBlank() } ?: names(item.artists)
 

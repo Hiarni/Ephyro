@@ -108,12 +108,21 @@ fun BaseItemDto.getFullName(context: Context): String? = when (type) {
 	// we actually want the artist name if available
 	BaseItemKind.AUDIO,
 	BaseItemKind.MUSIC_ALBUM -> listOfNotNull(
-		artists?.joinToString(", ") ?: albumArtists?.joinToString(", ") ?: albumArtist,
+		artistNames,
 		name
 	).filter { it.isNotEmpty() }.joinToString(" - ")
 
 	else -> name
 }
+
+/**
+ * The artists of a track. Its own come first: on a sampler the album artist is only "Various Artists". The server sends empty lists
+ * for what it does not know.
+ */
+val BaseItemDto.artistNames: String?
+	get() = joinNames(artists) ?: joinNames(albumArtists?.mapNotNull { it.name }) ?: albumArtist?.takeIf { it.isNotBlank() }
+
+private fun joinNames(names: List<String>?): String? = names?.filter { it.isNotBlank() }?.joinToString(", ")?.ifEmpty { null }
 
 fun BaseItemDto.getSubName(context: Context): String? = when (type) {
 	BaseItemKind.EPISODE -> when {

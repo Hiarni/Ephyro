@@ -43,6 +43,7 @@ import org.jellyfin.androidtv.util.apiclient.albumPrimaryImage
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
+import org.jellyfin.androidtv.util.sdk.artistNames
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.baseItemFlow
@@ -141,8 +142,7 @@ fun NowPlayingComposable(
 									overflow = TextOverflow.Ellipsis,
 									fontWeight = FontWeight.Bold,
 								)
-								val artists = item.artists ?: item.albumArtists ?: item.albumArtist?.let(::listOf)
-								Text(text = artists?.joinToString(", ").orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
+								Text(text = item.artistNames.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis)
 							}
 						}
 					}

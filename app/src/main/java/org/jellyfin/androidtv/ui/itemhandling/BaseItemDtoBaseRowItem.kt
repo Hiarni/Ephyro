@@ -9,6 +9,7 @@ import org.jellyfin.androidtv.util.apiclient.seriesPrimaryImage
 import org.jellyfin.androidtv.util.apiclient.seriesThumbImage
 import org.jellyfin.androidtv.util.getTimeFormatter
 import org.jellyfin.androidtv.util.locale
+import org.jellyfin.androidtv.util.sdk.artistNames
 import org.jellyfin.androidtv.util.sdk.getFullName
 import org.jellyfin.androidtv.util.sdk.getSubName
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -65,9 +66,7 @@ open class BaseItemDtoBaseRowItem @JvmOverloads constructor(
 	override fun getCardName(context: Context) = when {
 		showParentTitle && baseItem?.type == BaseItemKind.SEASON && !baseItem.seriesName.isNullOrBlank() -> baseItem.seriesName
 
-		baseItem?.type == BaseItemKind.AUDIO && baseItem.artists != null -> baseItem.artists?.joinToString(", ")
-		baseItem?.type == BaseItemKind.AUDIO && baseItem.albumArtists != null -> baseItem.albumArtists?.joinToString(", ")
-		baseItem?.type == BaseItemKind.AUDIO && baseItem.albumArtist != null -> baseItem.albumArtist
+		baseItem?.type == BaseItemKind.AUDIO && baseItem.artistNames != null -> baseItem.artistNames
 		baseItem?.type == BaseItemKind.AUDIO && baseItem.album != null -> baseItem.album
 
 		else -> baseItem?.getFullName(context)
