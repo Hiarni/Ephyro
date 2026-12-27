@@ -145,6 +145,56 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("a card that leaves while the next page loads takes no other with it") {
+		runTest {
+			val pager = pager()
+			val all = pagerItems(25)
+			var server = all
+			pager.load { start, limit ->
+				val answer = LibrarySourcePage(server.drop(start).take(limit), server.size)
+				delay(100)
+				answer
+			}
+			advanceUntilIdle()
+
+			// The server left it out already when the page was asked for
+			server = all - all[4]
+			pager.loadMore()
+			runCurrent()
+			pager.replace(all[4].id, null)
+			advanceUntilIdle()
+			pager.state.value.entries.map { it.id } shouldBe server.take(19).map { it.id }
+			pager.loadMore()
+			advanceUntilIdle()
+			pager.state.value.entries.map { it.id } shouldBe server.map { it.id }
+			pager.state.value.fullyLoaded shouldBe true
+		}
+	}
+
+	test("an item sent twice does not keep the end open for ever") {
+		runTest {
+			val pager = pager()
+			val all = pagerItems(16)
+			var server = all.drop(1)
+			var requests = 0
+			pager.load { start, limit ->
+				requests++
+				LibrarySourcePage(server.drop(start).take(limit), server.size)
+			}
+			advanceUntilIdle()
+
+			// A new item in front moves all others on
+			server = all
+			repeat(2) {
+				pager.loadMore()
+				advanceUntilIdle()
+			}
+			pager.state.value.entries.size shouldBe 15
+			requests shouldBe 3
+			pager.loadMore() shouldBe false
+		}
+	}
+
 	test("after a failed page the next step near the end tries it again") {
 		runTest {
 			val pager = pager()
@@ -988,7 +1038,8 @@ class LibraryPagerTests : FunSpec({
 
 			val page = pager.state.value
 			page.entries.map { it.id } shouldBe items.filter { it != removed }.map { it.id }
-			page.total shouldBe 100
+			// The answer to the end had nothing new: the list is over, it is not asked for again and again
+			page.total shouldBe 99
 			// The first round came after the removal and went nowhere, the next one asked again from the end
 			source.asked().drop(1).first() shouldBe (10 until 50)
 			source.asked().drop(3).first().first shouldBe 9
@@ -996,6 +1047,7 @@ class LibraryPagerTests : FunSpec({
 			val fresh = pager.refreshFirstPage()
 			fresh.shouldNotBeNull()
 			pager.state.value.entries.size shouldBe 100
+			pager.state.value.total shouldBe 100
 		}
 	}
 

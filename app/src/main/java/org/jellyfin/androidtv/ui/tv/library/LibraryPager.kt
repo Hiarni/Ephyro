@@ -506,7 +506,7 @@ class LibraryPager(
 			val from = answered.indexOfFirst { (range, _) -> range.first == snapshot.entries.size }
 			if (from < 0) return -1
 			val pages = answered.drop(from).map { (_, page) -> page.response to cardsOf(page) }
-			val next = withContext(workContext) { snapshot.withPages(pages) }
+			val next = withContext(workContext) { snapshot.withPages(pages, snapshot.entries.size) }
 			var added = false
 			_state.update { current -> if (current === snapshot) next.also { added = true } else current }
 			if (added) return next.entries.size - snapshot.entries.size
@@ -567,6 +567,7 @@ class LibraryPager(
 		borrowed: List<AheadRequest> = emptyList(),
 	) {
 		val generation = _state.value.generation
+		val start = _state.value.entries.size
 		_pending.value = LibraryPendingPages(generation)
 		val ranges = borrowed.map { it.range } + parts
 		nextPageEnd = if (nextPage && ranges.isNotEmpty()) ranges.maxOf { it.last } + 1 else -1
@@ -593,11 +594,18 @@ class LibraryPager(
 					}
 					loads.keys.sorted().map { loads.getValue(it).await() }
 				}
+				// A card left the grid meanwhile (watched under "unwatched"): the answer may begin one item too late
+				var moved = false
 				_state.update { current ->
-					if (current.generation != generation) current
-					else current.withPages(pages).copy(loading = false, error = null)
+					moved = current.generation == generation && current.entries.size < start
+					when {
+						current.generation != generation -> current
+						moved -> current.copy(loading = false)
+						else -> current.withPages(pages, start).copy(loading = false, error = null)
+					}
 				}
 				dropPending(generation)
+				if (moved) loadMore()
 			} catch (error: CancellationException) {
 				throw error
 			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -678,9 +686,10 @@ class LibraryPager(
 /*
  * [this] with the answers of following requests ([pages], in order) added at the end, without items it holds already (a
  * first page merged meanwhile may hold some, a page may repeat one of the page before), and the total of the last one.
- * An empty page ends the list even if the server counted more (items removed meanwhile).
+ * An empty page ends the list even if the server counted more (items removed meanwhile), and so does an answer from [start]
+ * to the end without a new item: an item sent twice counts once, else the end would be asked for again and again.
  */
-private fun LibraryPage.withPages(pages: List<Pair<LibrarySourcePage, List<LibraryEntry>>>): LibraryPage {
+private fun LibraryPage.withPages(pages: List<Pair<LibrarySourcePage, List<LibraryEntry>>>, start: Int): LibraryPage {
 	val present = entries.mapTo(HashSet()) { it.id }
 	val added = ArrayList<LibraryEntry>()
 	var total = total
@@ -692,6 +701,7 @@ private fun LibraryPage.withPages(pages: List<Pair<LibrarySourcePage, List<Libra
 		built.filterTo(added) { present.add(it.id) }
 		total = response.total
 	}
+	if (added.isEmpty() && start + pages.sumOf { (response, _) -> response.items.size } >= total) total = entries.size
 	return copy(entries = entries + added, total = total)
 }
 
