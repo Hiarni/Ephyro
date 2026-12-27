@@ -8,28 +8,45 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.coVerifyOrder
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
+import io.mockk.slot
 import io.mockk.unmockkStatic
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.CustomMessage
+import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
+import org.jellyfin.androidtv.data.repository.ItemMutationRepositoryImpl
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.track
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
+import org.jellyfin.androidtv.ui.navigation.NavigationEntry
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
+import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.Response
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.operations.ItemsApi
+import org.jellyfin.sdk.api.operations.PlayStateApi
+import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFilter
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -61,6 +78,56 @@ class ItemActionHandlerTests : FunSpec({
 			mutations.setPlayed(itemId, false)
 			messages.pushMessage(CustomMessage.RefreshCurrentItem(itemId))
 		}
+	}
+
+	test("the first unwatched is an episode, never the season, and starts only while the user is still on the page") {
+		Dispatchers.setMain(UnconfinedTestDispatcher())
+		try {
+			val answer = CompletableDeferred<Response<BaseItemDtoQueryResult>>()
+			val asked = slot<Collection<ItemFilter>>()
+			val items = mockk<ItemsApi> {
+				coEvery {
+					getItems(
+						parentId = any(), recursive = any(), isMissing = any(), sortBy = any(), sortOrder = any(), limit = any(),
+						excludeItemTypes = any(), filters = capture(asked),
+					)
+				} coAnswers { answer.await() }
+			}
+			val api = mockk<ApiClient> { every { getOrCreateApi(ItemsApi::class, any()) } returns items }
+			val pages = MutableStateFlow(listOf(NavigationEntry(1, mockk())))
+			val navigation = mockk<NavigationRepository> { every { backStack } returns pages }
+			val playback = mockk<PlaybackHelper>(relaxed = true)
+			val owner = mockk<LifecycleOwner>()
+			val activity = mockk<ComponentActivity>(relaxed = true) {
+				every { lifecycle } returns LifecycleRegistry.createUnsafe(owner).apply { currentState = Lifecycle.State.RESUMED }
+			}
+			val series = ItemTestItems.row(ItemTestItems.folder(BaseItemKind.SERIES))
+			ItemActionHandler(api, mockk(), navigation, mockk(), mockk(), playback).perform(ItemMenuAction.PlayFirstUnwatched, series, activity)
+			coVerify(timeout = 5_000) {
+				items.getItems(
+					parentId = any(), recursive = any(), isMissing = any(), sortBy = any(), sortOrder = any(), limit = any(),
+					excludeItemTypes = any(), filters = any(),
+				)
+			}
+			asked.captured.toSet() shouldBe setOf(ItemFilter.IS_UNPLAYED, ItemFilter.IS_NOT_FOLDER)
+
+			pages.value = listOf(NavigationEntry(2, mockk()))
+			answer.complete(Response(BaseItemDtoQueryResult(listOf(ItemTestItems.item(BaseItemKind.EPISODE)), 1, 0), 200, emptyMap()))
+			verify(exactly = 0) { playback.retrieveAndPlay(any(), any(), any()) }
+		} finally {
+			Dispatchers.resetMain()
+		}
+	}
+
+	test("a watched mark makes the home screen load resume and next up anew") {
+		val refresh = DataRefreshService()
+		val state = mockk<PlayStateApi> { coEvery { markPlayedItem(itemId = itemId) } returns Response(userData(), 200, emptyMap()) }
+		val api = mockk<ApiClient> { every { getOrCreateApi(PlayStateApi::class, any()) } returns state }
+		ItemMutationRepositoryImpl(api, refresh).setPlayed(itemId, true)
+
+		refresh.lastTvPlayback.shouldNotBeNull()
+		refresh.lastMoviePlayback.shouldNotBeNull()
+		refresh.lastPlayback.shouldBeNull()
 	}
 
 	test("a failed call sends no event and leaves the server error to the caller's guard") {

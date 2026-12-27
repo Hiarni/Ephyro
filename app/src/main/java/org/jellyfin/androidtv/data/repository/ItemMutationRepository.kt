@@ -35,6 +35,10 @@ class ItemMutationRepositoryImpl(
 			else -> withContext(Dispatchers.IO) { api.playStateApi.markUnplayedItem(itemId = item) }
 		}
 
+		// Resume and next up change with it, whichever kind the item is
+		val now = Instant.now()
+		dataRefreshService.lastMoviePlayback = now
+		dataRefreshService.lastTvPlayback = now
 		return response
 	}
 }
