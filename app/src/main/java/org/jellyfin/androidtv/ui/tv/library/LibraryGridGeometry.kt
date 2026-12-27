@@ -19,19 +19,15 @@ const val GRID_SIDE_MARGIN_DP = 48
 /** Letters of the letter bar: "#" and A–Z. */
 const val LETTER_RAIL_COUNT = 27
 
-/** Height of one letter of the letter bar when all of them fit, and the least it shrinks to. */
+/** Height of one letter of the letter bar when all of them fit. */
 const val LETTER_RAIL_CELL_DP = 14f
-const val LETTER_RAIL_MIN_CELL_DP = 8f
 
 /**
- * Height of one letter of the letter bar when [availableDp] are left for [count] letters, as the leanback grid's
- * fitLetterRail: 14 dp while all fit, smaller with a larger interface, but never below 8 dp. The text shrinks with it.
+ * Height of one letter of the letter bar when [availableDp] are left for [count] letters: 14 dp while all fit, smaller
+ * with a larger interface or a long alphabet, so that the last letter is always there. The text shrinks with it.
  */
 fun letterRailCell(availableDp: Float, count: Int = LETTER_RAIL_COUNT): Float =
-	(availableDp / count.coerceAtLeast(1)).coerceIn(LETTER_RAIL_MIN_CELL_DP, LETTER_RAIL_CELL_DP)
-
-/** Fewest cards a single row of a horizontal grid shows. */
-private const val MIN_NUM_CARDS = 5
+	(availableDp / count.coerceAtLeast(1)).coerceIn(1f, LETTER_RAIL_CELL_DP)
 
 /** Many rows with titles on a small screen: the covers stay at least this high. */
 private const val MIN_CARD_HEIGHT_DP = 24.0
@@ -258,17 +254,15 @@ object LibraryGridGeometryCalculator {
 				val height = baseHeight * scale
 				rows = max(floor((gridHeightDp + gap - (height + titleDp) * growth) / (height + titleDp + gap)).toInt(), 1)
 				fixedCardHeight = min(height, rowHeight(gridHeightDp, rows, gap, growth, titleDp))
-			} else if (rows == 1) {
-				// A single row: smaller cards, so at least a few show side by side
-				rows = 0
-				columns = MIN_NUM_CARDS
 			}
 		} else {
 			columns = max(lines, 1)
-			if (customSize) {
-				val width = (gridWidthDp - LETTER_RAIL_SPACE_DP - 2 * GRID_SIDE_MARGIN_DP).toDouble()
-				val baseWidth = (width - (columns - 1) * gap) / (columns + growth)
-				val cardWidth = baseWidth * scale
+			val width = (gridWidthDp - LETTER_RAIL_SPACE_DP - 2 * GRID_SIDE_MARGIN_DP).toDouble()
+			val baseWidth = (width - (columns - 1) * gap) / (columns + growth)
+			// A focused card with its title stays inside the height, also below the space above the first line
+			val most = ((gridHeightDp - VERTICAL_TOP_EXTRA_DP) / (1 + growth) - titleDp).coerceAtLeast(MIN_CARD_HEIGHT_DP) * aspect
+			val cardWidth = min(baseWidth * scale, most)
+			if (customSize || cardWidth < baseWidth) {
 				columns = max(floor((width + gap - cardWidth * growth) / (cardWidth + gap)).toInt(), 1)
 				fixedCardWidth = min(cardWidth, (width - (columns - 1) * gap) / (columns + growth))
 			}
@@ -294,21 +288,17 @@ object LibraryGridGeometryCalculator {
 				titleDp = titleDp,
 			)
 		} else {
-			columns = max(columns, 1)
-			// A horizontal grid with one row ends up here too: it stays one row, with the card size of [columns] columns
-			// and without letter bar
-			val rail = if (vertical) LETTER_RAIL_SPACE_DP else 0
-			val width = gridWidthDp - rail - 2 * GRID_SIDE_MARGIN_DP
+			val width = gridWidthDp - LETTER_RAIL_SPACE_DP - 2 * GRID_SIDE_MARGIN_DP
 			val cardWidth = if (fixedCardWidth > 0) fixedCardWidth else (width - (columns - 1) * gap) / (columns + growth)
 			val cardHeightInt = floor(cardWidth / aspect).toInt()
 			// Rounding every card up to whole pixels must not make the row wider than the screen
 			val cardPx = ceil(cardHeightInt * aspect * density).toInt() + 1
 			val gapPx = (gap * density).roundToInt()
-			val railPx = (rail * density).roundToInt()
+			val railPx = (LETTER_RAIL_SPACE_DP * density).roundToInt()
 			val freePx = max(gridWidthPx - railPx - (cardPx * columns + gapPx * (columns - 1)), 0)
 			val paddingStart = freePx / 2
 			val cardsPerColumn = (gridHeightDp.toDouble() / (cardHeightInt + titleDp + gap) + 0.5).roundToInt()
-			if (vertical) LibraryGridGeometry(
+			LibraryGridGeometry(
 				vertical = true,
 				lines = columns,
 				cardHeightDp = cardHeightInt,
@@ -320,19 +310,7 @@ object LibraryGridGeometryCalculator {
 				aspectRatio = aspect,
 				glowRoomDp = verticalGlowRoomDp(focusScale),
 				titleDp = titleDp,
-			).withRail(railVisible, density) else LibraryGridGeometry(
-				vertical = false,
-				lines = 1,
-				cardHeightDp = cardHeightInt,
-				gapDp = gap,
-				paddingStartPx = 0,
-				paddingEndPx = 0,
-				paddingTopDp = max((gridHeightDp - cardHeightInt - titleDp) / 2, 0),
-				cardsPerScreen = columns + 1,
-				aspectRatio = aspect,
-				railVisible = railVisible,
-				titleDp = titleDp,
-			)
+			).withRail(railVisible, density)
 		}
 	}
 }

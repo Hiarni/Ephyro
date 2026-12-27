@@ -78,7 +78,6 @@ class LibraryGridGeometryTests : FunSpec({
 		test("rows shrink their covers so that the titles and the zoom still fit") {
 			for (lines in 1..5) for (scale in listOf(50, 100, 150)) {
 				val geometry = calculate(vertical = false, lines = lines, scale = scale, titleDp = 24)
-				if (geometry.lines == 1) continue
 				val height = geometry.cellHeightDp * (geometry.lines + 0.15) + geometry.gapDp * (geometry.lines - 1)
 				(height <= 393.5) shouldBe true
 			}
@@ -160,14 +159,27 @@ class LibraryGridGeometryTests : FunSpec({
 		geometry.paddingEndPx shouldBe 0
 	}
 
-	test("a single row stays one horizontal row with the size of five columns") {
+	test("a single row fills the height, and every step below is smaller") {
 		val geometry = calculate(vertical = false, lines = 1)
 		geometry.vertical shouldBe false
 		geometry.lines shouldBe 1
-		// Five columns in 960 - 96 dp (no letter bar space horizontally): (864 - 32) / 5.15 = 161.55 / (2/3) = 242.3
-		geometry.cardHeightDp shouldBe 242
-		// (393 - 242) / 2
-		geometry.paddingTopDp shouldBe 75
+		// 393 / 1.15 = 341.7
+		geometry.cardHeightDp shouldBe 341
+		// (393 - 341) / 2
+		geometry.paddingTopDp shouldBe 26
+		val heights = (50..200 step 5).map { calculate(vertical = false, lines = 1, scale = it).cardHeightDp }
+		heights shouldBe heights.sorted()
+	}
+
+	test("the largest covers of a vertical grid stay inside the height") {
+		for (type in ImageType.entries) for (lines in 1..7) for (scale in 50..200 step 10) for (title in listOf(0, 24)) {
+			val geometry = calculate(vertical = true, lines = lines, scale = scale, imageType = type, titleDp = title)
+			(geometry.cellHeightDp * 1.15 + 12 <= 393.5) shouldBe true
+		}
+		// (393 - 12) / 1.15 = 331.3 dp high, 220.9 wide: three of them in 824 dp
+		val geometry = calculate(vertical = true, lines = 5, scale = 200)
+		geometry.cardHeightDp shouldBe 331
+		geometry.lines shouldBe 3
 	}
 
 	test("size steps give the leanback counts") {
@@ -410,11 +422,11 @@ class LibraryGridGeometryTests : FunSpec({
 			letterRailCell(600f) shouldBe 14f
 		}
 
-		test("letters shrink when the interface is larger, but not below 8 dp") {
+		test("letters shrink when the interface is larger or the alphabet longer, so that all fit") {
 			letterRailCell(300f) shouldBe (300f / 27 plusOrMinus 1e-4f)
 			letterRailCell(27 * 8f) shouldBe 8f
-			letterRailCell(100f) shouldBe 8f
-			letterRailCell(-20f) shouldBe 8f
+			(letterRailCell(300f, 61) * 61 <= 300.01f) shouldBe true
+			letterRailCell(-20f) shouldBe 1f
 		}
 	}
 	context("where a grid of a new shape starts (settings dialog)") {

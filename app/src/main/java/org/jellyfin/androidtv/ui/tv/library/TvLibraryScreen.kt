@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -89,6 +90,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -1080,8 +1082,8 @@ private fun LetterRail(active: () -> String?, onLetter: (String) -> Unit, entryF
 	val currentActive = rememberUpdatedState(active)
 	val marked by remember(letters) { derivedStateOf { railLetter(currentActive.value(), letters) } }
 	val entry = railEntry(letters, marked)
-	// With a larger interface not all letters fit at 14 dp: they get smaller instead of being cut off (fitLetterRail,
-	// which reckoned from the screen's bottom: the footer below this box belongs to the space)
+	// With a larger interface or a long alphabet not all letters fit at 14 dp: they get smaller instead of being cut
+	// off. The footer below this box belongs to the space
 	BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
 		val available = maxHeight + FooterHeight - RailTop - with(LocalDensity.current) { railBottomSpace() }
 		val cell = letterRailCell(available.value, letters.size)
@@ -1154,7 +1156,11 @@ private fun RailLetter(
 	val focused by interactionSource.collectIsFocusedAsState()
 	Box(
 		modifier = modifier
+			// The letters of a long alphabet are small: the focused one shows in full size over its neighbours
+			.zIndex(if (focused) 1f else 0f)
 			.size(width = 22.dp, height = height)
+			.clickable(interactionSource = interactionSource, indication = null) { onLetter(letter) }
+			.requiredHeight(if (focused) maxOf(height, LETTER_RAIL_CELL_DP.dp) else height)
 			.background(
 				when {
 					focused -> EphyroColors.Second
@@ -1162,13 +1168,12 @@ private fun RailLetter(
 					else -> Color.Transparent
 				},
 				LetterShape,
-			)
-			.clickable(interactionSource = interactionSource, indication = null) { onLetter(letter) },
+			),
 		contentAlignment = Alignment.Center,
 	) {
 		Text(
 			text = letter,
-			fontSize = fontSize,
+			fontSize = if (focused) RailFontSize else fontSize,
 			color = when {
 				focused -> EphyroColors.Background
 				active -> EphyroColors.Second
