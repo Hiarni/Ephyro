@@ -75,6 +75,13 @@ class DetailActionsTests : FunSpec({
 		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE)
 	}
 
+	test("a film with versions that can be deleted keeps to five buttons as well") {
+		val versions = listOf(detailSource("a"), detailSource("b"))
+		val buttons = buttons(DetailState(movie.copy(canDelete = true, mediaSources = versions)))
+		buttons.actions.size shouldBe 5
+		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE)
+	}
+
 	test("without it five fit and nothing is hidden") {
 		val state = DetailState(series.copy(canDelete = true, userData = detailUserData(played = true)))
 		buttons(state).actions shouldContainExactly listOf(

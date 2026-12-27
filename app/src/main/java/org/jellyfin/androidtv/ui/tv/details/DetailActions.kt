@@ -78,10 +78,11 @@ object DetailActions {
 		DetailAction.SHUFFLE,
 		DetailAction.TRAILER,
 		DetailAction.QUEUE,
+		DetailAction.WATCHLIST,
 	)
 
 	/** Who started a title found it already: then the watchlist is the first to go. */
-	private val collapsibleStarted = listOf(DetailAction.WATCHLIST) + collapsible
+	private val collapsibleStarted = listOf(DetailAction.WATCHLIST) + (collapsible - DetailAction.WATCHLIST)
 	private val menuOrder = listOf(
 		DetailAction.QUEUE,
 		DetailAction.SHUFFLE,
@@ -172,8 +173,8 @@ object DetailActions {
 	private fun MutableList<DetailButton>.userData(state: DetailState) {
 		val userData = state.item.userData ?: return
 		if (state.program != null) return
-		if (state.item.offersWatchlist()) {
-			val marked = userData.onWatchlist
+		if (state.title.offersWatchlist()) {
+			val marked = state.title.userData.onWatchlist
 			add(DetailButton(DetailAction.WATCHLIST, active = marked, text = if (marked) R.string.watchlist_marked else R.string.watchlist_mark))
 		}
 		if (state.item.type != BaseItemKind.MUSIC_ARTIST && !state.isPerson) {
