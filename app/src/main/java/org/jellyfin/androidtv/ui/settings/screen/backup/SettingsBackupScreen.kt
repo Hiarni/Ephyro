@@ -115,7 +115,8 @@ private fun stateLabel(state: SettingsBackup.Result?): String = when (state) {
 	}
 
 	SettingsBackup.Result.Failed -> stringResource(R.string.pref_backup_failed)
-	SettingsBackup.Result.None, SettingsBackup.Result.Newer -> stringResource(R.string.pref_backup_none)
+	SettingsBackup.Result.None -> stringResource(R.string.pref_backup_none)
+	SettingsBackup.Result.Newer -> stringResource(R.string.pref_backup_newer)
 }
 
 /** The settings are read once when the app starts. */
