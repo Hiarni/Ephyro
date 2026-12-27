@@ -23,7 +23,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.LoginState
-import org.jellyfin.androidtv.auth.model.PendingQuickConnectState
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
@@ -106,12 +105,11 @@ class UserLoginViewModelTests : FunSpec({
 			}
 			val model = model(quickConnect, mockk { every { authenticate(any(), any()) } returns flow { emit(AuthenticatedState) } })
 			model.start(server.id)
-			withTimeout(5.seconds) {
-				model.quickConnectState.first { it is PendingQuickConnectState && it.code == "2" }
-				model.loginState.first { it == AuthenticatedState }
-			}
+			withTimeout(5.seconds) { model.loginState.first { it == AuthenticatedState } }
 			asked shouldBe 5
 			coVerify(exactly = 2) { quickConnect.initiateQuickConnect() }
+			// The state with the new code is only there for a moment, the questions for it stay
+			coVerify(exactly = 2) { quickConnect.getQuickConnectState("secret-2") }
 			model.viewModelScope.cancel()
 		}
 	}
