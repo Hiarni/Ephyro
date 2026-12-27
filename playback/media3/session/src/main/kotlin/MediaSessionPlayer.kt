@@ -52,6 +52,7 @@ internal class MediaSessionPlayer(
 				.collectLatest { updateNeighbours() }
 		}
 		state.playState.invalidateStateOnEach(scope)
+		state.buffering.invalidateStateOnEach(scope)
 		state.videoSize.invalidateStateOnEach(scope)
 		state.speed.invalidateStateOnEach(scope)
 		state.playbackOrder.invalidateStateOnEach(scope)
@@ -117,8 +118,9 @@ internal class MediaSessionPlayer(
 			val known = neighbours.takeIf { it.current == current }
 
 			if (current != null) {
-				val previous = known?.previous
-				val next = known?.next
+				// The ids of the list must differ: of the same song in a row only the one that plays is shown
+				val previous = known?.previous?.takeIf { it.metadata.mediaId != current.metadata.mediaId }
+				val next = known?.next?.takeIf { it.metadata.mediaId != current.metadata.mediaId }
 
 				val playlist = listOfNotNull(previous, current, next)
 					.distinctBy { it.metadata.mediaId }
@@ -130,14 +132,14 @@ internal class MediaSessionPlayer(
 					}
 				setPlaylist(playlist)
 
-				setPlaybackState(when (state.playState.value) {
+				setPlaybackState(if (state.buffering.value) STATE_BUFFERING else when (state.playState.value) {
 					PlayState.STOPPED -> STATE_IDLE
 					PlayState.PLAYING -> STATE_READY
 					PlayState.PAUSED -> STATE_READY
 					PlayState.ERROR -> STATE_ENDED
 				})
 
-				setCurrentMediaItemIndex(if (previous == null || playlist.size <= 1) 0 else 1)
+				setCurrentMediaItemIndex(if (previous == null) 0 else 1)
 			} else {
 				setPlaybackState(STATE_IDLE)
 				setCurrentMediaItemIndex(C.INDEX_UNSET)
@@ -147,7 +149,8 @@ internal class MediaSessionPlayer(
 		setContentPositionMs { state.positionInfo.active.inWholeMilliseconds }
 		setContentBufferedPositionMs { state.positionInfo.buffer.inWholeMilliseconds }
 
-		setPlayWhenReady(state.playState.value == PlayState.PLAYING, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
+		// While it loads the player is paused without anybody having paused it
+		setPlayWhenReady(state.playState.value == PlayState.PLAYING || state.buffering.value, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST)
 		setPlaybackParameters(PlaybackParameters(state.speed.value))
 		setShuffleModeEnabled(state.playbackOrder.value != PlaybackOrder.DEFAULT)
 		setRepeatMode(if (state.repeatMode.value == RepeatMode.NONE) REPEAT_MODE_OFF else REPEAT_MODE_ALL)
