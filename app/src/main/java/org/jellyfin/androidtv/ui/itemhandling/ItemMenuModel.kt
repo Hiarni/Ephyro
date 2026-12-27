@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.itemhandling
 import androidx.annotation.StringRes
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -41,6 +42,7 @@ data class AudioState(
 	val hasQueueItems: Boolean = false,
 	val queueSize: Int = 0,
 	val currentItem: BaseItemDto? = null,
+	val currentEntry: QueueEntry? = null,
 )
 
 /**

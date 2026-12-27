@@ -39,6 +39,7 @@ fun MediaManager.audioState() = AudioState(
 	hasQueueItems = hasAudioQueueItems(),
 	queueSize = currentAudioQueueSize,
 	currentItem = currentAudioItem,
+	currentEntry = currentAudioEntry,
 )
 
 /** The items to play for [item] (PlaybackHelper.getItemsToPlay as a suspend function), null when loading failed. */

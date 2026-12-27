@@ -149,9 +149,9 @@ class ItemLaunchRulesTests : FunSpec({
 
 	test("the playing entry of the queue opens now playing, another entry plays from there") {
 		val playing = track()
-		val audio = AudioState(isPlaying = true, hasQueueItems = true, queueSize = 3, currentItem = playing)
-
 		val current = queueRow(playing)
+		val audio = AudioState(isPlaying = true, hasQueueItems = true, queueSize = 3, currentItem = playing, currentEntry = current.queueEntry)
+
 		decide(current, LaunchContext(listOf(current), 0, audioQueue = AudioQueue(current.queueEntry, 0)), audio) shouldBe
 			ItemLaunchAction.NowPlaying
 
@@ -161,12 +161,15 @@ class ItemLaunchRulesTests : FunSpec({
 		action.entry shouldBeSameInstanceAs next.queueEntry
 	}
 
-	test("the playing item is found by id, not by instance") {
+	test("the song that plays, once more later in the queue, plays from there") {
 		val playing = track()
-		val audio = AudioState(hasQueueItems = true, queueSize = 3, currentItem = playing.copy())
 		val current = queueRow(playing)
-		decide(current, LaunchContext(listOf(current), 0, audioQueue = AudioQueue(current.queueEntry, 0)), audio) shouldBe
+		val again = queueRow(playing)
+		val audio = AudioState(hasQueueItems = true, queueSize = 3, currentItem = playing.copy(), currentEntry = current.queueEntry)
+		decide(current, LaunchContext(listOf(current, again), 0, audioQueue = AudioQueue(current.queueEntry, 0)), audio) shouldBe
 			ItemLaunchAction.NowPlaying
+		decide(again, LaunchContext(listOf(current, again), 1, audioQueue = AudioQueue(again.queueEntry, 1)), audio)
+			.shouldBeInstanceOf<ItemLaunchAction.PlayFromQueue>().entry shouldBeSameInstanceAs again.queueEntry
 	}
 
 	test("a queue entry beyond the queue size or without a queue plays the row") {

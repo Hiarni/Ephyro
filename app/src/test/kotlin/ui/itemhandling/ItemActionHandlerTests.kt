@@ -170,6 +170,7 @@ class ItemActionHandlerTests : FunSpec({
 		every { mediaManager.hasAudioQueueItems() } returns true
 		every { mediaManager.currentAudioQueueSize } returns 1
 		every { mediaManager.currentAudioItem } returns null
+		every { mediaManager.currentAudioEntry } returns null
 		every { mediaManager.isPlayingAudio } returnsMany listOf(false, true)
 
 		// The strict mocks of the player and the navigation would fail on any playback
@@ -185,6 +186,7 @@ class ItemActionHandlerTests : FunSpec({
 		every { mediaManager.hasAudioQueueItems() } returns true
 		every { mediaManager.currentAudioQueueSize } returns 1
 		every { mediaManager.currentAudioItem } returns playing
+		every { mediaManager.currentAudioEntry } returns null
 
 		val menu = handler(mockk(), mockk(), mediaManager).menu(ItemTestItems.queueRow(playing))
 		menu.map { it.action } shouldBe listOf(

@@ -97,7 +97,7 @@ object ItemLaunchRules {
 	private fun track(item: BaseItemDto, context: LaunchContext, audio: AudioState): ItemLaunchAction {
 		val queue = context.audioQueue
 		return when {
-			queue != null && audio.hasQueueItems && item.id == audio.currentItem?.id -> ItemLaunchAction.NowPlaying
+			queue != null && audio.hasQueueItems && queue.entry === audio.currentEntry -> ItemLaunchAction.NowPlaying
 			queue != null && audio.hasQueueItems && queue.index < audio.queueSize -> ItemLaunchAction.PlayFromQueue(queue.entry)
 			context.queryType == QueryType.Search -> ItemLaunchAction.PlayTrack(item)
 			else -> playTracks(item, context)
