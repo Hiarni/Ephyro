@@ -82,6 +82,9 @@ class FavoritesViewModel(
 	private val workContext: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
 	private var factory: GroupRowFactory? = null
+
+	/** The factory that made the rows of [state]: another one makes all cards anew. */
+	private var builtWith: GroupRowFactory? = null
 	private var groups: List<SearchResultGroup>? = null
 	private var job: Job? = null
 	private var build = 0
@@ -94,7 +97,7 @@ class FavoritesViewModel(
 	/** The cards are built with [factory]; a new one builds them again. */
 	fun setFactory(factory: GroupRowFactory) {
 		this.factory = factory
-		groups?.let { show(it, unreachable = _state.value.unreachable, reuse = false) }
+		groups?.let { show(it, unreachable = _state.value.unreachable) }
 	}
 
 	fun onResumed() {
@@ -135,13 +138,15 @@ class FavoritesViewModel(
 		if (error.isFinalAnswer) emptyList() else null
 	}
 
-	private fun show(groups: List<SearchResultGroup>, unreachable: Boolean, reuse: Boolean = true) {
+	private fun show(groups: List<SearchResultGroup>, unreachable: Boolean) {
 		val factory = factory ?: return
 		val current = ++build
-		val previous = if (reuse) _state.value.rows.orEmpty() else emptyList()
+		val previous = if (builtWith === factory) _state.value.rows.orEmpty() else emptyList()
 		viewModelScope.launch {
 			val rows = withContext(workContext) { buildGroupRows(groups, previous, factory) }
-			if (build == current) _state.value = FavoritesState(rows, unreachable)
+			if (build != current) return@launch
+			_state.value = FavoritesState(rows, unreachable)
+			builtWith = factory
 		}
 	}
 
@@ -175,6 +180,7 @@ class FavoritesViewModel(
 		private val kinds = listOf(
 			R.string.lbl_movies to BaseItemKind.MOVIE,
 			R.string.lbl_series to BaseItemKind.SERIES,
+			R.string.lbl_seasons to BaseItemKind.SEASON,
 			R.string.lbl_episodes to BaseItemKind.EPISODE,
 			R.string.lbl_videos to BaseItemKind.VIDEO,
 			R.string.lbl_collections to BaseItemKind.BOX_SET,

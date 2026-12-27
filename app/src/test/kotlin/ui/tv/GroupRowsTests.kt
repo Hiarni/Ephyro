@@ -82,12 +82,13 @@ class GroupRowsTests : FunSpec({
 		test("one row per kind in a fixed order, empty kinds have none") {
 			favorites { model ->
 				answers[BaseItemKind.PERSON] = { listOf(item("Actor", BaseItemKind.PERSON)) }
+				answers[BaseItemKind.SEASON] = { listOf(item("Season", BaseItemKind.SEASON)) }
 				answers[BaseItemKind.MOVIE] = { listOf(item("Film")) }
 				model.state.value.rows.shouldBeNull()
 				model.onResumed()
 				runCurrent()
-				names(model) shouldBe listOf(listOf("Film"), listOf("Actor"))
-				requests shouldBe 12
+				names(model) shouldBe listOf(listOf("Film"), listOf("Season"), listOf("Actor"))
+				requests shouldBe 13
 			}
 		}
 
@@ -140,9 +141,9 @@ class GroupRowsTests : FunSpec({
 				answers[BaseItemKind.SERIES] = { throw InvalidStatusException(403) }
 				model.onResumed()
 				runCurrent()
-				requests shouldBe 12
-				advanceTimeBy(FavoritesViewModel.RETRY_DELAYS_MS.first() + 1)
 				requests shouldBe 13
+				advanceTimeBy(FavoritesViewModel.RETRY_DELAYS_MS.first() + 1)
+				requests shouldBe 14
 			}
 		}
 
