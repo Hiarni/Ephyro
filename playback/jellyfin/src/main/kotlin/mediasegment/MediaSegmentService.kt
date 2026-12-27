@@ -68,7 +68,8 @@ class MediaSegmentService(
 			.mapLatest { entry ->
 				val actions = segmentActions(entry)
 				fetchMediaSegments(entry, actions)
-				createTimedEvents(entry, actions)
+				// The preloading adds its own event to the same list there
+				withContext(mainDispatcher) { createTimedEvents(entry, actions) }
 				activateMissedSegments(entry)
 			}
 			.launchIn(coroutineScope)
