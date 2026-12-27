@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.ui.playback
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
@@ -46,19 +48,26 @@ class PlaybackLauncher(
 		val isAudio = items.any { it.mediaType == MediaType.AUDIO }
 
 		if (isAudio) {
-			mediaManager.playNow(context, items, itemsPosition, shuffle)
+			mediaManager.playNow(context, items, itemsPosition, shuffle, position?.milliseconds ?: Duration.ZERO)
 			navigationRepository.navigate(Destinations.nowPlaying)
 		} else {
 			val items = if (shuffle) items.shuffled() else items
 
-			videoQueueManager.setCurrentVideoQueue(items.toList())
-			videoQueueManager.setCurrentMediaPosition(itemsPosition)
-
-			if (items.isEmpty()) return
-
-			if (userPreferences[UserPreferences.useExternalPlayer] && items.all { it.supportsExternalPlayer }) {
-				context.startActivity(ActivityDestinations.externalPlayer(context, position?.milliseconds ?: Duration.ZERO))
+			// Without the intros of the cinema mode (told by their type): most external players do not say how they ended,
+			// playback would stop before the film
+			val external = items.filter { it.type != BaseItemKind.TRAILER }
+			if (userPreferences[UserPreferences.useExternalPlayer] && external.isNotEmpty() && external.all { it.supportsExternalPlayer }) {
+				videoQueueManager.setCurrentVideoQueue(external)
+				videoQueueManager.setCurrentMediaPosition(items.take(itemsPosition).count { it.type != BaseItemKind.TRAILER })
+				val intent = ActivityDestinations.externalPlayer(context, position?.milliseconds ?: Duration.ZERO)
+				// Started from a remote control there is no activity, which Android only allows with this flag
+				if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+				context.startActivity(intent)
 			} else {
+				videoQueueManager.setCurrentVideoQueue(items.toList())
+				videoQueueManager.setCurrentMediaPosition(itemsPosition)
+				if (items.isEmpty()) return
+
 				navigationRepository.navigate(Destinations.videoPlayer(position), replace)
 			}
 		}

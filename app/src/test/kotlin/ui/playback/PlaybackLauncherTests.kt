@@ -1,0 +1,54 @@
+package org.jellyfin.androidtv.ui.playback
+
+import android.content.Context
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
+import io.mockk.verify
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.MediaType
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
+
+class PlaybackLauncherTests : FunSpec({
+	fun item(type: BaseItemKind, mediaType: MediaType = MediaType.VIDEO) = BaseItemDto(id = UUID.randomUUID(), type = type, mediaType = mediaType)
+
+	val media = mockk<MediaManager>(relaxed = true)
+	val navigation = mockk<NavigationRepository>(relaxed = true)
+	val context = mockk<Context>(relaxed = true)
+	val queue = VideoQueueManager()
+	fun launcher(external: Boolean) = PlaybackLauncher(
+		media, queue, navigation, mockk { every { this@mockk[UserPreferences.useExternalPlayer] } returns external },
+	)
+
+	beforeTest {
+		mockkObject(ActivityDestinations)
+		every { ActivityDestinations.externalPlayer(any(), any()) } returns mockk(relaxed = true)
+	}
+	afterTest { unmockkObject(ActivityDestinations) }
+
+	test("an audio book goes on where the user was") {
+		val book = item(BaseItemKind.AUDIO_BOOK, MediaType.AUDIO)
+		launcher(external = false).launch(context, listOf(book), position = 60_000)
+		verify { media.playNow(context, listOf(book), 0, false, 1.minutes) }
+	}
+
+	test("the external player gets the film without the intros, those stay in the own player") {
+		val intro = item(BaseItemKind.TRAILER)
+		val film = item(BaseItemKind.MOVIE)
+		launcher(external = true).launch(context, listOf(intro, film))
+		queue.getCurrentVideoQueue() shouldBe listOf(film)
+		queue.getCurrentMediaPosition() shouldBe 0
+		verify(exactly = 1) { context.startActivity(any()) }
+
+		launcher(external = false).launch(context, listOf(intro, film))
+		queue.getCurrentVideoQueue() shouldBe listOf(intro, film)
+	}
+})

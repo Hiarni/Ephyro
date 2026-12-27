@@ -50,10 +50,10 @@ class PlaySessionSocketService(
 
 					PlaystateCommand.REWIND -> state.rewind()
 					PlaystateCommand.FAST_FORWARD -> state.fastForward()
-					PlaystateCommand.PLAY_PAUSE -> when (state.playState.value) {
-						PlayState.PLAYING -> state.pause()
-						else -> state.unpause()
-					}
+					// While it loads the player is paused without anybody having paused it
+					PlaystateCommand.PLAY_PAUSE ->
+						if (state.playState.value == PlayState.PLAYING || state.buffering.value) state.pause()
+						else state.unpause()
 
 					// Do nothing
 					null -> Unit

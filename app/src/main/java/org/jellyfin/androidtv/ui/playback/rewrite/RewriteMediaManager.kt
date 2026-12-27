@@ -3,6 +3,8 @@ package org.jellyfin.androidtv.ui.playback.rewrite
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import kotlin.time.Duration
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -14,6 +16,7 @@ import org.jellyfin.androidtv.integration.dream.visibleInScreensaver
 import org.jellyfin.androidtv.ui.playback.AudioEventListener
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackState
+import org.jellyfin.androidtv.ui.playback.atStartStream
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PlaybackOrder
@@ -161,21 +164,32 @@ class RewriteMediaManager(
 	override val isPlayingAudio: Boolean
 		get() = playbackManager.state.playState.value == PlayState.PLAYING
 
-	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean) {
+	private var startJob: Job? = null
+
+	override fun playNow(context: Context, items: List<BaseItemDto>, position: Int, shuffle: Boolean, start: Duration) {
 		val filteredItems = items.drop(position)
+		startJob?.cancel()
 
 		playbackManager.state.setPlaybackOrder(if (shuffle) PlaybackOrder.SHUFFLE else PlaybackOrder.DEFAULT)
 		playbackManager.queue.clear()
 
 		if (filteredItems.isNotEmpty()) {
-			playbackManager.queue.addSupplier(BaseItemQueueSupplier(api, filteredItems, true))
+			val supplier = BaseItemQueueSupplier(api, filteredItems, true)
+			// Main, not immediate: the seek runs after the player switched to the entry, like in the video player
+			if (start > Duration.ZERO) startJob = queueScope.launch(Dispatchers.Main) {
+				atStartStream(
+					currentEntry = playbackManager.queue.entry,
+					isStartEntry = { playbackManager.queue.entryIndex.value == 0 && playbackManager.queue.getSuppliers().any { it === supplier } },
+				) { playbackManager.state.seek(start) }
+			}
+			playbackManager.queue.addSupplier(supplier)
 			playbackManager.state.play()
 		}
 	}
 
 	override fun playFrom(entry: QueueEntry): Boolean {
 		val index = playbackManager.queue.indexOf(entry) ?: return false
-		queueScope.launch { playbackManager.queue.setIndex(index) }
+		queueScope.launch { playbackManager.queue.setIndex(index, saveHistory = true) }
 		return true
 	}
 
@@ -215,18 +229,14 @@ class RewriteMediaManager(
 		return playbackManager.queue.entryIndex.value
 	}
 
-	override fun stopAudio(releasePlayer: Boolean) {
-		playbackManager.state.stop()
-	}
-
 	override fun rewind() {
 		playbackManager.state.rewind()
 	}
 
 	override fun togglePlayPause() {
-		val playState = playbackManager.state.playState.value
-		if (playState == PlayState.PAUSED || playState == PlayState.STOPPED) playbackManager.state.unpause()
-		else if (playState == PlayState.PLAYING) playbackManager.state.pause()
+		// While it loads the player is paused without anybody having paused it
+		val playing = playbackManager.state.playState.value == PlayState.PLAYING || playbackManager.state.buffering.value
+		if (playing) playbackManager.state.pause() else playbackManager.state.unpause()
 	}
 
 	override fun fastForward() {
