@@ -1,15 +1,7 @@
 package org.jellyfin.androidtv.ui.playback.segment
 
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.util.sdk.duration
 import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentAction as PlayerMediaSegmentAction
-import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentDecision
-import org.jellyfin.sdk.api.client.ApiClient
-import org.jellyfin.sdk.api.client.extensions.mediaSegmentsApi
-import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 
 interface MediaSegmentRepository {
@@ -30,23 +22,10 @@ interface MediaSegmentRepository {
 		 * there. The preferences belong to the video players.
 		 */
 		val MusicPlayerSegmentActions = mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
-
-		/**
-		 * The minimum duration for a media segment to allow the [MediaSegmentAction.SKIP] action.
-		 */
-		val SkipMinDuration = MediaSegmentDecision.SkipMinDuration
-
-		/**
-		 * The minimum duration for a media segment to allow the [MediaSegmentAction.ASK_TO_SKIP] action.
-		 */
-		val AskToSkipMinDuration = MediaSegmentDecision.AskToSkipMinDuration
 	}
 
 	fun getDefaultSegmentTypeAction(type: MediaSegmentType): MediaSegmentAction
 	fun setDefaultSegmentTypeAction(type: MediaSegmentType, action: MediaSegmentAction)
-
-	suspend fun getSegmentsForItem(item: BaseItemDto): List<MediaSegmentDto>
-	fun getMediaSegmentAction(segment: MediaSegmentDto): MediaSegmentAction
 
 	/**
 	 * The action per supported type for the new player, which applies the minimum durations itself. Read it again for each item so
@@ -87,7 +66,6 @@ fun MediaSegmentAction.toPlayerAction(): PlayerMediaSegmentAction = when (this) 
 
 class MediaSegmentRepositoryImpl(
 	private val userPreferences: UserPreferences,
-	private val api: ApiClient,
 ) : MediaSegmentRepository {
 	private val mediaTypeActions = mutableMapOf<MediaSegmentType, MediaSegmentAction>()
 
@@ -120,22 +98,4 @@ class MediaSegmentRepositoryImpl(
 		mediaTypeActions[type] = action
 		saveMediaTypeActions()
 	}
-
-	override fun getMediaSegmentAction(segment: MediaSegmentDto): MediaSegmentAction {
-		val action = getDefaultSegmentTypeAction(segment.type)
-		// Skip the skip action if timespan is too short
-		if (action == MediaSegmentAction.SKIP && segment.duration < MediaSegmentRepository.SkipMinDuration) return MediaSegmentAction.NOTHING
-		// Skip the ask to skip action if timespan is too short
-		if (action == MediaSegmentAction.ASK_TO_SKIP && segment.duration < MediaSegmentRepository.AskToSkipMinDuration) return MediaSegmentAction.NOTHING
-		return action
-	}
-
-	override suspend fun getSegmentsForItem(item: BaseItemDto): List<MediaSegmentDto> = runCatching {
-		withContext(Dispatchers.IO) {
-			api.mediaSegmentsApi.getItemSegments(
-				itemId = item.id,
-				includeSegmentTypes = MediaSegmentRepository.SupportedTypes,
-			).content.items
-		}
-	}.getOrDefault(emptyList())
 }

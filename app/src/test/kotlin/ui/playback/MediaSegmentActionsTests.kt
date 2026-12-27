@@ -15,7 +15,6 @@ import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
-import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.api.MediaType
 import java.util.UUID
@@ -32,8 +31,6 @@ class MediaSegmentActionsTests : FunSpec({
 			if (type in MediaSegmentRepository.SupportedTypes) actions[type] ?: MediaSegmentAction.NOTHING else MediaSegmentAction.NOTHING
 
 		override fun setDefaultSegmentTypeAction(type: MediaSegmentType, action: MediaSegmentAction) = Unit
-		override suspend fun getSegmentsForItem(item: BaseItemDto): List<MediaSegmentDto> = emptyList()
-		override fun getMediaSegmentAction(segment: MediaSegmentDto) = getDefaultSegmentTypeAction(segment.type)
 	}
 
 	test("the preference string reads back to the same actions") {
