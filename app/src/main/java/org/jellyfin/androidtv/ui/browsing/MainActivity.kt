@@ -30,6 +30,7 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.page.PageDisplay
 import org.jellyfin.androidtv.ui.navigation.page.PageStack
 import org.jellyfin.androidtv.ui.navigation.page.PageStores
+import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
 import org.jellyfin.androidtv.ui.startup.StartupActivity
@@ -141,3 +142,6 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 }
+		// An external player took over: its user comes back to where they were
+		if (openVideoPlayers.external) return
+

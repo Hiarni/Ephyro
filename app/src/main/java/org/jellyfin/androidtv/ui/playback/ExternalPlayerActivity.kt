@@ -69,6 +69,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 	private val authenticationStore by inject<AuthenticationStore>()
 	private val jellyfin by inject<Jellyfin>()
 	private val deviceInfo by inject<DeviceInfo>(defaultDeviceInfo)
+	private val openVideoPlayers by inject<OpenVideoPlayers>()
 
 	private val playVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		Timber.i("Playback finished with result code ${result.resultCode}")
@@ -103,6 +104,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		openVideoPlayers.external = true
 
 		if (savedInstanceState == null) {
 			playNext(intent.getLongExtra(EXTRA_POSITION, 0).milliseconds)
@@ -112,6 +114,11 @@ class ExternalPlayerActivity : ComponentActivity() {
 		// Made anew while the external player is open: its result is still to come, starting it again would lose that
 		startedItem = savedInstanceState.getString(STATE_STARTED)?.let { Json.decodeFromString<ExternalPlayItem>(it) }
 		if (startedItem == null) finish()
+	}
+
+	override fun onDestroy() {
+		super.onDestroy()
+		openVideoPlayers.external = false
 	}
 
 	override fun onSaveInstanceState(outState: Bundle) {
