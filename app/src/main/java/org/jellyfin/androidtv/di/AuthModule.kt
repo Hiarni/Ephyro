@@ -11,6 +11,7 @@ import org.jellyfin.androidtv.auth.repository.SessionRepositoryImpl
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
+import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.koin.dsl.module
 
 val authModule = module {
@@ -23,7 +24,11 @@ val authModule = module {
 	single<ServerRepository> { ServerRepositoryImpl(get(), get()) }
 	single<ServerUserRepository> { ServerUserRepositoryImpl(get(), get()) }
 	single<SessionRepository> {
-		SessionRepositoryImpl(get(), get(), get(), get(), get(defaultDeviceInfo), get(), get(), get(), onSessionChanged = { get<LiveTvRepository>().clear() })
+		SessionRepositoryImpl(get(), get(), get(), get(), get(defaultDeviceInfo), get(), get(), get(), onSessionChanged = {
+			get<LiveTvRepository>().clear()
+			// Also holds the languages chosen last
+			get<VideoQueueManager>().clearVideoQueue()
+		})
 	}
 
 	factory {
