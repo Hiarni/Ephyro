@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.playback
 
 import android.content.Context
+import android.content.Intent
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
@@ -8,7 +9,6 @@ import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkObject
 import io.mockk.verify
-import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -24,13 +24,14 @@ class PlaybackLauncherTests : FunSpec({
 	val navigation = mockk<NavigationRepository>(relaxed = true)
 	val context = mockk<Context>(relaxed = true)
 	val queue = VideoQueueManager()
+	val intent = mockk<Intent>(relaxed = true)
 	fun launcher(external: Boolean) = PlaybackLauncher(
-		media, queue, navigation, mockk { every { this@mockk[UserPreferences.useExternalPlayer] } returns external },
+		media, queue, navigation, mockk { every { getCurrentExternalPlayerApp(any()) } returns if (external) mockk() else null },
 	)
 
 	beforeTest {
 		mockkObject(ActivityDestinations)
-		every { ActivityDestinations.externalPlayer(any(), any()) } returns mockk(relaxed = true)
+		every { ActivityDestinations.externalPlayer(any(), any()) } returns intent
 	}
 	afterTest { unmockkObject(ActivityDestinations) }
 
@@ -47,6 +48,8 @@ class PlaybackLauncherTests : FunSpec({
 		queue.getCurrentVideoQueue() shouldBe listOf(film)
 		queue.getCurrentMediaPosition() shouldBe 0
 		verify(exactly = 1) { context.startActivity(any()) }
+		// Not started from an activity: Android refuses without it
+		verify { intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
 		launcher(external = false).launch(context, listOf(intro, film))
 		queue.getCurrentVideoQueue() shouldBe listOf(intro, film)

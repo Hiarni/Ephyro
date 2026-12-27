@@ -3,7 +3,7 @@ package org.jellyfin.androidtv.ui.playback
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.ui.navigation.ActivityDestinations
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
@@ -20,7 +20,7 @@ class PlaybackLauncher(
 	private val mediaManager: MediaManager,
 	private val videoQueueManager: VideoQueueManager,
 	private val navigationRepository: NavigationRepository,
-	private val userPreferences: UserPreferences,
+	private val externalAppRepository: ExternalAppRepository,
 ) {
 	private val BaseItemDto.supportsExternalPlayer
 		get() = when (type) {
@@ -56,7 +56,9 @@ class PlaybackLauncher(
 			// Without the intros of the cinema mode (told by their type): most external players do not say how they ended,
 			// playback would stop before the film
 			val external = items.filter { it.type != BaseItemKind.TRAILER }
-			if (userPreferences[UserPreferences.useExternalPlayer] && external.isNotEmpty() && external.all { it.supportsExternalPlayer }) {
+			// Also null when the chosen app is gone and there is no other: the settings show the own player then
+			val player = externalAppRepository.getCurrentExternalPlayerApp(context)
+			if (player != null && external.isNotEmpty() && external.all { it.supportsExternalPlayer }) {
 				videoQueueManager.setCurrentVideoQueue(external)
 				videoQueueManager.setCurrentMediaPosition(items.take(itemsPosition).count { it.type != BaseItemKind.TRAILER })
 				val intent = ActivityDestinations.externalPlayer(context, position?.milliseconds ?: Duration.ZERO)
