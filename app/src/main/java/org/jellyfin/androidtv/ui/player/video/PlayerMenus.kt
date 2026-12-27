@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.getQualityProfiles
@@ -120,7 +121,7 @@ fun playerMenuRows(
 			val value = when (button) {
 				PlayerButton.SUBTITLES -> tracks.subtitles.firstOrNull { it.index == tracks.selectedSubtitle }?.label() ?: off
 				PlayerButton.AUDIO -> tracks.audio.firstOrNull { it.index == tracks.selectedAudio }?.label()
-				PlayerButton.SLEEP_TIMER -> sleepTimerText() ?: off
+				PlayerButton.SLEEP_TIMER -> sleepTimerText(session.item?.id) ?: off
 				PlayerButton.SPEED -> speedLabel(speed)
 				PlayerButton.QUALITY -> getQualityProfiles(context)[userPreferences[UserPreferences.maxBitrate]]
 				PlayerButton.ZOOM -> stringResource(zoom.mode.nameRes)
@@ -153,8 +154,8 @@ fun playerMenuRows(
 		}
 
 		PlayerMenu.SLEEP_TIMER -> buildList {
-			add(choice(off, !SleepTimer.isActive) { SleepTimer.clear() })
 			val item = session.item
+			add(choice(off, sleepTimerText(item?.id) == null) { SleepTimer.clear() })
 			if (!session.live && item != null) {
 				add(choice(stringResource(R.string.player_sleep_at_end), SleepTimer.endOfItemId == item.id) { SleepTimer.stopAtEndOf(item.id) })
 			}
@@ -176,9 +177,9 @@ fun playerMenuRows(
 	}
 }
 
-/** "Pause um 23:10", null while no timer runs. */
+/** "Pause um 23:10", null while no timer runs. One for the end of another item than [itemId] does not stop this one. */
 @Composable
-fun sleepTimerText(): String? {
+fun sleepTimerText(itemId: UUID?): String? {
 	val deadline = SleepTimer.deadline
 	val context = LocalContext.current
 	return when {
@@ -186,7 +187,7 @@ fun sleepTimerText(): String? {
 			val time = context.getTimeFormatter().format(LocalDateTime.ofInstant(deadline, ZoneId.systemDefault()))
 			stringResource(R.string.sleep_timer_pause_at, time)
 		}
-		SleepTimer.endOfItemId != null -> stringResource(R.string.sleep_timer_pause_at_end)
+		itemId != null && SleepTimer.endOfItemId == itemId -> stringResource(R.string.sleep_timer_pause_at_end)
 		else -> null
 	}
 }

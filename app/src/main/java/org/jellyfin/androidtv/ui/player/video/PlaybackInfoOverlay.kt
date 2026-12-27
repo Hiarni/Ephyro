@@ -26,13 +26,16 @@ import org.jellyfin.playback.core.mediastream.mediaStreamFlow
 fun PlaybackInfoOverlay(
 	playbackManager: PlaybackManager,
 	modifier: Modifier = Modifier,
+	/** Number of the audio track that plays. */
+	selectedAudio: Int? = null,
 ) {
 	val entry by rememberQueueEntry(playbackManager)
 	val mediaStream by entry?.mediaStreamFlow?.collectAsState(null) ?: return
 	val stream = mediaStream ?: return
 
 	val videoTrack = stream.tracks.filterIsInstance<MediaStreamVideoTrack>().firstOrNull()
-	val audioTrack = stream.tracks.filterIsInstance<MediaStreamAudioTrack>().firstOrNull()
+	val audioTracks = stream.tracks.filterIsInstance<MediaStreamAudioTrack>()
+	val audioTrack = audioTracks.firstOrNull { it.index == (selectedAudio ?: stream.audioIndex) } ?: audioTracks.firstOrNull()
 
 	Column(
 		verticalArrangement = Arrangement.spacedBy(4.dp),

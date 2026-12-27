@@ -258,7 +258,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 		val seekOnly = look.seekOnly
 		val showPage = look.page
 		val endsAt by rememberEndText(session, paused, barVisible)
-		val sleep = if (barVisible) sleepTimerText() else null
+		val sleep = if (barVisible) sleepTimerText(session.item?.id) else null
 		val strength = options.dim.alpha
 
 		Fading(visible = barVisible, transitions = motion.transitions) {
@@ -381,6 +381,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 
 		if (state.infoVisible) PlaybackInfoOverlay(
 			playbackManager = session.playbackManager,
+			selectedAudio = session.tracks?.tracks?.collectAsState()?.value?.selectedAudio,
 			modifier = Modifier.align(Alignment.TopStart).padding(start = EdgeX, top = 120.dp),
 		)
 
