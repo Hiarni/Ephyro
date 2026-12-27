@@ -11,27 +11,28 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
+import org.jellyfin.androidtv.di.defaultDeviceInfo
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayData
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayItem
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayResult
+import org.jellyfin.androidtv.ui.playback.external.apiOfAccount
 import org.jellyfin.androidtv.util.componentName
 import org.jellyfin.androidtv.util.sdk.getDisplayName
-import org.jellyfin.androidtv.util.sdk.isUsable
+import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.subtitleApi
 import org.jellyfin.sdk.api.client.extensions.videosApi
+import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -58,9 +59,6 @@ class ExternalPlayerActivity : ComponentActivity() {
 	companion object {
 		const val EXTRA_POSITION = "position"
 		private const val STATE_STARTED = "started"
-
-		/** How long to wait for the session when the system ended the app while the external player was open. */
-		private val SESSION_TIMEOUT = 20.seconds
 	}
 
 	private val videoQueueManager by inject<VideoQueueManager>()
@@ -68,6 +66,9 @@ class ExternalPlayerActivity : ComponentActivity() {
 	private val externalAppRepository by inject<ExternalAppRepository>()
 	private val api by inject<ApiClient>()
 	private val sessionRepository by inject<SessionRepository>()
+	private val authenticationStore by inject<AuthenticationStore>()
+	private val jellyfin by inject<Jellyfin>()
+	private val deviceInfo by inject<DeviceInfo>(defaultDeviceInfo)
 
 	private val playVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		Timber.i("Playback finished with result code ${result.resultCode}")
@@ -199,6 +200,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 				type = item.type,
 				runTimeTicks = mediaSource.runTimeTicks ?: item.runTimeTicks,
 				component = resolveInfo.activityInfo.componentName.flattenToString(),
+				serverId = sessionRepository.currentSession.value?.serverId?.toString(),
+				userId = sessionRepository.currentSession.value?.userId?.toString(),
 			)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
@@ -225,9 +228,6 @@ class ExternalPlayerActivity : ComponentActivity() {
 
 		if (!playResult.tellsAnything) return finish()
 
-		// The app was ended meanwhile: the session is restored first
-		if (!api.isUsable) withTimeoutOrNull(SESSION_TIMEOUT) { sessionRepository.currentSession.first { it != null } }
-
 		val runtime = item.runTimeTicks?.ticks
 
 		// Determine end position for reporting
@@ -251,7 +251,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 		// Report playback event
 		runCatching {
 			withContext(Dispatchers.IO) {
-				api.playStateApi.reportPlaybackStopped(
+				val account = item.apiOfAccount(api, sessionRepository.currentSession.value, authenticationStore, jellyfin, deviceInfo)
+				checkNotNull(account) { "The account that started this is gone" }.playStateApi.reportPlaybackStopped(
 					PlaybackStopInfo(
 						itemId = item.id.toUUID(),
 						mediaSourceId = item.mediaSourceId,
