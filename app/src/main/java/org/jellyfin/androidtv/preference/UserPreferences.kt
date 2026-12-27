@@ -423,6 +423,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 */
 		var homeLibraryTilesEnabled = booleanPreference("home_library_tiles_enabled", false)
 
+		/** OK on a title in "Continue watching" on the home screen starts it right away; its page is in the card's menu then. */
+		var homeResumeStarts = booleanPreference("home_resume_starts", true)
+
 		/**
 		 * Size of the whole interface in percent, see [org.jellyfin.androidtv.util.UiScale].
 		 */

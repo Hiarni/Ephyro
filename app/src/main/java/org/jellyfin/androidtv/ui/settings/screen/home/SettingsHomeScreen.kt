@@ -56,6 +56,18 @@ fun SettingsHomeScreen() {
 			)
 		}
 
+		item {
+			var homeResumeStarts by rememberPreference(userPreferences, UserPreferences.homeResumeStarts)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.home_resume_starts)) },
+				captionContent = { Text(stringResource(R.string.home_resume_starts_description)) },
+				trailingContent = { Checkbox(checked = homeResumeStarts) },
+				onClick = { homeResumeStarts = !homeResumeStarts },
+				modifier = Modifier.focusKey("home_resume_starts")
+			)
+		}
+
 		group(R.string.settings_home_order)
 
 		itemsIndexed(userSettingPreferences.homesections) { index, section ->

@@ -15,7 +15,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
@@ -32,6 +34,7 @@ import org.jellyfin.androidtv.ui.tv.rows.TvRows
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.core.component.inject
 import java.util.UUID
 
@@ -52,6 +55,9 @@ class HomePage(host: PageHost) : TvRowsPage(host) {
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)
 	override fun onSettingsClosed() = viewModel.refreshSettings()
+
+	override fun startsOnClick(rowKey: String, item: BaseItemDto) =
+		rowKey == HomeSectionType.RESUME.serializedName && userPreferences[UserPreferences.homeResumeStarts]
 
 	override fun showBackdrop(selection: RowSelection) {
 		val item = selection.entry?.row?.baseItem
