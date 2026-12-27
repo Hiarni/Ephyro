@@ -36,6 +36,9 @@ class QueueService internal constructor(
 	private val fetchedEntries: MutableList<QueueEntry> = mutableListOf()
 	private var removedEntries = 0
 
+	/** The queue played to its end: there is no entry although it has some. */
+	private var ended = false
+
 	private var defaultOrderIndexProvider = DefaultOrderIndexProvider()
 	private var orderIndexProvider: OrderIndexProvider = defaultOrderIndexProvider
 	private var currentQueueIndicesPlayed = mutableListOf<Int>()
@@ -105,8 +108,10 @@ class QueueService internal constructor(
 		_additions.value++
 
 		if (_entryIndex.value == Queue.INDEX_NONE) {
+			// The queue came to its end before: go on with what is new, not with the first entry once more
+			val first = if (ended) (estimatedSize - supplier.size).coerceAtLeast(0) else 0
 			// The chosen entry (e.g. the episode picked in a season list), the first one if the index lies outside the queue
-			val index = startIndex.takeIf { it in 0 until estimatedSize } ?: 0
+			val index = (first + startIndex).takeIf { it in first until estimatedSize } ?: first
 			coroutineScope.launch(mainDispatcher) {
 				if (setIndex(index) == null && index != 0) setIndex(0)
 			}
@@ -166,13 +171,27 @@ class QueueService internal constructor(
 		orderIndexProvider.notifyRemoved(index)
 
 		// Play next entry if the removed entry is currently the active one
-		if (_entry.value == entry) next(usePlaybackOrder = true, useRepeatMode = false)
+		if (_entry.value == entry) playAfterRemoved()
 
 		// Update emitted entries
 		_entries.value = fetchedEntries.toList()
 	}
 
+	/**
+	 * The entry that played is gone, the index stands on the one before. That one only tells the default order where to go on: it
+	 * did not play now, so it is not part of the history and still open in the other orders. Without a next entry playback ends.
+	 */
+	private suspend fun playAfterRemoved() {
+		val current = if (orderIndexProvider === defaultOrderIndexProvider) _entryIndex.value else Queue.INDEX_NONE
+		val index = if (estimatedSize == 0) null
+		else orderIndexProvider.provideIndices(1, estimatedSize, currentQueueIndicesPlayed, current).firstOrNull()
+
+		if (index != null) orderIndexProvider.useNextIndex()
+		setIndex(index ?: Queue.INDEX_NONE)
+	}
+
 	override fun clear() {
+		ended = false
 		suppliers.clear()
 		currentSupplierIndex = 0
 		currentSupplierEntryIndex = 0
@@ -254,13 +273,14 @@ class QueueService internal constructor(
 	override suspend fun setIndex(index: Int, saveHistory: Boolean): QueueEntry? {
 		if (index < 0 && index != Queue.INDEX_NONE) return null
 
-		// Save previous index
-		if (saveHistory && _entryIndex.value != Queue.INDEX_NONE) {
+		// Save previous index. Not when it plays again: previous would have to go through every repeat
+		if (saveHistory && _entryIndex.value != Queue.INDEX_NONE && _entryIndex.value != index) {
 			currentQueueIndicesPlayed.add(_entryIndex.value)
 		}
 
 		// Set new index
 		val currentEntry = getOrSupplyEntry(index)
+		ended = currentEntry == null
 		_entryIndex.value = if (currentEntry == null) Queue.INDEX_NONE else index
 		_entry.value = currentEntry
 

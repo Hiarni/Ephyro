@@ -1,6 +1,7 @@
 package org.jellyfin.playback.core.queue
 
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.PlayerState
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -132,11 +134,15 @@ class QueueServiceTests : FunSpec({
 	}
 
 	/** A queue that sees the events of a backend, with what follows an entry decided by [interceptor]. */
-	class EndingPlayer(repeat: RepeatMode = RepeatMode.NONE, interceptor: EntryEndInterceptor? = null) {
+	class EndingPlayer(
+		repeat: RepeatMode = RepeatMode.NONE,
+		order: PlaybackOrder = PlaybackOrder.DEFAULT,
+		interceptor: EntryEndInterceptor? = null,
+	) {
 		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 16)
 		val repeatMode = MutableStateFlow(repeat)
 		val state = mockk<PlayerState>(relaxed = true) {
-			every { playbackOrder } returns MutableStateFlow(PlaybackOrder.DEFAULT)
+			every { playbackOrder } returns MutableStateFlow(order)
 			every { repeatMode } returns this@EndingPlayer.repeatMode
 			every { backendEvents } returns events
 		}
@@ -174,6 +180,57 @@ class QueueServiceTests : FunSpec({
 		player.queue.entry.value shouldBeSameInstanceAs entries[1]
 		verify(exactly = 1) { player.state.seek(Duration.ZERO) }
 		verify(exactly = 1) { player.state.play() }
+	}
+
+	test("after repeats previous goes to the entry before at once") {
+		val player = EndingPlayer(RepeatMode.REPEAT_ENTRY_INFINITE)
+		player.start(1)
+		repeat(3) { player.end(entries[1]) }
+
+		player.queue.previous() shouldBeSameInstanceAs entries[0]
+	}
+
+	test("what is added after the end plays, not the old entries again") {
+		val player = EndingPlayer()
+		player.start(4)
+		player.end(entries[4])
+
+		val added = List(2) { QueueEntry() }
+		player.queue.addSupplier(ListQueueSupplier(added))
+		player.queue.entry.value shouldBeSameInstanceAs added[0]
+		player.queue.entryIndex.value shouldBe 5
+	}
+
+	test("removing the last entry while it plays ends playback") {
+		val player = EndingPlayer()
+		player.start(4)
+		player.queue.removeEntry(entries[4])
+
+		player.queue.entry.value.shouldBeNull()
+		player.queue.entryIndex.value shouldBe Queue.INDEX_NONE
+	}
+
+	test("removing the playing entry goes on with the next and leaves no trace in the history") {
+		val player = EndingPlayer()
+		player.start(0)
+		player.queue.next()
+		player.queue.next()
+		player.queue.removeEntry(entries[2])
+
+		player.queue.entry.value shouldBeSameInstanceAs entries[3]
+		player.queue.previous() shouldBeSameInstanceAs entries[1]
+		player.queue.previous() shouldBeSameInstanceAs entries[0]
+	}
+
+	test("in shuffle every other entry still comes once after the playing one was removed") {
+		repeat(20) {
+			val player = EndingPlayer(order = PlaybackOrder.SHUFFLE)
+			player.start(3)
+			player.queue.removeEntry(entries[3])
+
+			val played = generateSequence(player.queue.entry.value) { runBlocking { player.queue.next() } }.toList()
+			played shouldContainExactlyInAnyOrder entries - entries[3]
+		}
 	}
 
 	test("an end that arrives after a manual next does not move on again") {
