@@ -15,6 +15,10 @@ import java.net.URL
 
 /** Downloading a package and handing it to the system's package installer. */
 internal object ApkInstall {
+	/** The session handed over last. The system answers for an abandoned one too, that says nothing about this. */
+	@Volatile
+	private var session: Int? = null
+
 	fun open(url: String): HttpURLConnection = (URL(url).openConnection() as HttpURLConnection).apply {
 		connectTimeout = 10_000
 		readTimeout = 20_000
@@ -58,9 +62,12 @@ internal object ApkInstall {
 	/** Writes the package into an installer session. On errors the session is dropped. */
 	fun commit(context: Context, file: File, pkg: String, status: Intent) {
 		val installer = context.packageManager.packageInstaller
+		// Before the old one is gone, its answer comes while this one is made
+		session = NO_SESSION
 		installer.mySessions.filter { it.appPackageName == pkg }.forEach { runCatching { installer.abandonSession(it.sessionId) } }
 		val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(pkg) }
 		val id = installer.createSession(params)
+		ApkInstall.session = id
 		try {
 			installer.openSession(id).use { session ->
 				session.openWrite("base.apk", 0, file.length()).use { out ->
@@ -80,6 +87,7 @@ internal object ApkInstall {
 
 	/** Opens the system's confirmation when it asks for one; [onFail] gets true when the user cancelled. */
 	fun onStatus(context: Context, intent: Intent, onFail: (aborted: Boolean) -> Unit) {
+		if (isOutdated(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION), session)) return
 		when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
 			PackageInstaller.STATUS_PENDING_USER_ACTION -> {
 				val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return onFail(false)
@@ -95,3 +103,8 @@ internal object ApkInstall {
 		}
 	}
 }
+
+private const val NO_SESSION = -1
+
+/** Whether an answer for the session [answered] is about one before the [current] one, which is null after a restart of the app. */
+internal fun isOutdated(answered: Int, current: Int?) = answered != NO_SESSION && current != null && answered != current
