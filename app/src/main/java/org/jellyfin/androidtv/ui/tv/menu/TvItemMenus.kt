@@ -51,9 +51,14 @@ class TvItemMenus(
 		return true
 	}
 
-	/** MENU, Y or a long press of OK on the card of [rowItem]: its item menu, if it has one, beside the card [anchor]. */
-	fun onMenu(rowItem: BaseRowItem?, anchor: TvMenuAnchorSource) {
-		if (rowItem != null) handle(KeyEvent.KEYCODE_MENU, rowItem, anchor)
+	fun onMenu(rowItem: BaseRowItem?, anchor: TvMenuAnchorSource) = onMenu(rowItem, onOpen = null, anchor)
+
+	/**
+	 * MENU, Y or a long press of OK on the card of [rowItem]: its item menu, if it has one, beside the card [anchor]. With
+	 * [onOpen] it also offers the page of the item, for cards that OK starts.
+	 */
+	fun onMenu(rowItem: BaseRowItem?, onOpen: (() -> Unit)?, anchor: TvMenuAnchorSource) {
+		if (rowItem != null) handle(KeyEvent.KEYCODE_MENU, rowItem, anchor, onOpen)
 	}
 
 	/** PLAY released on the card of [rowItem]: plays it, or opens the play menu of a series, album or playlist. */
@@ -82,12 +87,19 @@ class TvItemMenus(
 		open = null
 	}
 
-	private fun handle(keyCode: Int, rowItem: BaseRowItem, source: TvMenuAnchorSource) {
+	private fun handle(keyCode: Int, rowItem: BaseRowItem, source: TvMenuAnchorSource, onOpen: (() -> Unit)? = null) {
 		val result = keyProcessor.onKey(keyCode, rowItem, activity)
 		// Cards without a menu consume MENU all the same, so it reaches nothing else
 		if (result !is ItemKeyResult.Menu || result.entries.isEmpty()) return
 		val anchor = source.measure() ?: return
-		open = OpenItemMenu(rowItem, header(rowItem), result.entries, anchor, source)
+		open = if (onOpen == null) OpenItemMenu(rowItem, header(rowItem), result.entries, anchor, source) else OpenItemMenu(
+			rowItem = rowItem,
+			header = header(rowItem),
+			entries = result.entries + ItemMenuEntry(ItemMenuAction.Open, R.string.lbl_details),
+			anchor = anchor,
+			source = source,
+			onPick = { action -> (action == ItemMenuAction.Open).also { if (it) onOpen() } },
+		)
 	}
 
 	private companion object {

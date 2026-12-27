@@ -21,6 +21,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.sdk.model.extensions.inWholeTicks
 
 private val now = LocalDateTime.of(2026, 12, 23, 20, 0)
 private val nobody = DetailRights(manageRecordings = false, trailer = false)
@@ -99,6 +100,9 @@ class DetailActionsTests : FunSpec({
 		buttons(started).shown.first().resume shouldBe ResumeLabel.NextUp
 		buttons(started.copy(nextUp = episode.copy(parentIndexNumber = 1, indexNumber = 2)))
 			.shown.first().resume shouldBe ResumeLabel.Episode(1, 2)
+		// One that was started says how much is left
+		val begun = episode.copy(parentIndexNumber = 1, indexNumber = 2, runTimeTicks = 30.minutes.inWholeTicks, userData = detailUserData(minutes = 7))
+		buttons(started.copy(nextUp = begun)).shown.first().resume shouldBe ResumeLabel.Episode(1, 2, minutesLeft = 23)
 	}
 
 	test("the episode before shows once it is known") {

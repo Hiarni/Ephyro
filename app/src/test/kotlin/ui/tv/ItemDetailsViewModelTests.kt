@@ -88,6 +88,9 @@ internal class FakeServer : DetailServer {
 		return next
 	}
 
+	var seasonList = emptyList<BaseItemDto>()
+
+	override suspend fun seasons(series: UUID) = seasonList.also { ask("seasons") }
 	override suspend fun previousEpisode(series: UUID, episode: UUID) = before.also { ask("previous") }
 	override suspend fun localTrailers(id: UUID) = trailers.also { ask("trailers") }
 	override suspend fun setFavorite(id: UUID, favorite: Boolean): UserItemDataDto {
@@ -224,7 +227,7 @@ class ItemDetailsViewModelTests : FunSpec({
 			DetailArguments(put(series).id)
 		}) {
 			state.nextUp shouldBe episode
-			server.requests shouldContainExactly listOf("item", "next")
+			server.requests shouldContainExactly listOf("item", "next", "seasons")
 		}
 	}
 
@@ -278,6 +281,18 @@ class ItemDetailsViewModelTests : FunSpec({
 			comeBack()
 			item.userData?.playbackPositionTicks shouldBe 7 * TICKS_PER_MINUTE
 			events shouldContainExactly listOf(DetailEvent.FocusPlayback)
+		}
+	}
+
+	test("a series brings its seasons, and asks again when the server does not answer") {
+		val season = detailItem(BaseItemKind.SEASON).copy(indexNumber = 1)
+		page({ seasonList = listOf(season); DetailArguments(put(series).id) }) { state.seasonList shouldBe listOf(season) }
+		page({ failing = "seasons"; DetailArguments(put(series).id) }) {
+			state.seasonList shouldBe emptyList()
+			server.failing = null
+			server.seasonList = listOf(season)
+			settle(2_500)
+			state.seasonList shouldBe listOf(season)
 		}
 	}
 
@@ -396,7 +411,7 @@ class ItemDetailsViewModelTests : FunSpec({
 			server.requests.clear()
 			model.togglePlayed()
 			settle()
-			server.requests shouldContainExactly listOf("played true", "next")
+			server.requests shouldContainExactly listOf("played true", "next", "seasons")
 		}
 	}
 
@@ -591,7 +606,7 @@ class ItemDetailsViewModelTests : FunSpec({
 			server.requests.clear()
 			model.onItemChanged(UUID.randomUUID())
 			settle()
-			server.requests shouldContainExactly listOf("item", "next")
+			server.requests shouldContainExactly listOf("item", "next", "seasons")
 		}
 	}
 })

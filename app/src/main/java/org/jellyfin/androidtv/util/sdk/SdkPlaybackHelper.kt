@@ -276,15 +276,15 @@ class SdkPlaybackHelper(
 
 	private val preroll get() = (userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0).seconds
 
-	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context) {
+	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context, fromBeginning: Boolean) {
 		launchPlayback(context) {
 			val item = withContext(Dispatchers.IO) {
 				val response by api.userLibraryApi.getItem(itemId)
 				response
 			}
 
-			val pos = resumePosition(item, preroll)
-			val items = getItems(item, introsBefore(item, preroll), shuffle)
+			val pos = if (fromBeginning) Duration.ZERO else resumePosition(item, preroll)
+			val items = getItems(item, if (fromBeginning) item.type == BaseItemKind.MOVIE else introsBefore(item, preroll), shuffle)
 
 			return@launchPlayback { playbackLauncher.launch(context, items, pos.inWholeMilliseconds.toInt(), openVideoPlayers.any, 0, shuffle) }
 		}

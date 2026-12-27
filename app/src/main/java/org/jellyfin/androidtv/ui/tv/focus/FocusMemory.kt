@@ -1,5 +1,8 @@
 package org.jellyfin.androidtv.ui.tv.focus
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
 /**
@@ -10,6 +13,22 @@ import androidx.lifecycle.ViewModel
 class FocusMemory {
 	var anchor: FocusAnchor? = null
 	var position: ScrollPosition = ScrollPosition()
+
+	/** Counts up when the list has to start somewhere else although it is on the screen, see [startAt]. */
+	var starts by mutableIntStateOf(0)
+		private set
+
+	/** Lets the list start with the item [anchor] in its middle; only while the list has not the focus. */
+	fun startAt(anchor: FocusAnchor) {
+		this.anchor = anchor
+		position = ScrollPosition(anchor.index, IN_THE_MIDDLE)
+		starts++
+	}
+
+	companion object {
+		/** As the offset of a [ScrollPosition]: the item is to be in the middle, the list knows how far that is. */
+		const val IN_THE_MIDDLE = Int.MIN_VALUE
+	}
 
 	/** Starts over (a new query): the first item, from the start. */
 	fun clear() {

@@ -25,7 +25,9 @@ import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.newMessages
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.component.inject
 import java.util.UUID
@@ -42,6 +44,7 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val imageLoader by inject<ImageLoader>()
+	private val cardPlayback by inject<PlaybackHelper>()
 	private val settingsViewModel by activity.viewModel<SettingsViewModel>()
 	protected val focusMemory by memory<TvFocusViewModel>()
 
@@ -56,6 +59,9 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 
 	/** A button in a row was pressed; false leaves it to the item launcher. */
 	protected open fun onButton(button: GridButton): Boolean = false
+
+	/** OK starts [item] in the row [rowKey] instead of opening its page. */
+	protected open fun startsOnClick(rowKey: String, item: BaseItemDto): Boolean = false
 
 	/** The settings lay over the screen and closed. */
 	protected open fun onSettingsClosed() = Unit
@@ -80,6 +86,8 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 				prefetcher.onRow(rows, rowKey)
 			},
 			onButton = ::onButton,
+			starts = ::startsOnClick,
+			start = { item -> cardPlayback.retrieveAndPlay(item.id, false, activity) },
 		)
 	}
 

@@ -112,6 +112,7 @@ class ItemActionHandler(
 	private fun performOnItem(action: ItemMenuAction, item: BaseItemDto, activity: ComponentActivity): Boolean {
 		when (action) {
 			ItemMenuAction.Play -> playbackHelper.retrieveAndPlay(item.id, false, activity)
+			ItemMenuAction.PlayFromBeginning -> playbackHelper.retrieveAndPlay(item.id, false, activity, fromBeginning = true)
 			ItemMenuAction.PlayShuffle -> playbackHelper.retrieveAndPlay(item.id, true, activity)
 			ItemMenuAction.AddToQueue -> addToQueue(item, activity)
 			ItemMenuAction.InstantMix -> playbackHelper.playInstantMix(activity, item)

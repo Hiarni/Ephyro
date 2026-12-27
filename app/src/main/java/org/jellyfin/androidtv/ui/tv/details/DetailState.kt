@@ -32,6 +32,8 @@ data class DetailState(
 	val nextUp: BaseItemDto? = null,
 	/** The server answered: without [nextUp] there is none. */
 	val nextUpKnown: Boolean = false,
+	/** The seasons of a series as the server has them; null until it answered. */
+	val seasonList: List<BaseItemDto>? = null,
 	/** The episode before this one. */
 	val previous: UUID? = null,
 	/**
@@ -61,7 +63,13 @@ data class DetailState(
 		}
 
 	/** Seasons of a series. */
-	val seasons: Int? get() = item.childCount?.takeIf { item.type == BaseItemKind.SERIES && it > 0 }
+	val seasons: Int?
+		get() {
+			if (item.type != BaseItemKind.SERIES) return null
+			// The server counts the specials as a season
+			val count = seasonList?.count { !it.isSpecials } ?: item.childCount
+			return count?.takeIf { it > 0 }
+		}
 
 	/** The logo of the series says nothing about the episode or season: its own name has to stand below. */
 	val isLogoOfParent: Boolean get() = title.imageTags?.containsKey(ImageType.LOGO) != true

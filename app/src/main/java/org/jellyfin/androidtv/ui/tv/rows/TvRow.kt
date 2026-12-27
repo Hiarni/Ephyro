@@ -13,6 +13,9 @@ class RowEntry(val row: BaseRowItem, val model: CardModel)
 interface TvColumnRow {
 	/** Unique on the screen and stable: focus and position of the row are remembered by it. */
 	val key: String
+
+	/** The row below belongs to this one: the column stays where it is when the focus goes from one to the other. */
+	val holdsNext: Boolean get() = false
 }
 
 /** A row of item cards. */

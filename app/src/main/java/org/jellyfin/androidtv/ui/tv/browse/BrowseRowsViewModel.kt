@@ -155,6 +155,9 @@ class BrowseRowsViewModel(
 	/** Something changed on the screen itself: loads the rows again that depend on it. */
 	fun reloadOutdated() = rows.orEmpty().filter { it.spec.query.known == null && isOutdated(it) }.forEach(::load)
 
+	/** Loads the row [key] again, if it was asked for. */
+	fun reload(key: String) = rows.orEmpty().filter { it.spec.key == key && it.requestedAt != null }.forEach(::load)
+
 	/** Asks which rows there are; the known ones stay until then. */
 	private fun loadRows() {
 		val load = source.load ?: return
@@ -175,7 +178,10 @@ class BrowseRowsViewModel(
 		val next = specs.map { spec ->
 			val old = before[spec.key]
 			// A row that only changed keeps its cards until the answer is there
-			if (old?.spec == spec) old else Row(spec).also { row ->
+			if (old?.spec == spec) old.also { row ->
+				// One that has not answered yet must not hold back the shown ones when it moved in front of them
+				if (column.value.isNotEmpty()) row.late = true
+			} else Row(spec).also { row ->
 				row.contents = old?.contents
 				row.entries = old?.entries.orEmpty()
 				row.builtWith = old?.builtWith

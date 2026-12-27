@@ -29,6 +29,8 @@ data class CardModel(
 	val fit: Boolean = false,
 	/** Title and subtitle below the card (rows) instead of a title on the card (grids). */
 	val preview: Boolean = false,
+	/** The texts of [preview] stand there without the focus too. */
+	val previewAlways: Boolean = false,
 	/** Show the title on the card while it is focused (grids). */
 	val overlayTitle: Boolean = false,
 	/** Height in dp of the title that always stands below the card (grids), 0 for none. */

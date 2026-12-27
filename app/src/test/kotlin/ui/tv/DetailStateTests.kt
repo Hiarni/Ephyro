@@ -43,6 +43,11 @@ class DetailStateTests : FunSpec({
 			this.director.shouldBeNull()
 			seasons shouldBe 3
 		}
+		// Known by name the specials are none
+		DetailState(
+			detailItem(BaseItemKind.SERIES).copy(childCount = 3),
+			seasonList = listOf(detailItem(BaseItemKind.SEASON).copy(indexNumber = 0), detailItem(BaseItemKind.SEASON).copy(indexNumber = 1)),
+		).seasons shouldBe 1
 	}
 
 	test("the logo of the series is not the one of the episode") {

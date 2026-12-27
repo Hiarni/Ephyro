@@ -189,7 +189,7 @@ private fun CardOverlayTitle(
 	}
 }
 
-/** Title and subtitle below the card: space always reserved, text only composed while the card is focused. */
+/** Title and subtitle below the card: space always reserved, text mostly only composed while the card is focused. */
 @Composable
 private fun CardPreviewText(model: CardModel, focused: MutableState<Boolean>) {
 	val lines = LocalCardEnvironment.current.lineHeights
@@ -198,13 +198,14 @@ private fun CardPreviewText(model: CardModel, focused: MutableState<Boolean>) {
 		(if (model.subtitle != null) lines.subtitle + (if (model.title != null) Space else 0.dp) else 0.dp)
 
 	Box(modifier = Modifier.fillMaxWidth().height(height)) {
-		if (focused.value) {
+		val runs = focused.value
+		if (runs || model.previewAlways) {
 			Column(
 				modifier = Modifier.padding(start = Space, end = Space, top = Space * 2, bottom = Space),
 				verticalArrangement = Arrangement.spacedBy(Space),
 			) {
-				model.title?.let { PreviewLine(it, TitleStyle) }
-				model.subtitle?.let { PreviewLine(it, SubtitleStyle) }
+				model.title?.let { if (runs) PreviewLine(it, TitleStyle) else StillLine(it, TitleStyle) }
+				model.subtitle?.let { if (runs) PreviewLine(it, SubtitleStyle) else StillLine(it, SubtitleStyle) }
 			}
 		}
 	}
@@ -218,16 +219,18 @@ fun titleBelowDp(fontScale: Float): Int = ceil(TITLE_LINE_DP * fontScale).toInt(
 private fun CardTitleBelow(model: CardModel, focused: MutableState<Boolean>) {
 	Box(modifier = Modifier.fillMaxWidth().height(model.titleHeight.dp).padding(top = Space)) {
 		val title = model.title ?: return@Box
-		if (focused.value) PreviewLine(title, TitleStyle)
-		else BasicText(
-			text = title,
-			style = JellyfinTheme.typography.default.merge(TitleStyle),
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.fillMaxWidth(),
-		)
+		if (focused.value) PreviewLine(title, TitleStyle) else StillLine(title, TitleStyle)
 	}
 }
+
+@Composable
+private fun StillLine(text: String, style: TextStyle) = BasicText(
+	text = text,
+	style = JellyfinTheme.typography.default.merge(style),
+	maxLines = 1,
+	overflow = TextOverflow.Ellipsis,
+	modifier = Modifier.fillMaxWidth(),
+)
 
 @Composable
 private fun PreviewLine(text: String, style: TextStyle) {

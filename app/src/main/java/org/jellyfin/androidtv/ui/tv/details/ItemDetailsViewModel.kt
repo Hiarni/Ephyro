@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import java.net.HttpURLConnection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -77,6 +78,9 @@ const val SCHEDULE_DELAY_MS = 1_500L
 private const val PROGRAM_ATTEMPTS = 3
 private const val PROGRAM_RETRY_MS = 1_000L
 
+/** Without its seasons a series has nothing to choose from: asked for again after these times. */
+private val SEASONS_RETRY_MS = listOf(2_000L, 5_000L, 15_000L, 30_000L)
+
 /**
  * One details page: the title with everything its header needs, the rows it has, and what its buttons do on the server.
  * An answer that comes for a title that is no longer shown is dropped. Knows no screen: it survives the way to the player
@@ -105,6 +109,11 @@ class ItemDetailsViewModel(
 
 	/** How this device would play the versions, by the id of their file; missing while the server is asked. */
 	val playback: StateFlow<Map<String, PlaybackAnswer>> = _playback.asStateFlow()
+
+	private val _chosenTab = MutableStateFlow<String?>(null)
+
+	/** The tab of a series the user went to; null as long as the page follows the next episode. */
+	val chosenTab: StateFlow<String?> = _chosenTab.asStateFlow()
 
 	private val _events = Channel<DetailEvent>(Channel.UNLIMITED)
 	val events = _events.receiveAsFlow()
@@ -175,19 +184,39 @@ class ItemDetailsViewModel(
 		loadExtras(state.title)
 	}
 
-	/** The next episode of a series and the one before an episode; the page does not wait for them. */
+	fun chooseTab(key: String?) {
+		_chosenTab.value = key
+	}
+
+	/** The next episode and the seasons of a series, and the one before an episode; the page does not wait for them. */
 	private fun loadExtras(item: BaseItemDto) {
 		extrasJob?.cancel()
 		extrasJob = viewModelScope.launch {
 			val series = item.seriesId
 			when {
-				item.type == BaseItemKind.SERIES -> attempt("the next episode") { NextUp(server.nextUp(item.id)) }
-					?.let { answer -> showNextUp(item.id, answer.item) }
+				item.type == BaseItemKind.SERIES -> {
+					val seasons = async { attempt("the seasons") { server.seasons(item.id) } }
+					attempt("the next episode") { NextUp(server.nextUp(item.id)) }
+						?.let { answer -> showNextUp(item.id, answer.item) }
+					// After the next episode, which says with which season the page starts
+					showSeasons(item.id, seasons.await())
+				}
 
 				item.type == BaseItemKind.EPISODE && series != null -> attempt("the episode before") {
 					Previous(server.previousEpisode(series, item.id))
 				}?.let { answer -> update(item.id) { it.copy(previous = answer.id) } }
 			}
+		}
+	}
+
+	private suspend fun showSeasons(series: UUID, first: List<BaseItemDto>?) {
+		if (first != null) return update(series) { it.copy(seasonList = first) }
+		// The rest of the page does not wait for them
+		update(series) { it.copy(seasonList = it.seasonList.orEmpty()) }
+		for (pause in SEASONS_RETRY_MS) {
+			delay(pause)
+			val seasons = attempt("the seasons") { server.seasons(series) } ?: continue
+			return update(series) { it.copy(seasonList = seasons) }
 		}
 	}
 

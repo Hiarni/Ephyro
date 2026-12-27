@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -33,6 +34,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -45,6 +48,7 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.composable.modifier.drawFade
+import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.page.PageHost
@@ -60,7 +64,10 @@ import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.header.TvHeaderBar
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoice
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoiceMenu
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
+import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
+import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
@@ -74,6 +81,7 @@ import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.isSpoiler
+import org.jellyfin.androidtv.util.sdk.compat.canResume
 import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
 import org.jellyfin.androidtv.util.sdk.canPlay
@@ -103,7 +111,6 @@ private const val POSTER_HEIGHT_PERSON = 300
 private sealed interface DetailOverlay {
 	data object Versions : DetailOverlay
 	data object More : DetailOverlay
-	data class Resume(val item: BaseItemDto) : DetailOverlay
 	data object Summary : DetailOverlay
 	data class Delete(val item: BaseItemDto) : DetailOverlay
 
@@ -154,7 +161,18 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		val trailerPlayer: String,
 		val hideSpoilers: Boolean,
 		val buttons: DetailLayout,
+		val episodeStarts: Boolean,
 	)
+
+	/** The tabs of a series; null on every other page and as long as its seasons are not known. */
+	private val tabs = MutableStateFlow<DetailTabs?>(null)
+	private var tabJob: Job? = null
+
+	/** The rows loaded so far: seasons once open stay. */
+	private var askedRows: Set<String> = emptySet()
+
+	/** The episode each season was made to start with, by the key of its row. */
+	private val placedEpisodes = HashMap<String, Any>()
 
 	override val rows: List<TvColumnRow> get() = rowsModel.column.value
 	override val selector get() = rowsModel.selector
@@ -176,6 +194,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			trailerPlayer = userPreferences[UserPreferences.trailerPlayer],
 			hideSpoilers = userPreferences[UserPreferences.hideSpoilers],
 			buttons = DetailLayout.buttons(userPreferences),
+			episodeStarts = userPreferences[UserPreferences.episodeStarts],
 		)
 	}
 
@@ -185,6 +204,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	override fun onItemChanged(id: UUID) {
 		model.onItemChanged(id)
 		rowsModel.onItemChanged(id)
+		// A season marked in its menu changes all its episodes
+		if (tabs.value?.all?.any { it.season?.id == id } == true) rowsModel.reload(SEASON_ROW + id)
 	}
 
 	override fun onSettingsClosed() {
@@ -203,9 +224,24 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		settings.value = readSettings()
 
 		lifecycleScope.launch {
-			combine(model.state.filterNotNull(), model.schedule, settings.filterNotNull()) { state, schedule, settings ->
-				if (state.seriesTimer != null) schedule else DetailRows.of(state.title, settings.rows)
-			}.distinctUntilChanged().collect { rowsModel.setRows(it) }
+			combine(
+				model.state.filterNotNull(), model.schedule, settings.filterNotNull(), model.chosenTab,
+			) { state, schedule, settings, chosen ->
+				val isSeries = state.seriesTimer == null && state.title.type == BaseItemKind.SERIES
+				val tabs = if (isSeries) tabs(state, settings, chosen) else null
+				tabs to when {
+					isSeries -> tabs?.loadOrder(askedRows).orEmpty()
+					state.seriesTimer != null -> schedule
+					else -> DetailRows.of(state.title, settings.rows)
+				}
+			}.distinctUntilChanged().collect { (tabs, specs) ->
+				this@ItemDetailsPage.tabs.value = tabs
+				askedRows = specs.mapTo(HashSet()) { it.key }
+				rowsModel.setRows(specs)
+			}
+		}
+		lifecycleScope.launch {
+			combine(rowsModel.column, tabs, model.state) { _, _, _ -> }.collect { placeEpisodes() }
 		}
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -215,6 +251,57 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.STARTED) { model.events.collect(::onEvent) }
 		}
+	}
+
+	private fun tabs(state: DetailState, settings: Settings, chosen: String?): DetailTabs? {
+		val seasons = state.seasonList ?: return null
+		return DetailTabs.of(DetailRows.of(state.title, settings.rows, seasons), seasons, chosen, state.nextUp)
+	}
+
+	/** Lets the seasons start with the episode to go on with, unless the user moved in them. */
+	private fun placeEpisodes() {
+		val nextUp = model.state.value?.nextUp?.id
+		for (row in rows) {
+			if (row !is ItemRow || !row.key.startsWith(SEASON_ROW)) continue
+			val memory = focusMemory.rows[row.key]
+			val placed = placedEpisodes[row.key]
+			val hasFocus = rowsState.focusedRow.intValue > 0 && focusMemory.list.anchor?.key == row.key
+			if (hasFocus || (memory.anchor != null && memory.anchor?.key != placed)) continue
+			val index = DetailTabs.start(row.entries.map { it.row.baseItem }, nextUp)
+			val key = row.entries.getOrNull(index)?.model?.key ?: continue
+			if (key == placed) continue
+			placedEpisodes[row.key] = key
+			memory.startAt(FocusAnchor(key, index))
+		}
+	}
+
+	/** Back from the player: the page follows the next episode again. */
+	private fun followNextEpisode() {
+		tabJob?.cancel()
+		model.chooseTab(null)
+		for (key in rows.map { it.key }.filter { it.startsWith(SEASON_ROW) }) focusMemory.rows[key].anchor = null
+		placedEpisodes.clear()
+		placeEpisodes()
+	}
+
+	override fun startsOnClick(rowKey: String, item: BaseItemDto) =
+		settings.value?.episodeStarts == true && rowKey.startsWith(SEASON_ROW) && item.type == BaseItemKind.EPISODE
+
+	private val tabActions = object : DetailTabActions {
+		override fun onFocused(tab: DetailTab) {
+			selector.onFocused(DETAIL_TABS, null)
+			tabJob?.cancel()
+			// Not every tab a held key passes
+			tabJob = lifecycleScope.launch {
+				delay(SELECTION_SETTLE_MS)
+				model.chooseTab(tab.key)
+			}
+		}
+
+		override fun onMenu(tab: DetailTab, anchor: TvMenuAnchorSource) = menus.onMenu(tab.season?.let { BaseItemDtoBaseRowItem(it) }, anchor)
+
+		override fun onPlay(tab: DetailTab, anchor: TvMenuAnchorSource) =
+			if (tab.season == null) headerActions.onPlay() else menus.onPlay(BaseItemDtoBaseRowItem(tab.season), anchor)
 	}
 
 	override fun onResume() {
@@ -237,7 +324,10 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			is DetailEvent.Message ->
 				Toast.makeText(context, getString(event.text, event.argument), Toast.LENGTH_LONG).show()
 
-			DetailEvent.FocusPlayback -> focusPlayback.intValue++
+			DetailEvent.FocusPlayback -> {
+				if (rowsState.focusedRow.intValue <= 0) followNextEpisode()
+				focusPlayback.intValue++
+			}
 			DetailEvent.OfferResume -> offerResume.intValue++
 			is DetailEvent.Play -> playbackLauncher.launch(context, event.items, 0)
 			is DetailEvent.Resume -> resume(event.item)
@@ -246,11 +336,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	}
 
 	private fun resume(item: BaseItemDto) {
-		val isNextEpisode = item.id != model.state.value?.item?.id
-		val started = (item.userData?.playbackPositionTicks ?: 0) > 0
-		// The page says where the title itself goes on; of the next episode only its menu can
-		if (isNextEpisode && started) overlay = DetailOverlay.Resume(item)
-		else play(item, if (started) resumePosition(item, preroll) else Duration.ZERO)
+		// The button says how much is left. From the beginning: in the menu of the episode or on its page
+		play(item, if (item.canResume) resumePosition(item, preroll) else Duration.ZERO)
 	}
 
 	private val preroll get() = settings.value?.preroll ?: Duration.ZERO
@@ -391,9 +478,11 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		val technical = remember(state.versions, state.title, showTechnical, playback) {
 			if (showTechnical) DetailTechRow.of(context, state.title, state.versions, playback) else emptyList()
 		}
-		val rows = remember(header, column, technical, settled) {
+		val tabs by tabs.collectAsState()
+		val tabFocus = remember { FocusRequester() }
+		val rows = remember(header, column, technical, settled, tabs) {
 			// The technical details come last: they wait until no other row moves in above them
-			listOf(header) + column + if (settled) technical else emptyList()
+			listOf(header) + (tabs?.let { tabRows(it, column) } ?: column) + if (settled) technical else emptyList()
 		}
 		val keys = remember(header.buttons) { header.buttons.shown.anchorKeys { it.action } }
 		val focus = rememberFocusAnchorHost(focusMemory.rows[DETAIL_HEADER], keys)
@@ -417,7 +506,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 					headerRow = true,
 				) { row ->
 					when (row) {
-						is DetailHeaderRow -> DetailHeader(row, focus, anchors, headerActions)
+						is DetailHeaderRow -> DetailHeader(row, focus, anchors, headerActions, below = tabFocus.takeIf { tabs != null })
+						is DetailTabsRow -> DetailTabStrip(row, tabFocus, tabActions)
 						is DetailTechRow -> DetailTechCards(row, headerActions) { selector.onFocused(it, null) }
 					}
 				}
@@ -450,6 +540,13 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			// Back from the menu's window the focus is where it was, or nowhere
 			scope.launch { focus.restoreFocus(keys) }
 		}
+	}
+
+	/** The tabs and the row of the open one, without its title: that is the tab. */
+	private fun tabRows(tabs: DetailTabs, column: List<TvColumnRow>): List<TvColumnRow> {
+		val strip = DetailTabsRow(tabs.shown(column.mapTo(HashSet()) { it.key }), tabs.selected.key)
+		val open = column.firstOrNull { it.key == tabs.selected.key } as? ItemRow
+		return listOfNotNull(strip, open?.let { ItemRow(it.key, null, it.entries, it.queryType, it.backdropKey) })
 	}
 
 	@Composable
@@ -511,19 +608,6 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				// The entry may have opened the next one (versions, delete)
 				onClose = { if (overlay == DetailOverlay.More) onClose() },
 			)
-
-			is DetailOverlay.Resume -> {
-				val position = resumePosition(open.item, preroll)
-				LibraryChoiceMenu(
-					entries = listOf(
-						LibraryChoice(stringResource(R.string.lbl_resume_from, TimeUtils.formatMillis(position.inWholeMilliseconds)), false),
-						LibraryChoice(stringResource(R.string.lbl_from_beginning), false),
-					),
-					anchor = remember { anchors.of(DetailAction.RESUME) },
-					onPick = { index -> play(open.item, if (index == 0) position else Duration.ZERO) },
-					onClose = onClose,
-				)
-			}
 
 			DetailOverlay.Summary -> SummaryDialog(header.summary, onClose)
 			is DetailOverlay.Delete -> ConfirmDialog(

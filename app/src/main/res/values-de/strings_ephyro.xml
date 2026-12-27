@@ -43,7 +43,12 @@
     <string name="sleep_timer_pause_at">Pause um %1$s</string>
     <string name="sleep_timer_pause_at_end">Pause am Ende</string>
     <string name="sleep_timer_expired">Schlaf-Timer: Wiedergabe angehalten</string>
-    <string name="series_continue_episode">S%1$d:E%2$d weiterschauen</string>
+    <string name="series_continue_episode">Weiter mit S%1$d F%2$d</string>
+    <string name="series_continue_minutes_left">Weiter mit S%1$d F%2$d · noch %3$d Min.</string>
+    <string name="episode_minutes_left">noch %1$d Min.</string>
+    <string name="lbl_details">Details</string>
+    <string name="pref_episode_starts">OK startet eine Folge</string>
+    <string name="pref_episode_starts_description">Auf der Seite einer Serie; die Details stehen dann im Menü der Folge (OK gedrückt halten)</string>
     <string name="favorites_empty">Noch keine Favoriten. Markiere Filme, Serien oder Personen auf ihrer Seite mit dem Herz, dann erscheinen sie hier.</string>
     <string name="genre_filter_all">Alle Genres</string>
     <string name="genre_filter_none">Diese Bibliothek hat keine Genres</string>

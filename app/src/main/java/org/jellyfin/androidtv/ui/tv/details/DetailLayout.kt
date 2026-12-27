@@ -8,7 +8,7 @@ import org.jellyfin.preference.Preference
 
 /** A row of the details pages the user can move and hide. [keys] are the keys it has in DetailRows. */
 enum class DetailRowKind(val key: String, @StringRes val nameRes: Int, val keys: Set<String> = setOf(key)) {
-	NEXT_UP("nextup", R.string.lbl_next_up),
+	/** One row for each season, see [SEASON_ROW]. */
 	SEASONS("seasons", R.string.lbl_seasons),
 	NEXT_EPISODES("next", R.string.lbl_next_episode),
 	PARTS("parts", R.string.lbl_additional_parts),
@@ -21,7 +21,8 @@ enum class DetailRowKind(val key: String, @StringRes val nameRes: Int, val keys:
 	;
 
 	companion object {
-		fun of(rowKey: String): DetailRowKind? = entries.firstOrNull { rowKey in it.keys }
+		fun of(rowKey: String): DetailRowKind? = 
+			if (rowKey.startsWith(SEASON_ROW)) SEASONS else entries.firstOrNull { rowKey in it.keys }
 	}
 }
 

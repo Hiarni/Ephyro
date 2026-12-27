@@ -25,17 +25,18 @@ object BrowsingUtils {
 	/** Episodes shown after one of them. */
 	private const val NEXT_EPISODES = 20
 
+	/** What the server shows of a season, in its order; missing episodes only when the user wants to see them. */
+	fun createSeasonEpisodesRequest(seriesId: UUID, seasonId: UUID) = GetEpisodesRequest(
+		fields = ItemRepository.browseFields,
+		seriesId = seriesId,
+		seasonId = seasonId,
+	)
+
 	@JvmStatic
 	fun createGetNextUpRequest(parentId: UUID) = GetNextUpRequest(
 		limit = 50,
 		parentId = parentId,
 		imageTypeLimit = 1,
-		fields = ItemRepository.itemFields
-	)
-
-	@JvmStatic
-	fun createSeriesGetNextUpRequest(parentId: UUID) = GetNextUpRequest(
-		seriesId = parentId,
 		fields = ItemRepository.itemFields
 	)
 

@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
+import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.livetv.createProgramTimerInfo
 import org.jellyfin.playback.jellyfin.mediastream.createPlaybackInfoDto
@@ -31,6 +32,7 @@ interface DetailServer {
 	suspend fun currentProgram(id: UUID): BaseItemDto?
 	suspend fun program(id: UUID): BaseItemDto
 	suspend fun nextUp(series: UUID): BaseItemDto?
+	suspend fun seasons(series: UUID): List<BaseItemDto>
 	suspend fun previousEpisode(series: UUID, episode: UUID): UUID?
 	suspend fun localTrailers(id: UUID): List<BaseItemDto>
 	suspend fun setFavorite(id: UUID, favorite: Boolean): UserItemDataDto
@@ -69,6 +71,9 @@ class ApiDetailServer(
 	override suspend fun nextUp(series: UUID) = io {
 		api.tvShowsApi.getNextUp(seriesId = series, fields = ItemRepository.itemFields, limit = 1).content.items.firstOrNull()
 	}
+
+	override suspend fun seasons(series: UUID) =
+		io { api.tvShowsApi.getSeasons(BrowsingUtils.createSeasonsRequest(series)).content.items }
 
 	override suspend fun previousEpisode(series: UUID, episode: UUID) = io {
 		val siblings = api.tvShowsApi.getEpisodes(seriesId = series, adjacentTo = episode).content.items

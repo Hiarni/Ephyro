@@ -534,6 +534,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var detailRowsHidden = stringPreference("details_rows_hidden", "")
 
 		/**
+		 * OK on an episode of a series starts it; its page is in the menu then
+		 */
+		var episodeStarts = booleanPreference("details_episode_starts", false)
+
+		/**
 		 * Libraries whose grid shows no backdrop, library ids separated by commas
 		 */
 		var libraryBackdropOff = stringPreference("library_backdrop_off", "")

@@ -62,6 +62,7 @@ object ItemMenuHeaders {
 fun ItemMenuAction.icon(): Int = when (this) {
 	ItemMenuAction.PlayFirstUnwatched -> R.drawable.ic_next_up
 	ItemMenuAction.Play, ItemMenuAction.PlayFromHere -> R.drawable.ic_play
+	ItemMenuAction.PlayFromBeginning -> R.drawable.ic_previous
 	ItemMenuAction.PlayShuffle, ItemMenuAction.ShuffleQueue -> R.drawable.ic_shuffle
 	ItemMenuAction.AddToQueue -> R.drawable.ic_add
 	ItemMenuAction.InstantMix -> R.drawable.ic_mix

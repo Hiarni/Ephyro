@@ -35,7 +35,8 @@ enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, va
 
 /** What the wide button in front says. */
 sealed interface ResumeLabel {
-	data class Episode(val season: Int, val episode: Int) : ResumeLabel
+	/** With the [minutesLeft] when the episode was started. */
+	data class Episode(val season: Int, val episode: Int, val minutesLeft: Int? = null) : ResumeLabel
 	data object NextUp : ResumeLabel
 	data class Position(val position: Duration) : ResumeLabel
 }
@@ -148,7 +149,8 @@ object DetailActions {
 		if (state.item.type != BaseItemKind.SERIES) return ResumeLabel.Position(resumePosition(state.item, preroll))
 		val season = state.nextUp?.parentIndexNumber
 		val episode = state.nextUp?.indexNumber
-		return if (season != null && episode != null) ResumeLabel.Episode(season, episode) else ResumeLabel.NextUp
+		return if (season != null && episode != null) 
+			ResumeLabel.Episode(season, episode, EpisodeTexts.minutesLeft(state.nextUp)) else ResumeLabel.NextUp
 	}
 
 	private fun MutableList<DetailButton>.recording(state: DetailState, now: LocalDateTime) {

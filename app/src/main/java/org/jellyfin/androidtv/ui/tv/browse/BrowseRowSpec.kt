@@ -19,7 +19,6 @@ import org.jellyfin.sdk.model.api.request.GetLiveTvChannelsRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
 import org.jellyfin.sdk.model.api.request.GetRecordingsRequest
-import org.jellyfin.sdk.model.api.request.GetSeasonsRequest
 import org.jellyfin.sdk.model.api.request.GetSimilarItemsRequest
 import org.jellyfin.sdk.model.api.request.GetUpcomingEpisodesRequest
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
@@ -59,17 +58,13 @@ sealed interface BrowseRowQuery {
 		override val queryType get() = QueryType.Trailers
 	}
 
-	data class Seasons(val request: GetSeasonsRequest) : BrowseRowQuery {
-		override val queryType get() = QueryType.Season
+	/** The episodes of a season. */
+	data class Episodes(val request: GetEpisodesRequest) : BrowseRowQuery {
+		override val queryType get() = QueryType.Items
 	}
 
 	data class Upcoming(val request: GetUpcomingEpisodesRequest) : BrowseRowQuery {
 		override val queryType get() = QueryType.Upcoming
-	}
-
-	/** The next episode of a series and what follows it in its season. */
-	data class SeriesNextUp(val request: GetNextUpRequest) : BrowseRowQuery {
-		override val queryType get() = QueryType.NextUp
 	}
 
 	/** The episodes of [request] without the one it starts with. */
@@ -208,6 +203,8 @@ data class BrowseCardStyle(
 	val showSeries: Boolean = false,
 	/** Recordings, which the server sends as movies, episodes and videos. */
 	val recordings: Boolean = false,
+	/** Episodes among those of their season: number, name and length always stand below them. */
+	val episodes: Boolean = false,
 	/** What OK does on an item that is not opened anyway. */
 	val selectAction: BaseRowItemSelectAction = BaseRowItemSelectAction.ShowDetails,
 ) {

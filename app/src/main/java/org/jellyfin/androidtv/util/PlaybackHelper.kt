@@ -14,7 +14,8 @@ interface PlaybackHelper {
 		outerResponse: Response<List<BaseItemDto>>,
 	)
 
-	fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context)
+	/** Plays from the saved position, if there is one and not [fromBeginning]. */
+	fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context, fromBeginning: Boolean = false)
 
 	fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context)
 

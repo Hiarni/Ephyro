@@ -22,4 +22,11 @@ class RowPaddingTests : FunSpec({
 		rowPadding(listOf(card(150f)), 1.25f).first shouldBeGreaterThan 14f
 		rowPadding(listOf(card(150f)), 1.25f).second shouldBeGreaterThan 16f
 	}
+
+	test("a card in the middle of its row has as much on both sides") {
+		// 960 wide, the row starts at 56: a card of 160 sits at 400, 344 after the start
+		middleOffset(960f, 56f, 160f) shouldBe -344f
+		// One wider than the screen starts before it
+		middleOffset(960f, 56f, 1000f) shouldBe 76f
+	}
 })

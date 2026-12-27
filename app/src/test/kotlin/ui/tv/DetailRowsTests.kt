@@ -4,7 +4,6 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import kotlinx.coroutines.test.runTest
 import org.jellyfin.androidtv.constant.QueryType
 import org.jellyfin.androidtv.ui.itemhandling.AudioState
 import org.jellyfin.androidtv.ui.itemhandling.ItemLaunchAction
@@ -13,7 +12,6 @@ import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.browse.BrowseContent
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
 import org.jellyfin.androidtv.ui.tv.browse.rowItem
-import org.jellyfin.androidtv.ui.tv.browse.withFollowing
 import org.jellyfin.androidtv.ui.tv.details.DetailRowSettings
 import org.jellyfin.androidtv.ui.tv.details.DetailRows
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -69,8 +67,18 @@ class DetailRowsTests : FunSpec({
 
 	test("the rows of a series in their order") {
 		keys(detailItem(BaseItemKind.SERIES).copy(people = people, specialFeatureCount = 1)) shouldContainExactly
-			listOf("nextup", "seasons", "specials", "upcoming", "cast", "similar")
+			listOf("specials", "upcoming", "cast", "similar")
 		DetailRows.of(detailItem(BaseItemKind.SERIES), settings).last().query.queryType shouldBe QueryType.SimilarSeries
+	}
+
+	test("every season has a row of its own, the specials last") {
+		val series = detailItem(BaseItemKind.SERIES)
+		val (specials, first, second) = listOf(0, 1, 2).map { detailItem(BaseItemKind.SEASON, "S$it").copy(indexNumber = it) }
+		val rows = DetailRows.of(series, settings, listOf(specials, first, second))
+		rows.map { it.key } shouldContainExactly listOf(first, second, specials).map { "season:${it.id}" } + listOf("upcoming", "similar")
+		val request = (rows.first().query as BrowseRowQuery.Episodes).request
+		request.seriesId shouldBe series.id
+		request.seasonId shouldBe first.id
 	}
 
 	test("an episode shows what follows and its guest stars only") {
@@ -106,15 +114,5 @@ class DetailRowsTests : FunSpec({
 		request.startItemId shouldBe episode.id
 		// The episode itself comes along and is left out
 		request.limit shouldBe 21
-	}
-
-	test("a single next episode brings the rest of its season, once") {
-		runTest {
-			val season = List(3) { detailItem(BaseItemKind.EPISODE, "$it").copy(seasonId = UUID.randomUUID()) }
-			withFollowing(listOf(season[0])) { _, _ -> season }.map { it.name } shouldBe listOf("0", "1", "2")
-			withFollowing(season.take(2)) { _, _ -> error("not asked") } shouldBe season.take(2)
-			withFollowing(listOf(season[0].copy(seasonId = null))) { _, _ -> error("not asked") }.size shouldBe 1
-			withFollowing(emptyList()) { _, _ -> error("not asked") }.shouldBeEmpty()
-		}
 	}
 })

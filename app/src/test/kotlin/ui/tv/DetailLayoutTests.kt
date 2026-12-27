@@ -19,8 +19,11 @@ class DetailLayoutTests : FunSpec({
 	fun buttons(state: DetailState, layout: DetailLayout) =
 		DetailActions.buttons(state, DetailRights(manageRecordings = false, trailer = true), now, layout)
 
+	val seasons = List(2) { detailItem(BaseItemKind.SEASON).copy(indexNumber = it + 1) }
+
 	fun rows(kind: BaseItemKind, layout: DetailLayout) =
-		DetailRows.of(detailItem(kind), DetailRowSettings(layout = layout)).map { it.key }
+		DetailRows.of(detailItem(kind), DetailRowSettings(layout = layout), seasons.takeIf { kind == BaseItemKind.SERIES }.orEmpty())
+			.map { it.key }
 
 	test("hidden buttons are gone, also from the menu, the ones that play stay") {
 		val result = buttons(movie, DetailLayout(hidden = setOf("PLAY", "RESUME", "TRAILER", "FAVORITE", "DELETE")))
@@ -48,8 +51,9 @@ class DetailLayoutTests : FunSpec({
 		val changed = rows(BaseItemKind.SERIES, DetailLayout(order = listOf("similar", "seasons"), hidden = setOf("upcoming")))
 		plain.contains("upcoming") shouldBe true
 		changed.contains("upcoming") shouldBe false
-		(changed.indexOf("similar") < changed.indexOf("seasons")) shouldBe true
+		changed shouldContainExactly listOf("similar") + seasons.map { "season:${it.id}" }
 		changed.toSet() shouldBe plain.toSet() - "upcoming"
+		rows(BaseItemKind.SERIES, DetailLayout(hidden = setOf("seasons"))) shouldContainExactly listOf("upcoming", "similar")
 	}
 
 	test("the works of a person are not touched") {

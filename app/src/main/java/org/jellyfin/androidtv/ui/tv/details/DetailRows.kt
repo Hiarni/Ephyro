@@ -29,17 +29,31 @@ data class DetailRowSettings(
 /** The rows below the header of a details page, by what it shows. The technical details follow after them. */
 object DetailRows {
 	private const val PAGE = 100
-	private const val HEIGHT_NEXT_UP = 130
+	private const val HEIGHT_EPISODE = 120
 	private const val HEIGHT_SMALL = 120
 
 	private val played = setOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback)
 	private val episodePlayed = setOf(ChangeTriggerType.TvPlayback)
 
-	fun of(item: BaseItemDto, settings: DetailRowSettings): List<BrowseRowSpec> {
-		val rows = all(item, settings)
+	/** [seasons] are those of a series: each has a row of its own, which the page shows as tabs ([DetailTabs]). */
+	fun of(item: BaseItemDto, settings: DetailRowSettings, seasons: List<BaseItemDto> = emptyList()): List<BrowseRowSpec> {
+		val rows = seasons(item, seasons) + all(item, settings)
 		// Persons and artists consist of their works: nothing to hide or to move
 		if (rows.none { DetailRowKind.of(it.key) != null }) return rows
-		return settings.layout.ordered(rows.filter { name(it) !in settings.layout.hidden }, ::name)
+		// Seasons move and hide together
+		val groups = rows.groupBy(::name).filterKeys { it !in settings.layout.hidden }.toList()
+		return settings.layout.ordered(groups) { it.first }.flatMap { it.second }
+	}
+
+	/** The specials come last: hardly anyone starts with them. */
+	private fun seasons(series: BaseItemDto, seasons: List<BaseItemDto>) = seasons.sortedBy { it.isSpecials }.map { season ->
+		BrowseRowSpec(
+			key = SEASON_ROW + season.id,
+			title = season.name?.let { BrowseRowTitle.Text(it) } ?: BrowseRowTitle.Resource(R.string.lbl_seasons),
+			query = BrowseRowQuery.Episodes(BrowsingUtils.createSeasonEpisodesRequest(series.id, season.id)),
+			cards = style(HEIGHT_EPISODE, static = true).copy(episodes = true),
+			triggers = episodePlayed,
+		)
 	}
 
 	private fun name(row: BrowseRowSpec) = DetailRowKind.of(row.key)?.key ?: row.key
@@ -75,19 +89,6 @@ object DetailRows {
 		)
 
 		BaseItemKind.SERIES -> listOfNotNull(
-			row(
-				key = "nextup",
-				title = R.string.lbl_next_up,
-				query = BrowseRowQuery.SeriesNextUp(BrowsingUtils.createSeriesGetNextUpRequest(item.id)),
-				cards = style(HEIGHT_NEXT_UP),
-				triggers = episodePlayed,
-			),
-			row(
-				key = "seasons",
-				title = R.string.lbl_seasons,
-				query = BrowseRowQuery.Seasons(BrowsingUtils.createSeasonsRequest(item.id)),
-				triggers = episodePlayed,
-			),
 			specials(item),
 			row(
 				key = "upcoming",

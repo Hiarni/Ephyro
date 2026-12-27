@@ -55,15 +55,8 @@ fun apiBrowseRowLoader(api: ApiClient) = BrowseRowLoader { query, start, limit -
 
 			is BrowseRowQuery.AdditionalParts -> page(api.videosApi.getAdditionalPart(query.itemId).content.items)
 			is BrowseRowQuery.LocalTrailers -> page(api.userLibraryApi.getLocalTrailers(query.itemId).content)
-			is BrowseRowQuery.Seasons -> page(api.tvShowsApi.getSeasons(query.request).content.items)
+			is BrowseRowQuery.Episodes -> page(api.tvShowsApi.getEpisodes(query.request).content.items)
 			is BrowseRowQuery.Upcoming -> page(api.tvShowsApi.getUpcomingEpisodes(query.request).content.items)
-			is BrowseRowQuery.SeriesNextUp -> page(
-				withFollowing(api.tvShowsApi.getNextUp(query.request).content.items) { next, seasonId ->
-					val request = BrowsingUtils.createNextEpisodesRequest(requireNotNull(query.request.seriesId), seasonId, next.id)
-					api.tvShowsApi.getEpisodes(request.copy(isMissing = false)).content.items
-				}
-			)
-
 			is BrowseRowQuery.Following -> page(
 				api.tvShowsApi.getEpisodes(query.request).content.items.filterNot { it.id == query.request.startItemId }
 			)
@@ -74,16 +67,6 @@ fun apiBrowseRowLoader(api: ApiClient) = BrowseRowLoader { query, start, limit -
 			BrowseRowQuery.Buttons -> BrowseRowPage(query.known.orEmpty())
 		}
 	}
-}
-
-/** A single next episode is shown with the rest of its season ([season] starts with it), several stay as they are. */
-internal suspend fun withFollowing(
-	nextUp: List<BaseItemDto>,
-	season: suspend (next: BaseItemDto, seasonId: UUID) -> List<BaseItemDto>,
-): List<BaseItemDto> {
-	val next = nextUp.singleOrNull() ?: return nextUp
-	val seasonId = next.seasonId ?: return nextUp
-	return listOf(next) + season(next, seasonId).filterNot { it.id == next.id }
 }
 
 private fun page(items: List<BaseItemDto>) = BrowseRowPage(items.map { BrowseContent.Item(it) })

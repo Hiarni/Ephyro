@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -174,6 +175,8 @@ fun DetailHeader(
 	focus: FocusAnchorHost,
 	anchors: DetailAnchors,
 	actions: DetailHeaderActions,
+	/** Where down leads; null: to what is nearest. */
+	below: FocusRequester? = null,
 ) {
 	val buttons = row.buttons.shown
 	val keys = remember(buttons) { buttons.anchorKeys { it.action } }
@@ -188,6 +191,8 @@ fun DetailHeader(
 				onExit = {
 					val direction = requestedFocusDirection
 					if (direction == FocusDirection.Left || direction == FocusDirection.Right) cancelFocusChange()
+					// With a tab right below a button the search went past the tabs to the episodes
+					else if (direction == FocusDirection.Down) below?.requestFocus()
 				}
 			}
 			.focusAnchorHost(focus, keys)
@@ -453,7 +458,10 @@ private fun Modifier.pullStart() = layout { measurable, constraints ->
 
 @Composable
 private fun resumeText(label: ResumeLabel): String = when (label) {
-	is ResumeLabel.Episode -> stringResource(R.string.series_continue_episode, label.season, label.episode)
+	is ResumeLabel.Episode ->
+		if (label.minutesLeft == null) stringResource(R.string.series_continue_episode, label.season, label.episode)
+		else stringResource(R.string.series_continue_minutes_left, label.season, label.episode, label.minutesLeft)
+
 	ResumeLabel.NextUp -> stringResource(R.string.lbl_play_next_up)
 	is ResumeLabel.Position -> stringResource(R.string.lbl_resume_from, TimeUtils.formatMillis(label.position.inWholeMilliseconds))
 }

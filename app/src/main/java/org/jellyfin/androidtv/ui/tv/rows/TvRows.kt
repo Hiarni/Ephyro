@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListLayoutInfo
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -18,10 +19,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -37,7 +40,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.ui.base.EphyroColors
@@ -82,6 +84,20 @@ internal fun rowPadding(cards: List<CardModel>, scale: Float): Pair<Float, Float
 	val tallest = cards.maxOfOrNull { it.heightDp + if (it.preview) CARD_TEXT else 0f } ?: 0f
 	val growth = tallest * (scale - 1f) / 2f
 	return maxOf(ROW_PADDING, growth - SPARE_ABOVE) to maxOf(ROW_PADDING, growth - SPARE_BELOW)
+}
+
+/** Scroll offset of a card that sits in the middle of a row as wide as [viewport], which starts [padding] in from the edge. */
+internal fun middleOffset(viewport: Float, padding: Float, card: Float): Float = padding - (viewport - card) / 2f
+
+/**
+ * Whether the page shows everything from its top to the end of the row [last] without scrolling. Reckoned from the
+ * header, so it does not depend on where the page is; false while one of them is out of view.
+ */
+private fun LazyListLayoutInfo.fitsFromTop(last: Int): Boolean {
+	val header = visibleItemsInfo.firstOrNull()?.takeIf { it.index == 0 } ?: return false
+	// Without a row below yet (it still loads) what is there counts
+	val end = visibleItemsInfo.firstOrNull { it.index == minOf(last, totalItemsCount - 1) } ?: return false
+	return end.offset + end.size - header.offset <= viewportEndOffset
 }
 
 /** Below a header that is a row itself (details page) the selected row leaves room for the buttons of the header. */
@@ -203,6 +219,7 @@ fun TvRows(
 			.focusGroup()
 	) {
 		val viewport = maxHeight
+		val width = maxWidth
 		CompositionLocalProvider(LocalBringIntoViewSpec provides NoBringIntoViewSpec) {
 			LazyColumn(
 				state = listState,
@@ -225,7 +242,7 @@ fun TvRows(
 				itemsIndexed(rows, key = { _, row -> row.key }, contentType = { _, row -> row.contentType }) { rowIndex, row ->
 					val memory = remember(row.key) { state.rows[row.key] }
 					val scope = remember(state, rowIndex, gap, memory) { TvRowScope(rowIndex, gap, memory, state) }
-					if (row is ItemRow) scope.CardRow(row, actions) else scope.otherRow(row)
+					if (row is ItemRow) scope.CardRow(row, width, actions) else scope.otherRow(row)
 				}
 			}
 		}
@@ -266,14 +283,20 @@ fun TvRows(
 	TvItemMenu(menus, onClosed = { scope.launch { focus.restoreFocus(rowKeys) } })
 
 	// The selected row moves to its place below the header
+	val currentRows by rememberUpdatedState(rows)
 	val alignBelowHeader = with(LocalDensity.current) { RowAlignBelowHeader.roundToPx() }
 	LaunchedEffect(listState) {
 		// The selected row outlives the view, but rows above it may have come or gone while a details page was open: its
 		// old index would scroll the column away from the restored position and back once the card has the focus again
 		focusedRow.intValue = column.focusedIndex(rowKeys)
-		snapshotFlow { focusedRow.intValue }
+		snapshotFlow {
+			val row = focusedRow.intValue
+			val first = if (currentRows.getOrNull(row - 1)?.holdsNext == true) row - 1 else row
+			// A row with its own below, and all of it in view from the top: the page stays there
+			val fits = headerRow && currentRows.getOrNull(first)?.holdsNext == true && listState.layoutInfo.fitsFromTop(first + 1)
+			if (fits) 0 else first
+		}
 			.filter { it >= 0 }
-			.distinctUntilChanged()
 			.collect { row ->
 				val offset = if (headerRow && row > 0) -alignBelowHeader else 0
 				scope.launch { listState.animateScrollToItem(row, offset) }
@@ -302,11 +325,17 @@ internal class FirstRowFocus(pending: Boolean = true) {
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
-private fun TvRowScope.CardRow(row: ItemRow, actions: TvRowActions) {
+private fun TvRowScope.CardRow(row: ItemRow, width: Dp, actions: TvRowActions) {
+	val density = LocalDensity.current
 	val keys = remember(row.entries) { row.entries.anchorKeys { it.model.key } }
 	// A row coming back into view, or with the screen back from a details page, starts where it was left
-	val rowState = remember(memory) {
-		val position = memory.initialPosition(keys)
+	val rowState = remember(memory, memory.starts) {
+		val saved = memory.initialPosition(keys)
+		// Where the focus will put it, so nothing moves when it comes
+		val position = if (saved.offset != FocusMemory.IN_THE_MIDDLE) saved else {
+			val card = row.entries.getOrNull(saved.index)?.model?.widthDp ?: 0f
+			saved.copy(offset = with(density) { middleOffset(width.value, RowPaddingStart.value, card).dp.roundToPx() })
+		}
 		LazyListState(LazyLayoutCacheWindow(CARDS_AHEAD, CARDS_BEHIND), position.index, position.offset)
 	}
 	val focus = rememberFocusAnchorHost(memory, rowState)

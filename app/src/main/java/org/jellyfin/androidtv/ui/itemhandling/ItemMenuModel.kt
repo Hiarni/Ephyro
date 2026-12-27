@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.itemhandling
 import androidx.annotation.StringRes
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.androidtv.util.sdk.compat.canResume
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -17,6 +18,9 @@ enum class ItemMenuAction {
 	UnmarkPlayed,
 	Play,
 	PlayShuffle,
+
+	/** Not from the saved position. */
+	PlayFromBeginning,
 	PlayFirstUnwatched,
 	AddToQueue,
 	PlayFromHere,
@@ -66,6 +70,7 @@ object ItemMenuModel {
 				addEntry(ItemMenuAction.PlayFirstUnwatched, R.string.lbl_play_first_unwatched)
 			}
 			addEntry(ItemMenuAction.Play, if (isFolder) R.string.lbl_play_all else R.string.lbl_play)
+			if (!isFolder && item.canResume) addEntry(ItemMenuAction.PlayFromBeginning, R.string.lbl_from_beginning)
 			if (isFolder) addEntry(ItemMenuAction.PlayShuffle, R.string.lbl_shuffle_all)
 		}
 
