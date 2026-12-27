@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.clock.HeaderClock
+import org.jellyfin.androidtv.ui.tv.header.showsClock
 
 @Composable
 fun PlayerHeader(
@@ -26,7 +27,7 @@ fun PlayerHeader(
 
 		Spacer(Modifier.weight(1f))
 
-		HeaderClock(
+		if (showsClock(videoPlayer = true)) HeaderClock(
 			modifier = Modifier.wrapContentWidth(unbounded = true)
 		)
 	}

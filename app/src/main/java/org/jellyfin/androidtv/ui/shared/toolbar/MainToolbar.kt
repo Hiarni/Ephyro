@@ -62,6 +62,7 @@ import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.settings.compat.SettingsViewModel
+import org.jellyfin.androidtv.ui.tv.header.showsClock
 import org.jellyfin.androidtv.update.UpdateState
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.apiclient.getUrl
@@ -300,7 +301,7 @@ private fun MainToolbar(
 					)
 				}
 
-				HeaderClock()
+				if (showsClock()) HeaderClock()
 			}
 		}
 	)

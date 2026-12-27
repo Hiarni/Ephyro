@@ -6,6 +6,7 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.preference.constant.ClockHours
 import org.jellyfin.androidtv.preference.constant.ClockStyle
 import org.jellyfin.androidtv.preference.constant.FocusFrameColor
@@ -61,6 +62,16 @@ class ClockSettings(private val userPreferences: UserPreferences) {
 	private val looks = ClockPlace.entries.associateWith { mutableStateOf(read(it)) }
 
 	fun look(place: ClockPlace): State<ClockLook> = looks.getValue(place)
+
+	private val shown = mutableStateOf(userPreferences[UserPreferences.clockBehavior])
+
+	/** Where the clock is to be seen at all. */
+	var behavior: ClockBehavior
+		get() = shown.value
+		set(value) {
+			userPreferences[UserPreferences.clockBehavior] = value
+			shown.value = value
+		}
 
 	private fun read(place: ClockPlace) = with(place.preferences) {
 		ClockLook(

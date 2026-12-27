@@ -1,6 +1,9 @@
 package org.jellyfin.androidtv.ui.tv.header
 
+import androidx.compose.runtime.Composable
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
+import org.jellyfin.androidtv.ui.base.clock.ClockSettings
+import org.koin.compose.koinInject
 
 /** Which parts of the header bar a screen shows. */
 data class HeaderVisibility(
@@ -24,3 +27,7 @@ fun headerVisibility(behavior: ClockBehavior, videoPlayer: Boolean) = HeaderVisi
 		ClockBehavior.IN_MENUS -> !videoPlayer
 	},
 )
+
+/** Whether a screen shows the clock, see [headerVisibility]. A change in the settings above the screen shows at once. */
+@Composable
+fun showsClock(videoPlayer: Boolean = false) = headerVisibility(koinInject<ClockSettings>().behavior, videoPlayer).clock

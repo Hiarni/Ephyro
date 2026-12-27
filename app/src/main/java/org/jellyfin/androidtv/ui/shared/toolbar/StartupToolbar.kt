@@ -21,6 +21,7 @@ import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsDialog
 import org.jellyfin.androidtv.ui.settings.composable.SettingsRouterContent
 import org.jellyfin.androidtv.ui.settings.routes
+import org.jellyfin.androidtv.ui.tv.header.showsClock
 
 @Composable
 fun StartupToolbar(
@@ -48,7 +49,7 @@ fun StartupToolbar(
 
 				Spacer(Modifier.width(8.dp))
 
-				HeaderClock()
+				if (showsClock()) HeaderClock()
 			}
 		}
 	)
