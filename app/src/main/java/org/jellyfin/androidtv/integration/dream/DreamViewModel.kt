@@ -126,11 +126,18 @@ class DreamViewModel(
 				emit(null)
 				delay(noItemsDelay)
 			} else {
+				var shown = false
 				for (item in items) {
 					if (item.itemBackdropImages.isEmpty()) continue
 					val showcase = item.asLibraryShowcase() ?: continue
+					shown = true
 					emit(showcase)
 					delay(emitDelay)
+				}
+				// No picture could be loaded: ask again later, not right away all night long
+				if (!shown) {
+					emit(null)
+					delay(noItemsDelay)
 				}
 			}
 		}
