@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.AuthenticateMethod
+import org.jellyfin.androidtv.auth.model.AuthenticatedState
 import org.jellyfin.androidtv.auth.model.AuthenticatingState
 import org.jellyfin.androidtv.auth.model.ConnectedQuickConnectState
 import org.jellyfin.androidtv.auth.model.CredentialAuthenticateMethod
@@ -27,10 +28,12 @@ import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.quickConnectApi
 import org.jellyfin.sdk.model.DeviceInfo
 import timber.log.Timber
 import java.util.UUID
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 class UserLoginViewModel(
@@ -38,6 +41,7 @@ class UserLoginViewModel(
 	private val serverRepository: ServerRepository,
 	private val authenticationRepository: AuthenticationRepository,
 	private val defaultDeviceInfo: DeviceInfo,
+	private val pollInterval: Duration = 5.seconds,
 ) : ViewModel() {
 	private val _loginState = MutableStateFlow<LoginState?>(null)
 	val loginState = _loginState.asStateFlow()
@@ -47,6 +51,7 @@ class UserLoginViewModel(
 
 	private val quickConnectApi = jellyfin.createApi()
 	private var quickConnectJob: Job? = null
+	private var authenticationJob: Job? = null
 	private val _quickConnectState = MutableStateFlow<QuickConnectState>(UnknownQuickConnectState)
 	val quickConnectState = _quickConnectState.asStateFlow()
 
@@ -58,10 +63,12 @@ class UserLoginViewModel(
 		if (server != null) quickConnectJob = viewModelScope.launch { quickConnect(server) }
 	}
 
-	/** The login screen is left: a code confirmed from now on signs nobody in. */
+	/** The login screen is left: a code confirmed or an answer that comes from now on signs nobody in. */
 	fun cancel() {
 		quickConnectJob?.cancel()
 		quickConnectJob = null
+		authenticationJob?.cancel()
+		authenticationJob = null
 		_loginState.value = null
 		_quickConnectState.value = UnknownQuickConnectState
 	}
@@ -77,14 +84,19 @@ class UserLoginViewModel(
 		if (_loginState.value != AuthenticatingState) _loginState.value = null
 	}
 
-	/** Not a part of the Quick Connect job: that one ends with the screen, which is gone as soon as the session is there. */
-	private fun authenticate(server: Server, method: AuthenticateMethod) {
-		authenticationRepository.authenticate(server, method)
+	/** One at a time: the last way to sign in the user chose counts. */
+	private fun authenticate(server: Server, method: AuthenticateMethod): Job {
+		authenticationJob?.cancel()
+		return authenticationRepository.authenticate(server, method)
 			.onEach { _loginState.value = it }
 			.launchIn(viewModelScope)
+			.also { authenticationJob = it }
 	}
 
-	/** Shows a code and asks the server every few seconds whether it was confirmed, until it was or Quick Connect is gone. */
+	/**
+	 * Shows a code and asks the server every few seconds whether it was confirmed, until the user is signed in or Quick Connect
+	 * is gone. A code the server does not know anymore, or that was of no use, is followed by a new one.
+	 */
 	private suspend fun quickConnect(server: Server) {
 		try {
 			quickConnectApi.update(
@@ -92,23 +104,33 @@ class UserLoginViewModel(
 				deviceInfo = defaultDeviceInfo.forUser(UUID.randomUUID()),
 			)
 
-			var state = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.initiateQuickConnect().content }
-			while (!state.authenticated) {
-				_quickConnectState.value = PendingQuickConnectState(state.code)
-				delay(POLL_INTERVAL)
-				val secret = state.secret
-				state = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.getQuickConnectState(secret = secret).content }
-			}
+			while (_loginState.value != AuthenticatedState) {
+				val code = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.initiateQuickConnect().content }
+				_quickConnectState.value = PendingQuickConnectState(code.code)
+				if (!awaitConfirmation(code.secret)) continue
 
-			_quickConnectState.value = ConnectedQuickConnectState
-			authenticate(server, QuickConnectAuthenticateMethod(state.secret))
+				_quickConnectState.value = ConnectedQuickConnectState
+				authenticate(server, QuickConnectAuthenticateMethod(code.secret)).join()
+			}
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Quick Connect is not available")
 			_quickConnectState.value = UnavailableQuickConnectState
 		}
 	}
 
-	private companion object {
-		val POLL_INTERVAL = 5.seconds
+	/** False when the server does not know the code anymore. While it does not answer the code stays, it may be back soon. */
+	private suspend fun awaitConfirmation(secret: String): Boolean {
+		while (true) {
+			delay(pollInterval)
+			try {
+				val state = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.getQuickConnectState(secret = secret).content }
+				if (state.authenticated) return true
+			} catch (err: InvalidStatusException) {
+				Timber.w(err, "The Quick Connect code is not valid anymore")
+				return false
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to ask for the Quick Connect code, trying again")
+			}
+		}
 	}
 }
