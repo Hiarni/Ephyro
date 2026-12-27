@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -54,7 +53,6 @@ import org.koin.compose.koinInject
 @Composable
 fun NowPlayingComposable(
 	modifier: Modifier = Modifier,
-	onFocusableChange: (focusable: Boolean) -> Unit,
 ) {
 	val api = koinInject<ApiClient>()
 	val playbackManager = koinInject<PlaybackManager>()
@@ -63,8 +61,6 @@ fun NowPlayingComposable(
 	val entry by rememberQueueEntry(playbackManager)
 	val item = entry?.run { baseItemFlow.collectAsState(baseItem) }?.value
 	val progress by rememberPlayerProgress(playbackManager)
-
-	LaunchedEffect(item == null) { onFocusableChange(item != null) }
 
 	// Only showing and hiding the field is a content change: the button must stay the same node across titles, otherwise a
 	// focused field loses the focus on the next title and a focus restorer no longer finds it (its key held the item)

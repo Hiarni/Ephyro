@@ -99,7 +99,6 @@ fun TvHeaderBar(
 				// Without a container colour, as in the main toolbar
 				JellyfinTheme(colorScheme = JellyfinTheme.colorScheme.copy(button = Color.Transparent)) {
 					NowPlayingComposable(
-						onFocusableChange = {},
 						modifier = Modifier
 							.padding(top = NowPlayingTop, end = nowPlayingGap)
 							.focusProperties {

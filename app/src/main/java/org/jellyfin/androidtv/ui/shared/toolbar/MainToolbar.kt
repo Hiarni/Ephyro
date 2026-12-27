@@ -187,7 +187,6 @@ private fun MainToolbar(
 				}
 
 				NowPlayingComposable(
-					onFocusableChange = {},
 				)
 			}
 		},

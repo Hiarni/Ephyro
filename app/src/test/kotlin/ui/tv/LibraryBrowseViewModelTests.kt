@@ -28,6 +28,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
 import org.jellyfin.androidtv.ui.tv.card.CardModel
 import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
+import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.library.FIRST_PAGE_RETRY_DELAYS_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
@@ -58,7 +59,6 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaSourceInfo
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.SortOrder
-import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
@@ -95,7 +95,6 @@ private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
 		taken++
 	}
 
-	override fun lastChange(): Instant? = null
 }
 
 /**
@@ -1528,11 +1527,12 @@ class LibraryBrowseViewModelTests : FunSpec({
 	}
 
 	test("the focus follows its card by key, else stays at its place within the grid") {
-		libraryFocusAfterChange(listOf("a", "b", "c"), "c", 3) shouldBe 2
-		libraryFocusAfterChange(listOf("a", "b", "c"), "x", 1) shouldBe 1
-		libraryFocusAfterChange(listOf("a", "b"), "x", 2) shouldBe 1
-		libraryFocusAfterChange(emptyList(), "x", 0) shouldBe -1
-		libraryFocusAfterChange(listOf("a"), null, -1) shouldBe -1
+		fun focusAfter(keys: List<String>, key: String?, index: Int) = libraryFocusAfterChange(keys.anchorKeys { it }, key, index)
+		focusAfter(listOf("a", "b", "c"), "c", 3) shouldBe 2
+		focusAfter(listOf("a", "b", "c"), "x", 1) shouldBe 1
+		focusAfter(listOf("a", "b"), "x", 2) shouldBe 1
+		focusAfter(emptyList(), "x", 0) shouldBe -1
+		focusAfter(listOf("a"), null, -1) shouldBe -1
 	}
 
 	test("the focus searches its card from its place, without reading every key of a big grid") {

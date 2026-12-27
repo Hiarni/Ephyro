@@ -124,14 +124,7 @@ val FIRST_PAGE_RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
 
 /**
  * Where the focus goes after the entries changed: the focused card by its [key] where it is now, else (it left) the card
- * that took its place at [index], or -1 when the grid is empty.
- */
-fun libraryFocusAfterChange(keys: List<String>, key: String?, index: Int): Int =
-	libraryFocusAfterChange(keys.anchorKeys { it }, key, index)
-
-/**
- * [libraryFocusAfterChange] over the keys of the grid read one by one: the card is searched outward from [index], where
- * it usually still is, without a list of all keys (up to the whole library after the background loading).
+ * that took its place at [index], or -1 when the grid is empty. The card is searched outward from [index], where it usually still is, without a list of all keys (up to the whole library after the background loading).
  */
 fun libraryFocusAfterChange(keys: AnchorKeys, key: String?, index: Int): Int {
 	val found = if (key == null) -1 else FocusAnchors.indexOf(keys, key, index)

@@ -193,7 +193,6 @@ class PlaySessionService(
 					nowPlayingQueue = getQueue(),
 					playbackOrder = when (state.playbackOrder.value) {
 						org.jellyfin.playback.core.model.PlaybackOrder.DEFAULT -> PlaybackOrder.DEFAULT
-						org.jellyfin.playback.core.model.PlaybackOrder.RANDOM -> PlaybackOrder.SHUFFLE
 						org.jellyfin.playback.core.model.PlaybackOrder.SHUFFLE -> PlaybackOrder.SHUFFLE
 					}
 				)
@@ -227,7 +226,6 @@ class PlaySessionService(
 					nowPlayingQueue = getQueue(),
 					playbackOrder = when (state.playbackOrder.value) {
 						org.jellyfin.playback.core.model.PlaybackOrder.DEFAULT -> PlaybackOrder.DEFAULT
-						org.jellyfin.playback.core.model.PlaybackOrder.RANDOM -> PlaybackOrder.SHUFFLE
 						org.jellyfin.playback.core.model.PlaybackOrder.SHUFFLE -> PlaybackOrder.SHUFFLE
 					}
 				)

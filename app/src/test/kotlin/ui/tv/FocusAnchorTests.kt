@@ -148,7 +148,6 @@ class FocusAnchorTests : FunSpec({
 		first.anchor = FocusAnchor("a", 0)
 		memories["row-0"] shouldBeSameInstanceAs first
 		memories["row-1"].anchor shouldBe null
-		memories.size shouldBe 2
 	}
 
 	test("the screen's view model holds the list and the rows") {

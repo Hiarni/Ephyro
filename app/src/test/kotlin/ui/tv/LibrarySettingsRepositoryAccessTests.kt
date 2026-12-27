@@ -28,7 +28,6 @@ import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.rows.DataRefreshRowSignals
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
-import java.time.Instant
 import java.util.UUID
 
 private fun TestScope.repository(remote: FakeDisplayPreferencesRemote) = PreferencesRepository(
@@ -216,24 +215,5 @@ class LibrarySettingsRepositoryAccessTests : FunSpec({
 		DataRefreshRowSignals(service).deletedItemId().shouldBeNull()
 		service.lastDeletedItemId = id
 		signals.deletedItemId() shouldBe id
-	}
-
-	test("the last change is the newest of playback, favorite and library change") {
-		val service = DataRefreshService()
-		val signals = DataRefreshLibrarySignals(service)
-		signals.lastChange().shouldBeNull()
-
-		val older = Instant.parse("2026-12-01T10:00:00Z")
-		val newer = Instant.parse("2026-12-02T10:00:00Z")
-		service.lastPlayback = older
-		signals.lastChange() shouldBe older
-
-		service.lastFavoriteUpdate = newer
-		service.lastLibraryChange = older
-		signals.lastChange() shouldBe newer
-
-		// Movie and series playback alone are not a change of the grid
-		service.lastMoviePlayback = Instant.parse("2026-12-03T10:00:00Z")
-		signals.lastChange() shouldBe newer
 	}
 })

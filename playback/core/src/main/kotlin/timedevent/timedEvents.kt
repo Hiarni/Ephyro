@@ -18,10 +18,3 @@ fun QueueEntry.addTimedEvent(timedEvent: TimedEvent) {
 	val newTimedEvents = timedEvents + timedEvent
 	put(timedEventsKey, newTimedEvents)
 }
-
-fun QueueEntry.removeTimedEvent(timedEvent: TimedEvent) {
-	val timedEvents = getOrNull(timedEventsKey).orEmpty()
-	val newTimedEvents = timedEvents - timedEvent
-	if (newTimedEvents.isEmpty()) remove(timedEventsKey)
-	else put(timedEventsKey, newTimedEvents)
-}

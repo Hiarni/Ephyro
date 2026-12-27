@@ -35,38 +35,35 @@ private const val VIVID_FILTER_ALPHA = 0x40 / 255f
 fun AppBackground() {
 	val backgroundService = koinInject<BackgroundService>()
 	val currentBackground by backgroundService.currentBackground.collectAsState()
-	val enabled by backgroundService.enabled.collectAsState()
 	val vivid by backgroundService.vivid.collectAsState()
 
 	val soft = transitionsEnabled()
 
-	if (enabled) {
-		AnimatedContent(
-			targetState = currentBackground,
-			transitionSpec = {
-				val duration = (BackgroundService.TRANSITION_DURATION.inWholeMilliseconds / 2).toInt()
-				if (!soft) EnterTransition.None togetherWith ExitTransition.None
-				else fadeIn(tween(durationMillis = duration)) togetherWith fadeOut(snap(delayMillis = duration))
-			},
-			label = "BackgroundTransition",
-		) { background ->
-			if (background != null) {
-				Image(
-					bitmap = background,
-					contentDescription = null,
-					alignment = Alignment.Center,
-					contentScale = ContentScale.Crop,
-					colorFilter = ColorFilter.tint(
-						EphyroColors.Background.copy(alpha = if (vivid) VIVID_FILTER_ALPHA else FILTER_ALPHA),
-						BlendMode.SrcAtop,
-					),
-					// Blurred backdrops arrive already blurred from the BackgroundService
-					modifier = Modifier
-						.fillMaxSize()
-				)
-			} else {
-				Box(Modifier.fillMaxSize().background(EphyroColors.Background))
-			}
+	AnimatedContent(
+		targetState = currentBackground,
+		transitionSpec = {
+			val duration = (BackgroundService.TRANSITION_DURATION.inWholeMilliseconds / 2).toInt()
+			if (!soft) EnterTransition.None togetherWith ExitTransition.None
+			else fadeIn(tween(durationMillis = duration)) togetherWith fadeOut(snap(delayMillis = duration))
+		},
+		label = "BackgroundTransition",
+	) { background ->
+		if (background != null) {
+			Image(
+				bitmap = background,
+				contentDescription = null,
+				alignment = Alignment.Center,
+				contentScale = ContentScale.Crop,
+				colorFilter = ColorFilter.tint(
+					EphyroColors.Background.copy(alpha = if (vivid) VIVID_FILTER_ALPHA else FILTER_ALPHA),
+					BlendMode.SrcAtop,
+				),
+				// Blurred backdrops arrive already blurred from the BackgroundService
+				modifier = Modifier
+					.fillMaxSize()
+			)
+		} else {
+			Box(Modifier.fillMaxSize().background(EphyroColors.Background))
 		}
 	}
 }

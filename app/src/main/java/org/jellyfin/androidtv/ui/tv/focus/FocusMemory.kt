@@ -56,8 +56,6 @@ class FocusMemory {
 class FocusMemories {
 	private val memories = HashMap<Any, FocusMemory>()
 
-	val size: Int get() = memories.size
-
 	operator fun get(key: Any): FocusMemory = memories.getOrPut(key) { FocusMemory() }
 }
 

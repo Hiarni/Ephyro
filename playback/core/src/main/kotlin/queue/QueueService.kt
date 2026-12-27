@@ -18,7 +18,6 @@ import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.order.DefaultOrderIndexProvider
 import org.jellyfin.playback.core.queue.order.OrderIndexProvider
-import org.jellyfin.playback.core.queue.order.RandomOrderIndexProvider
 import org.jellyfin.playback.core.queue.order.ShuffleOrderIndexProvider
 import org.jellyfin.playback.core.queue.supplier.QueueSupplier
 import kotlin.math.max
@@ -64,7 +63,6 @@ class QueueService internal constructor(
 			.onEach { playbackOrder ->
 				orderIndexProvider = when (playbackOrder) {
 					PlaybackOrder.DEFAULT -> defaultOrderIndexProvider
-					PlaybackOrder.RANDOM -> RandomOrderIndexProvider()
 					PlaybackOrder.SHUFFLE -> ShuffleOrderIndexProvider()
 				}
 			}

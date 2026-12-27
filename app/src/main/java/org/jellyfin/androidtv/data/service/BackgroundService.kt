@@ -70,9 +70,7 @@ class BackgroundService(
 	private var _backgrounds = emptyList<ImageBitmap>()
 	private var _currentIndex = 0
 	private var _currentBackground = MutableStateFlow<ImageBitmap?>(null)
-	private var _enabled = MutableStateFlow(true)
 	val currentBackground get() = _currentBackground.asStateFlow()
-	val enabled get() = _enabled.asStateFlow()
 	private val _vivid = MutableStateFlow(false)
 	val vivid get() = _vivid.asStateFlow()
 
@@ -135,9 +133,6 @@ class BackgroundService(
 	internal fun loadBackgrounds(backdropUrls: Set<String>, width: Int, blur: Boolean) {
 		if (backdropUrls.isEmpty()) return clearBackgrounds()
 
-		// Re-enable backgrounds if disabled
-		_enabled.value = true
-
 		// Moving between items that share their backdrops (episodes of one series, items of one
 		// folder) must not reload and decode the same images again
 		if (backdropUrls == loadedUrls && blur == loadedBlur && (_backgrounds.isNotEmpty() || loadBackgroundsJob?.isActive == true)) return
@@ -194,20 +189,10 @@ class BackgroundService(
 		loadBackgroundsJob?.cancel()
 		loadedUrls = emptySet()
 
-		// Re-enable backgrounds if disabled
-		_enabled.value = true
-
 		if (_backgrounds.isEmpty()) return
 
 		_backgrounds = emptyList()
 		update()
-	}
-
-	/**
-	 * Disable the showing of backgrounds until any function manipulating the backgrounds is called.
-	 */
-	fun disable() {
-		_enabled.value = false
 	}
 
 	internal fun update() {
