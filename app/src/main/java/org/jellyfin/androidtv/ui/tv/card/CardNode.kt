@@ -61,7 +61,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.decode.DataSource
-import coil3.network.HttpException
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.transformations
@@ -78,23 +77,17 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.ui.base.badge.drawCardBadges
 import org.jellyfin.androidtv.ui.base.focus.drawFocusFrame
 import org.jellyfin.androidtv.ui.cachedBlurHash
+import org.jellyfin.androidtv.ui.composable.IMAGE_RETRY_DELAYS_MS
+import org.jellyfin.androidtv.ui.composable.isWorthRetrying
 import org.jellyfin.androidtv.ui.decodeBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
-import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val FOCUS_ANIMATION_MS = 150f
 private const val CROSSFADE_MS = 100f
-
-/** How long a cover waits before it is asked for again after a failure. */
-private val COVER_RETRY_DELAYS_MS = listOf(5_000L, 15_000L, 60_000L)
-
-/** Whether a cover that failed can come later: not when the server answered that it has none. */
-internal fun isWorthRetrying(error: Throwable): Boolean =
-	(error as? HttpException)?.response?.code?.let { it !in 400..499 } ?: (error is IOException || error is HttpException)
 
 /** What a card does when used; kept apart from the look, so a new lambda only swaps the reference. */
 internal class CardCallbacks(
@@ -414,7 +407,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 
 	/** The server was out of reach: asks again while the card is on the screen, later each time. */
 	private fun retryImage(url: String, retries: Int) {
-		val wait = COVER_RETRY_DELAYS_MS.getOrNull(retries) ?: return
+		val wait = IMAGE_RETRY_DELAYS_MS.getOrNull(retries) ?: return
 		retryJob = coroutineScope.launch {
 			delay(wait)
 			if (imageUrl != url) return@launch

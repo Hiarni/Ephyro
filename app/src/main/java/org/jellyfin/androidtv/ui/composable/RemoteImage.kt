@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.composable
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,10 +24,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import coil3.ImageLoader
+import coil3.compose.AsyncImagePainter
 import coil3.compose.rememberAsyncImagePainter
 import coil3.compose.rememberConstraintsSizeResolver
+import coil3.network.HttpException
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import java.io.IOException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.blurHashPixelSize
 import org.jellyfin.androidtv.ui.decodeBlurHash
@@ -93,6 +99,16 @@ fun RemoteImage(
 		contentScale = contentScale,
 	)
 
+	// The server was out of reach: asks again while the image is on the screen, later each time
+	LaunchedEffect(painter, load) {
+		var retries = 0
+		painter.state.collectLatest { state ->
+			if (state !is AsyncImagePainter.State.Error || !isWorthRetrying(state.result.throwable)) return@collectLatest
+			delay(IMAGE_RETRY_DELAYS_MS.getOrNull(retries++) ?: return@collectLatest)
+			painter.restart()
+		}
+	}
+
 	Box(
 		modifier = modifier
 			.then(sizeResolver)
@@ -101,6 +117,13 @@ fun RemoteImage(
 			.paint(painter, sizeToIntrinsics = false, alignment = Alignment.Center, contentScale = contentScale),
 	)
 }
+
+/** How long an image waits before it is asked for again after a failure. */
+internal val IMAGE_RETRY_DELAYS_MS = listOf(5_000L, 15_000L, 60_000L)
+
+/** Whether an image that failed can come later: not when the server answered that it has none. */
+internal fun isWorthRetrying(error: Throwable): Boolean =
+	(error as? HttpException)?.response?.code?.let { it !in 400..499 } ?: (error is IOException || error is HttpException)
 
 /**
  * A BlurHash on its own as a painter, decoded through the cache shared by all images. Null for a missing or broken hash,
