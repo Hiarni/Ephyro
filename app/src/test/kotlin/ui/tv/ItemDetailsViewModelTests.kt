@@ -473,6 +473,12 @@ class ItemDetailsViewModelTests : FunSpec({
 			item.id shouldBe other.id
 			item.userData?.isFavorite shouldBe true
 			state.title.userData?.isFavorite shouldBe false
+			// The watchlist is about the title: the lists of the server do not know the other versions
+			model.toggleWatchlist()
+			settle()
+			state.title.userData?.likes shouldBe true
+			item.id shouldBe other.id
+			item.userData?.likes shouldBe null
 		}
 	}
 

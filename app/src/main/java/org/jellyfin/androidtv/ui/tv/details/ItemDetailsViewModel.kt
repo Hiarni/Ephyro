@@ -350,10 +350,11 @@ class ItemDetailsViewModel(
 	}
 
 	fun toggleWatchlist(): Unit = run(DetailAction.WATCHLIST) {
-		val item = _state.value?.item ?: return@run
-		val marked = !item.userData.onWatchlist
-		val userData = attempt("the watchlist", R.string.watchlist_change_failed) { server.setWatchlist(item.id, marked) } ?: return@run
-		setUserData(item.id, userData)
+		// The title, whichever version is chosen: the other versions are in no list of the server
+		val title = _state.value?.title ?: return@run
+		val marked = !title.userData.onWatchlist
+		val userData = attempt("the watchlist", R.string.watchlist_change_failed) { server.setWatchlist(title.id, marked) } ?: return@run
+		setUserData(title.id, userData)
 		refresh.lastFavoriteUpdate = now()
 	}
 
@@ -376,7 +377,13 @@ class ItemDetailsViewModel(
 	}
 
 	private fun setUserData(id: UUID, userData: UserItemDataDto) =
-		update(id) { if (it.item.id == id) it.with(it.item.copy(userData = userData)) else it }
+		update(id) {
+			when (id) {
+				it.item.id -> it.with(it.item.copy(userData = userData))
+				// Another version is chosen by now
+				else -> it.copy(title = it.title.copy(userData = userData))
+			}
+		}
 
 	/** The wide button: goes on with the title, or with the next episode of a series. */
 	fun resume() {
