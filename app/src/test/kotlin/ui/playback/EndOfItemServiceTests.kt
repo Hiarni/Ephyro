@@ -43,7 +43,7 @@ class EndOfItemActionTests : FunSpec({
 		nextUpBehavior: NextUpBehavior = NextUpBehavior.EXTENDED,
 	) = endOfItemAction(type, hasNext, { sleepTimerEndsHere }, stillWatchingDue, nextUpBehavior)
 
-	test("nothing after the item stops, and leaves the sleep timer alone") {
+	test("nothing after the item stops, and uses the sleep timer up") {
 		var asked = false
 		endOfItemAction(
 			type = BaseItemKind.EPISODE,
@@ -52,7 +52,7 @@ class EndOfItemActionTests : FunSpec({
 			stillWatchingDue = true,
 			nextUpBehavior = NextUpBehavior.EXTENDED,
 		) shouldBe EndOfItemAction.STOP
-		asked shouldBe false
+		asked shouldBe true
 	}
 
 	test("the sleep timer at the end of the item stops, also after a trailer") {

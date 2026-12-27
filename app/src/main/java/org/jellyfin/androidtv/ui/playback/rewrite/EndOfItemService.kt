@@ -38,12 +38,12 @@ enum class EndOfItemAction {
 }
 
 /**
- * The rules of the legacy player (PlaybackController.itemComplete), in its order: nothing to play next stops, then the sleep timer set
- * to the end of this item, a trailer (cinema mode intros are queued as trailers) always moves on silently, "still watching" goes
+ * The rules of the legacy player (PlaybackController.itemComplete), in its order: the sleep timer set to the end of this item stops, as
+ * does nothing to play next, a trailer (cinema mode intros are queued as trailers) always moves on silently, "still watching" goes
  * before "next up".
  *
- * [sleepTimerEndsHere] consumes the timer, so it is only asked when there is a next item. [stillWatchingDue] is false when the
- * feature is off, or on but not due yet: then "next up" decides, else no screen would follow.
+ * [sleepTimerEndsHere] consumes the timer, so it is asked at every end: after the last item it would stay on. [stillWatchingDue] is
+ * false when the feature is off, or on but not due yet: then "next up" decides, else no screen would follow.
  */
 fun endOfItemAction(
 	type: BaseItemKind?,
@@ -52,8 +52,8 @@ fun endOfItemAction(
 	stillWatchingDue: Boolean,
 	nextUpBehavior: NextUpBehavior,
 ): EndOfItemAction = when {
-	!hasNext -> EndOfItemAction.STOP
 	sleepTimerEndsHere() -> EndOfItemAction.STOP
+	!hasNext -> EndOfItemAction.STOP
 	type == BaseItemKind.TRAILER -> EndOfItemAction.ADVANCE
 	stillWatchingDue -> EndOfItemAction.STILL_WATCHING
 	nextUpBehavior != NextUpBehavior.DISABLED -> EndOfItemAction.NEXT_UP
