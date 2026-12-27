@@ -142,6 +142,8 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 	LaunchedEffect(liveProgram?.program?.id) { recording.follow(liveProgram?.program) }
 	val recordActions = if (live) recording.actions(Utils.canManageRecordings(user)) else emptyList()
 
+	// Loaded after the start of the first channel
+	val channels by liveTvRepository.channels.collectAsState()
 	val focus = remember { PlayerFocus() }
 	val root = remember { FocusRequester() }
 	val abilities = PlayerAbilities(
@@ -151,7 +153,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 		subtitles = tracks.subtitles.isNotEmpty(),
 		audio = tracks.audio.size > 1,
 		chapters = chapters.isNotEmpty(),
-		previousChannel = live && remember(entry) { liveTvRepository.indexOf(liveTvRepository.previousChannel) != -1 },
+		previousChannel = live && remember(entry, channels) { liveTvRepository.indexOf(liveTvRepository.previousChannel) != -1 },
 		record = recordActions.isNotEmpty(),
 	)
 	val barItems = playerBarItems(options, abilities)

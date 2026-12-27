@@ -180,7 +180,10 @@ class LiveRecording(
 	/** Asks for the timers of [running]; what the channel says about it does not name them. */
 	suspend fun follow(running: BaseItemDto?) {
 		program = running
-		if (running != null) attempt { server.program(running.id) }?.let { program = it }
+		if (running == null) return
+		val known = attempt { server.program(running.id) } ?: return
+		// Another channel may run by now
+		if (program?.id == running.id) program = known
 	}
 
 	/** What can be done about [program] now. */
@@ -213,7 +216,7 @@ class LiveRecording(
 			Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 			if (done) {
 				if (cancel) refresh.lastDeletedItemId = program.id
-				follow(program)
+				if (this@LiveRecording.program?.id == program.id) follow(program)
 				service?.refreshProgram()
 			}
 			changing = false
