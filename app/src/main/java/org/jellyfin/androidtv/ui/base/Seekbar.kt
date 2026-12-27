@@ -6,12 +6,15 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -53,6 +56,10 @@ object SeekbarDefaults {
 	)
 }
 
+/** The part of [duration] before [position], nothing while the duration is not known. */
+internal fun seekbarFraction(position: Duration, duration: Duration): Float =
+	if (duration <= Duration.ZERO) 0f else (position / duration).toFloat().coerceIn(0f, 1f)
+
 @Composable
 fun Seekbar(
 	modifier: Modifier = Modifier,
@@ -67,19 +74,13 @@ fun Seekbar(
 	enabled: Boolean = true,
 	colors: SeekbarColors = SeekbarDefaults.colors(),
 ) {
-	val durationMs = duration.inWholeMilliseconds.toFloat().coerceAtLeast(1f)
-	val progressPercentage = progress.inWholeMilliseconds.toFloat() / durationMs
-	val bufferPercentage = buffer.inWholeMilliseconds.toFloat() / durationMs
-	val seekForwardPercentage = seekForwardAmount.inWholeMilliseconds.toFloat() / durationMs
-	val seekRewindPercentage = seekRewindAmount.inWholeMilliseconds.toFloat() / durationMs
-
 	Seekbar(
 		modifier = modifier,
 		interactionSource = interactionSource,
-		progress = progressPercentage,
-		buffer = bufferPercentage,
-		seekForwardAmount = seekForwardPercentage,
-		seekRewindAmount = seekRewindPercentage,
+		progress = seekbarFraction(progress, duration),
+		buffer = seekbarFraction(buffer, duration),
+		seekForwardAmount = seekbarFraction(seekForwardAmount, duration),
+		seekRewindAmount = seekbarFraction(seekRewindAmount, duration),
 		onScrubbing = onScrubbing,
 		onSeek = if (onSeek == null) null else { progress -> onSeek(progress.toDouble() * duration) },
 		enabled = enabled,
@@ -106,6 +107,20 @@ fun Seekbar(
 	val visibleProgress = progressOverride ?: progress
 	val knobAlpha by animateFloatAsState(if (focused) 1f else 0f)
 	var scrubCancelJob by remember { mutableStateOf<Job?>(null) }
+	var scrubbing by remember { mutableStateOf(false) }
+	val currentOnScrubbing by rememberUpdatedState(onScrubbing)
+
+	fun endScrubbing() {
+		scrubCancelJob?.cancel()
+		progressOverride = null
+		if (!scrubbing) return
+		scrubbing = false
+		currentOnScrubbing?.invoke(false)
+	}
+
+	// The key that ends it may go elsewhere, or the bar is gone before the delay is over: the player stays silent while scrubbing
+	LaunchedEffect(focused) { if (!focused) endScrubbing() }
+	DisposableEffect(Unit) { onDispose { endScrubbing() } }
 
 	Box(
 		modifier = modifier
@@ -126,6 +141,7 @@ fun Seekbar(
 
 				if (isScrubbing && isKeyDown && onScrubbing != null) {
 					scrubCancelJob?.cancel()
+					scrubbing = true
 					onScrubbing(true)
 				}
 
@@ -138,8 +154,8 @@ fun Seekbar(
 					scrubCancelJob?.cancel()
 					scrubCancelJob = coroutineScope.launch {
 						delay(300.milliseconds)
-						onScrubbing(false)
-						progressOverride = null
+						scrubCancelJob = null
+						endScrubbing()
 					}
 				}
 

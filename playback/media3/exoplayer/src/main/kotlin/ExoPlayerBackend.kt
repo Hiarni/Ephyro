@@ -487,6 +487,8 @@ class ExoPlayerBackend(
 			player.stop()
 			// Start the next session with an empty playlist, so playItem never finds or seeks into an item of this one
 			player.clearMediaItems()
+			// Nothing plays while it is on
+			player.isScrubbingModeEnabled = false
 		}
 		currentStream = null
 		endedStream = null
