@@ -7,6 +7,9 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -102,7 +105,7 @@ class BrowseRowsViewModelTests : FunSpec({
 		val model = BrowseRowsViewModel(
 			source = source,
 			loader = { query, start, limit ->
-				val key = (query as BrowseRowQuery.Items).request.searchTerm.orEmpty()
+				val key = (query as? BrowseRowQuery.Items)?.request?.searchTerm ?: "programs"
 				requests += Request(key, start, limit)
 				before[key]?.invoke()
 				val all = server[key].orEmpty()
@@ -359,6 +362,27 @@ class BrowseRowsViewModelTests : FunSpec({
 			model.onResumed()
 			settle()
 			model.status.value shouldBe RowsStatus.UNREACHABLE
+		}
+	}
+
+	test("programs that are over or began leave their row while the screen stays open") {
+		for (airing in listOf(true, false)) browse(
+			rows(spec("programs").copy(query = BrowseRowQuery.Programs(GetRecommendedProgramsRequest(isAiring = airing))))
+		) {
+			fun program(name: String, minutes: Long) = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.PROGRAM, name = name).let {
+				val time = LocalDateTime.ofInstant(now, ZoneId.systemDefault()).plusMinutes(minutes)
+				if (airing) it.copy(endDate = time) else it.copy(startDate = time)
+			}
+			server["programs"] = listOf(program("First", 3))
+			start()
+			names("programs") shouldBe listOf("First")
+			server["programs"] = listOf(program("Second", 60))
+			settle(120_000)
+			requests.size shouldBe 1
+			settle(120_000)
+			names("programs") shouldBe listOf("Second")
+			settle(600_000)
+			requests.size shouldBe 2
 		}
 	}
 

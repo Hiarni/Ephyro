@@ -99,6 +99,10 @@ sealed interface BrowseRowQuery {
 
 	data class Programs(val request: GetRecommendedProgramsRequest) : BrowseRowQuery {
 		override val queryType get() = QueryType.LiveTvProgram
+
+		/** [program] does not belong to this row anymore: it is over, or among the upcoming ones it began. */
+		fun isPast(program: BaseItemDto, time: LocalDateTime): Boolean =
+			(if (request.isAiring == true) program.endDate else program.startDate)?.isAfter(time) == false
 	}
 
 	data class Recordings(val request: GetRecordingsRequest) : BrowseRowQuery {

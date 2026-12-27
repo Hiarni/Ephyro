@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.browse
 
+import android.widget.Toast
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -200,11 +201,15 @@ class TvBrowsePage(
 	private fun loadRandom(folder: BaseItemDto, kind: BaseItemKind, count: Int, then: (List<BaseItemDto>) -> Unit) {
 		buttonJob?.cancel()
 		buttonJob = shown.lifecycleScope.launch {
-			loadWhileStarted(shown.lifecycle) { randomItems(folder, kind, count) }?.let(then)
+			val items = loadWhileStarted(shown.lifecycle) { randomItems(folder, kind, count) }
+			if (items.isNullOrEmpty()) {
+				val message = if (items == null) R.string.msg_cannot_play_time else R.string.msg_no_playable_items
+				Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+			} else then(items)
 		}
 	}
 
-	/** Null when there are none or the server does not answer. */
+	/** Null when the server does not answer. */
 	private suspend fun randomItems(folder: BaseItemDto, kind: BaseItemKind, count: Int): List<BaseItemDto>? = try {
 		withContext(Dispatchers.IO) {
 			api.itemsApi.getItems(
@@ -214,7 +219,7 @@ class TvBrowsePage(
 				sortBy = setOf(ItemSortBy.RANDOM),
 				limit = count,
 			).content.items
-		}.takeIf { it.isNotEmpty() }
+		}
 	} catch (error: CancellationException) {
 		throw error
 	} catch (error: ApiClientException) {

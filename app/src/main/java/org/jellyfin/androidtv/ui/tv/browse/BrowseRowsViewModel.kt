@@ -2,6 +2,9 @@ package org.jellyfin.androidtv.ui.tv.browse
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import org.jellyfin.androidtv.ui.tv.home.ON_NOW_CHECK_MS
+import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -346,15 +349,29 @@ class BrowseRowsViewModel(
 		removeDeleted()
 		returnJob?.cancel()
 		returnJob = viewModelScope.launch {
-			if (first) return@launch
-			focusedItem()?.let { refreshItem(it) }
-			delay(ROW_RETURN_DELAY_MS)
-			if (source.changing) loadRows()
-			rows.orEmpty()
-				// Items that came with the list of rows come anew with it: here they would be the old ones
-				.filter { it.requestedAt != null && it.spec.query.known == null && (source.changing || isOutdated(it)) }
-				.forEach(::load)
+			if (!first) {
+				focusedItem()?.let { refreshItem(it) }
+				delay(ROW_RETURN_DELAY_MS)
+				if (source.changing) loadRows()
+				rows.orEmpty()
+					// Items that came with the list of rows come anew with it: here they would be the old ones
+					.filter { it.requestedAt != null && it.spec.query.known == null && (source.changing || isOutdated(it)) }
+					.forEach(::load)
+			}
+			// Programs end while the screen stays open
+			while (true) {
+				delay(ON_NOW_CHECK_MS)
+				visible.first { it }
+				rows.orEmpty().filter { it.job?.isActive != true && it.hasPast() }.forEach(::load)
+			}
 		}
+	}
+
+	/** The SDK tells the times of a program in the local time of the device. */
+	private fun Row.hasPast(): Boolean {
+		val programs = spec.query as? BrowseRowQuery.Programs ?: return false
+		val time = LocalDateTime.ofInstant(now(), ZoneId.systemDefault())
+		return contents.orEmpty().any { it is BrowseContent.Item && programs.isPast(it.item, time) }
 	}
 
 	fun onPaused() {
@@ -369,7 +386,7 @@ class BrowseRowsViewModel(
 
 	private fun isOutdated(row: Row): Boolean {
 		val requestedAt = row.requestedAt ?: return false
-		return row.spec.triggers.any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
+		return row.hasPast() || row.spec.triggers.any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
 	}
 
 	private fun removeDeleted() {
