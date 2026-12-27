@@ -28,17 +28,22 @@ fun List<MediaStream>.toTracks(createUrl: (path: String) -> String): List<MediaS
 
 /**
  * Number of [stream] in the file itself, null for one in a separate file. The server numbers separate files too, they come first
- * (legacy VideoManager.offsetStreamIndex).
+ * (legacy VideoManager.offsetStreamIndex). The player skips teletext, so what follows it moves up.
  */
 private fun List<MediaStream>.containerIndexOf(stream: MediaStream): Int? {
 	if (stream.isExternal) return null
-	return (stream.index - takeWhile { it.isExternal }.size).takeIf { it >= 0 }
+	val skipped = takeWhile { it.isExternal }.size + count { it.isTeletext && it.index < stream.index }
+	return (stream.index - skipped).takeIf { it >= 0 }
 }
+
+/** Teletext of a recording or channel: Media3 makes no track of it (DefaultTsPayloadReaderFactory). */
+private val MediaStream.isTeletext
+	get() = type == MediaStreamType.SUBTITLE && !isExternal && codec?.lowercase() in setOf("dvbtxt", "dvb_teletext")
 
 /**
  * How [stream], a subtitle stream of this list, gets to the player. The server sends no reliable index for embedded ones, so they are
  * counted like the player lists them (legacy PlaybackController.setSubtitleIndex): from the file it exposes every subtitle track,
- * including those the server would have to draw; an HLS playlist has only the ones delivered in the stream.
+ * including those the server would have to draw, but no teletext; an HLS playlist has only the ones delivered in the stream.
  */
 internal fun List<MediaStream>.subtitleDeliveryOf(stream: MediaStream, createUrl: (path: String) -> String): SubtitleDelivery {
 	fun position(counts: (MediaStream) -> Boolean): SubtitleDelivery {
@@ -47,7 +52,7 @@ internal fun List<MediaStream>.subtitleDeliveryOf(stream: MediaStream, createUrl
 	}
 
 	return when (stream.deliveryMethod) {
-		SubtitleDeliveryMethod.EMBED -> position { !it.isExternal }
+		SubtitleDeliveryMethod.EMBED -> position { !it.isExternal && !it.isTeletext }
 		SubtitleDeliveryMethod.HLS -> position {
 			it.deliveryMethod == SubtitleDeliveryMethod.EMBED || it.deliveryMethod == SubtitleDeliveryMethod.HLS
 		}

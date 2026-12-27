@@ -28,6 +28,18 @@ class TracksTests : FunSpec({
 		)
 	}
 
+	test("teletext is no track of the player: what follows it moves up") {
+		val streams = listOf(
+			mediaStream(MediaStreamType.VIDEO, 0),
+			audioStream(1, "ger"),
+			subtitleStream(2, "ger", SubtitleDeliveryMethod.ENCODE).copy(codec = "DVBTXT"),
+			audioStream(3, "eng"),
+			subtitleStream(4, "ger", SubtitleDeliveryMethod.EMBED).copy(codec = "DVBSUB"),
+		)
+		streams.deliveries() shouldBe mapOf(2 to SubtitleDelivery.BurnIn, 4 to SubtitleDelivery.Embedded(0))
+		streams.toTracks { it }.filterIsInstance<MediaStreamAudioTrack>().associate { it.index to it.containerIndex } shouldBe mapOf(1 to 1, 3 to 2)
+	}
+
 	test("an HLS playlist counts only what is delivered in the stream") {
 		listOf(
 			subtitleStream(2, "eng", SubtitleDeliveryMethod.ENCODE),
