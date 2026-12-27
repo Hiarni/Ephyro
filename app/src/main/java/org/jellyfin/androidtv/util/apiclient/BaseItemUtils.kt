@@ -14,7 +14,8 @@ fun SeriesTimerInfoDto.getSeriesOverview(context: Context) = buildString {
 	if (recordAnyChannel == true) appendLine(context.getString(R.string.lbl_on_any_channel))
 	else appendLine(context.getString(R.string.lbl_on_channel, channelName))
 
-	append(dayPattern)
+	// Null for single days of the week
+	dayPattern?.let { append(it) }
 	if (recordAnyTime == true) append(" ", context.getString(R.string.lbl_at_any_time))
 
 	appendLine()
