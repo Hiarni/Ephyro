@@ -56,6 +56,14 @@ class LibrarySurpriseTests : FunSpec({
 		asked shouldBe 2
 	}
 
+	test("a sample of shown films only does not start over while there are others") {
+		val many = List(21) { detailItem(BaseItemKind.MOVIE, "Film $it") }
+		val answers = ArrayDeque(listOf(many.take(20), many.take(20), many.drop(1)))
+		val picker = SurprisePicker { answers.removeFirst() }
+		repeat(20) { picker.next(byName) }
+		picker.next(byName)?.id shouldBe many.last().id
+	}
+
 	test("other filters start over, a single film comes again, none is null") {
 		val picker = SurprisePicker { query -> if (query.genre == null) movies.take(1) else emptyList() }
 		picker.next(byName)?.id shouldBe movies[0].id

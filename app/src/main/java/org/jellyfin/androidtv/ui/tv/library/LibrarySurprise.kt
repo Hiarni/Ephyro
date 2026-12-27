@@ -51,6 +51,9 @@ import java.util.UUID
 /** Films one answer of the server brings, so that most of "another one" needs no waiting. */
 private const val SURPRISES_PER_REQUEST = 20
 
+/** How often it asks for films not shown yet before it starts over. */
+private const val SURPRISE_TRIES = 4
+
 /** Whether [folder] offers "Surprise me": the film libraries. */
 fun offersSurprise(folder: BaseItemDto): Boolean = folder.collectionType == CollectionType.MOVIES
 
@@ -89,7 +92,10 @@ class SurprisePicker(private val load: suspend (LibraryQueryState) -> List<BaseI
 			shown.clear()
 		}
 		if (waiting.isEmpty()) {
-			val items = load(query)
+			var items = load(query)
+			// A full answer is a sample only: the films not shown yet may be missing in it by chance
+			var tries = 1
+			while (tries++ < SURPRISE_TRIES && items.size >= SURPRISES_PER_REQUEST && items.all { it.id in shown }) items = load(query)
 			if (items.all { it.id in shown }) shown.clear()
 			waiting += items.filter { it.id !in shown && (it.id != last || items.size == 1) }
 		}
