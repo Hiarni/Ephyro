@@ -56,6 +56,8 @@ fun offersSurprise(folder: BaseItemDto): Boolean = folder.collectionType == Coll
 fun surpriseRequest(folder: BaseItemDto, query: LibraryQueryState): GetItemsRequest = libraryItemsRequest(folder, query).copy(
 	includeItemTypes = setOf(BaseItemKind.MOVIE),
 	recursive = true,
+	// A server that groups films into their collections would answer with those
+	collapseBoxSetItems = false,
 	filters = query.itemFilters(LibraryQueryKind.ITEMS).orEmpty() + ItemFilter.IS_UNPLAYED,
 	sortBy = setOf(ItemSortBy.RANDOM),
 	sortOrder = null,

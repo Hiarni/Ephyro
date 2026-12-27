@@ -93,6 +93,8 @@ fun apiHomeRowLoader(api: ApiClient) = HomeRowLoader { query ->
 				GetItemsRequest(
 					includeItemTypes = watchlistTypes,
 					recursive = true,
+					// A server that groups films into their collections would answer with those
+					collapseBoxSetItems = false,
 					filters = setOf(ItemFilter.LIKES),
 					sortBy = setOf(ItemSortBy.DATE_CREATED),
 					sortOrder = setOf(SortOrder.DESCENDING),
