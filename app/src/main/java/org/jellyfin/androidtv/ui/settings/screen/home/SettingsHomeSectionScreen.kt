@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.HomeSectionType
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
@@ -33,14 +34,19 @@ fun SettingsHomeSectionScreen(index: Int) {
 	}
 
 	var sectionType by rememberPreference(userSettingPreferences, sectionPreference)
+	val libraryTiles by rememberPreference(koinInject<UserPreferences>(), UserPreferences.homeLibraryTilesEnabled)
 
+	// Books are not supported, their row would stay empty
 	SettingsColumn(
 		title = stringResource(R.string.home_section_i, index + 1),
 		overline = stringResource(R.string.home_prefs),
 	) {
-		items(HomeSectionType.entries) { entry ->
+		items(HomeSectionType.entries.filter { it != HomeSectionType.RESUME_BOOK || it == sectionType }) { entry ->
+			val hint = stringResource(R.string.home_section_library_hint)
+				.takeIf { !libraryTiles && (entry == HomeSectionType.LIBRARY_TILES_SMALL || entry == HomeSectionType.LIBRARY_BUTTONS) }
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },
+				captionContent = hint?.let { { Text(it) } },
 				trailingContent = { RadioButton(checked = sectionType == entry) },
 				onClick = {
 					sectionType = entry
