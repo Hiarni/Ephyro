@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.OneTimeWorkRequestBuilder
@@ -131,7 +132,8 @@ class MainActivity : ComponentActivity() {
 		workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
 		SpeedCompile.enqueueIfDue(this)
 
-		lifecycleScope.launch(Dispatchers.IO) {
+		// Not in the scope of the activity: closed with back it ends right now, and the session would stay open
+		ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
 			Timber.i("MainActivity stopped")
 			sessionRepository.restoreSession(destroyOnly = true)
 		}
