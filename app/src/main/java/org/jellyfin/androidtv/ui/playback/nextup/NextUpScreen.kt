@@ -73,8 +73,10 @@ fun NextUpScreen(
 		viewModel.setItemId(itemId)
 	}
 
-	// Before the item: without one the page only closes
+	// Before the item: without one the page only closes. Fading out after BACK it has no say anymore
+	val page = remember { navigationRepository.backStack.value.last().id }
 	LaunchedEffect(state) {
+		if (navigationRepository.backStack.value.last().id != page) return@LaunchedEffect
 		when (state) {
 			// Open next item
 			NextUpState.PLAY_NEXT -> navigationRepository.navigate(Destinations.continueVideo(), true)
