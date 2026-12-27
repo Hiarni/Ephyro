@@ -5,6 +5,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
@@ -96,8 +97,9 @@ class UserLoginViewModelTests : FunSpec({
 				coEvery { getQuickConnectState(any()) } answers {
 					when (++asked) {
 						1 -> throw TimeoutException()
-						2 -> throw InvalidStatusException(404)
-						3 -> Response(result("2"), 200, emptyMap())
+						2 -> throw InvalidStatusException(503)
+						3 -> throw InvalidStatusException(404)
+						4 -> Response(result("2"), 200, emptyMap())
 						else -> Response(result("2", authenticated = true), 200, emptyMap())
 					}
 				}
@@ -108,7 +110,8 @@ class UserLoginViewModelTests : FunSpec({
 				model.quickConnectState.first { it is PendingQuickConnectState && it.code == "2" }
 				model.loginState.first { it == AuthenticatedState }
 			}
-			asked shouldBe 4
+			asked shouldBe 5
+			coVerify(exactly = 2) { quickConnect.initiateQuickConnect() }
 			model.viewModelScope.cancel()
 		}
 	}

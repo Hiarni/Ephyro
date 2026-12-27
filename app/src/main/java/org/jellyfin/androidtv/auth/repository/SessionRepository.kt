@@ -17,11 +17,11 @@ import org.jellyfin.androidtv.preference.TelemetryPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.DISABLED
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.LAST_USER
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior.SPECIFIC_USER
+import org.jellyfin.androidtv.util.apiclient.isRefusal
 import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
@@ -173,7 +173,7 @@ class SessionRepositoryImpl(
 				Timber.e(err, "Unable to authenticate: bad response when getting user info")
 				destroyCurrentSession()
 				// Only an answer of the server says something about the account, without one it is just not there
-				if (err !is InvalidStatusException) throw err
+				if (!err.isRefusal) throw err
 				return false
 			}
 

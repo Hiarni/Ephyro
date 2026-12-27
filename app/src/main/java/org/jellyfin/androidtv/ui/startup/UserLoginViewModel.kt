@@ -25,10 +25,10 @@ import org.jellyfin.androidtv.auth.model.UnavailableQuickConnectState
 import org.jellyfin.androidtv.auth.model.UnknownQuickConnectState
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.util.apiclient.isRefusal
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.quickConnectApi
 import org.jellyfin.sdk.model.DeviceInfo
 import timber.log.Timber
@@ -125,10 +125,11 @@ class UserLoginViewModel(
 			try {
 				val state = withContext(Dispatchers.IO) { quickConnectApi.quickConnectApi.getQuickConnectState(secret = secret).content }
 				if (state.authenticated) return true
-			} catch (err: InvalidStatusException) {
-				Timber.w(err, "The Quick Connect code is not valid anymore")
-				return false
 			} catch (err: ApiClientException) {
+				if (err.isRefusal) {
+					Timber.w(err, "The Quick Connect code is not valid anymore")
+					return false
+				}
 				Timber.w(err, "Unable to ask for the Quick Connect code, trying again")
 			}
 		}

@@ -93,6 +93,11 @@ class SessionRepositoryTests : FunSpec({
 			shouldThrow<TimeoutException> { setup.sessions.switchCurrentSession(serverId, userId) }
 			setup.sessions.state.value shouldBe SessionRepositoryState.READY
 
+			// Still starting, or behind a proxy that can not reach it
+			coEvery { setup.userApi.getCurrentUser() } throws InvalidStatusException(503)
+			shouldThrow<InvalidStatusException> { setup.sessions.switchCurrentSession(serverId, userId) }
+			setup.sessions.state.value shouldBe SessionRepositoryState.READY
+
 			coEvery { setup.userApi.getCurrentUser() } throws InvalidStatusException(401)
 			setup.sessions.switchCurrentSession(serverId, userId) shouldBe false
 			setup.sessions.currentSession.value.shouldBeNull()
