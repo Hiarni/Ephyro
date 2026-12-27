@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemRepository
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.livetv.createProgramTimerInfo
 import org.jellyfin.playback.jellyfin.mediastream.createPlaybackInfoDto
 import org.jellyfin.sdk.api.client.ApiClient
@@ -54,6 +55,7 @@ interface DetailServer {
 class ApiDetailServer(
 	private val api: ApiClient,
 	private val mutations: ItemMutationRepository,
+	private val liveTv: LiveTvRepository,
 	/** What this device plays with the settings of now. */
 	private val deviceProfile: () -> DeviceProfile,
 	private val playbackOptions: (BaseItemDto) -> StreamOptions,
@@ -97,20 +99,24 @@ class ApiDetailServer(
 
 	override suspend fun record(program: UUID) {
 		io { api.liveTvApi.createTimer(createProgramTimerInfo(program, defaults(program))) }
+		liveTv.invalidate()
 	}
 
 	override suspend fun recordSeries(program: UUID) {
 		io { api.liveTvApi.createSeriesTimer(defaults(program)) }
+		liveTv.invalidate()
 	}
 
 	private suspend fun defaults(program: UUID) = api.liveTvApi.getDefaultTimer(program.toString()).content
 
 	override suspend fun cancelTimer(id: String) {
 		io { api.liveTvApi.cancelTimer(id) }
+		liveTv.invalidate()
 	}
 
 	override suspend fun cancelSeriesTimer(id: String) {
 		io { api.liveTvApi.cancelSeriesTimer(id) }
+		liveTv.invalidate()
 	}
 
 	override suspend fun saveSeriesTimer(timer: SeriesTimerInfoDto) {

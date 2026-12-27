@@ -9,13 +9,11 @@ import java.util.UUID
  */
 interface LibraryRefreshSignals {
 	/**
-	 * The item deleted last (details page), or null; does not reset it (adapters read DataRefreshService.lastDeletedItemId
-	 * as it is). The grid looks first and takes the id only when the card is in it, so a deletion it does not show stays
-	 * for the row screens that remove it after their own match (home, movie/series/music start pages).
+	 * The item deleted last (details page) while this grid is open, or null once it was taken.
 	 */
 	fun deletedItemId(): UUID?
 
-	/** The item deleted last, or null, and resets it so no other screen removes it again. */
+	/** The item deleted last, or null. This grid does not get it again; other screens that show it still do. */
 	fun takeDeletedItemId(): UUID?
 
 	/**

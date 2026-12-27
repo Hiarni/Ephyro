@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.rows
 
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.model.SeenDeletions
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.LocationType
@@ -32,7 +33,7 @@ enum class RowsStatus {
 interface RowRefreshSignals {
 	fun deletedItemId(): UUID?
 
-	/** The deletion was shown, no other screen needs it anymore. */
+	/** This screen dropped the item. The others that show it still have to. */
 	fun deletionHandled()
 
 	/** When [trigger] happened last, or null. */
@@ -50,11 +51,11 @@ fun BaseItemDto.isDeleted(id: UUID): Boolean = when (this.id) {
 }
 
 class DataRefreshRowSignals(private val service: DataRefreshService) : RowRefreshSignals {
-	override fun deletedItemId(): UUID? = service.lastDeletedItemId
+	private val deletions = SeenDeletions(service)
 
-	override fun deletionHandled() {
-		service.lastDeletedItemId = null
-	}
+	override fun deletedItemId(): UUID? = deletions.id
+
+	override fun deletionHandled() = deletions.handled()
 
 	override fun last(trigger: ChangeTriggerType): Instant? = when (trigger) {
 		ChangeTriggerType.LibraryUpdated -> service.lastLibraryChange

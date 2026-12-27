@@ -25,6 +25,7 @@ import org.jellyfin.androidtv.preference.libraryPreferences
 import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
+import org.jellyfin.androidtv.ui.tv.rows.DataRefreshRowSignals
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import java.time.Instant
@@ -202,9 +203,19 @@ class LibrarySettingsRepositoryAccessTests : FunSpec({
 		signals.deletedItemId() shouldBe id
 		service.lastDeletedItemId shouldBe id
 
+		// The page below shows it too
+		val below = DataRefreshRowSignals(service)
+		service.lastDeletedItemId = id
 		signals.takeDeletedItemId() shouldBe id
-		service.lastDeletedItemId.shouldBeNull()
 		signals.takeDeletedItemId().shouldBeNull()
+		below.deletedItemId() shouldBe id
+		below.deletionHandled()
+		below.deletedItemId().shouldBeNull()
+
+		// A page opened later never had it, and the same item can go again
+		DataRefreshRowSignals(service).deletedItemId().shouldBeNull()
+		service.lastDeletedItemId = id
+		signals.deletedItemId() shouldBe id
 	}
 
 	test("the last change is the newest of playback, favorite and library change") {

@@ -310,6 +310,7 @@ val appModule = module {
 		ApiDetailServer(
 			api = get(),
 			mutations = get(),
+			liveTv = get(),
 			deviceProfile = { createDeviceProfile(androidContext(), get(), get()) },
 			playbackOptions = { item -> get<UserPreferences>().videoStreamOptions(item) },
 		)

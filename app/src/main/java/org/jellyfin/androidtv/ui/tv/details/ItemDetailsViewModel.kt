@@ -401,7 +401,7 @@ class ItemDetailsViewModel(
 			_events.trySend(DetailEvent.Message(R.string.recording_change_failed))
 			return
 		}
-		if (cancel) refresh.lastDeletedItemId = program.id
+		refresh.recordingChanged(program.id, cancel)
 		_events.trySend(DetailEvent.Message(if (cancel) R.string.msg_recording_cancelled else R.string.msg_set_to_record))
 		// Which timers there are now only the server knows: a series also plans this broadcast. The button waits for it, a
 		// press on the old state would do the wrong thing

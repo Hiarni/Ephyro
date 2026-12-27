@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -157,7 +158,10 @@ fun LiveGuide(onTune: (UUID) -> Unit) {
 	val model = koinViewModel<LiveTvGuideViewModel>()
 	val scope = rememberCoroutineScope()
 	val guide = remember(model) { LiveTvGuide(model, scope, onTune, videoWidth = GuideVideoWidth + GuideVideoInset) }
-	LaunchedEffect(model) { model.onResumed() }
+	DisposableEffect(model) {
+		model.onResumed()
+		onDispose { model.onPaused() }
+	}
 	guide.Content()
 }
 
@@ -215,7 +219,7 @@ class LiveRecording(
 			}
 			Toast.makeText(context, message, Toast.LENGTH_LONG).show()
 			if (done) {
-				if (cancel) refresh.lastDeletedItemId = program.id
+				refresh.recordingChanged(program.id, cancel)
 				if (this@LiveRecording.program?.id == program.id) follow(program)
 				service?.refreshProgram()
 			}

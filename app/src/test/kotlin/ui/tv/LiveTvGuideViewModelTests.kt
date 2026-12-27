@@ -4,6 +4,7 @@ import androidx.lifecycle.viewModelScope
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -19,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.livetv.ChannelSorting
 import org.jellyfin.androidtv.ui.livetv.FakeLiveTvServer
 import org.jellyfin.androidtv.ui.livetv.GuideFilters
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
@@ -70,10 +72,13 @@ class LiveTvGuideViewModelTests : FunSpec({
 			Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 			try {
 				Page(this, count, prepare).run {
-					block()
-					model.viewModelScope.cancel()
-					// What it still does on the main thread, before that is gone
-					settle()
+					try {
+						block()
+					} finally {
+						model.viewModelScope.cancel()
+						// What it still does on the main thread, before that is gone
+						settle()
+					}
 				}
 			} finally {
 				Dispatchers.resetMain()
@@ -101,6 +106,67 @@ class LiveTvGuideViewModelTests : FunSpec({
 		model.onResumed()
 		settle()
 		state.status shouldBe GuideStatus.READY
+	}
+
+	page("without an answer it asks again by itself while it is shown", prepare = { tv.fail = true }) {
+		tv.fail = false
+		settle(3_000)
+		state.status shouldBe GuideStatus.READY
+		selected shouldBe "S0"
+	}
+
+	page("programs that did not come are asked for again by itself, but not while the guide is hidden", prepare = { tv.failPrograms = true }) {
+		model.onPaused()
+		tv.failPrograms = false
+		settle(60_000)
+		selected shouldBe null
+		model.onResumed()
+		tv.failPrograms = true
+		settle()
+		tv.failPrograms = false
+		settle(3_000)
+		selected shouldBe "S0"
+		// All there: it stops asking
+		val requests = tv.requests.size
+		settle(120_000)
+		tv.requests.size shouldBe requests
+	}
+
+	page("a key pressed before the channels are there does not lose the channel watched last", prepare = {
+		repository.watched(tv.channels[2].id)
+		tv.wait = CompletableDeferred()
+	}) {
+		move(GuideMove.DOWN)
+		tv.wait?.complete(Unit)
+		settle()
+		cursor.row shouldBe 2
+	}
+
+	page("the hours before end where the shown ones began, also when they reach now") {
+		model.pickDay(1)
+		settle()
+		var before = state.window.start
+		while (state.window.start > GUIDE_START) {
+			before = state.window.start
+			while (model.question.value == null) move(GuideMove.LEFT)
+			model.answer(true)
+			settle()
+			state.window.start.plusMinutes(cursor.minute.toLong() + 1) shouldBe before
+		}
+	}
+
+	page("the order by the channel watched last is loaded again after another channel ran", prepare = {
+		options = options.copy(sorting = ChannelSorting(byLastPlayed = true, favoritesFirst = false))
+		repository.watched(tv.channels[0].id)
+	}) {
+		val requests = tv.channelRequests
+		model.onResumed()
+		settle()
+		tv.channelRequests shouldBe requests
+		repository.watched(tv.channels[2].id)
+		model.onResumed()
+		settle()
+		tv.channelRequests shouldBe requests + 1
 	}
 
 	page("programs that did not come are asked for on the next return", prepare = { tv.failPrograms = true }) {
@@ -366,7 +432,8 @@ class LiveTvGuideViewModelTests : FunSpec({
 		model.recordSeries(program.id)
 		tv.failPrograms = true
 		settle(10_000)
-		tv.requests.size shouldBe 2
+		// Asked again for the series, and then because nothing came
+		tv.requests.size shouldBeGreaterThan 1
 		selected shouldBe "S0"
 		state.rows[2].cells?.first()?.program?.name shouldBe "S0"
 	}

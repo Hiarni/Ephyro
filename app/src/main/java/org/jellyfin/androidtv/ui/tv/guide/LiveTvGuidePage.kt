@@ -24,6 +24,7 @@ class LiveTvGuidePage(host: PageHost) : Page(host) {
 
 	override fun onPause() {
 		guide.closeWindows()
+		model.onPaused()
 	}
 
 	@Composable

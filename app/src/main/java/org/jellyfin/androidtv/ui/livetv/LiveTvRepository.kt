@@ -103,6 +103,7 @@ class LiveTvRepository(
 		if (watched != history) {
 			systemPreferences[SystemPreferences.liveTvPrevChannel] = watched.previous
 			systemPreferences[SystemPreferences.liveTvLastChannel] = watched.last
+			if (sorting().byLastPlayed) invalidate()
 		}
 		channel(id)?.userData?.let { patch(id, it.copy(lastPlayedDate = at)) }
 	}
