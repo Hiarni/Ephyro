@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.base.dialog
 
+import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,11 +27,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.interactionTracker
 import org.jellyfin.androidtv.ui.base.motion.transitionsEnabled
+
+private const val PASS_INPUT = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 
 @Composable
 fun DialogBase(
@@ -62,6 +68,12 @@ fun DialogBase(
 				decorFitsSystemWindows = false
 			),
 		) {
+			// Fading out it takes no more keys, they belong to the page below
+			val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+			SideEffect {
+				if (visible) window?.clearFlags(PASS_INPUT) else window?.addFlags(PASS_INPUT)
+			}
+
 			Box(
 				modifier = modifier
 					.fillMaxSize()
