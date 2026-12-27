@@ -68,6 +68,10 @@ abstract class DisplayPreferencesStore(
 	@Volatile
 	private var cachedPreferences: MutableMap<String, String?> = Collections.synchronizedMap(mutableMapOf())
 
+	// What was set here and is not saved yet, null for a value that was removed. Only this is sent: other devices and the
+	// web client change the same document, and the rest of the values may be days old
+	private val changes: MutableMap<String, String?> = Collections.synchronizedMap(mutableMapOf())
+
 	/**
 	 * Whether the values were loaded from the server. Until then the store holds the defaults and
 	 * [commit] sends nothing, so settings that couldn't be loaded are never overwritten.
@@ -79,17 +83,23 @@ abstract class DisplayPreferencesStore(
 		get() = !isLoaded
 
 	override suspend fun commit(): Boolean = commitMutex.withLock {
-		val dto = displayPreferencesDto ?: return@withLock false
+		if (!isLoaded) return@withLock false
 		if (remote.session != loadedSession) {
 			Timber.w("Not saving displaypreferences of another session. (displayPreferencesId=$displayPreferencesId, app=$app)")
 			return@withLock false
 		}
 
-		val values = cachedPreferences
-		val customPrefs = synchronized(values) { values.toMap() }
+		val pending = synchronized(changes) { changes.toMap() }
+		if (pending.isEmpty()) return@withLock true
 
 		try {
-			remote.update(displayPreferencesId, app, dto.copy(customPrefs = customPrefs))
+			val current = remote.get(displayPreferencesId, app)
+			val removed = pending.filterValues { it == null }.keys
+			// The user may have changed while the request was on its way
+			if (remote.session != loadedSession) return@withLock false
+			remote.update(displayPreferencesId, app, current.copy(customPrefs = current.customPrefs - removed + (pending - removed)))
+			// A value that was set again meanwhile stays for the next save
+			synchronized(changes) { pending.forEach { (key, value) -> if (changes[key] == value) changes.remove(key) } }
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to save displaypreferences. (displayPreferencesId=$displayPreferencesId, app=$app)")
 			return@withLock false
@@ -106,9 +116,15 @@ abstract class DisplayPreferencesStore(
 		val dto = source.displayPreferencesDto ?: return
 		val values = source.cachedPreferences
 		cachedPreferences = Collections.synchronizedMap(synchronized(values) { values.toMutableMap() })
+		changes.clear()
 		loadedSession = source.loadedSession
 		// Last: isLoaded turns true only once the values are in place
 		displayPreferencesDto = dto
+	}
+
+	private fun set(key: String, value: String?) {
+		changes[key] = value
+		if (value == null) cachedPreferences.remove(key) else cachedPreferences[key] = value
 	}
 
 	override suspend fun update(): Boolean {
@@ -117,6 +133,7 @@ abstract class DisplayPreferencesStore(
 		try {
 			val result = remote.get(displayPreferencesId, app)
 			cachedPreferences = Collections.synchronizedMap(result.customPrefs.toMutableMap())
+			changes.clear()
 			loadedSession = session
 			displayPreferencesDto = result
 
@@ -129,6 +146,7 @@ abstract class DisplayPreferencesStore(
 			displayPreferencesDto = null
 			loadedSession = null
 			cachedPreferences = Collections.synchronizedMap(mutableMapOf())
+			changes.clear()
 
 			return false
 		}
@@ -149,28 +167,18 @@ abstract class DisplayPreferencesStore(
 	override fun getString(key: String, defaultValue: String) =
 		cachedPreferences[key] ?: defaultValue
 
-	override fun setInt(key: String, value: Int) {
-		cachedPreferences[key] = value.toString()
-	}
+	override fun setInt(key: String, value: Int) = set(key, value.toString())
 
-	override fun setLong(key: String, value: Long) {
-		cachedPreferences[key] = value.toString()
-	}
+	override fun setLong(key: String, value: Long) = set(key, value.toString())
 
-	override fun setFloat(key: String, value: Float) {
-		cachedPreferences[key] = value.toString()
-	}
+	override fun setFloat(key: String, value: Float) = set(key, value.toString())
 
-	override fun setBool(key: String, value: Boolean) {
-		cachedPreferences[key] = value.toString()
-	}
+	override fun setBool(key: String, value: Boolean) = set(key, value.toString())
 
-	override fun setString(key: String, value: String) {
-		cachedPreferences[key] = value
-	}
+	override fun setString(key: String, value: String) = set(key, value)
 
 	override fun <T : Any> delete(preference: Preference<T>) {
-		cachedPreferences.remove(preference.key)
+		set(preference.key, null)
 	}
 
 	override fun <T : Enum<T>> getEnum(preference: Preference<T>): T {

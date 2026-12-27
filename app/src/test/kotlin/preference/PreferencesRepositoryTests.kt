@@ -185,6 +185,8 @@ class PreferencesRepositoryTests : FunSpec({
 			val shows = repository.loadLibraryPreferences("shows")
 			val saves = SaveGate(remote)
 
+			movies[LibraryPreferences.posterScale] = 110
+			shows[LibraryPreferences.posterScale] = 120
 			repository.commitLibraryPreferences(movies)
 			repository.commitLibraryPreferences(shows)
 			runCurrent()
@@ -268,7 +270,9 @@ class PreferencesRepositoryTests : FunSpec({
 			val repository = repository(remote)
 			val preferences = repository.loadLibraryPreferences("movies")
 
+			preferences[LibraryPreferences.posterScale] = 110
 			repository.saveLibraryPreferences(preferences) shouldBe true
+			preferences[LibraryPreferences.posterScale] = 120
 			remote.failing = true
 			repository.saveLibraryPreferences(preferences) shouldBe false
 		}

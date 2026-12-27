@@ -41,6 +41,7 @@ internal class FakeDisplayPreferencesRemote(
 		onUpdate()
 		if (failing) throw ApiClientException("offline")
 		updates += displayPreferencesId to data
+		document = data
 	}
 }
 
@@ -124,11 +125,38 @@ class DisplayPreferencesStoreTests : FunSpec({
 		remote.updates.shouldBeEmpty()
 	}
 
+	test("a save keeps what another device changed meanwhile") {
+		val remote = FakeDisplayPreferencesRemote(displayPreferencesDto(mapOf("theirs" to "old", "gone" to "x")))
+		val store = libraryPreferences(remote)
+		store.update()
+		remote.document = displayPreferencesDto(mapOf("theirs" to "new", "added" to "y"))
+
+		store[LibraryPreferences.posterScale] = 120
+		store.commit() shouldBe true
+
+		remote.document.customPrefs shouldBe mapOf("theirs" to "new", "added" to "y", "PosterScale" to "120")
+	}
+
+	test("a change that could not be saved goes out with the next save") {
+		val remote = FakeDisplayPreferencesRemote()
+		val store = libraryPreferences(remote)
+		store.update()
+		store[LibraryPreferences.posterScale] = 120
+		remote.failing = true
+		store.commit() shouldBe false
+		remote.failing = false
+		store[LibraryPreferences.posterSize] = PosterSize.LARGE
+		store.commit() shouldBe true
+
+		remote.document.customPrefs shouldBe mapOf("PosterScale" to "120", "PosterSize" to "LARGE")
+	}
+
 	test("a failed save reports false and the store stays loaded") {
 		val remote = FakeDisplayPreferencesRemote()
 		val store = libraryPreferences(remote)
 		store.update() shouldBe true
 
+		store[LibraryPreferences.posterScale] = 120
 		remote.failing = true
 		store.commit() shouldBe false
 		store.isLoaded shouldBe true
@@ -145,8 +173,9 @@ class DisplayPreferencesStoreTests : FunSpec({
 		remote.updates.shouldBeEmpty()
 
 		store.update() shouldBe true
+		store[LibraryPreferences.posterScale] = 90
 		store.commit() shouldBe true
-		remote.updates shouldHaveSize 1
+		remote.updates.single().second.customPrefs shouldBe mapOf("PosterScale" to "90")
 	}
 
 	test("values that arrive after the user switched during the load count as the previous user's") {
