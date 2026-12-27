@@ -31,7 +31,7 @@ class ItemKeyRulesTests : FunSpec({
 	fun playMenu(result: ItemKeyResult) = (result as ItemKeyResult.Menu).entries.map { it.action }
 
 	test("PLAY and PLAY_PAUSE start films, episodes, videos, trailers and tracks right away") {
-		for (type in listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.TRAILER)) {
+		for (type in listOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO, BaseItemKind.AUDIO_BOOK, BaseItemKind.TRAILER)) {
 			val movie = item(type)
 			ItemKeyRules.decide(play, row(movie), idle) shouldBe ItemKeyResult.Play(movie.id)
 			ItemKeyRules.decide(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, row(movie), idle) shouldBe ItemKeyResult.Play(movie.id)

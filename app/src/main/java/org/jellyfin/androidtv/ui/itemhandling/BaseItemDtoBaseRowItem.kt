@@ -60,9 +60,6 @@ open class BaseItemDtoBaseRowItem @JvmOverloads constructor(
 
 	override val itemId get() = baseItem?.id
 
-	override val isFavorite get() = baseItem?.userData?.isFavorite == true
-	override val isPlayed get() = baseItem?.userData?.played == true
-
 	override fun getCardName(context: Context) = when {
 		showParentTitle && baseItem?.type == BaseItemKind.SEASON && !baseItem.seriesName.isNullOrBlank() -> baseItem.seriesName
 

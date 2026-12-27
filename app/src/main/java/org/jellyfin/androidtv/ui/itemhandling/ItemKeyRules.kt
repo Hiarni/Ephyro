@@ -40,6 +40,8 @@ object ItemKeyRules {
 		BaseItemKind.MUSIC_ARTIST,
 		BaseItemKind.PLAYLIST,
 		BaseItemKind.AUDIO,
+		BaseItemKind.AUDIO_BOOK,
+		BaseItemKind.MUSIC_VIDEO,
 		BaseItemKind.TRAILER,
 	)
 
@@ -86,6 +88,8 @@ object ItemKeyRules {
 		BaseItemKind.TV_CHANNEL,
 		BaseItemKind.VIDEO,
 		BaseItemKind.PROGRAM,
+		BaseItemKind.AUDIO_BOOK,
+		BaseItemKind.MUSIC_VIDEO,
 		BaseItemKind.TRAILER -> ItemKeyResult.Play(item.id)
 
 		BaseItemKind.SERIES,
