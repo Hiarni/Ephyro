@@ -82,6 +82,12 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 		val currentRowsState by rememberUpdatedState(rowsState)
 		// Whether the focus belongs into the results: after submitting, and back from one of them
 		var intoResults by remember { mutableStateOf(query.isNotBlank()) }
+		// New results take the place of the ones with the focus: they get it then, or the search field when there are none
+		var inResults by remember { mutableStateOf(false) }
+		val replacesFocused = remember(results.generation) { inResults }
+		LaunchedEffect(results.generation) {
+			if (replacesFocused && results.rows.isEmpty()) textInputFocusRequester.requestFocus()
+		}
 		// The results are not there yet: something else has to hold the focus until then
 		var waiting by remember { mutableStateOf(false) }
 
@@ -175,8 +181,10 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 							actions = actions,
 							menus = menus,
 							fallbackFocus = { textInputFocusRequester.requestFocus() },
-							modifier = Modifier.fillMaxSize(),
-							takeFocus = intoResults,
+							modifier = Modifier
+								.fillMaxSize()
+								.onFocusChanged { inResults = it.hasFocus },
+							takeFocus = intoResults || replacesFocused,
 						)
 					}
 				}
