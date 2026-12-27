@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -33,7 +34,11 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 	val serverUserRepository = koinInject<ServerUserRepository>()
 	val authenticationPreferences = koinInject<AuthenticationPreferences>()
 
-	LaunchedEffect(serverRepository) { serverRepository.loadStoredServers() }
+	var loaded by remember { mutableStateOf(false) }
+	LaunchedEffect(serverRepository) {
+		serverRepository.loadStoredServers()
+		loaded = true
+	}
 
 	val storedServers by serverRepository.storedServers.collectAsState()
 
@@ -59,7 +64,10 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 					when (autoLoginUserBehavior) {
 						UserSelectBehavior.DISABLED -> Text(stringResource(R.string.user_picker_disable_title))
 						UserSelectBehavior.LAST_USER -> Text(stringResource(R.string.user_picker_last_user_title))
-						UserSelectBehavior.SPECIFIC_USER -> Text(autoLoginUser?.name ?: stringResource(R.string.loading))
+						UserSelectBehavior.SPECIFIC_USER -> Text(
+							// Without the user (removed since) nobody is signed in by itself
+							autoLoginUser?.name ?: stringResource(if (loaded) R.string.user_picker_disable_title else R.string.loading)
+						)
 					}
 				},
 				onClick = { router.push(Routes.AUTHENTICATION_AUTO_SIGN_IN) },
