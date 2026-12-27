@@ -58,6 +58,9 @@
 	<string name="home_section_library_hint">Zeigt sich erst, wenn „Meine Medien“ auf der Startseite eingeschaltet ist</string>
 	<string name="home_resume_starts">OK spielt „Weiterschauen“ sofort</string>
 	<string name="home_resume_starts_description">An der gemerkten Stelle; die Details stehen im Menü (OK gedrückt halten)</string>
+	<string name="surprise_me">Überrasch mich</string>
+	<string name="surprise_another">Noch einer</string>
+	<string name="surprise_none">Kein ungesehener Film passt zu diesen Filtern</string>
 	<string name="pref_ui_scale">Größe der Oberfläche</string>
 	<string name="pref_ui_scale_description">Texte, Symbole und Karten wachsen oder schrumpfen gemeinsam und bleiben scharf</string>
 	<string name="pref_ui_scale_default">%1$d %% (Standard)</string>

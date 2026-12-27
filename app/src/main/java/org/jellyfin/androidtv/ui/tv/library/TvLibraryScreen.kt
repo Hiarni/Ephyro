@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +37,7 @@ import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -198,10 +200,12 @@ data class LibraryChips(
 	val activeLetter: String?,
 	/** The settings button at the end; only libraries with display preferences have one (displayPreferencesId). */
 	val showSettings: Boolean = true,
+	/** "Surprise me", only in film libraries ([offersSurprise]). */
+	val surprise: Boolean = false,
 )
 
 /** The chips of the library screen, see [LibraryOverlayAnchors]. */
-enum class LibraryChipId { SORT, UNWATCHED, FAVORITES, GENRE, LETTERS, SETTINGS }
+enum class LibraryChipId { SORT, UNWATCHED, FAVORITES, GENRE, LETTERS, SURPRISE, SETTINGS }
 
 /**
  * Where the chips of the library screen are, for what the screen shows above itself (its overlay): the sort and genre
@@ -265,6 +269,7 @@ class LibraryActions(
 	val onFavorites: () -> Unit,
 	val onGenre: () -> Unit,
 	val onJump: () -> Unit,
+	val onSurprise: () -> Unit,
 	val onSettings: () -> Unit,
 	/** A letter of the letter bar: the grid goes to the first title with it (no filter). */
 	val onLetter: (String) -> Unit,
@@ -517,7 +522,8 @@ private fun LibraryChipRow(
 ) {
 	// The chip that had the focus last takes it back when the focus comes down from the header bar
 	val lastChip = remember { mutableIntStateOf(0) }
-	val count = 3 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0) + (if (chips.showSettings) 1 else 0)
+	val count = 3 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0) +
+		(if (chips.surprise) 1 else 0) + (if (chips.showSettings) 1 else 0)
 	val returnIndex = lastChip.intValue.takeIf { it < count } ?: 0
 	var index = 0
 	fun chipModifier(id: LibraryChipId, gap: Boolean = true): Modifier {
@@ -539,6 +545,8 @@ private fun LibraryChipRow(
 	Row(
 		modifier = Modifier
 			.padding(start = with(LocalDensity.current) { TitleStart.toDp() }, top = 8.dp)
+			// In a large interface the last chips lie beyond the edge until the focus comes to them
+			.horizontalScroll(rememberScrollState())
 			.onPlaced { anchors.placeRow(it) }
 			.onFocusChanged { focused.value = it.hasFocus }
 			.focusRequester(focusRequester)
@@ -571,6 +579,15 @@ private fun LibraryChipRow(
 		)
 		if (chips.letters) {
 			LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, chipModifier(LibraryChipId.LETTERS), onClick = actions.onJump)
+		}
+		if (chips.surprise) {
+			LibraryChip(
+				R.drawable.ic_shuffle,
+				stringResource(R.string.surprise_me),
+				active = false,
+				chipModifier(LibraryChipId.SURPRISE),
+				onClick = actions.onSurprise,
+			)
 		}
 		if (chips.showSettings) LibrarySettingsButton(chipModifier(LibraryChipId.SETTINGS, gap = false), onClick = actions.onSettings)
 	}

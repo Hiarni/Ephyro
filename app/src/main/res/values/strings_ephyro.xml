@@ -58,6 +58,9 @@
 	<string name="home_section_library_hint">Only shows once \"My media\" is turned on for the home screen</string>
 	<string name="home_resume_starts">OK plays \"Continue watching\" right away</string>
 	<string name="home_resume_starts_description">At the position where you stopped; hold OK for the menu with the details</string>
+	<string name="surprise_me">Surprise me</string>
+	<string name="surprise_another">Another one</string>
+	<string name="surprise_none">No unwatched film fits these filters</string>
 	<string name="pref_ui_scale">Interface size</string>
 	<string name="pref_ui_scale_description">Text, icons and cards grow or shrink together and stay sharp</string>
 	<string name="pref_ui_scale_default">%1$d %% (default)</string>

@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.CardTitles
 import org.jellyfin.androidtv.constant.CustomMessage
@@ -38,6 +39,8 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.motion.MotionSettings
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncher
+import org.jellyfin.androidtv.ui.navigation.Destinations
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.page.Page
 import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.tv.card.CardImagePrefetcher
@@ -54,14 +57,18 @@ import org.jellyfin.androidtv.ui.tv.focus.TvFocusViewModel
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.menu.TvItemMenus
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
+import timber.log.Timber
 
 /** Height of the header and footer around the grid in dp, as the leanback grid reckons it. */
 private const val GRID_CHROME_DP = 146.6f
@@ -82,6 +89,7 @@ private sealed interface LibraryOverlay {
 	data object Sort : LibraryOverlay
 	data class Genre(val offer: LibraryGenreOffer.Menu) : LibraryOverlay
 	data object Letters : LibraryOverlay
+	data class Surprise(val item: BaseItemDto) : LibraryOverlay
 }
 
 /** The focus goes back to [chip] once its popover or dialog is gone; a [dialog] window lingers a moment. */
@@ -120,6 +128,8 @@ class TvLibraryPage(
 	private val settingsAccess by inject<LibrarySettingsRepositoryAccess>()
 	private val backgroundService by inject<BackgroundService>()
 	private val itemLauncher by inject<ItemLauncher>()
+	private val navigationRepository by inject<NavigationRepository>()
+	private val playbackHelper by inject<PlaybackHelper>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
 	private val imageLoader by inject<ImageLoader>()
@@ -141,6 +151,10 @@ class TvLibraryPage(
 	private val settingsOpen = mutableStateOf(false)
 	private val chipFocus = mutableStateOf<ChipFocusRequest?>(null)
 	private var genreJob: Job? = null
+	private var surpriseJob: Job? = null
+	private val surprisePicker by lazy {
+		SurprisePicker { query -> withContext(Dispatchers.IO) { api.itemsApi.getItems(surpriseRequest(folder, query)).content.items } }
+	}
 	// The state of the grid on screen, to save its real position before the grid takes a new shape
 	private var shownGrid: LazyGridState? = null
 	// The shape the grid state of the last layout change was made for: its position belongs to it
@@ -282,6 +296,7 @@ class TvLibraryPage(
 				letters = chips.letters,
 				activeLetter = chips.activeLetter,
 				showSettings = folder.displayPreferencesId != null,
+				surprise = offersSurprise(folder),
 			),
 			status = statusText(chips),
 			actions = actions,
@@ -318,6 +333,23 @@ class TvLibraryPage(
 				// The picker sets the letter, a second pick of the active one keeps it (the letter bar only jumps)
 				onLetter = { start -> if (start != viewModel.chips.value.activeLetter) changeQuery { viewModel.setLetter(start) } },
 				onClose = { closeOverlay(LibraryChipId.LETTERS) },
+			)
+
+			is LibraryOverlay.Surprise -> SurpriseDialog(
+				item = open.item,
+				onPlay = {
+					closeOverlay(LibraryChipId.SURPRISE)
+					playbackHelper.retrieveAndPlay(open.item.id, false, activity)
+				},
+				onAnother = { surprise() },
+				onDetails = {
+					closeOverlay(LibraryChipId.SURPRISE)
+					navigationRepository.navigate(Destinations.itemDetails(open.item.id))
+				},
+				onClose = {
+					surpriseJob?.cancel()
+					closeOverlay(LibraryChipId.SURPRISE)
+				},
 			)
 
 			null -> Unit
@@ -369,6 +401,10 @@ class TvLibraryPage(
 		onFavorites = { changeQuery { viewModel.toggleFavorites() } },
 		onGenre = { openGenres() },
 		onJump = { overlay.value = LibraryOverlay.Letters },
+		onSurprise = {
+			surprisePicker.reset()
+			surprise()
+		},
 		onSettings = { settingsOpen.value = true },
 		// The letter bar goes to the first title with the letter and filters nothing (the A–Z chip filters); the cards the
 		// grid will show around it are asked for first
@@ -438,6 +474,21 @@ class TvLibraryPage(
 			when (offer) {
 				is LibraryGenreOffer.None -> Toast.makeText(context, offer.message, Toast.LENGTH_SHORT).show()
 				is LibraryGenreOffer.Menu -> overlay.value = LibraryOverlay.Genre(offer)
+			}
+		}
+	}
+
+	/** Shows a random unwatched film that fits the filters; the one before stays until the next is there. */
+	private fun surprise() {
+		if (surpriseJob?.isActive == true) return
+		surpriseJob = shown.lifecycleScope.launch {
+			try {
+				val item = surprisePicker.next(viewModel.query.value)
+				if (item != null) overlay.value = LibraryOverlay.Surprise(item)
+				else Toast.makeText(context, R.string.surprise_none, Toast.LENGTH_LONG).show()
+			} catch (error: ApiClientException) {
+				Timber.w(error, "Unable to load a random film")
+				Toast.makeText(context, R.string.msg_cannot_play_time, Toast.LENGTH_LONG).show()
 			}
 		}
 	}
