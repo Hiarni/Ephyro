@@ -20,14 +20,21 @@ import androidx.tvprovider.media.tv.WatchNextProgram
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.await
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.integration.provider.ImageProvider
@@ -55,6 +62,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ImageType
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.extensions.ticks
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import timber.log.Timber
@@ -75,7 +83,17 @@ class LeanbackChannelWorker(
 ) : CoroutineWorker(context, workerParams), KoinComponent {
 	companion object {
 		private const val PERIODIC_UPDATE_REQUEST_NAME = "LeanbackChannelPeriodicUpdateRequest"
+		private const val UPDATE_REQUEST_NAME = "LeanbackChannelUpdateRequest"
 		private const val CHANNEL_STORE_NAME = "leanback_channels"
+		private const val OWNER_KEY = "owner"
+
+		/** Started by the system the process first has to restore the session. */
+		private val SESSION_TIMEOUT = 20.seconds
+
+		/** Larger than any card of a home screen. */
+		private const val IMAGE_WIDTH = 640
+
+		private val runMutex = Mutex()
 
 		/**
 		 * Check if the app can use Android TV home screen channels on this device.
@@ -83,6 +101,15 @@ class LeanbackChannelWorker(
 		fun isAvailable(context: Context) = AndroidVersion.isAtLeastO &&
 			context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) &&
 			context.packageManager.resolveContentProvider(TvContractCompat.AUTHORITY, 0) != null
+
+		/** Update the channels once, as soon as possible. */
+		fun update(workManager: WorkManager) {
+			workManager.enqueueUniqueWork(
+				UPDATE_REQUEST_NAME,
+				ExistingWorkPolicy.REPLACE,
+				OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build(),
+			)
+		}
 
 		suspend fun enqueue(workManager: WorkManager) {
 			workManager.enqueueUniquePeriodicWork(
@@ -97,6 +124,8 @@ class LeanbackChannelWorker(
 
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
+	private val authenticationStore by inject<AuthenticationStore>()
+	private val sessionRepository by inject<SessionRepository>()
 	private val userViewsRepository by inject<UserViewsRepository>()
 	private val imageHelper by inject<ImageHelper>()
 
@@ -106,19 +135,30 @@ class LeanbackChannelWorker(
 	override suspend fun doWork(): Result = when {
 		// Succeed immediatly when not available
 		!isAvailable(context) -> Result.success()
+		// One run at a time: each deletes everything first, two at once would add everything twice
+		else -> runMutex.withLock { updateChannels() }
+	}
+
+	private suspend fun updateChannels(): Result {
 		// Clear all integration data when disabled
-		!userPreferences[UserPreferences.tvProviderEnabled] -> {
+		if (!userPreferences[UserPreferences.tvProviderEnabled]) {
 			clearChannels()
-			Result.success()
+			return Result.success()
 		}
+
+		// The account the channels were made for signed out: its titles must not stay on the home screen
+		if (channelOwnerSignedOut()) clearChannels()
+
 		// Retry later if no authenticated user is found
-		!api.isUsable -> Result.retry()
-		else -> try {
+		val owner = authenticationStore.awaitAccess(api, sessionRepository, SESSION_TIMEOUT) ?: return Result.retry()
+
+		return try {
 			// Get next up episodes
 			val (resumeItems, nextUpItems) = getNextUpItems()
 			// Get latest media
 			val (latestEpisodes, latestMovies, latestMedia) = getLatestMedia()
 			val myMedia = getMyMedia()
+			channelStore.edit { putString(OWNER_KEY, "${owner.serverId}|${owner.userId}") }
 			// Delete current items from the channels
 			context.contentResolver.delete(TvContractCompat.PreviewPrograms.CONTENT_URI, null, null)
 
@@ -176,7 +216,8 @@ class LeanbackChannelWorker(
 						createPreviewProgram(
 							channel,
 							item,
-							preferParentThumb
+							preferParentThumb,
+							isUserView = channel == myMediaChannel,
 						)
 					}.let {
 						context.contentResolver.bulkInsert(
@@ -201,6 +242,13 @@ class LeanbackChannelWorker(
 		}
 	}
 
+	private val channelStore get() = context.getSharedPreferences(CHANNEL_STORE_NAME, Context.MODE_PRIVATE)
+
+	private fun channelOwnerSignedOut(): Boolean {
+		val (server, user) = channelStore.getString(OWNER_KEY, null)?.split('|')?.map { it.toUUIDOrNull() } ?: return false
+		return server == null || user == null || authenticationStore.getUser(server, user)?.accessToken == null
+	}
+
 	/**
 	 * Remove all channels and programs managed by the Android TV home screen integration.
 	 */
@@ -208,8 +256,9 @@ class LeanbackChannelWorker(
 		context.contentResolver.delete(TvContractCompat.PreviewPrograms.CONTENT_URI, null, null)
 		context.contentResolver.delete(WatchNextPrograms.CONTENT_URI, null, null)
 
-		val store = context.getSharedPreferences(CHANNEL_STORE_NAME, Context.MODE_PRIVATE)
-		store.all.values
+		val store = channelStore
+		store.all
+			.filterKeys { it != OWNER_KEY }.values
 			.filterIsInstance<String>()
 			.map(Uri::parse)
 			.forEach { uri -> context.contentResolver.delete(uri, null, null) }
@@ -290,7 +339,7 @@ class LeanbackChannelWorker(
 		(preferParentThumb || !itemImages.contains(ImageType.PRIMARY)) && parentImages.contains(ImageType.THUMB) -> parentImages[ImageType.THUMB]
 		else -> itemImages[ImageType.PRIMARY]
 	}.let { image ->
-		ImageProvider.getImageUri(image?.getUrl(api) ?: imageHelper.getResourceUrl(context, R.drawable.tile_land_tv))
+		ImageProvider.getImageUri(image?.getUrl(api, maxWidth = IMAGE_WIDTH) ?: imageHelper.getResourceUrl(context, R.drawable.tile_land_tv))
 	}
 
 	/**
@@ -361,7 +410,8 @@ class LeanbackChannelWorker(
 	private fun createPreviewProgram(
 		channelUri: Uri,
 		item: BaseItemDto,
-		preferParentThumb: Boolean
+		preferParentThumb: Boolean,
+		isUserView: Boolean,
 	): ContentValues {
 		val imageUri = item.getPosterArtImageUrl(preferParentThumb)
 		val seasonString = item.parentIndexNumber?.toString().orEmpty()
@@ -403,7 +453,7 @@ class LeanbackChannelWorker(
 			)
 			.setIntent(Intent(context, StartupActivity::class.java).apply {
 				putExtra(StartupActivity.EXTRA_ITEM_ID, item.id.toString())
-				putExtra(StartupActivity.EXTRA_ITEM_IS_USER_VIEW, item.type == BaseItemKind.COLLECTION_FOLDER)
+				putExtra(StartupActivity.EXTRA_ITEM_IS_USER_VIEW, isUserView)
 			})
 			.setDurationMillis(
 				if (item.runTimeTicks?.ticks != null) {
@@ -430,38 +480,23 @@ class LeanbackChannelWorker(
 	 */
 	@SuppressLint("RestrictedApi")
 	private fun updateWatchNext(nextUpItems: List<BaseItemDto>) {
-		deletePrograms(nextUpItems)
+		val currentPrograms = getCurrentWatchNext().map { program ->
+			WatchNextEntry(
+				programId = program.id,
+				itemId = program.internalProviderId,
+				removedByUser = !program.isBrowsable,
+				continues = program.watchNextType == WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE,
+				engaged = Instant.ofEpochMilli(program.lastEngagementTimeUtcMillis),
+			)
+		}
+		val changes = watchNextChanges(currentPrograms, nextUpItems)
+		for (id in changes.delete) context.contentResolver.delete(TvContractCompat.buildWatchNextProgramUri(id), null, null)
 
-		// Get current watch next state
-		val currentWatchNextPrograms = getCurrentWatchNext()
-
-		// Create all programs in nextUpItems but not in watch next
-		val programsToAdd = nextUpItems
-			.filter { next -> currentWatchNextPrograms.none { it.internalProviderId == next.id.toString() } }
+		val programsToAdd = changes.add
 		context.contentResolver.bulkInsert(
 			WatchNextPrograms.CONTENT_URI,
 			programsToAdd.map { item -> getBaseItemAsWatchNextProgram(item).toContentValues() }
 				.toTypedArray())
-	}
-
-	/**
-	 * Delete stale programs from the watch next row. Items that don't need to be touched are
-	 * kept as is, so they keep their ordering in the watch next row.
-	 */
-	@SuppressLint("RestrictedApi")
-	private fun deletePrograms(nextUpItems: List<BaseItemDto>) {
-		// Retrieve current watch next row
-		val currentWatchNextPrograms = getCurrentWatchNext()
-
-		// Find all stale programs to delete
-		val deletedByUser = currentWatchNextPrograms.filter { !it.isBrowsable }
-		val noLongerInWatchNext =
-			currentWatchNextPrograms.filter { (nextUpItems).none { next -> it.internalProviderId == next.id.toString() } }
-		val continueWatching = currentWatchNextPrograms.filter { it.watchNextType == WatchNextPrograms.WATCH_NEXT_TYPE_CONTINUE }
-
-		// Delete the programs
-		(deletedByUser + noLongerInWatchNext + continueWatching)
-			.forEach { context.contentResolver.delete(TvContractCompat.buildWatchNextProgramUri(it.id), null, null) }
 	}
 
 	/**

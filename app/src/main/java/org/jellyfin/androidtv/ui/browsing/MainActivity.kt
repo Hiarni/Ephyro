@@ -12,7 +12,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
@@ -129,7 +128,7 @@ class MainActivity : ComponentActivity() {
 	override fun onStop() {
 		super.onStop()
 
-		workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
+		LeanbackChannelWorker.update(workManager)
 		SpeedCompile.enqueueIfDue(this)
 
 		// Not in the scope of the activity: closed with back it ends right now, and the session would stay open

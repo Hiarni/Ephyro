@@ -5,8 +5,10 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verifyOrder
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -66,6 +68,21 @@ class SessionRepositoryTests : FunSpec({
 			setup.sessions.state.value shouldBe SessionRepositoryState.READY
 			setup.sessions.currentSession.value.shouldBeNull()
 			setup.users.currentUser.value.shouldBeNull()
+		}
+	}
+
+	test("a sign in left while the user is asked for leaves no access behind") {
+		runTest {
+			val setup = Setup()
+			coEvery { setup.userApi.getCurrentUser() } coAnswers { awaitCancellation() }
+			val job = launch(start = CoroutineStart.UNDISPATCHED) { setup.sessions.switchCurrentSession(serverId, userId) }
+			coVerify(timeout = 5_000) { setup.userApi.getCurrentUser() }
+			job.cancelAndJoin()
+
+			verifyOrder {
+				setup.api.update(baseUrl = "http://demo.test", accessToken = "token", clientInfo = any(), deviceInfo = any())
+				setup.api.update(baseUrl = null, accessToken = null, clientInfo = any(), deviceInfo = any())
+			}
 		}
 	}
 

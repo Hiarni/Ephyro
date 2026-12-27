@@ -9,17 +9,23 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.BaseColumns
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.integration.provider.ImageProvider
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
+import org.jellyfin.androidtv.util.hidesSpoilersOf
 import org.jellyfin.androidtv.util.sdk.isUsable
+import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.itemsApi
@@ -37,6 +43,12 @@ class MediaContentProvider : ContentProvider(), KoinComponent {
 		private const val SUGGEST_PATH = "suggestions"
 		private const val SEARCH_SUGGEST = 1
 		private const val DEFAULT_LIMIT = 10
+
+		/** The search waits for the answer, but without a session there is none. */
+		private val SESSION_TIMEOUT = 4.seconds
+
+		/** Larger than any result card. */
+		private const val IMAGE_WIDTH = 640
 		private val uriMatcher = UriMatcher(UriMatcher.NO_MATCH).apply {
 			addURI(AUTHORITY, "$SUGGEST_PATH/${SearchManager.SUGGEST_URI_PATH_QUERY}", SEARCH_SUGGEST)
 			addURI(AUTHORITY, "$SUGGEST_PATH/${SearchManager.SUGGEST_URI_PATH_QUERY}/*", SEARCH_SUGGEST)
@@ -44,6 +56,9 @@ class MediaContentProvider : ContentProvider(), KoinComponent {
 	}
 
 	private val api by inject<ApiClient>()
+	private val authenticationStore by inject<AuthenticationStore>()
+	private val sessionRepository by inject<SessionRepository>()
+	private val userPreferences by inject<UserPreferences>()
 	private val imageHelper by inject<ImageHelper>()
 
 	override fun onCreate(): Boolean = api.isUsable
@@ -89,7 +104,8 @@ class MediaContentProvider : ContentProvider(), KoinComponent {
 	}
 
 	private suspend fun getSuggestions(query: String, limit: Int) = withContext(Dispatchers.IO) {
-		val searchResult = searchItems(query, limit)
+		val access = authenticationStore.awaitAccess(api, sessionRepository, SESSION_TIMEOUT)
+		val searchResult = if (access == null) null else searchItems(query, limit)
 		if (searchResult != null) Timber.d("Query resulted in %d items", searchResult.totalRecordCount)
 
 		val columns = arrayOf(
@@ -108,8 +124,9 @@ class MediaContentProvider : ContentProvider(), KoinComponent {
 
 		MatrixCursor(columns).also { cursor ->
 			searchResult?.items?.forEach { item ->
+				val image = if (userPreferences.hidesSpoilersOf(item)) item.spoilerFreeImage(wide = true) else item.itemImages[ImageType.PRIMARY]
 				val imageUri = ImageProvider.getImageUri(
-					item.itemImages[ImageType.PRIMARY]?.getUrl(api)
+					image?.getUrl(api, maxWidth = IMAGE_WIDTH)
 						?: imageHelper.getResourceUrl(context!!, R.drawable.tile_land_tv)
 				)
 

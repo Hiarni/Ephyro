@@ -12,10 +12,12 @@ import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
 import coil3.request.error
+import coil3.size.Precision
 import coil3.toBitmap
 import kotlinx.coroutines.runBlocking
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.koin.android.ext.android.inject
 import timber.log.Timber
@@ -24,6 +26,7 @@ import java.io.IOException
 
 class ImageProvider : ContentProvider() {
 	private val imageLoader by inject<ImageLoader>()
+	private val authenticationStore by inject<AuthenticationStore>()
 
 	override fun onCreate(): Boolean = true
 
@@ -58,6 +61,11 @@ class ImageProvider : ContentProvider() {
 		if (source.scheme !in setOf("http", "https", ContentResolver.SCHEME_ANDROID_RESOURCE) || source.authority.isNullOrBlank()) {
 			throw FileNotFoundException("Unsupported image source")
 		}
+		val ownPackage = requireNotNull(context).resources.getResourcePackageName(R.drawable.placeholder_icon)
+		// Every app on the device may ask: only for pictures of the servers used here, and our own
+		if (!isOwnImage(source.toString(), ownPackage, authenticationStore.getServers().values.map { it.address })) {
+			throw FileNotFoundException("Unknown image source")
+		}
 
 		return openPipeHelper(uri, MIME_TYPE, null, source) { output, _, _, _, _ ->
 			try {
@@ -67,6 +75,9 @@ class ImageProvider : ContentProvider() {
 						imageLoader.execute(ImageRequest.Builder(context).apply {
 							data(source)
 							allowHardware(false)
+							// The originals can be posters of 24 MB, and the home screen asks for many at once
+							size(MAX_SIZE)
+							precision(Precision.INEXACT)
 							error(R.drawable.placeholder_icon)
 						}.build())
 					}
@@ -91,6 +102,12 @@ class ImageProvider : ContentProvider() {
 		private const val MIME_TYPE = "image/webp"
 		private const val SOURCE_PARAMETER = "src"
 		private const val COMPRESSION_QUALITY = 95
+		private const val MAX_SIZE = 960
+
+		/** Whether [source] is a resource of [packageName] or a picture of one of the [servers]. */
+		internal fun isOwnImage(source: String, packageName: String, servers: Collection<String>): Boolean =
+			source.startsWith("${ContentResolver.SCHEME_ANDROID_RESOURCE}://$packageName/", ignoreCase = true) ||
+				servers.any { source.startsWith(it.trimEnd('/') + "/", ignoreCase = true) }
 
 		/**
 		 * Get a [Uri] that uses the [ImageProvider] to load an image. The input should be a valid

@@ -30,6 +30,8 @@ class StartupViewModel(
 	private val serverUserRepository: ServerUserRepository,
 	private val authenticationRepository: AuthenticationRepository,
 	private val authenticationPreferences: AuthenticationPreferences,
+	/** An account signed out or is gone, on the home screen of the device too. */
+	private val onAccountGone: () -> Unit = {},
 ) : ViewModel() {
 	val pages = StartupStack()
 
@@ -76,7 +78,10 @@ class StartupViewModel(
 	fun addServer(address: String) = serverRepository.addServer(address)
 
 	fun deleteServer(serverId: UUID) {
-		viewModelScope.launch { serverRepository.deleteServer(serverId) }
+		viewModelScope.launch {
+			serverRepository.deleteServer(serverId)
+			onAccountGone()
+		}
 	}
 
 	fun authenticate(server: Server, user: User): Flow<LoginState> =
@@ -87,11 +92,13 @@ class StartupViewModel(
 
 	fun signOut(server: Server, user: User) {
 		authenticationRepository.logout(user)
+		onAccountGone()
 		loadUsers(server)
 	}
 
 	fun removeUser(server: Server, user: PrivateUser) {
 		serverUserRepository.deleteStoredUser(user)
+		onAccountGone()
 		loadUsers(server)
 	}
 

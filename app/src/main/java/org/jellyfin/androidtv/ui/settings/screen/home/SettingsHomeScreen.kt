@@ -3,7 +3,6 @@ package org.jellyfin.androidtv.ui.settings.screen.home
 import androidx.compose.runtime.remember
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import androidx.work.WorkManager
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,7 +92,7 @@ fun SettingsHomeScreen() {
 				trailingContent = { Checkbox(checked = tvProviderEnabled) },
 				onClick = {
 					tvProviderEnabled = !tvProviderEnabled
-					workManager.enqueue(OneTimeWorkRequestBuilder<LeanbackChannelWorker>().build())
+					LeanbackChannelWorker.update(workManager)
 				},
 				modifier = Modifier.focusKey("leanback_channels_enabled")
 			)

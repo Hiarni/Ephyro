@@ -122,6 +122,7 @@ class SessionRepositoryImpl(
 		} catch (err: CancellationException) {
 			// The user left before the server answered: nobody is signed in, not half of a session either
 			destroyCurrentSession()
+			userApiClient.applySession(null)
 			throw err
 		} finally {
 			// Whatever happens: the start screen waits for this state
