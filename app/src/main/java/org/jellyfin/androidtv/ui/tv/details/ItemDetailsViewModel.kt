@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.details
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.net.HttpURLConnection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -16,6 +17,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -150,7 +152,14 @@ class ItemDetailsViewModel(
 	private suspend fun loadState(): DetailState? {
 		val channel = arguments.channelId ?: return arguments.itemId?.let { DetailState(server.item(it), arguments.program) }
 		val program = arguments.program ?: server.currentProgram(channel) ?: return null
-		return DetailState(server.item(program.id).onChannel(channel, program), program)
+		val item = try {
+			server.item(program.id)
+		} catch (error: InvalidStatusException) {
+			// A recording the guide does not know (anymore): what its timer says is all there is, enough to cancel it
+			if (error.status != HttpURLConnection.HTTP_NOT_FOUND || program.timerId == null) throw error
+			program
+		}
+		return DetailState(item.onChannel(channel, program), program)
 	}
 
 	private fun BaseItemDto.onChannel(channel: UUID, program: BaseItemDto) = copy(

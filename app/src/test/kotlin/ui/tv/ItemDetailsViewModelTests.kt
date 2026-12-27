@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.livetv.toProgram
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.details.DetailArguments
 import org.jellyfin.androidtv.ui.tv.details.DetailEvent
@@ -29,6 +30,7 @@ import org.jellyfin.androidtv.ui.tv.details.FilePlaybackMethod
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
 import org.jellyfin.androidtv.ui.tv.details.PlaybackAnswer
 import org.jellyfin.androidtv.ui.tv.details.SCHEDULE_DELAY_MS
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.SeriesTimerInfoDto
@@ -43,6 +45,7 @@ internal class FakeServer : DetailServer {
 	val items = mutableMapOf<UUID, BaseItemDto>()
 	val requests = mutableListOf<String>()
 	var fail = false
+	var unknown: Exception = IOException("no item")
 
 	/** Only this request fails. */
 	var failing: String? = null
@@ -71,7 +74,7 @@ internal class FakeServer : DetailServer {
 
 	override suspend fun item(id: UUID): BaseItemDto {
 		ask("item")
-		return items[id] ?: throw IOException("no item")
+		return items[id] ?: throw unknown
 	}
 
 	override suspend fun currentProgram(id: UUID) = current.also { ask("channel") }
@@ -231,6 +234,21 @@ class ItemDetailsViewModelTests : FunSpec({
 			this.before = before
 			DetailArguments(put(episode).id)
 		}) { state.previous shouldBe before }
+	}
+
+	test("a recording the guide does not know opens with what its timer says") {
+		val channel = UUID.randomUUID()
+		val timer = TimerInfoDto(id = UUID.randomUUID().toString(), name = "Film", channelId = channel)
+		val program = requireNotNull(timer.toProgram())
+		program.channelId shouldBe channel
+		page({
+			unknown = InvalidStatusException(404)
+			DetailArguments(program.id, channelId = channel, program = program)
+		}) {
+			item.name shouldBe "Film"
+			item.timerId shouldBe timer.id
+			events.shouldBeEmpty()
+		}
 	}
 
 	test("a channel shows what is on, with the times of the guide") {

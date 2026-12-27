@@ -13,6 +13,7 @@ import java.util.UUID
 fun TimerInfoDto.toProgram(): BaseItemDto? {
 	val program = programInfo ?: BaseItemDto(
 		id = id?.toUUIDOrNull() ?: return null,
+		channelId = channelId,
 		channelName = channelName,
 		name = name.orEmpty(),
 		type = BaseItemKind.PROGRAM,
