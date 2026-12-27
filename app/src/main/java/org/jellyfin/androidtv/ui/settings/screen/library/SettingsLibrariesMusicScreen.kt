@@ -24,7 +24,7 @@ import org.koin.compose.koinInject
 import java.util.UUID
 
 /** The lists of a music library, each with the suffix its settings are stored with. */
-private val lists = listOf(
+internal val musicLists = listOf(
 	R.string.lbl_albums to "AL",
 	R.string.lbl_artists to "AR",
 )
@@ -57,7 +57,7 @@ fun SettingsLibrariesMusicScreen(itemId: UUID) {
 
 		group(R.string.pref_music_lists)
 
-		items(lists) { (title, suffix) ->
+		items(musicLists) { (title, suffix) ->
 			ListButton(
 				headingContent = { Text(stringResource(title)) },
 				captionContent = { Text(stringResource(R.string.pref_music_lists_description)) },

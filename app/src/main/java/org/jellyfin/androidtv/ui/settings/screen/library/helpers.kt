@@ -20,6 +20,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.CollectionType
 import org.koin.compose.koinInject
 import timber.log.Timber
 import java.util.UUID
@@ -85,7 +86,7 @@ fun rememberBaseItemDto(itemId: UUID): BaseItemDto? {
 }
 
 /**
- * Makes the same [change] to every library with a grid and returns how many the server took. Libraries whose settings
+ * Makes the same [change] to every library with a grid, and to the lists of the music libraries, and returns how many the server took. Libraries whose settings
  * couldn't be loaded are skipped, so their other settings aren't overwritten with defaults.
  */
 suspend fun applyToAllLibraries(
@@ -93,21 +94,29 @@ suspend fun applyToAllLibraries(
 	preferencesRepository: PreferencesRepository,
 	change: (LibraryPreferences) -> Unit,
 ): Int {
-	var count = 0
-	try {
-		// Never waits forever without the server (the list then comes from the last start or not at all)
-		val views = withTimeoutOrNull(LIBRARIES_TIMEOUT_MS) { userViewsRepository.views.first() }.orEmpty()
-		for (view in views) {
-			val id = view.displayPreferencesId ?: continue
-			if (!userViewsRepository.allowGridView(view.collectionType)) continue
-			val preferences = preferencesRepository.loadLibraryPreferencesOrNull(id) ?: continue
-			change(preferences)
-			if (preferencesRepository.saveLibraryPreferences(preferences)) count++
+	return preferencesRepository.finish {
+		var count = 0
+		try {
+			// Never waits forever without the server (the list then comes from the last start or not at all)
+			val views = withTimeoutOrNull(LIBRARIES_TIMEOUT_MS) { userViewsRepository.views.first() }.orEmpty()
+			for (view in views) {
+				val ids = when {
+					view.collectionType == CollectionType.MUSIC -> musicLists.map { (_, suffix) -> "${view.id}$suffix" }
+					userViewsRepository.allowGridView(view.collectionType) -> listOfNotNull(view.displayPreferencesId)
+					else -> emptyList()
+				}
+				val saved = ids.count { id ->
+					val preferences = preferencesRepository.loadLibraryPreferencesOrNull(id) ?: return@count false
+					change(preferences)
+					preferencesRepository.saveLibraryPreferences(preferences)
+				}
+				if (saved > 0) count++
+			}
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to apply a setting to all libraries")
 		}
-	} catch (err: ApiClientException) {
-		Timber.w(err, "Unable to apply a setting to all libraries")
+		count
 	}
-	return count
 }
 
 private const val LIBRARIES_TIMEOUT_MS = 10_000L

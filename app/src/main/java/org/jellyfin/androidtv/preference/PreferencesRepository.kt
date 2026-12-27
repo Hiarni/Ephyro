@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.preference
 
+import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -9,6 +10,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -164,6 +166,12 @@ class PreferencesRepository internal constructor(
 	suspend fun saveLibraryPreferences(preferences: LibraryPreferences): Boolean {
 		_libraryPreferencesRevision.update { it + 1 }
 		return commitScope.async { commitNow(preferences) }.await()
+	}
+
+	/** Runs [change], several saves in a row, to its end also when the screen that asked for it closes. */
+	suspend fun <T> finish(change: suspend () -> T): T {
+		val dispatcher = currentCoroutineContext()[ContinuationInterceptor] ?: ioDispatcher
+		return commitScope.async(dispatcher) { change() }.await()
 	}
 
 	@Suppress("TooGenericExceptionCaught")
