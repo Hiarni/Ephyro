@@ -104,6 +104,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 */
 		var nextUpBehavior = enumPreference("next_up_behavior", NextUpBehavior.EXTENDED)
 
+		/** After a film that belongs to a series: show its next part. */
+		var nextFilmPart = booleanPreference("next_film_part", true)
+
 		/**
 		 * Next up timeout before playing next item
 		 * Stored in milliseconds

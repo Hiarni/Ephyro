@@ -68,6 +68,10 @@
 	<string name="watchlist_marked">Gemerkt</string>
 	<string name="watchlist_change_failed">Die Merkliste konnte nicht geändert werden</string>
 	<string name="home_section_watchlist_hint">Ohne eigenen Platz steht sie nach „Weiterschauen“ und „Als Nächstes“</string>
+	<string name="next_film_part">Der nächste Teil der Reihe</string>
+	<string name="next_film_part_done">Fertig</string>
+	<string name="pref_next_film_part">Nächster Teil einer Filmreihe</string>
+	<string name="pref_next_film_part_description">Erscheint, wenn ein Film einer Reihe endet, startet nie von allein</string>
 	<string name="pref_ui_scale">Größe der Oberfläche</string>
 	<string name="pref_ui_scale_description">Texte, Symbole und Karten wachsen oder schrumpfen gemeinsam und bleiben scharf</string>
 	<string name="pref_ui_scale_default">%1$d %% (Standard)</string>

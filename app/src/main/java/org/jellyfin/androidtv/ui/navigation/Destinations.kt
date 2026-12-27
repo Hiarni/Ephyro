@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.navigation
 import org.jellyfin.androidtv.ui.favorites.FavoritesPage
 import org.jellyfin.androidtv.ui.home.HomePage
 import org.jellyfin.androidtv.ui.navigation.page.ComposePage
+import org.jellyfin.androidtv.ui.playback.nextup.NextFilmPartScreen
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpScreen
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingScreen
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerPage
@@ -83,6 +84,7 @@ object Destinations {
 		Destination("video player") { VideoPlayerPage(it, position?.takeIf { it > 0 }?.milliseconds) }
 
 	fun nextUp(item: UUID) = Destination("next up $item") { ComposePage(it) { NextUpScreen(item) } }
+	fun nextFilmPart(item: UUID) = Destination("next film part $item") { ComposePage(it) { NextFilmPartScreen(item) } }
 	fun stillWatching(item: UUID) = Destination("still watching $item") { ComposePage(it) { StillWatchingScreen(item) } }
 
 	/** Back into the player that asked with [nextUp] or [stillWatching], at the current item of the video queue. */

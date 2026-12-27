@@ -68,6 +68,10 @@
 	<string name="watchlist_marked">On watchlist</string>
 	<string name="watchlist_change_failed">The watchlist could not be changed</string>
 	<string name="home_section_watchlist_hint">Without a place of its own it follows what you are watching</string>
+	<string name="next_film_part">Next in the series</string>
+	<string name="next_film_part_done">Done</string>
+	<string name="pref_next_film_part">Next part of a film series</string>
+	<string name="pref_next_film_part_description">Shown when a film of a series ends, never starts by itself</string>
 	<string name="pref_ui_scale">Interface size</string>
 	<string name="pref_ui_scale_description">Text, icons and cards grow or shrink together and stay sharp</string>
 	<string name="pref_ui_scale_default">%1$d %% (default)</string>

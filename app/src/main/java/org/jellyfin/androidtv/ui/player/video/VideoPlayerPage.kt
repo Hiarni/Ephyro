@@ -4,7 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.lifecycleScope
+import java.util.UUID
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -18,6 +21,7 @@ import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.VideoQueueStart
 import org.jellyfin.androidtv.ui.playback.atStartStream
+import org.jellyfin.androidtv.ui.playback.nextup.NextFilmPartFinder
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemEvent
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
 import org.jellyfin.androidtv.ui.playback.rewrite.VideoQueueSupplier
@@ -38,10 +42,13 @@ import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.koin.core.component.inject
 import timber.log.Timber
 import kotlin.time.Duration
+
+private val NEXT_FILM_PART_DELAY = 10.seconds
 
 /** Remembers in a new activity that this player ran already. */
 class VideoPlayerMemory : ViewModel() {
@@ -56,6 +63,7 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 	private val navigationRepository by inject<NavigationRepository>()
 	private val openVideoPlayers by inject<OpenVideoPlayers>()
 	private val liveTvRepository by inject<LiveTvRepository>()
+	private val nextFilmPartFinder by inject<NextFilmPartFinder>()
 
 	private val memory by memory<VideoPlayerMemory>()
 	private var leaving = false
@@ -67,6 +75,9 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 	/** Playing a channel directly failed: this player asks for the next ones to be transcoded right away, like the legacy one. */
 	private var liveDirectFailed = false
 	private var eventHandler: VideoPlayerEventHandler? = null
+
+	/** The part that follows the last film of the queue in its series, looked up while that plays. */
+	private var nextFilmPart: UUID? = null
 
 	override fun onCreate() {
 		openVideoPlayers.opened()
@@ -140,6 +151,14 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 			playbackManager.getService<EndOfItemService>()?.events?.collect { event -> onEndOfItem(event, launched.items) }
 		}
 
+		launched.items.lastOrNull()?.takeIf { it.type == BaseItemKind.MOVIE && userPreferences[UserPreferences.nextFilmPart] }?.let { film ->
+			lifecycleScope.launch {
+				// The start of the film goes first
+				delay(NEXT_FILM_PART_DELAY)
+				nextFilmPart = nextFilmPartFinder.after(film.id).takeIf { part -> launched.items.none { it.id == part } }
+			}
+		}
+
 		// Stopped from outside, for example with the phone: nothing is left to look at
 		lifecycleScope.launch {
 			playbackManager.queue.entry.dropWhile { it == null }.collect { entry ->
@@ -185,6 +204,12 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 
 		when (event) {
 			EndOfItemEvent.Close -> navigationRepository.leave()
+
+			EndOfItemEvent.Finished -> {
+				val part = nextFilmPart
+				if (part == null) navigationRepository.leave()
+				else navigationRepository.navigate(Destinations.nextFilmPart(part), true)
+			}
 
 			is EndOfItemEvent.NextUp -> {
 				videoQueueManager.syncCurrentMediaPosition(items, event.nextIndex)

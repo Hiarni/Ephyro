@@ -103,5 +103,17 @@ fun SettingsPlaybackNextUpScreen() {
 				}
 			}
 		}
+
+		item {
+			var nextFilmPart by rememberPreference(userPreferences, UserPreferences.nextFilmPart)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_next_film_part)) },
+				trailingContent = { Checkbox(checked = nextFilmPart) },
+				captionContent = { Text(stringResource(R.string.pref_next_film_part_description)) },
+				onClick = { nextFilmPart = !nextFilmPart },
+				modifier = Modifier.focusKey("next_film_part")
+			)
+		}
 	}
 }

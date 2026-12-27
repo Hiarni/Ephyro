@@ -66,6 +66,9 @@ fun endOfItemAction(
  */
 sealed interface EndOfItemEvent {
 	data object Close : EndOfItemEvent
+
+	/** The last item was watched to its end: the player closes too, unless there is something to suggest. */
+	data object Finished : EndOfItemEvent
 	data class NextUp(val nextItemId: UUID, val nextIndex: Int) : EndOfItemEvent
 	data class StillWatching(val nextItemId: UUID, val nextIndex: Int) : EndOfItemEvent
 }
@@ -119,10 +122,11 @@ class EndOfItemService(
 		if (queue.entry.value !== entry) return EntryEndAction.HOLD
 
 		val item = entry.baseItem
+		var asleep = false
 		val action = endOfItemAction(
 			type = item?.type,
 			hasNext = item != null && nextItem != null,
-			sleepTimerEndsHere = { sleepTimerEndsAt(item?.id) },
+			sleepTimerEndsHere = { sleepTimerEndsAt(item?.id).also { asleep = it } },
 			stillWatchingDue = stillWatchingDue(),
 			nextUpBehavior = nextUpBehavior(),
 		)
@@ -131,7 +135,7 @@ class EndOfItemService(
 		val nextIndex = queue.entryIndex.value + 1
 		val event = when (action) {
 			EndOfItemAction.ADVANCE -> return EntryEndAction.NEXT_IN_QUEUE
-			EndOfItemAction.STOP -> EndOfItemEvent.Close
+			EndOfItemAction.STOP -> if (asleep || entry.isLiveChannel) EndOfItemEvent.Close else EndOfItemEvent.Finished
 			EndOfItemAction.NEXT_UP -> EndOfItemEvent.NextUp(requireNotNull(nextItem).id, nextIndex)
 			EndOfItemAction.STILL_WATCHING -> EndOfItemEvent.StillWatching(requireNotNull(nextItem).id, nextIndex)
 		}

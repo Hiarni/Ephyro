@@ -156,7 +156,7 @@ class EndOfItemServiceTests : FunSpec({
 			end() shouldBe EntryEndAction.HOLD
 
 			verify(exactly = 1) { player.stop() }
-			events shouldBe listOf(EndOfItemEvent.Close)
+			events shouldBe listOf(EndOfItemEvent.Finished)
 		}
 	}
 
@@ -167,6 +167,15 @@ class EndOfItemServiceTests : FunSpec({
 
 			events shouldBe listOf(EndOfItemEvent.Close)
 			SleepTimer.isActive shouldBe false
+		}
+	}
+
+	test("after the last item the sleep timer closes too, nothing is suggested to someone asleep") {
+		Setup(entry(BaseItemKind.MOVIE), null).collecting {
+			SleepTimer.stopAtEndOf(current.baseItem!!.id)
+			end() shouldBe EntryEndAction.HOLD
+
+			events shouldBe listOf(EndOfItemEvent.Close)
 		}
 	}
 

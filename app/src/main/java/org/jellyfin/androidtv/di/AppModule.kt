@@ -60,6 +60,8 @@ import org.jellyfin.androidtv.ui.playback.external.MpvExternalPlayerApi
 import org.jellyfin.androidtv.ui.playback.external.MxExternalPlayerApi
 import org.jellyfin.androidtv.ui.playback.external.VimuExternalPlayerApi
 import org.jellyfin.androidtv.ui.playback.external.VlcExternalPlayerApi
+import org.jellyfin.androidtv.ui.playback.nextup.NextFilmPartFinder
+import org.jellyfin.androidtv.ui.playback.nextup.NextFilmPartViewModel
 import org.jellyfin.androidtv.ui.playback.nextup.NextUpViewModel
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepositoryImpl
@@ -241,6 +243,8 @@ val appModule = module {
 	viewModel { StartupViewModel(get(), get(), get(), get(), onAccountGone = { LeanbackChannelWorker.update(get()) }) }
 	viewModel { UserLoginViewModel(get(), get(), get(), get(defaultDeviceInfo)) }
 	viewModel { NextUpViewModel(get(), get(), get()) }
+	viewModel { NextFilmPartViewModel(get(), get(), get(), get(), get()) }
+	factory { NextFilmPartFinder(get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(ApiPhotoServer(get()), get()) }
 	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get())) }
