@@ -3,12 +3,14 @@ package org.jellyfin.androidtv.ui.tv.guide
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import java.time.Duration
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,6 +48,7 @@ private const val DETAIL_DELAY_MS = 300L
 
 /** The guide starts at the minute it was opened: older than this it is loaded anew. */
 private const val MAX_AGE_MINUTES = 30L
+private const val TICK_MS = 60_000L
 
 /** Rows beyond the visible ones whose programs are loaded ahead. */
 private const val ROWS_AHEAD = 15
@@ -142,6 +145,10 @@ class LiveTvGuideViewModel(
 
 	private var loadJob: Job? = null
 
+	/** The minute of the window it is now, -1 while a later time is shown. What runs then is marked. */
+	val minute: State<Int> get() = _minute
+	private val _minute = mutableIntStateOf(0)
+
 	private val shown = MutableStateFlow(false)
 
 	/** Something did not come: it is asked for again, by itself while the guide is on the screen, and with the next return. */
@@ -187,6 +194,30 @@ class LiveTvGuideViewModel(
 				}
 			}
 		}
+	}
+
+	init {
+		viewModelScope.launch {
+			shown.collectLatest { shown ->
+				while (shown) {
+					delay(TICK_MS)
+					onMinute()
+				}
+			}
+		}
+	}
+
+	/** Time passes while the guide stays open. It moves on with it, unless the user looks at something later or at a channel. */
+	private fun onMinute() {
+		updateMinute()
+		val state = _state.value
+		if (state.status != GuideStatus.READY || state.ahead || cursor.onChannel || _question.value != null) return
+		if (_minute.intValue > MAX_AGE_MINUTES && cursor.minute <= _minute.intValue) load(now(), focus = selected()?.channel?.id)
+	}
+
+	private fun updateMinute() {
+		val window = _state.value.window
+		_minute.intValue = Duration.between(window.start, now()).toMinutes().toInt().let { if (it < 0) -1 else window.minuteOf(now()) }
 	}
 
 	/** The guide has no text for a program: what the header has stays until the server answers, only the rest is new. */
@@ -257,6 +288,7 @@ class LiveTvGuideViewModel(
 		// The channels stay while other programs load; with a filter only the programs tell which ones there are
 		val rows = if (options.filters.any()) emptyList() else _state.value.rows.map { it.copy(cells = null) }
 		_state.value = GuideState(window, options, rows, _state.value.channels, GuideStatus.LOADING, window.start.isAfter(time))
+		updateMinute()
 		selection.value = null
 		loadJob = viewModelScope.launch {
 			// Only noted once they are there: this load may be cancelled by the next one

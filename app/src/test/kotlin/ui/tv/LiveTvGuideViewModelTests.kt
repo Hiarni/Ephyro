@@ -243,6 +243,31 @@ class LiveTvGuideViewModelTests : FunSpec({
 		selected shouldBe "S9"
 	}
 
+	page("an open guide moves on with the time, but not while something later is selected") {
+		val start = state.window.start
+		now = GUIDE_START.plusMinutes(20)
+		settle(60_000)
+		model.minute.value shouldBe 20
+		state.window.start shouldBe start
+
+		repeat(3) { move(GuideMove.RIGHT) }
+		now = GUIDE_START.plusMinutes(31)
+		settle(60_000)
+		state.window.start shouldBe start
+
+		repeat(3) { move(GuideMove.LEFT) }
+		settle(60_000)
+		state.window.start shouldBe now
+		model.minute.value shouldBe 0
+		state.status shouldBe GuideStatus.READY
+
+		// Hidden nothing happens
+		model.onPaused()
+		now = GUIDE_START.plusMinutes(90)
+		settle(120_000)
+		state.window.start shouldBe GUIDE_START.plusMinutes(31)
+	}
+
 	page("another day, and back to now") {
 		model.pickDay(1)
 		settle()

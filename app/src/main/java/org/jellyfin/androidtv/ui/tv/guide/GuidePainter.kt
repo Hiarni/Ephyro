@@ -115,8 +115,8 @@ internal class GuidePainter(
 
 	fun DrawScope.drawLoading() = drawText(measure(loading, infoStyle), EphyroColors.TextMuted, Offset(CellPadding.toPx(), TitleTop.toPx()))
 
-	/** [scroll] is how far the guide is moved to the left; [selected] the minute the selection stands at, or -1. */
-	fun DrawScope.drawCells(row: GuideRow, texts: Array<CellTexts?>, scroll: Float, selected: Int, focused: Boolean, running: Boolean) {
+	/** [scroll] is how far the guide is moved to the left; [selected] the minute the selection stands at and [now] the one it is, or -1. */
+	fun DrawScope.drawCells(row: GuideRow, texts: Array<CellTexts?>, scroll: Float, selected: Int, focused: Boolean, now: Int) {
 		val cells = row.cells ?: return
 		val selectedIndex = if (selected >= 0) row.indexAt(selected) else -1
 		for (index in cells.indices) {
@@ -126,7 +126,7 @@ internal class GuidePainter(
 			if (right <= 0f) continue
 			if (left >= size.width) break
 			val text = texts[index] ?: texts(cell).also { texts[index] = it }
-			drawCell(cell, text, left, right, isSelected = index == selectedIndex, focused = focused, running = running && cell.start == 0)
+			drawCell(cell, text, left, right, isSelected = index == selectedIndex, focused = focused, running = now >= cell.start && now < cell.end)
 		}
 	}
 

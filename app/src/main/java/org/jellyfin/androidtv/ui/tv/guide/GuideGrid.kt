@@ -194,7 +194,7 @@ fun GuideGrid(state: GuideState, model: LiveTvGuideViewModel, actions: GuideActi
 							scroll = { scroll.value },
 							selected = selectedMinute,
 							focused = { focused },
-							running = !state.ahead,
+							minute = model.minute,
 							modifier = Modifier.weight(1f).fillMaxHeight().onSizeChanged { width.intValue = it.width },
 						)
 					}
@@ -292,14 +292,14 @@ private fun GuideCells(
 	scroll: () -> Float,
 	selected: State<Int>,
 	focused: () -> Boolean,
-	running: Boolean,
+	minute: State<Int>,
 	modifier: Modifier,
 ) {
 	val texts = remember(row.cells, painter) { arrayOfNulls<CellTexts>(row.cells?.size ?: 0) }
 	Spacer(
 		modifier = modifier.clipToBounds().drawBehind {
 			with(painter) {
-				if (row.cells == null) drawLoading() else drawCells(row, texts, scroll() * minuteWidth, selected.value, focused(), running)
+				if (row.cells == null) drawLoading() else drawCells(row, texts, scroll() * minuteWidth, selected.value, focused(), minute.value)
 			}
 		},
 	)
