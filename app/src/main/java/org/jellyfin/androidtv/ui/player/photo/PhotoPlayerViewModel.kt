@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
@@ -18,6 +17,7 @@ import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 import timber.log.Timber
@@ -39,7 +39,8 @@ class ApiPhotoServer(private val api: ApiClient) : PhotoServer {
 		api.itemsApi.getItems(
 			parentId = photo.parentId,
 			includeItemTypes = setOf(BaseItemKind.PHOTO),
-			fields = ItemRepository.itemFields,
+			// Name and picture are all it shows, and an album may hold thousands
+			fields = setOf(ItemFields.PRIMARY_IMAGE_ASPECT_RATIO),
 			sortBy = sortBy,
 			sortOrder = listOf(sortOrder),
 		).content.items
@@ -151,12 +152,23 @@ class PhotoPlayerViewModel(
 		else startPresentation()
 	}
 
+	private var shown = true
+
+	/** Not on the screen the slideshow waits, and goes on from the photo that was seen last. */
+	fun setShown(shown: Boolean) {
+		this.shown = shown
+		updatePresentation()
+	}
+
 	fun setSettingsVisible(visible: Boolean) {
 		_settingsVisible.value = visible
+		updatePresentation()
+	}
 
+	private fun updatePresentation() {
 		// Make sure presentation is stopped when settings are shown
 		// but keep the _presentationActive state
-		if (visible) {
+		if (settingsVisible.value || !shown) {
 			presentationJob?.cancel()
 			presentationJob = null
 		} else {

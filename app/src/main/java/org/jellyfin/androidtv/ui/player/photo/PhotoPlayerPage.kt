@@ -47,6 +47,9 @@ class PhotoPlayerPage(
 		}
 	}
 
+	override fun onStart() = viewModel.setShown(true)
+	override fun onStop() = viewModel.setShown(false)
+
 	@Composable
 	override fun Content() {
 		BaseScreen {

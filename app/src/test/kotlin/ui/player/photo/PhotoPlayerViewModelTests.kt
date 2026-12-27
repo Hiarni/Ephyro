@@ -52,6 +52,20 @@ class PhotoPlayerViewModelTests : FunSpec({
 
 	fun PhotoPlayerViewModel.name() = currentItem.value?.name
 
+	test("the slideshow waits while the page is not on the screen") {
+		player(server(photos)) { model ->
+			model.load()
+			model.startPresentation()
+			model.setShown(false)
+			advanceTimeBy(5 * DELAY)
+			model.name() shouldBe "2"
+
+			model.setShown(true)
+			advanceTimeBy(DELAY + 1)
+			model.name() shouldBe "3"
+		}
+	}
+
 	test("the album goes round in both directions") {
 		player(server(photos)) { model ->
 			model.load() shouldBe true
