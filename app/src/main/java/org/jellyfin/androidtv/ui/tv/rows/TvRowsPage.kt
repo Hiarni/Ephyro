@@ -93,6 +93,8 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 			.onEach {
 				applySettings()
 				onSettingsClosed()
+				// The backdrop may be off now, or on
+				showBackdrop(selector.selection.value ?: RowSelection.None)
 			}
 			.launchIn(lifecycleScope)
 
