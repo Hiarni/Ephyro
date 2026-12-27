@@ -125,6 +125,8 @@ class PlaySessionService(
 	}
 
 	private suspend fun onPlayStatePaused(stream: PlayableMediaStream, position: Duration) {
+		// Another quality chosen in a pause: the new stream may not play for long, the server has to know it
+		if (lastReportedStream !== stream && lastReportedStream?.queueEntry === stream.queueEntry) sendStreamStart(stream, position)
 		if (lastReportedStream !== stream || lastReportedPlayState != PlayState.PLAYING) return
 		lastReportedPlayState = PlayState.PAUSED
 		sendStreamUpdate(stream, position, paused = true)

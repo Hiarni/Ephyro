@@ -120,6 +120,28 @@ class PlaySessionServiceTests : FunSpec({
 		}
 	}
 
+	test("a new stream in a pause is reported as paused, a new entry that still loads is not") {
+		session {
+			val entry = videoEntry()
+			val stream = testStream(entry)
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			change(PlayState.PAUSED, stream, 12.seconds)
+			player.events.tryEmit(PlayerBackendEvent.MediaStreamReplaced(stream, 12.seconds))
+			val smaller = testStream(entry)
+			player.play(smaller)
+			change(PlayState.PAUSED, smaller, 12.seconds)
+			change(PlayState.PLAYING, smaller, 12.seconds)
+			player.events.tryEmit(PlayerBackendEvent.MediaStreamReplaced(smaller, 20.seconds))
+			val next = testStream(videoEntry())
+			player.play(next)
+			change(PlayState.PAUSED, next, 0.seconds)
+
+			reports shouldContainExactly
+				listOf("start 0s", "paused 12s", "stop 12s", "start 12s", "paused 12s", "playing 12s", "stop 20s")
+		}
+	}
+
 	test("nothing is reported before the start and after the stop") {
 		session {
 			val stream = testStream(videoEntry())
