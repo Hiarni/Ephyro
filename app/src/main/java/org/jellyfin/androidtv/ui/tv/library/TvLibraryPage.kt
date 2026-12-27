@@ -490,7 +490,7 @@ class TvLibraryPage(
 			try {
 				val item = surprisePicker.next(query)
 				// The user went on to a menu, the settings or other filters meanwhile
-				if (overlay.value !== before || settingsOpen.value || viewModel.query.value != query) return@launch
+				if (overlay.value !== before || menus.open != null || settingsOpen.value || viewModel.query.value != query) return@launch
 				if (item != null) overlay.value = LibraryOverlay.Surprise(item)
 				else Toast.makeText(context, R.string.surprise_none, Toast.LENGTH_LONG).show()
 			} catch (error: ApiClientException) {
