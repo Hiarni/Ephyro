@@ -78,16 +78,18 @@ fun MatchFrameRate(source: MediaSourceInfo?, live: Boolean, behavior: RefreshRat
 	LaunchedEffect(source?.id, live) {
 		// Nothing known about the pictures of a channel
 		if (live) activity.preferMode(0)
-		val video = source?.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO } ?: return@LaunchedEffect
+		if (source == null) return@LaunchedEffect
+		val video = source.mediaStreams?.firstOrNull { it.type == MediaStreamType.VIDEO }
 		val best = bestDisplayMode(
 			modes = display.supportedModes.map { it.toPlayerMode() },
 			native = native,
-			width = video.width ?: return@LaunchedEffect,
-			height = video.height ?: return@LaunchedEffect,
-			frameRate = video.realFrameRate ?: return@LaunchedEffect,
+			width = video?.width ?: 0,
+			height = video?.height ?: 0,
+			// Unknown: no mode fits
+			frameRate = video?.realFrameRate ?: 0f,
 			keepSize = behavior == RefreshRateSwitchingBehavior.SCALE_ON_DEVICE,
 		)
-		Timber.i("Display mode for ${video.width}x${video.height}@${video.realFrameRate}: $best")
+		Timber.i("Display mode for ${video?.width}x${video?.height}@${video?.realFrameRate}: $best")
 		// Without a fitting one that of the video before must not stay
 		activity.preferMode(best?.id ?: 0)
 	}
