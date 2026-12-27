@@ -433,6 +433,7 @@ class HomeViewModel(
 	/** Played or favorite changed in the menu: the changed item in every row, not the focused one. */
 	fun onItemChanged(id: UUID) {
 		viewModelScope.launch { refreshItem(id) }
+		rows.filter { it.def.query == HomeRowQuery.Watchlist && isOutdated(it) }.forEach(::load)
 	}
 
 	private suspend fun refreshItem(id: UUID) {

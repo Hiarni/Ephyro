@@ -28,6 +28,11 @@ sealed interface HomeRowQuery {
 		override val cacheName get() = "latest-$libraryId"
 	}
 
+	/** The films and series the user wants to watch, without those they saw by now. */
+	data object Watchlist : HomeRowQuery {
+		override val cacheName get() = "watchlist"
+	}
+
 	/** The libraries as tiles; they come from UserViewsRepository, which keeps them on disk itself. */
 	data object Views : HomeRowQuery {
 		override val cacheName get() = null
@@ -70,6 +75,7 @@ data class HomeRowDef(
 		HomeRowQuery.Views -> QueryType.Views
 		HomeRowQuery.Recordings -> QueryType.LiveTvRecording
 		HomeRowQuery.OnNow -> QueryType.LiveTvProgram
+		HomeRowQuery.Watchlist -> QueryType.Items
 		is HomeRowQuery.LiveTvButtons -> null
 	}
 
@@ -188,6 +194,13 @@ object HomeRowDefs {
 				row(HomeRowQuery.LiveTvButtons(settings.manageRecordings), HomeRowDef.BUTTON_HEIGHT),
 				row(HomeRowQuery.OnNow),
 			) else emptyList()
+
+			HomeSectionType.WATCHLIST -> listOf(
+				row(
+					HomeRowQuery.Watchlist,
+					triggers = arrayOf(ChangeTriggerType.FavoriteUpdate, ChangeTriggerType.TvPlayback, ChangeTriggerType.MoviePlayback),
+				)
+			)
 
 			// Books are not (yet) supported
 			HomeSectionType.RESUME_BOOK,

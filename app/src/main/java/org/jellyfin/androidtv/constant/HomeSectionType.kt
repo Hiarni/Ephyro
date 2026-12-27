@@ -7,6 +7,8 @@ import org.jellyfin.preference.PreferenceEnum
  * All possible homesections, "synced" with jellyfin-web.
  *
  * https://github.com/jellyfin/jellyfin-web/blob/master/src/components/homesections/homesections.js
+ *
+ * [WATCHLIST] is Ephyro's own; jellyfin-web shows nothing in its place.
  */
 enum class HomeSectionType(
 	override val serializedName: String,
@@ -21,5 +23,13 @@ enum class HomeSectionType(
 	ACTIVE_RECORDINGS("activerecordings", R.string.home_section_active_recordings),
 	NEXT_UP("nextup", R.string.home_section_next_up),
 	LIVE_TV("livetv", R.string.home_section_livetv),
+	WATCHLIST("watchlist", R.string.watchlist),
 	NONE("none", R.string.home_section_none),
+}
+
+/** With the watchlist: unless the user gave it a place, it follows what they are watching. It only shows with something on it. */
+fun List<HomeSectionType>.withWatchlist(): List<HomeSectionType> {
+	if (HomeSectionType.WATCHLIST in this) return this
+	val watching = indexOfLast { it == HomeSectionType.RESUME || it == HomeSectionType.NEXT_UP }
+	return toMutableList().apply { add(watching + 1, HomeSectionType.WATCHLIST) }
 }

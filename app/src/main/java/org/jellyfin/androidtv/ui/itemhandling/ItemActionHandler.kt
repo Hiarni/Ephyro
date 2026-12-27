@@ -119,6 +119,8 @@ class ItemActionHandler(
 			ItemMenuAction.PlayFirstUnwatched -> playFirstUnwatched(item.id, activity)
 			ItemMenuAction.MarkFavorite -> setFavorite(item.id, true, activity)
 			ItemMenuAction.UnmarkFavorite -> setFavorite(item.id, false, activity)
+			ItemMenuAction.AddToWatchlist -> setWatchlist(item.id, true, activity)
+			ItemMenuAction.RemoveFromWatchlist -> setWatchlist(item.id, false, activity)
 			ItemMenuAction.MarkPlayed -> setPlayed(item.id, true, activity)
 			ItemMenuAction.UnmarkPlayed -> setPlayed(item.id, false, activity)
 			else -> return false
@@ -178,6 +180,12 @@ class ItemActionHandler(
 
 	private fun setPlayed(itemId: UUID, played: Boolean, activity: ComponentActivity) =
 		change(activity, R.string.played_change_failed) { markPlayed(itemId, played) }
+
+	private fun setWatchlist(itemId: UUID, marked: Boolean, activity: ComponentActivity) =
+		change(activity, R.string.watchlist_change_failed) {
+			itemMutationRepository.setWatchlist(itemId, marked)
+			customMessageRepository.pushMessage(CustomMessage.RefreshCurrentItem(itemId))
+		}
 
 	/** A failed server call must not end the app, it says [failed]. */
 	private fun change(activity: ComponentActivity, @StringRes failed: Int, request: suspend () -> Unit) {

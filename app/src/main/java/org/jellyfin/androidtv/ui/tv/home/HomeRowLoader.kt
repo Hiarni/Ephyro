@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.home
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.repository.ItemRepository
+import org.jellyfin.androidtv.data.repository.watchlistTypes
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
@@ -10,6 +11,10 @@ import org.jellyfin.sdk.api.client.extensions.tvShowsApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFilter
+import org.jellyfin.sdk.model.api.ItemSortBy
+import org.jellyfin.sdk.model.api.SortOrder
+import org.jellyfin.sdk.model.api.request.GetItemsRequest
 import org.jellyfin.sdk.model.api.request.GetLatestMediaRequest
 import org.jellyfin.sdk.model.api.request.GetNextUpRequest
 import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
@@ -27,6 +32,10 @@ private const val LIMIT_RESUME = 50
 private const val LIMIT_RECORDINGS = 40
 private const val LIMIT_NEXT_UP = 50
 private const val LIMIT_ON_NOW = 20
+private const val LIMIT_WATCHLIST = 50
+
+/** What was seen stays marked on the server and is left out here, so more is asked for than shown. */
+private const val LIMIT_WATCHLIST_MARKED = 300
 
 fun apiHomeRowLoader(api: ApiClient) = HomeRowLoader { query ->
 	withContext(Dispatchers.IO) {
@@ -79,6 +88,20 @@ fun apiHomeRowLoader(api: ApiClient) = HomeRowLoader { query ->
 					limit = LIMIT_ON_NOW,
 				)
 			).content.items
+
+			HomeRowQuery.Watchlist -> api.itemsApi.getItems(
+				GetItemsRequest(
+					includeItemTypes = watchlistTypes,
+					recursive = true,
+					filters = setOf(ItemFilter.LIKES),
+					sortBy = setOf(ItemSortBy.DATE_CREATED),
+					sortOrder = setOf(SortOrder.DESCENDING),
+					fields = ItemRepository.browseFields,
+					imageTypeLimit = 1,
+					enableTotalRecordCount = false,
+					limit = LIMIT_WATCHLIST_MARKED,
+				)
+			).content.items.filter { it.userData?.played != true }.take(LIMIT_WATCHLIST)
 
 			HomeRowQuery.Views,
 			is HomeRowQuery.LiveTvButtons -> emptyList()

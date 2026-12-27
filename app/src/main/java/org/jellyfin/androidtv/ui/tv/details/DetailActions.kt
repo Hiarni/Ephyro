@@ -3,6 +3,8 @@ package org.jellyfin.androidtv.ui.tv.details
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.repository.offersWatchlist
+import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.util.sdk.canPlay
 import org.jellyfin.androidtv.util.sdk.compat.canResume
 import org.jellyfin.androidtv.util.sdk.isLiveTv
@@ -23,6 +25,7 @@ enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, va
 	RECORD(R.string.lbl_record, R.drawable.ic_record, 4),
 	RECORD_SERIES(R.string.lbl_record_series, R.drawable.ic_record_series, 4),
 	SERIES_SETTINGS(R.string.lbl_series_settings, R.drawable.ic_settings, 2),
+	WATCHLIST(R.string.watchlist_mark, R.drawable.ic_bookmark, 2),
 	WATCHED(R.string.lbl_watched, R.drawable.ic_watch),
 	FAVORITE(R.string.lbl_favorite, R.drawable.ic_heart, 2),
 	PREVIOUS_EPISODE(R.string.lbl_previous_episode, R.drawable.ic_previous_episode, 3),
@@ -76,10 +79,14 @@ object DetailActions {
 		DetailAction.TRAILER,
 		DetailAction.QUEUE,
 	)
+
+	/** Who started a title found it already: then the watchlist is the first to go. */
+	private val collapsibleStarted = listOf(DetailAction.WATCHLIST) + collapsible
 	private val menuOrder = listOf(
 		DetailAction.QUEUE,
 		DetailAction.SHUFFLE,
 		DetailAction.TRAILER,
+		DetailAction.WATCHLIST,
 		DetailAction.FAVORITE,
 		DetailAction.GO_TO_SERIES,
 	)
@@ -165,6 +172,10 @@ object DetailActions {
 	private fun MutableList<DetailButton>.userData(state: DetailState) {
 		val userData = state.item.userData ?: return
 		if (state.program != null) return
+		if (state.item.offersWatchlist()) {
+			val marked = userData.onWatchlist
+			add(DetailButton(DetailAction.WATCHLIST, active = marked, text = if (marked) R.string.watchlist_marked else R.string.watchlist_mark))
+		}
 		if (state.item.type != BaseItemKind.MUSIC_ARTIST && !state.isPerson) {
 			add(DetailButton(DetailAction.WATCHED, active = userData.played))
 		}
@@ -176,10 +187,12 @@ object DetailActions {
 	 * made ([custom]) those at the end are the least important ones.
 	 */
 	internal fun overflow(all: List<DetailButton>, custom: Boolean = false): DetailButtons {
-		val max = if (all.any { it.action == DetailAction.RESUME }) MAX_BUTTONS_RESUME else MAX_BUTTONS
+		val started = all.any { it.action == DetailAction.RESUME }
+		val max = if (started) MAX_BUTTONS_RESUME else MAX_BUTTONS
 		val shown = all.toMutableList()
 		val hidden = mutableListOf<DetailButton>()
-		val candidates = if (custom) all.map { it.action }.filter { it !in DetailLayout.fixedButtons }.reversed() else collapsible
+		val candidates = if (custom) all.map { it.action }.filter { it !in DetailLayout.fixedButtons }.reversed()
+			else if (started) collapsibleStarted else collapsible
 		for (action in candidates) {
 			// Once something moved, the button that opens the menu needs a place as well
 			val menu = if (hidden.isEmpty()) 0 else 1
@@ -193,6 +206,7 @@ object DetailActions {
 			// More room than below a button: the menu says it in full
 			when (button.action) {
 				DetailAction.QUEUE -> button.copy(text = R.string.lbl_add_to_queue)
+				DetailAction.WATCHLIST -> button.copy(text = if (button.active) R.string.watchlist_remove else R.string.watchlist_add)
 				DetailAction.FAVORITE -> button.copy(text = if (button.active) R.string.lbl_remove_favorite else R.string.lbl_add_favorite)
 				else -> button
 			}

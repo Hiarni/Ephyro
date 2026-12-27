@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.ui.itemhandling
 
 import androidx.annotation.StringRes
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.repository.offersWatchlist
+import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.util.sdk.canPlay
 import org.jellyfin.androidtv.util.sdk.compat.canResume
 import org.jellyfin.playback.core.queue.QueueEntry
@@ -14,6 +16,8 @@ import org.jellyfin.sdk.model.api.UserItemDataDto
 enum class ItemMenuAction {
 	MarkFavorite,
 	UnmarkFavorite,
+	AddToWatchlist,
+	RemoveFromWatchlist,
 	MarkPlayed,
 	UnmarkPlayed,
 	Play,
@@ -84,6 +88,10 @@ object ItemMenuModel {
 		}
 
 		addFavorite(userData)
+		if (item.offersWatchlist(userData)) {
+			if (userData.onWatchlist) addEntry(ItemMenuAction.RemoveFromWatchlist, R.string.watchlist_remove)
+			else addEntry(ItemMenuAction.AddToWatchlist, R.string.watchlist_add)
+		}
 	}
 
 	fun playMenu(item: BaseItemDto, isMusic: Boolean): List<ItemMenuEntry> = buildList {

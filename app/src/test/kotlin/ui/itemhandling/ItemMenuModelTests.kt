@@ -7,6 +7,7 @@ import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.AddToQueue
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.AddToWatchlist
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.ClearQueue
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.GoToNowPlaying
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.InstantMix
@@ -18,6 +19,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayFromHere
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayShuffle
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromQueue
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.ShuffleQueue
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromWatchlist
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.UnmarkFavorite
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.UnmarkPlayed
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.folder
@@ -39,7 +41,20 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(Play, R.string.lbl_play),
 			ItemMenuEntry(MarkPlayed, R.string.lbl_mark_played),
 			ItemMenuEntry(MarkFavorite, R.string.lbl_add_favorite),
+			ItemMenuEntry(AddToWatchlist, R.string.watchlist_add),
 		)
+	}
+
+	test("only films and series can be on the watchlist, seen ones only leave it") {
+		fun watchlist(type: BaseItemKind, marked: Boolean = false, played: Boolean = false) =
+			actions(item(type, userData = userData(played = played).copy(likes = true.takeIf { marked })))
+				.filter { it == AddToWatchlist || it == RemoveFromWatchlist }
+		watchlist(BaseItemKind.SERIES) shouldBe listOf(AddToWatchlist)
+		watchlist(BaseItemKind.MOVIE, marked = true) shouldBe listOf(RemoveFromWatchlist)
+		watchlist(BaseItemKind.MOVIE, played = true) shouldBe emptyList()
+		watchlist(BaseItemKind.MOVIE, marked = true, played = true) shouldBe listOf(RemoveFromWatchlist)
+		watchlist(BaseItemKind.EPISODE) shouldBe emptyList()
+		watchlist(BaseItemKind.BOX_SET) shouldBe emptyList()
 	}
 
 	test("a played favorite offers to undo both") {
@@ -56,9 +71,9 @@ class ItemMenuModelTests : FunSpec({
 	}
 
 	test("an item that cannot be played has no play entries") {
-		actions(item(BaseItemKind.MOVIE, isPlaceHolder = true)) shouldBe listOf(MarkPlayed, MarkFavorite)
+		actions(item(BaseItemKind.MOVIE, isPlaceHolder = true)) shouldBe listOf(MarkPlayed, MarkFavorite, AddToWatchlist)
 		// A folder without children cannot be played either
-		actions(item(BaseItemKind.SERIES, folder = true, children = 0)) shouldBe listOf(MarkPlayed, MarkFavorite)
+		actions(item(BaseItemKind.SERIES, folder = true, children = 0)) shouldBe listOf(MarkPlayed, MarkFavorite, AddToWatchlist)
 	}
 
 	test("a series with unplayed episodes starts with first unwatched and offers shuffle") {
@@ -69,6 +84,7 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(PlayShuffle, R.string.lbl_shuffle_all),
 			ItemMenuEntry(MarkPlayed, R.string.lbl_mark_played),
 			ItemMenuEntry(MarkFavorite, R.string.lbl_add_favorite),
+			ItemMenuEntry(AddToWatchlist, R.string.watchlist_add),
 		)
 	}
 
@@ -157,7 +173,7 @@ class ItemMenuModelTests : FunSpec({
 
 	test("other cards get the item menu, cards without an item none") {
 		val movie = item(BaseItemKind.MOVIE)
-		ItemMenuModel.menu(row(movie), movie.userData, AudioState()).map { it.action } shouldBe listOf(Play, MarkPlayed, MarkFavorite)
+		ItemMenuModel.menu(row(movie), movie.userData, AudioState()).map { it.action } shouldBe listOf(Play, MarkPlayed, MarkFavorite, AddToWatchlist)
 		ItemMenuModel.menu(GridButtonBaseRowItem(GridButton(1, "x")), null, AudioState()) shouldBe emptyList()
 	}
 })

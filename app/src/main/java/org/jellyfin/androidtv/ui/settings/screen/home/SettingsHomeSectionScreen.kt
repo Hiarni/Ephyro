@@ -42,11 +42,16 @@ fun SettingsHomeSectionScreen(index: Int) {
 		overline = stringResource(R.string.home_prefs),
 	) {
 		items(HomeSectionType.entries.filter { it != HomeSectionType.RESUME_BOOK || it == sectionType }) { entry ->
-			val hint = stringResource(R.string.home_section_library_hint)
-				.takeIf { !libraryTiles && (entry == HomeSectionType.LIBRARY_TILES_SMALL || entry == HomeSectionType.LIBRARY_BUTTONS) }
+			val hint = when (entry) {
+				HomeSectionType.LIBRARY_TILES_SMALL,
+				HomeSectionType.LIBRARY_BUTTONS -> R.string.home_section_library_hint.takeIf { !libraryTiles }
+
+				HomeSectionType.WATCHLIST -> R.string.home_section_watchlist_hint
+				else -> null
+			}
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },
-				captionContent = hint?.let { { Text(it) } },
+				captionContent = hint?.let { { Text(stringResource(it)) } },
 				trailingContent = { RadioButton(checked = sectionType == entry) },
 				onClick = {
 					sectionType = entry

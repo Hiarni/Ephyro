@@ -36,6 +36,7 @@ interface DetailServer {
 	suspend fun previousEpisode(series: UUID, episode: UUID): UUID?
 	suspend fun localTrailers(id: UUID): List<BaseItemDto>
 	suspend fun setFavorite(id: UUID, favorite: Boolean): UserItemDataDto
+	suspend fun setWatchlist(id: UUID, marked: Boolean): UserItemDataDto
 	suspend fun setPlayed(id: UUID, played: Boolean): UserItemDataDto
 	suspend fun delete(id: UUID)
 
@@ -82,6 +83,7 @@ class ApiDetailServer(
 
 	override suspend fun localTrailers(id: UUID) = io { api.userLibraryApi.getLocalTrailers(id).content }
 	override suspend fun setFavorite(id: UUID, favorite: Boolean) = mutations.setFavorite(id, favorite)
+	override suspend fun setWatchlist(id: UUID, marked: Boolean) = mutations.setWatchlist(id, marked)
 	override suspend fun setPlayed(id: UUID, played: Boolean) = mutations.setPlayed(id, played)
 
 	override suspend fun delete(id: UUID) {

@@ -41,7 +41,17 @@ class DetailActionsTests : FunSpec({
 
 	test("a film that was not started") {
 		buttons(DetailState(movie)).actions shouldContainExactly
-			listOf(DetailAction.PLAY, DetailAction.WATCHED, DetailAction.FAVORITE)
+			listOf(DetailAction.PLAY, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.FAVORITE)
+	}
+
+	test("the watchlist says whether the film is on it, a seen film is not offered") {
+		fun button(state: DetailState) = DetailActions.all(state, nobody, now).firstOrNull { it.action == DetailAction.WATCHLIST }
+		button(DetailState(movie))?.text shouldBe R.string.watchlist_mark
+		val marked = button(DetailState(movie.copy(userData = detailUserData().copy(likes = true))))
+		marked?.active shouldBe true
+		marked?.text shouldBe R.string.watchlist_marked
+		button(DetailState(movie.copy(userData = detailUserData(played = true)))) shouldBe null
+		button(DetailState(episode)) shouldBe null
 	}
 
 	test("a started film goes on where it was, a little earlier if the settings say so") {
@@ -56,17 +66,17 @@ class DetailActionsTests : FunSpec({
 		buttons(started, nobody.copy(preroll = 90.seconds)).shown.first().resume shouldBe ResumeLabel.Position(0.seconds)
 	}
 
-	test("with the wide button only four fit, the favorite moves into the menu first") {
+	test("with the wide button only four fit, the watchlist and the favorite move into the menu first") {
 		val state = DetailState(movie.copy(userData = detailUserData(minutes = 4), canDelete = true))
 		val buttons = buttons(state)
 		buttons.actions shouldContainExactly listOf(
 			DetailAction.RESUME, DetailAction.PLAY, DetailAction.WATCHED, DetailAction.DELETE, DetailAction.MORE,
 		)
-		buttons.menuActions shouldContainExactly listOf(DetailAction.FAVORITE)
+		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE)
 	}
 
 	test("without it five fit and nothing is hidden") {
-		val state = DetailState(series.copy(canDelete = true))
+		val state = DetailState(series.copy(canDelete = true, userData = detailUserData(played = true)))
 		buttons(state).actions shouldContainExactly listOf(
 			DetailAction.PLAY, DetailAction.SHUFFLE, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.DELETE,
 		)
@@ -76,7 +86,7 @@ class DetailActionsTests : FunSpec({
 	test("the menu keeps its own order and says what the favorite does") {
 		val state = DetailState(series.copy(canDelete = true, userData = detailUserData(favorite = true, percentage = 10.0)))
 		val buttons = buttons(state, nobody.copy(trailer = true))
-		buttons.menuActions shouldContainExactly listOf(DetailAction.SHUFFLE, DetailAction.TRAILER, DetailAction.FAVORITE)
+		buttons.menuActions shouldContainExactly listOf(DetailAction.SHUFFLE, DetailAction.TRAILER, DetailAction.WATCHLIST, DetailAction.FAVORITE)
 		buttons.menu.last().text shouldBe R.string.lbl_remove_favorite
 	}
 

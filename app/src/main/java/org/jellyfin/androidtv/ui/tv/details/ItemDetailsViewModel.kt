@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -344,6 +345,14 @@ class ItemDetailsViewModel(
 		val item = _state.value?.item ?: return@run
 		val favorite = item.userData?.isFavorite != true
 		val userData = attempt("the favorite", R.string.favorite_change_failed) { server.setFavorite(item.id, favorite) } ?: return@run
+		setUserData(item.id, userData)
+		refresh.lastFavoriteUpdate = now()
+	}
+
+	fun toggleWatchlist(): Unit = run(DetailAction.WATCHLIST) {
+		val item = _state.value?.item ?: return@run
+		val marked = !item.userData.onWatchlist
+		val userData = attempt("the watchlist", R.string.watchlist_change_failed) { server.setWatchlist(item.id, marked) } ?: return@run
 		setUserData(item.id, userData)
 		refresh.lastFavoriteUpdate = now()
 	}

@@ -429,6 +429,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 
 			DetailAction.WATCHED -> model.togglePlayed()
 			DetailAction.FAVORITE -> model.toggleFavorite()
+			DetailAction.WATCHLIST -> model.toggleWatchlist()
 			DetailAction.PREVIOUS_EPISODE -> state.previous?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.GO_TO_SERIES -> item.seriesId?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.OPEN_ARTIST -> item.albumArtists?.firstOrNull()?.let { navigationRepository.navigate(Destinations.itemDetails(it.id)) }

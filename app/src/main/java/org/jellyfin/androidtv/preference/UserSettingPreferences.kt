@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.preference
 
 import org.jellyfin.androidtv.constant.HomeSectionType
+import org.jellyfin.androidtv.constant.withWatchlist
 import org.jellyfin.androidtv.preference.store.DisplayPreferencesStore
 import org.jellyfin.preference.enumPreference
 import org.jellyfin.preference.intPreference
@@ -46,4 +47,5 @@ class UserSettingPreferences(
 		get() = homesections
 			.map(::get)
 			.filterNot { it == HomeSectionType.NONE }
+			.withWatchlist()
 }

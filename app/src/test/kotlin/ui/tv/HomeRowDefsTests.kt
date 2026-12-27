@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.HomeSectionType
+import org.jellyfin.androidtv.constant.withWatchlist
 import org.jellyfin.androidtv.ui.tv.home.HomeRowDef
 import org.jellyfin.androidtv.ui.tv.home.HomeRowDefs
 import org.jellyfin.androidtv.ui.tv.home.HomeRowQuery
@@ -37,6 +38,15 @@ class HomeRowDefsTests : FunSpec({
 		val libraries = listOf(movies, excluded) +
 			listOf(CollectionType.PLAYLISTS, CollectionType.LIVETV, CollectionType.BOXSETS, CollectionType.BOOKS).map { library(it) }
 		HomeRowDefs.latestLibraries(libraries, listOf(excluded.id)) shouldBe listOf(movies)
+	}
+
+	test("the watchlist follows what the user is watching unless it has a place of its own") {
+		val watchlist = HomeSectionType.WATCHLIST
+		listOf(HomeSectionType.RESUME, HomeSectionType.NEXT_UP, HomeSectionType.LATEST_MEDIA).withWatchlist() shouldBe
+			listOf(HomeSectionType.RESUME, HomeSectionType.NEXT_UP, watchlist, HomeSectionType.LATEST_MEDIA)
+		listOf(HomeSectionType.LATEST_MEDIA).withWatchlist() shouldBe listOf(watchlist, HomeSectionType.LATEST_MEDIA)
+		listOf(HomeSectionType.LATEST_MEDIA, watchlist).withWatchlist() shouldBe listOf(HomeSectionType.LATEST_MEDIA, watchlist)
+		HomeRowDefs.of(HomeRowSettings(listOf(watchlist)), emptyList()).single().query shouldBe HomeRowQuery.Watchlist
 	}
 
 	test("tiles only show when turned on, small and large the other way round than on the server") {

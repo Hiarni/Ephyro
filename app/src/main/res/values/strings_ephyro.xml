@@ -61,6 +61,13 @@
 	<string name="surprise_me">Surprise me</string>
 	<string name="surprise_another">Another one</string>
 	<string name="surprise_none">No unwatched film fits these filters</string>
+	<string name="watchlist">Watchlist</string>
+	<string name="watchlist_add">Add to watchlist</string>
+	<string name="watchlist_remove">Remove from watchlist</string>
+	<string name="watchlist_mark">Watch later</string>
+	<string name="watchlist_marked">On watchlist</string>
+	<string name="watchlist_change_failed">The watchlist could not be changed</string>
+	<string name="home_section_watchlist_hint">Without a place of its own it follows what you are watching</string>
 	<string name="pref_ui_scale">Interface size</string>
 	<string name="pref_ui_scale_description">Text, icons and cards grow or shrink together and stay sharp</string>
 	<string name="pref_ui_scale_default">%1$d %% (default)</string>

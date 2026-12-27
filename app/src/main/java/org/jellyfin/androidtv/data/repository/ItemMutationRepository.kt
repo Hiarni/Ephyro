@@ -7,12 +7,28 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.UUID
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import java.time.Instant
+
+/** What can be on the watchlist. */
+val watchlistTypes = setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES)
+
+/**
+ * Whether the title is on the watchlist. The server keeps no such list: its "like" stands for it, which it has per user
+ * for every title and no app of Jellyfin shows. (A playlist would take a series apart into its episodes.)
+ */
+val UserItemDataDto?.onWatchlist get() = this?.likes == true
+
+/** Whether to offer the watchlist for this title: once seen there is no reason to put it there. */
+fun BaseItemDto.offersWatchlist(userData: UserItemDataDto? = this.userData) =
+	type in watchlistTypes && userData != null && (!userData.played || userData.onWatchlist)
 
 interface ItemMutationRepository {
 	suspend fun setFavorite(item: UUID, favorite: Boolean): UserItemDataDto
 	suspend fun setPlayed(item: UUID, played: Boolean): UserItemDataDto
+	suspend fun setWatchlist(item: UUID, marked: Boolean): UserItemDataDto
 }
 
 class ItemMutationRepositoryImpl(
@@ -39,6 +55,16 @@ class ItemMutationRepositoryImpl(
 		val now = Instant.now()
 		dataRefreshService.lastMoviePlayback = now
 		dataRefreshService.lastTvPlayback = now
+		return response
+	}
+
+	override suspend fun setWatchlist(item: UUID, marked: Boolean): UserItemDataDto {
+		val response by when {
+			marked -> withContext(Dispatchers.IO) { api.userLibraryApi.updateUserItemRating(itemId = item, likes = true) }
+			else -> withContext(Dispatchers.IO) { api.userLibraryApi.deleteUserItemRating(itemId = item) }
+		}
+
+		dataRefreshService.lastFavoriteUpdate = Instant.now()
 		return response
 	}
 }

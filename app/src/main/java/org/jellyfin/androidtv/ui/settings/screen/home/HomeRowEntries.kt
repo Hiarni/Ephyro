@@ -47,7 +47,7 @@ fun rememberHomeRowEntries(): List<HomeRowEntry> {
 			HomeRowEntry(
 				key = HomeBackdrop.homeKey(section),
 				title = stringResource(section.nameRes),
-				shaped = section == HomeSectionType.RESUME || section == HomeSectionType.NEXT_UP,
+				shaped = section == HomeSectionType.RESUME || section == HomeSectionType.NEXT_UP || section == HomeSectionType.WATCHLIST,
 			)
 		)
 	}

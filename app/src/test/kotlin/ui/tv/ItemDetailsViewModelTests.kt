@@ -98,6 +98,11 @@ internal class FakeServer : DetailServer {
 		return detailUserData(favorite = favorite)
 	}
 
+	override suspend fun setWatchlist(id: UUID, marked: Boolean): UserItemDataDto {
+		ask("watchlist $marked")
+		return detailUserData().copy(likes = true.takeIf { marked })
+	}
+
 	override suspend fun setPlayed(id: UUID, played: Boolean): UserItemDataDto {
 		ask("played $played")
 		return detailUserData(played = played)
@@ -376,6 +381,19 @@ class ItemDetailsViewModelTests : FunSpec({
 			item.userData?.played shouldBe true
 			refresh.lastMoviePlayback shouldBe now.minusMillis(100)
 			events shouldContainExactly listOf(DetailEvent.ReloadRows)
+		}
+	}
+
+	test("the watchlist is marked and unmarked, and the home screen loads its row anew") {
+		page(movie) {
+			model.toggleWatchlist()
+			settle()
+			item.userData?.likes shouldBe true
+			refresh.lastFavoriteUpdate shouldBe now.minusMillis(100)
+			model.toggleWatchlist()
+			settle()
+			item.userData?.likes shouldBe null
+			server.requests.filter { it.startsWith("watchlist") } shouldContainExactly listOf("watchlist true", "watchlist false")
 		}
 	}
 
