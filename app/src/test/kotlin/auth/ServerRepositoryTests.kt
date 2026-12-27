@@ -148,4 +148,19 @@ class ServerRepositoryTests : FunSpec({
 	test("a new name or version makes another server, so the screens show it") {
 		(Server(id, "Alt", address, version = "12.3.0") == Server(id, "Neu", address, version = "12.4.0")) shouldBe false
 	}
+
+	test("a server at another address does not get the sign ins of the one it says to be") {
+		val user = UUID.randomUUID()
+		fun known(address: String) = AuthenticationStoreServer(
+			name = "Demo",
+			address = address,
+			users = mapOf(user to AuthenticationStoreUser(name = "Mara", accessToken = "geheim")),
+		)
+		val moved = add(known("http://192.168.0.10:8096")) { BrandingOptionsDto(splashscreenEnabled = false) }
+		moved.address shouldBe address
+		moved.users.getValue(user).name shouldBe "Mara"
+		moved.users.getValue(user).accessToken shouldBe null
+
+		add(known("$address/")) { BrandingOptionsDto(splashscreenEnabled = false) }.users.getValue(user).accessToken shouldBe "geheim"
+	}
 })

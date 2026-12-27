@@ -157,7 +157,10 @@ class ServerRepositoryImpl(
 				loginDisclaimer = if (branding == null) storedServer.loginDisclaimer else branding.loginDisclaimer,
 				splashscreenEnabled = branding?.splashscreenEnabled ?: storedServer.splashscreenEnabled,
 				setupCompleted = systemInfo.startupWizardCompleted ?: true,
-				lastUsed = Instant.now().toEpochMilli()
+				lastUsed = Instant.now().toEpochMilli(),
+				// Everyone in the network can claim to be this server: at another address the users have to sign in again
+				users = if (sameAddress(storedServer.address, chosenRecommendation.address)) storedServer.users
+				else storedServer.users.mapValues { (_, user) -> user.copy(accessToken = null) },
 			) ?: AuthenticationStoreServer(
 				name = systemInfo.serverName ?: "Jellyfin Server",
 				address = chosenRecommendation.address,
@@ -273,3 +276,5 @@ class ServerRepositoryImpl(
 		)
 	}
 }
+
+private fun sameAddress(a: String, b: String) = a.trimEnd('/').equals(b.trimEnd('/'), ignoreCase = true)
