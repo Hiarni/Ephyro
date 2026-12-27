@@ -11,6 +11,7 @@ import org.jellyfin.androidtv.ui.livetv.tvChannel
 import org.jellyfin.androidtv.ui.livetv.tvProgram
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 internal val GUIDE_START: LocalDateTime = LocalDateTime.of(2026, 5, 4, 20, 10)
 
@@ -50,6 +51,24 @@ class GuideModelTests : FunSpec({
 
 	test("a program over the end stops at the window") {
 		guideCells(listOf(tvProgram(channel, GUIDE_START.plusMinutes(100), 90)), window, guideOptions()).last().time() shouldBe (100 to 120)
+	}
+
+	test("the night the clocks go forward has no hour without programs") {
+		// 02:00 to 03:00 is left out
+		val night = GuideWindow(LocalDateTime.of(2027, 3, 28, 1, 0), 3, ZoneId.of("Europe/Vienna"))
+		val first = tvProgram(channel, LocalDateTime.of(2027, 3, 28, 1, 0), 60).copy(endDate = LocalDateTime.of(2027, 3, 28, 3, 0))
+		val second = tvProgram(channel, LocalDateTime.of(2027, 3, 28, 3, 0), 60)
+		guideCells(listOf(first, second), night, guideOptions()).map { it.time() } shouldContainExactly listOf(0 to 60, 60 to 120, 120 to 180)
+		night.timeAt(60) shouldBe LocalDateTime.of(2027, 3, 28, 3, 0)
+		night.end shouldBe LocalDateTime.of(2027, 3, 28, 5, 0)
+	}
+
+	test("the hour that comes twice when the clocks go back shows the programs of both") {
+		val night = GuideWindow(LocalDateTime.of(2026, 10, 25, 2, 0), 3, ZoneId.of("Europe/Vienna"))
+		fun at(hour: Int, minute: Int) = LocalDateTime.of(2026, 10, 25, hour, minute)
+		val programs = listOf(at(2, 0) to at(2, 40), at(2, 40) to at(2, 10), at(2, 10) to at(3, 0), at(3, 0) to at(4, 0))
+			.map { (start, end) -> tvProgram(channel, start, 0).copy(endDate = end) }
+		guideCells(programs, night, guideOptions()).map { it.time() } shouldContainExactly listOf(0 to 40, 40 to 70, 70 to 120, 120 to 180)
 	}
 
 	test("the cell at a minute, and the last one at the end") {

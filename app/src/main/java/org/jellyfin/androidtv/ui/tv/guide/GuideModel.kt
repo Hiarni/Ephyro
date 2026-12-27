@@ -8,6 +8,7 @@ import org.jellyfin.androidtv.util.sdk.isNew
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.time.Duration
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 private const val MINUTES_PER_HOUR = 60
 private const val HALF_HOUR = 30
@@ -21,14 +22,23 @@ private const val MIN_MARK_DISTANCE = 8
 
 /** The time the guide shows. Everything in it is told in minutes since [start], a whole minute. */
 @Immutable
-data class GuideWindow(val start: LocalDateTime, val hours: Int) {
+data class GuideWindow(val start: LocalDateTime, val hours: Int, private val zone: ZoneId = ZoneId.systemDefault()) {
 	val minutes get() = hours * MINUTES_PER_HOUR
-	val end: LocalDateTime get() = start.plusHours(hours.toLong())
+	val end: LocalDateTime get() = timeAt(minutes)
 
-	fun timeAt(minute: Int): LocalDateTime = start.plusMinutes(minute.toLong())
+	fun timeAt(minute: Int): LocalDateTime = start.atZone(zone).plusMinutes(minute.toLong()).toLocalDateTime()
 
-	/** The minute of [time], at the edge when it lies outside. */
-	fun minuteOf(time: LocalDateTime): Int = Duration.between(start, time).toMinutes().coerceIn(0L, minutes.toLong()).toInt()
+	/**
+	 * The minute of [time], at the edge when it lies outside. The hour that comes twice when the clocks go back is the
+	 * second one if the first lies before the minute [from].
+	 */
+	fun minuteOf(time: LocalDateTime, from: Int = 0): Int {
+		val begin = start.atZone(zone)
+		val first = time.atZone(zone)
+		val minute = Duration.between(begin, first).toMinutes()
+		return (if (minute < from) Duration.between(begin, first.withLaterOffsetAtOverlap()).toMinutes() else minute)
+			.coerceIn(0L, minutes.toLong()).toInt()
+	}
 
 	/** The minutes the timeline names: the start and every half hour. */
 	fun marks(): List<Int> {
@@ -109,8 +119,8 @@ fun guideCells(programs: List<BaseItemDto>, window: GuideWindow, options: GuideO
 	return buildList {
 		var filled = 0
 		for (program in programs) {
-			val start = program.startDate?.let(window::minuteOf) ?: 0
-			val end = program.endDate?.let(window::minuteOf) ?: window.minutes
+			val start = program.startDate?.let { window.minuteOf(it, filled) } ?: 0
+			val end = program.endDate?.let { window.minuteOf(it, start + 1) } ?: window.minutes
 			if (start < filled || end <= start) continue
 			if (start > filled) add(GuideCell(null, filled, start))
 			add(
