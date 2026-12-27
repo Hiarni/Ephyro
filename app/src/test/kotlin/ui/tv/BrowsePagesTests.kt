@@ -155,6 +155,9 @@ class BrowsePagesTests : FunSpec({
 
 	test("a folder starts with continue watching and latest, an empty one has nothing") {
 		BrowsePages.folder(folder()).keys() shouldBe listOf("resume", "latest", "items")
+		// Several episodes may have played in a row, all of their cards have to follow
+		val videos = setOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback)
+		(BrowsePages.folder(folder()) + BrowsePages.collection(folder())).forEach { it.triggers shouldBe videos }
 		BrowsePages.folder(folder(BaseItemKind.CHANNEL_FOLDER_ITEM, childCount = null)).keys() shouldBe listOf("latest", "items")
 		BrowsePages.folder(folder(BaseItemKind.CHANNEL, childCount = null)).keys() shouldBe listOf("items")
 		BrowsePages.folder(folder(BaseItemKind.FOLDER, childCount = 0)).shouldBeEmpty()

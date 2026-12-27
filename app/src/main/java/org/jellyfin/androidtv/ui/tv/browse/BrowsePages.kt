@@ -292,10 +292,12 @@ object BrowsePages {
 			)
 		}
 
+	private val videoPlayback = setOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback)
+
 	fun collection(folder: BaseItemDto): List<BrowseRowSpec> {
 		val items = GetItemsRequest(fields = ItemRepository.itemFields, parentId = folder.id)
 		fun row(key: String, name: Int, request: GetItemsRequest) =
-			BrowseRowSpec(key, title(name), BrowseRowQuery.Items(request), PAGE_FOLDER)
+			BrowseRowSpec(key, title(name), BrowseRowQuery.Items(request), PAGE_FOLDER, triggers = videoPlayback)
 		return listOf(
 			row("movies", R.string.lbl_movies, items.copy(includeItemTypes = setOf(BaseItemKind.MOVIE))),
 			row("series", R.string.lbl_tv_series, items.copy(includeItemTypes = setOf(BaseItemKind.SERIES))),
@@ -316,6 +318,7 @@ object BrowsePages {
 						query = BrowseRowQuery.Items(
 							newest.copy(filters = setOf(ItemFilter.IS_RESUMABLE), sortBy = setOf(ItemSortBy.DATE_PLAYED))
 						),
+						triggers = videoPlayback,
 					)
 				)
 				add(
@@ -325,6 +328,7 @@ object BrowsePages {
 						query = BrowseRowQuery.Items(
 							newest.copy(filters = setOf(ItemFilter.IS_UNPLAYED), sortBy = setOf(ItemSortBy.DATE_CREATED))
 						),
+						triggers = videoPlayback,
 					)
 				)
 			}
@@ -337,6 +341,8 @@ object BrowsePages {
 					title = if (season && name != null) BrowseRowTitle.Text(name) else title(R.string.lbl_by_name),
 					query = BrowseRowQuery.Items(items),
 					pageSize = PAGE_FOLDER,
+					// Several episodes may have played by now, not only the focused one
+					triggers = videoPlayback,
 				)
 			)
 			if (!season) return@buildList
