@@ -131,6 +131,9 @@ class MainActivity : ComponentActivity() {
 		LeanbackChannelWorker.update(workManager)
 		SpeedCompile.enqueueIfDue(this)
 
+		// Only made anew (another size or language): the user is still here
+		if (isChangingConfigurations) return
+
 		// Not in the scope of the activity: closed with back it ends right now, and the session would stay open
 		ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
 			Timber.i("MainActivity stopped")
