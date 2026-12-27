@@ -59,7 +59,8 @@ class Router(
 	}
 
 	fun back() {
-		backStack.removeLastOrNull()
+		// The first route stays: pressed twice in a row there would be nothing left to show
+		if (backStack.size > 1) backStack.removeLastOrNull()
 	}
 }
 
