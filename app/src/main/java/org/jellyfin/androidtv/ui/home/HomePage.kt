@@ -57,7 +57,8 @@ class HomePage(host: PageHost) : TvRowsPage(host) {
 	override fun onSettingsClosed() = viewModel.refreshSettings()
 
 	override fun startsOnClick(rowKey: String, item: BaseItemDto) =
-		rowKey == HomeSectionType.RESUME.serializedName && userPreferences[UserPreferences.homeResumeStarts]
+		// A row placed twice has a number behind its key
+		rowKey.substringBefore('#') == HomeSectionType.RESUME.serializedName && userPreferences[UserPreferences.homeResumeStarts]
 
 	override fun showBackdrop(selection: RowSelection) {
 		val item = selection.entry?.row?.baseItem
