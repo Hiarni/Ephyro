@@ -3,8 +3,10 @@ package org.jellyfin.androidtv.ui.tv.library
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -136,7 +138,10 @@ fun SurpriseDialog(item: BaseItemDto, onPlay: () -> Unit, onAnother: () -> Unit,
 					maxLines = 2,
 					overflow = TextOverflow.Ellipsis,
 				)
-				BaseItemInfoRow(item = item, mediaSource = null, includeRuntime = true)
+				// The rating fills the height it gets
+				Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.height(InfoHeight)) {
+					BaseItemInfoRow(item = item, mediaSource = null, includeRuntime = true)
+				}
 				item.genres?.takeIf { it.isNotEmpty() }?.let { genres ->
 					Text(genres.joinToString(), fontSize = 14.sp, color = EphyroColors.TextFaint, maxLines = 1, overflow = TextOverflow.Ellipsis)
 				}
@@ -168,5 +173,6 @@ fun SurpriseDialog(item: BaseItemDto, onPlay: () -> Unit, onAnother: () -> Unit,
 
 private val DialogShape = RoundedCornerShape(16.dp)
 private val PosterHeight = 225.dp
+private val InfoHeight = 20.dp
 private const val POSTER_RATIO = 2f / 3f
 private const val POSTER_PX = 675
