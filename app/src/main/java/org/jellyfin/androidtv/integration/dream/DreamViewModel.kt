@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import coil3.ImageLoader
 import coil3.request.ImageRequest
+import coil3.size.Precision
+import coil3.size.Scale
 import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -135,8 +137,11 @@ class DreamViewModel(
 	}.cancellable()
 
 	private suspend fun BaseItemDto.asLibraryShowcase(): DreamContent.LibraryShowcase? = withContext(Dispatchers.IO) {
-		val logoUrl = itemImages[ImageType.LOGO]?.getUrl(api)
-		val backdropUrl = itemBackdropImages.randomOrNull()?.getUrl(api)
+		// In the size of the screen: a 4K original takes ~33 MB, and two are in memory while they fade
+		val width = context.resources.displayMetrics.widthPixels
+		val height = context.resources.displayMetrics.heightPixels
+		val logoUrl = itemImages[ImageType.LOGO]?.getUrl(api, maxWidth = width / 2)
+		val backdropUrl = itemBackdropImages.randomOrNull()?.getUrl(api, maxWidth = width)
 
 		// Require a backdrop
 		if (backdropUrl == null) return@withContext null
@@ -151,7 +156,12 @@ class DreamViewModel(
 		}
 
 		val backdrop = imageLoader.execute(
-			request = ImageRequest.Builder(context).data(backdropUrl).build()
+			request = ImageRequest.Builder(context)
+				.data(backdropUrl)
+				.size(width, height)
+				.scale(Scale.FILL)
+				.precision(Precision.INEXACT)
+				.build()
 		).image?.toBitmap()
 
 		if (backdrop == null) null
