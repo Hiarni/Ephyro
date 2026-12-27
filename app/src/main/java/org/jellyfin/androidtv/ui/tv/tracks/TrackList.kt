@@ -16,6 +16,13 @@ import java.util.UUID
 @Immutable
 data class Track(val key: String, val item: BaseItemDto)
 
+/**
+ * The line of [tracks] with the song [id] that plays, null when it is not in the list. In the list twice it is the one at
+ * [index], where it is in the queue: a list plays from its first line on. Shuffled nobody can tell, then it is the first.
+ */
+fun playingTrack(tracks: List<Track>, id: UUID?, index: Int): Track? =
+	if (id == null) null else tracks.getOrNull(index)?.takeIf { it.item.id == id } ?: tracks.firstOrNull { it.item.id == id }
+
 /** The lines for [items], with keys that stay the same when the list is loaded again. */
 fun tracksOf(items: List<BaseItemDto>): List<Track> {
 	val seen = HashMap<UUID, Int>()

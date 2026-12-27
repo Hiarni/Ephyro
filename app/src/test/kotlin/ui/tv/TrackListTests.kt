@@ -10,6 +10,7 @@ import org.jellyfin.androidtv.ui.tv.details.DetailAction
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListActions
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListState
 import org.jellyfin.androidtv.ui.tv.tracks.TrackText
+import org.jellyfin.androidtv.ui.tv.tracks.playingTrack
 import org.jellyfin.androidtv.ui.tv.tracks.trackScrollDistance
 import org.jellyfin.androidtv.ui.tv.tracks.tracksOf
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -32,6 +33,16 @@ class TrackListTests : FunSpec({
 		val tracks = tracksOf(listOf(song, episode, song))
 		tracks.map { it.key }.shouldBeUnique()
 		tracksOf(listOf(song, episode, song)).map { it.key } shouldBe tracks.map { it.key }
+	}
+
+	test("a song that is in the list twice plays in one line: the one it is in the queue, shuffled the first") {
+		val tracks = tracksOf(listOf(song, episode, song))
+		playingTrack(tracks, song.id, 2) shouldBe tracks[2]
+		playingTrack(tracks, song.id, 0) shouldBe tracks[0]
+		playingTrack(tracks, song.id, 1) shouldBe tracks[0]
+		playingTrack(tracks, song.id, 9) shouldBe tracks[0]
+		playingTrack(tracks, UUID.randomUUID(), 0) shouldBe null
+		playingTrack(tracks, null, 0) shouldBe null
 	}
 
 	test("an album has all its buttons, adding to the queue comes first when there is one") {

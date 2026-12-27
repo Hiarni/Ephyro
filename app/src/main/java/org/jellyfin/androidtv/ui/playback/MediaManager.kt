@@ -12,6 +12,11 @@ interface MediaManager {
 	val currentAudioQueueDisplayPosition: String?
 	val currentAudioQueueDisplaySize: String?
 	val currentAudioItem: BaseItemDto?
+
+	/** The entry of the queue with [currentAudioItem], and where it is in the queue. */
+	val currentAudioEntry: QueueEntry?
+	val currentAudioIndex: Int
+
 	fun toggleRepeat(): Boolean
 	val isRepeatMode: Boolean
 	val isShuffleMode: Boolean

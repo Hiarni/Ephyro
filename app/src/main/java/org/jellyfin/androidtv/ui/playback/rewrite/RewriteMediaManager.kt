@@ -55,6 +55,12 @@ class RewriteMediaManager(
 		get() = playbackManager.queue.entry.value?.baseItem
 			?.takeIf { it.mediaType == MediaType.AUDIO }
 
+	override val currentAudioEntry: QueueEntry?
+		get() = playbackManager.queue.entry.value?.takeIf { it.baseItem?.mediaType == MediaType.AUDIO }
+
+	override val currentAudioIndex: Int
+		get() = playbackManager.queue.entryIndex.value
+
 	override fun toggleRepeat(): Boolean {
 		val newMode = when (playbackManager.state.repeatMode.value) {
 			RepeatMode.NONE -> RepeatMode.REPEAT_ENTRY_INFINITE

@@ -126,6 +126,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 
 	private fun updatePlaying() {
 		playing.id = if (mediaManager.isPlayingAudio) mediaManager.currentAudioItem?.id else null
+		playing.index = mediaManager.currentAudioIndex
 		playing.seconds = mediaManager.currentAudioPosition / MILLIS
 		hasQueue = mediaManager.hasAudioQueueItems()
 	}
@@ -208,7 +209,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 	}
 
 	private val trackActions = object : TrackActions {
-		override val takesPlay get() = !mediaManager.isPlayingAudio
+		override val takesPlay get() = !mediaManager.isPlayingAudio && !mediaManager.hasAudioQueueItems()
 
 		override fun onMenu(track: Track, anchor: TvMenuAnchorSource) {
 			val rowItem = BaseItemDtoBaseRowItem(track.item)

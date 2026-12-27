@@ -106,6 +106,9 @@ private val LinesBehind = 120.dp
 class PlayingTrack {
 	var id by mutableStateOf<UUID?>(null)
 
+	/** Where it is in the queue. */
+	var index by mutableIntStateOf(-1)
+
 	/** In whole seconds: the player reports ten times as often. */
 	var seconds by mutableLongStateOf(0L)
 }
@@ -114,7 +117,7 @@ class PlayingTrack {
 interface TrackActions {
 	fun onMenu(track: Track, anchor: TvMenuAnchorSource)
 
-	/** Whether PLAY on a line belongs to the list; it goes to the player while music plays. */
+	/** Whether PLAY on a line belongs to the list; it goes to the player while there is music, playing or paused. */
 	val takesPlay: Boolean
 }
 
@@ -187,6 +190,7 @@ fun TrackListScreen(
 						number = index + 1,
 						track = track,
 						playing = playing,
+						isPlayingLine = { playingTrack(tracks, playing.id, playing.index)?.key == track.key },
 						actions = actions,
 						modifier = Modifier
 							.focusAnchor(track.key)
@@ -210,13 +214,21 @@ fun TrackListScreen(
 }
 
 @Composable
-private fun TrackLine(number: Int, track: Track, playing: PlayingTrack, actions: TrackActions, modifier: Modifier) {
+private fun TrackLine(
+	number: Int,
+	track: Track,
+	playing: PlayingTrack,
+	/** For a list with this song twice. */
+	isPlayingLine: () -> Boolean,
+	actions: TrackActions,
+	modifier: Modifier,
+) {
 	val context = LocalContext.current
 	val text = remember(track.item) { TrackText.of(track.item) { it.getFullName(context) } }
 	val interactionSource = remember { MutableInteractionSource() }
 	val focused by interactionSource.collectIsFocusedAsState()
 	val color = if (focused) JellyfinTheme.colorScheme.onButtonFocused else JellyfinTheme.colorScheme.onButton
-	val isPlaying = playing.id == track.item.id
+	val isPlaying = playing.id == track.item.id && isPlayingLine()
 	val place = remember { TrackPlace() }
 	val pressed = remember { PressedKey() }
 	val openMenu = { actions.onMenu(track, place) }
