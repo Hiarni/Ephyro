@@ -33,8 +33,8 @@ import kotlin.time.Duration
  * playing (see [PlaybackErrorPolicy]), and everything the user has to know goes out as a [PlaybackEvent] instead of a black screen
  * or a silent jump to the next entry.
  *
- * Only entries of the video player are handled (see [isVideoPlayback]). The music path has no screen for the messages and keeps
- * skipping what it cannot play.
+ * The messages are only for entries of the video player (see [isVideoPlayback]). The music path has no screen for them and skips
+ * what it cannot play, but only [MAX_MUSIC_SKIPS] in a row: with the server gone every song fails, and the queue would be lost.
  */
 class PlaybackEventService(
 	private val streamRestartService: StreamRestartService,
@@ -49,12 +49,16 @@ class PlaybackEventService(
 	// Main thread only. The entry the transcode notice was shown for last, a retry must not repeat it
 	private var noticeEntry: QueueEntry? = null
 
+	// Main thread only. Songs skipped since one played
+	private var musicSkips = 0
+
 	override suspend fun onInitialize() {
 		// Posting, not immediate: the backend reports the error from inside its player callback, restarting there would nest
 		state.backendEvents
 			.filterIsInstance<PlayerBackendEvent.PlayStateChanged>()
 			.onEach { event ->
 				val stream = event.stream
+				if (event.state == PlayState.PLAYING) musicSkips = 0
 				if (event.state == PlayState.ERROR && stream != null) onPlayerError(stream, event.position)
 			}
 			.launchIn(coroutineScope + mainDispatcher)
@@ -64,9 +68,9 @@ class PlaybackEventService(
 			?.launchIn(coroutineScope + mainDispatcher)
 	}
 
-	private fun onPlayerError(stream: PlayableMediaStream, position: Duration?) {
+	private suspend fun onPlayerError(stream: PlayableMediaStream, position: Duration?) {
 		val entry = stream.queueEntry
-		if (!entry.isVideoPlayback) return
+		if (!entry.isVideoPlayback) return onMusicError(stream)
 		// Stopped or moved on since, or already on the way to another stream (a restart ends the old transcode, which can fail then)
 		if (manager.queue.entry.value !== entry || entry.mediaStream !== stream || streamRestartService.isRestarting(entry)) return
 
@@ -88,6 +92,14 @@ class PlaybackEventService(
 
 			PlaybackErrorDecision.GiveUp -> _events.tryEmit(PlaybackEvent.TooManyErrors(entry))
 		}
+	}
+
+	private suspend fun onMusicError(stream: PlayableMediaStream) {
+		val entry = stream.queueEntry
+		if (manager.queue.entry.value !== entry || entry.mediaStream !== stream || musicSkips >= MAX_MUSIC_SKIPS) return
+		musicSkips++
+		Timber.w("Player error, going on with the next song ($musicSkips)")
+		manager.queue.next()
 	}
 
 	private fun onStreamChanged(stream: PlayableMediaStream?) {
@@ -123,5 +135,9 @@ class PlaybackEventService(
 		} else {
 			_events.tryEmit(PlaybackEvent.StreamFailed(entry, StreamFailure.of(error)))
 		}
+	}
+
+	private companion object {
+		const val MAX_MUSIC_SKIPS = 2
 	}
 }

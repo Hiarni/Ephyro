@@ -473,6 +473,8 @@ class ExoPlayerBackend(
 		endedStream = null
 		// If the item has ended, revert first so the item will start over again
 		if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.seekTo(0)
+		// After an error the player is idle and playing alone does nothing: load the item again, it goes on where it stopped
+		else if (exoPlayer.playbackState == Player.STATE_IDLE && exoPlayer.mediaItemCount > 0) exoPlayer.prepare()
 		exoPlayer.play()
 	}
 

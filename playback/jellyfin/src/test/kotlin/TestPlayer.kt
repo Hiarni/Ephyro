@@ -42,6 +42,9 @@ internal class TestPlayer(private val job: Job) {
 	val currentStream = MutableStateFlow<PlayableMediaStream?>(null)
 	val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 16)
 	var next: QueueEntry? = null
+
+	/** How often the queue was told to go on. */
+	var skips = 0
 	val backend = mockk<PlayerBackend>(relaxed = true)
 	var position = PositionInfo(active = 5.minutes, buffer = Duration.ZERO, duration = 90.minutes)
 
@@ -70,6 +73,7 @@ internal class TestPlayer(private val job: Job) {
 	val queue = mockk<QueueService> {
 		every { entry } returns this@TestPlayer.entry
 		coEvery { peekNext(any<Boolean>(), any<Boolean>()) } answers { next }
+		coEvery { next(any<Boolean>(), any<Boolean>()) } answers { skips++; null }
 	}
 	val state = mockk<PlayerState>(relaxed = true) {
 		every { backendEvents } returns events
