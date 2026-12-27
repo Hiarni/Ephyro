@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.ui.navigation.page.PageStores
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.screensaver.InAppScreensaver
 import org.jellyfin.androidtv.ui.settings.compat.MainActivitySettings
+import org.jellyfin.androidtv.ui.settings.compat.SettingsViewModel
 import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.update.SpeedCompile
 import org.jellyfin.androidtv.update.Updater
@@ -49,6 +50,8 @@ class MainActivity : ComponentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
+	private val openVideoPlayers by inject<OpenVideoPlayers>()
+	private val settingsViewModel by viewModel<SettingsViewModel>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -85,6 +88,12 @@ class MainActivity : ComponentActivity() {
 				}
 			}
 		}
+	}
+
+	/** Opened once more, maybe by another user: at the page it was opened for. */
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		settingsViewModel.hide()
 	}
 
 	override fun onResume() {
@@ -135,6 +144,9 @@ class MainActivity : ComponentActivity() {
 		// Only made anew (another size or language): the user is still here
 		if (isChangingConfigurations) return
 
+		// An external player took over: its user comes back to where they were
+		if (openVideoPlayers.external) return
+
 		// Not in the scope of the activity: closed with back it ends right now, and the session would stay open
 		ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
 			Timber.i("MainActivity stopped")
@@ -142,6 +154,3 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 }
-		// An external player took over: its user comes back to where they were
-		if (openVideoPlayers.external) return
-
