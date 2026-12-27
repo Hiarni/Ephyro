@@ -1,25 +1,33 @@
 package org.jellyfin.androidtv.ui.playback
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayData
+import org.jellyfin.androidtv.ui.playback.external.ExternalPlayItem
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayResult
-import org.jellyfin.androidtv.ui.playback.external.ExternalPlayerApi
 import org.jellyfin.androidtv.util.componentName
 import org.jellyfin.androidtv.util.sdk.getDisplayName
+import org.jellyfin.androidtv.util.sdk.isUsable
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.subtitleApi
@@ -33,6 +41,7 @@ import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.jellyfin.sdk.model.extensions.ticks
+import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import org.koin.android.ext.android.inject
 import timber.log.Timber
@@ -48,48 +57,58 @@ import kotlin.time.Duration.Companion.milliseconds
 class ExternalPlayerActivity : ComponentActivity() {
 	companion object {
 		const val EXTRA_POSITION = "position"
-	}
+		private const val STATE_STARTED = "started"
 
-	private var currentPlayer: ExternalPlayerApi? = null
+		/** How long to wait for the session when the system ended the app while the external player was open. */
+		private val SESSION_TIMEOUT = 20.seconds
+	}
 
 	private val videoQueueManager by inject<VideoQueueManager>()
 	private val dataRefreshService by inject<DataRefreshService>()
 	private val externalAppRepository by inject<ExternalAppRepository>()
 	private val api by inject<ApiClient>()
-
-	private var resultJob: Job? = null
+	private val sessionRepository by inject<SessionRepository>()
 
 	private val playVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		Timber.i("Playback finished with result code ${result.resultCode}")
 
-		val player = currentPlayer ?: externalAppRepository.defaultExternalPlayerApi
-		val playResult = player.parseResult(result)
+		val item = startedItem
+		startedItem = null
+		val player = item?.player()?.let(externalAppRepository::getExternalPlayerApi) ?: externalAppRepository.defaultExternalPlayerApi
 
-		resultJob = lifecycleScope.launch {
-			when (playResult) {
-				is ExternalPlayResult.Success -> onPlayResultSuccess(playResult)
+		lifecycleScope.launch {
+			when (val playResult = player.parseResult(result)) {
+				is ExternalPlayResult.Success -> onPlayResultSuccess(item, playResult)
 				is ExternalPlayResult.Failed -> onPlayResultFailed()
 			}
 		}
-		// Deregister on complete
-		resultJob?.invokeOnCompletion { resultJob = null }
 	}
 
-	private var currentItem: Pair<BaseItemDto, MediaSourceInfo>? = null
+	/** What the external player was started with and has not reported back yet. */
+	private var startedItem: ExternalPlayItem? = null
+
+	private fun ExternalPlayItem.player(): ActivityInfo? = try {
+		ComponentName.unflattenFromString(component)?.let { packageManager.getActivityInfo(it, 0) }
+	} catch (_: PackageManager.NameNotFoundException) {
+		null
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 
-		lifecycleScope.launch {
-			// Wait for result job to complete before attempting to do anything
-			resultJob?.join()
-
-			// If we're not finishing we should be fine to launch the initial playback
-			if (!isFinishing) {
-				val position = intent.getLongExtra(EXTRA_POSITION, 0).milliseconds
-				playNext(position)
-			}
+		if (savedInstanceState == null) {
+			playNext(intent.getLongExtra(EXTRA_POSITION, 0).milliseconds)
+			return
 		}
+
+		// Made anew while the external player is open: its result is still to come, starting it again would lose that
+		startedItem = savedInstanceState.getString(STATE_STARTED)?.let { Json.decodeFromString<ExternalPlayItem>(it) }
+		if (startedItem == null) finish()
+	}
+
+	override fun onSaveInstanceState(outState: Bundle) {
+		super.onSaveInstanceState(outState)
+		startedItem?.let { outState.putString(STATE_STARTED, Json.encodeToString(it)) }
 	}
 
 	private fun playNext(position: Duration = Duration.ZERO) {
@@ -174,8 +193,13 @@ class ExternalPlayerActivity : ComponentActivity() {
 
 		// Launch playback
 		try {
-			currentPlayer = player
-			currentItem = item to mediaSource
+			startedItem = ExternalPlayItem(
+				id = item.id.toString(),
+				mediaSourceId = mediaSource.id,
+				type = item.type,
+				runTimeTicks = mediaSource.runTimeTicks ?: item.runTimeTicks,
+				component = resolveInfo.activityInfo.componentName.flattenToString(),
+			)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
 			Toast.makeText(this, R.string.no_player_message, Toast.LENGTH_LONG).show()
@@ -188,19 +212,23 @@ class ExternalPlayerActivity : ComponentActivity() {
 		finish()
 	}
 
-	private suspend fun onPlayResultSuccess(playResult: ExternalPlayResult.Success) {
+	private suspend fun onPlayResultSuccess(item: ExternalPlayItem?, playResult: ExternalPlayResult.Success) {
 		// Advance queue
 		videoQueueManager.setCurrentMediaPosition(videoQueueManager.getCurrentMediaPosition() + 1)
 
 		// Check cache if we have an item to report on
-		if (currentItem == null) {
+		if (item == null) {
 			Toast.makeText(this@ExternalPlayerActivity, R.string.video_error_unknown_error, Toast.LENGTH_LONG).show()
 			finish()
 			return
 		}
 
-		val (item, mediaSource) = currentItem!!
-		val runtime = mediaSource.runTimeTicks?.ticks ?: item.runTimeTicks?.ticks
+		if (!playResult.tellsAnything) return finish()
+
+		// The app was ended meanwhile: the session is restored first
+		if (!api.isUsable) withTimeoutOrNull(SESSION_TIMEOUT) { sessionRepository.currentSession.first { it != null } }
+
+		val runtime = item.runTimeTicks?.ticks
 
 		// Determine end position for reporting
 		val endPosition = when {
@@ -225,8 +253,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 			withContext(Dispatchers.IO) {
 				api.playStateApi.reportPlaybackStopped(
 					PlaybackStopInfo(
-						itemId = item.id,
-						mediaSourceId = mediaSource.id,
+						itemId = item.id.toUUID(),
+						mediaSourceId = item.mediaSourceId,
 						positionTicks = endPosition?.inWholeTicks,
 						failed = false,
 					)

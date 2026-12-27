@@ -147,7 +147,9 @@
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustNothing" />
 
-        <activity android:name=".ui.playback.ExternalPlayerActivity" />
+        <activity
+            android:name=".ui.playback.ExternalPlayerActivity"
+            android:configChanges="density|screenSize|smallestScreenSize|screenLayout|orientation|keyboard|keyboardHidden|navigation|uiMode" />
 
         <!-- Answer of the package installer for our own update -->
         <receiver

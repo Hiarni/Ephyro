@@ -13,7 +13,10 @@ sealed interface ExternalPlayResult {
 		 * Whether the playback completed to the end.
 		 */
 		val completed: Boolean? = null,
-	) : ExternalPlayResult
+	) : ExternalPlayResult {
+		/** Not when the player was only left. Told of the end without a position, the server takes the item for watched. */
+		val tellsAnything get() = position != null || completed != false
+	}
 
 	data object Failed : ExternalPlayResult
 }
