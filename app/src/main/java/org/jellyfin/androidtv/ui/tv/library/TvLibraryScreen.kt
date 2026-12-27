@@ -800,8 +800,14 @@ private fun LibraryGrid(
 	// (the user may go on there) with the grid at its start. Further pages never pull the focus away from the chips or
 	// the letter bar.
 	val ready = page.generation > 0 && (entries.isNotEmpty() || !page.loading)
-	LaunchedEffect(page.generation, ready) {
+	// A first page that failed is asked for again by itself: until it is there nothing is decided, only the chips are reachable
+	val failed = entries.isEmpty() && page.error != null
+	LaunchedEffect(page.generation, ready, failed) {
 		if (!ready) return@LaunchedEffect
+		if (failed) {
+			fallback()
+			return@LaunchedEffect
+		}
 		if (keepChipFocus()) {
 			if (gridState.firstVisibleItemIndex != 0 || gridState.firstVisibleItemScrollOffset != 0) gridState.scrollToItem(0)
 			if (entries.isEmpty()) fallback()
