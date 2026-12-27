@@ -2,14 +2,19 @@ package org.jellyfin.androidtv.ui.settings.screen
 
 import android.text.format.Formatter
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import coil3.ImageLoader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.SystemPreferences
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -49,9 +54,9 @@ fun SettingsDeveloperScreen() {
 		item {
 			var fmp4TranscodingEnabled by rememberPreference(userPreferences, UserPreferences.fmp4TranscodingEnabled)
 			ListButton(
-				headingContent = { Text("Enable fMP4 transcoding") },
+				headingContent = { Text(stringResource(R.string.pref_fmp4_transcoding)) },
 				trailingContent = { Checkbox(checked = fmp4TranscodingEnabled) },
-				captionContent = { Text("Some streams may fail to play.") },
+				captionContent = { Text(stringResource(R.string.pref_fmp4_transcoding_description)) },
 				onClick = { fmp4TranscodingEnabled = !fmp4TranscodingEnabled },
 				modifier = Modifier.focusKey("fmp4_transcoding_enabled")
 			)
@@ -71,7 +76,16 @@ fun SettingsDeveloperScreen() {
 		item {
 			// Image cache
 			val imageLoader = koinInject<ImageLoader>()
-			var imageCacheSize by remember { mutableLongStateOf(imageLoader.diskCache?.size ?: 0L) }
+			val scope = rememberCoroutineScope()
+			var imageCacheSize by remember { mutableLongStateOf(0L) }
+			// Thousands of files
+			suspend fun readCache(clear: Boolean) {
+				imageCacheSize = withContext(Dispatchers.IO) {
+					if (clear) imageLoader.diskCache?.clear()
+					imageLoader.diskCache?.size ?: 0L
+				}
+			}
+			LaunchedEffect(imageLoader) { readCache(clear = false) }
 			ListButton(
 				headingContent = { Text(stringResource(R.string.clear_image_cache)) },
 				captionContent = {
@@ -84,8 +98,7 @@ fun SettingsDeveloperScreen() {
 				},
 				onClick = {
 					imageLoader.memoryCache?.clear()
-					imageLoader.diskCache?.clear()
-					imageCacheSize = imageLoader.diskCache?.size ?: 0L
+					scope.launch { readCache(clear = true) }
 				},
 				modifier = Modifier.focusKey("clear_image_cache")
 			)

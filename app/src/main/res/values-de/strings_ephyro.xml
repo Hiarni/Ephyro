@@ -376,4 +376,6 @@
 	<string name="pref_navigation">Obere Leiste und Start</string>
 	<string name="pref_player_and_controls">Player und Steuerung</string>
 	<string name="pref_picture_and_sound">Bild und Ton</string>
+	<string name="pref_fmp4_transcoding">fMP4 beim Umwandeln verwenden</string>
+	<string name="pref_fmp4_transcoding_description">Manche Videos lassen sich damit eventuell nicht abspielen.</string>
 </resources>

@@ -376,4 +376,6 @@
 	<string name="pref_navigation">Top bar and start</string>
 	<string name="pref_player_and_controls">Player and controls</string>
 	<string name="pref_picture_and_sound">Picture and sound</string>
+	<string name="pref_fmp4_transcoding">Use fMP4 when transcoding</string>
+	<string name="pref_fmp4_transcoding_description">Some videos may not play with it.</string>
 </resources>
