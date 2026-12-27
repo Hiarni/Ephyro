@@ -298,6 +298,11 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			}
 		}
 
+		override fun onOpen(tab: DetailTab) {
+			tabJob?.cancel()
+			model.chooseTab(tab.key)
+		}
+
 		override fun onMenu(tab: DetailTab, anchor: TvMenuAnchorSource) = menus.onMenu(tab.season?.let { BaseItemDtoBaseRowItem(it) }, anchor)
 
 		override fun onPlay(tab: DetailTab, anchor: TvMenuAnchorSource) =
@@ -545,8 +550,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 
 	/** The tabs and the row of the open one, without its title: that is the tab. */
 	private fun tabRows(tabs: DetailTabs, column: List<TvColumnRow>): List<TvColumnRow> {
-		val strip = DetailTabsRow(tabs.shown(column.mapTo(HashSet()) { it.key }), tabs.selected.key)
 		val open = column.firstOrNull { it.key == tabs.selected.key } as? ItemRow
+		val strip = DetailTabsRow(tabs.shown(column.mapTo(HashSet()) { it.key }), tabs.selected.key, opened = open != null)
 		return listOfNotNull(strip, open?.let { ItemRow(it.key, null, it.entries, it.queryType, it.backdropKey) })
 	}
 

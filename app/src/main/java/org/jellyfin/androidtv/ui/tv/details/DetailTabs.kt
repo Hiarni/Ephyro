@@ -83,9 +83,9 @@ data class DetailTabs(val all: List<DetailTab>, val selected: DetailTab) {
 /** Season 0 of the server: its episodes belong to no season. */
 val BaseItemDto.isSpecials get() = indexNumber == 0
 
-/** The tabs as a row of the page. */
+/** The tabs as a row of the page. [opened]: the row of the [selected] one stands below. */
 @Immutable
-data class DetailTabsRow(val tabs: List<DetailTab>, val selected: String) : TvColumnRow {
+data class DetailTabsRow(val tabs: List<DetailTab>, val selected: String, val opened: Boolean) : TvColumnRow {
 	override val key get() = DETAIL_TABS
 	override val holdsNext get() = true
 }

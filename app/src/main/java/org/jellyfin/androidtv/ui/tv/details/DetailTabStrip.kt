@@ -28,7 +28,10 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
@@ -80,6 +83,9 @@ interface DetailTabActions {
 	/** The focus came to [tab]. */
 	fun onFocused(tab: DetailTab)
 
+	/** The way leads down from [tab] before it opened: it does at once. */
+	fun onOpen(tab: DetailTab)
+
 	/** MENU, Y or a long press of OK. */
 	fun onMenu(tab: DetailTab, anchor: TvMenuAnchorSource)
 
@@ -101,6 +107,16 @@ fun TvRowScope.DetailTabStrip(row: DetailTabsRow, requester: FocusRequester, act
 	focus.FollowFocusOnRemoval(keys)
 	val rowScope = this
 	val focusManager = LocalFocusManager.current
+	var focusedTab by remember { mutableStateOf<DetailTab?>(null) }
+	// The tab whose row the focus goes down to as soon as it is there
+	var downTo by remember { mutableStateOf<String?>(null) }
+	LaunchedEffect(downTo, row.selected, row.opened) {
+		if (downTo == null || row.selected != downTo || !row.opened) return@LaunchedEffect
+		// The new row has its place with the next frame
+		withFrameNanos { }
+		downTo = null
+		if (focus.hasFocus) focusManager.moveFocus(FocusDirection.Down)
+	}
 
 	// Coming from the buttons or the episodes the focus lands on the open tab, wherever it was before
 	LaunchedEffect(row.selected, keys) {
@@ -125,7 +141,14 @@ fun TvRowScope.DetailTabStrip(row: DetailTabsRow, requester: FocusRequester, act
 				.focusProperties {
 					onExit = {
 						val direction = requestedFocusDirection
+						val tab = focusedTab
 						if (direction == FocusDirection.Left || direction == FocusDirection.Right) cancelFocusChange()
+						// The row below still belongs to the tab before and would go away under the focus
+						else if (direction == FocusDirection.Down && tab != null && tab.key != row.selected) {
+							cancelFocusChange()
+							downTo = tab.key
+							actions.onOpen(tab)
+						}
 					}
 				}
 				.focusAnchorHost(focus, keys)
@@ -137,6 +160,8 @@ fun TvRowScope.DetailTabStrip(row: DetailTabsRow, requester: FocusRequester, act
 					selected = tab.key == row.selected,
 					onFocused = {
 						rowScope.focused(row.key, tab.key, index)
+						focusedTab = tab
+						downTo = null
 						actions.onFocused(tab)
 					},
 					onClick = { focusManager.moveFocus(FocusDirection.Down) },
