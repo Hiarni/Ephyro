@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
@@ -432,8 +431,8 @@ class LiveTvGuideViewModelTests : FunSpec({
 		model.recordSeries(program.id)
 		tv.failPrograms = true
 		settle(10_000)
-		// Asked again for the series, and then because nothing came
-		tv.requests.size shouldBeGreaterThan 1
+		// Asked again for the series, and then twice because nothing came
+		tv.requests.size shouldBe 4
 		selected shouldBe "S0"
 		state.rows[2].cells?.first()?.program?.name shouldBe "S0"
 	}

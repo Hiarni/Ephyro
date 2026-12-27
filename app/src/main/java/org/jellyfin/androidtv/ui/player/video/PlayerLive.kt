@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -28,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.flowOf
@@ -158,9 +158,9 @@ fun LiveGuide(onTune: (UUID) -> Unit) {
 	val model = koinViewModel<LiveTvGuideViewModel>()
 	val scope = rememberCoroutineScope()
 	val guide = remember(model) { LiveTvGuide(model, scope, onTune, videoWidth = GuideVideoWidth + GuideVideoInset) }
-	DisposableEffect(model) {
+	LifecycleStartEffect(model) {
 		model.onResumed()
-		onDispose { model.onPaused() }
+		onStopOrDispose { model.onPaused() }
 	}
 	guide.Content()
 }
