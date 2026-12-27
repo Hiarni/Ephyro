@@ -57,13 +57,14 @@ fun rememberPlayerProgress(
 	playbackManager: PlaybackManager = koinInject(),
 ): State<Float> {
 	val playState by playbackManager.state.playState.collectAsState()
-	val active = playbackManager.state.positionInfo.active
-	val duration = playbackManager.state.positionInfo.duration
+	// Asking for the position creates the player, which nobody needs while nothing plays
+	val stopped = playState == PlayState.STOPPED || playState == PlayState.ERROR
+	val position = if (stopped) PositionInfo.EMPTY else playbackManager.state.positionInfo
 
 	return rememberPlayerProgress(
 		playing = playState == PlayState.PLAYING,
-		active = active,
-		duration = duration,
+		active = position.active,
+		duration = position.duration,
 	)
 }
 
@@ -79,10 +80,11 @@ fun rememberPlayerProgress(
 		val activeMs = active.inWholeMilliseconds.toFloat()
 		val durationMs = duration.inWholeMilliseconds.toFloat()
 
-		if (active == Duration.ZERO) animatable.snapTo(0f)
+		if (active == Duration.ZERO || durationMs <= 0f) animatable.snapTo(0f)
 		else animatable.snapTo((activeMs / durationMs).coerceIn(0f, 1f))
 
-		if (playing) withContext(FixedMotionDurationScale) {
+		// Without a known duration there is nothing left to move over
+		if (playing && durationMs > activeMs) withContext(FixedMotionDurationScale) {
 			animatable.animateTo(
 				targetValue = 1f,
 				animationSpec = tween(
