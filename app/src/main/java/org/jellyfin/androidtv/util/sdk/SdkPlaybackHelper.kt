@@ -13,6 +13,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
+import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.tv.details.resumePosition
 import org.jellyfin.androidtv.util.PlaybackHelper
@@ -51,6 +52,7 @@ class SdkPlaybackHelper(
 	private val userPreferences: UserPreferences,
 	private val playbackLauncher: PlaybackLauncher,
 	private val openVideoPlayers: OpenVideoPlayers,
+	private val navigationRepository: NavigationRepository,
 ) : PlaybackHelper {
 	companion object {
 		const val ITEM_QUERY_LIMIT = 500
@@ -284,14 +286,7 @@ class SdkPlaybackHelper(
 			val pos = resumePosition(item, preroll)
 			val items = getItems(item, introsBefore(item, preroll), shuffle)
 
-			playbackLauncher.launch(
-				context,
-				items,
-				pos.inWholeMilliseconds.toInt(),
-				openVideoPlayers.any,
-				0,
-				shuffle,
-			)
+			return@launchPlayback { playbackLauncher.launch(context, items, pos.inWholeMilliseconds.toInt(), openVideoPlayers.any, 0, shuffle) }
 		}
 	}
 
@@ -310,19 +305,12 @@ class SdkPlaybackHelper(
 			if (startIndex == null) {
 				Timber.w("Nothing to play: none of the ${itemIds.size} items was found")
 				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
-				return@launchPlayback
+				return@launchPlayback null
 			}
 
 			val pos = position?.ticks ?: resumePosition(items[startIndex], preroll)
 
-			playbackLauncher.launch(
-				context,
-				items,
-				pos.inWholeMilliseconds.toInt(),
-				openVideoPlayers.any,
-				startIndex,
-				shuffle,
-			)
+			return@launchPlayback { playbackLauncher.launch(context, items, pos.inWholeMilliseconds.toInt(), openVideoPlayers.any, startIndex, shuffle) }
 		}
 	}
 
@@ -336,18 +324,26 @@ class SdkPlaybackHelper(
 			}
 
 			val items = response.items
-			if (items.isNotEmpty()) {
-				playbackLauncher.launch(context, items)
-			} else {
+			if (items.isEmpty()) {
 				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
+				return@launchPlayback null
 			}
+			return@launchPlayback { playbackLauncher.launch(context, items) }
 		}
 	}
 
+	/**
+	 * Loads what to play with [prepare] and starts it. Asked for on a page (an activity as [context]) it only starts while the
+	 * user is still there: with a slow server the player would open over the page they went on to.
+	 */
 	// The scopes have no exception handler: an item gone or a server out of reach would end the app
-	private fun launchPlayback(context: Context, block: suspend CoroutineScope.() -> Unit) = getScope(context).launch {
+	private fun launchPlayback(context: Context, prepare: suspend CoroutineScope.() -> (() -> Unit)?) = getScope(context).launch {
+		fun page() = navigationRepository.backStack.value.last().id
+		val page = page()
 		try {
-			block()
+			val start = prepare() ?: return@launch
+			if (context is LifecycleOwner && page() != page) Timber.i("Not starting playback, the page was left")
+			else start()
 		} catch (err: ApiClientException) {
 			Timber.w(err, "Unable to start playback")
 			Toast.makeText(context, R.string.msg_cannot_play, Toast.LENGTH_LONG).show()

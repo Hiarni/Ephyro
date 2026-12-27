@@ -356,5 +356,5 @@ val appModule = module {
 	single { ItemLauncher(get(), get(), get(), get(), get()) }
 	single { ItemActionHandler(get(), get(), get(), get(), get(), get()) }
 	single { KeyProcessor(get()) }
-	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get()) }
+	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get(), get()) }
 }
