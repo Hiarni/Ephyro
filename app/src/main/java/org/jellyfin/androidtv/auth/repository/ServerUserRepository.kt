@@ -20,7 +20,8 @@ import timber.log.Timber
 interface ServerUserRepository {
 	//server
 	fun getStoredServerUsers(server: Server): List<PrivateUser>
-	suspend fun getPublicServerUsers(server: Server): List<PublicUser>
+	/** Null when the server does not answer. */
+	suspend fun getPublicServerUsers(server: Server): List<PublicUser>?
 
 	fun deleteStoredUser(user: PrivateUser)
 }
@@ -44,7 +45,7 @@ class ServerUserRepositoryImpl(
 		?.sortedWith(compareByDescending<PrivateUser> { it.lastUsed }.thenBy { it.name })
 		.orEmpty()
 
-	override suspend fun getPublicServerUsers(server: Server): List<PublicUser> {
+	override suspend fun getPublicServerUsers(server: Server): List<PublicUser>? {
 		// Create a fresh API because the shared one might be authenticated for a different server
 		val api = jellyfin.createApi(server.address)
 
@@ -56,7 +57,7 @@ class ServerUserRepositoryImpl(
 		} catch (err: ApiClientException) {
 			Timber.e(err, "Unable to retrieve public users")
 
-			emptyList()
+			null
 		}
 	}
 

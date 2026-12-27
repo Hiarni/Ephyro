@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +21,7 @@ import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import java.util.UUID
 
 /** The users of a server. [users] is null as long as there are none, but the server was not asked for its public ones yet. */
@@ -71,7 +73,15 @@ class StartupViewModel(
 			// Loading again keeps the public ones, they would be gone for a moment
 			val known = users.value?.takeIf { it.serverId == server.id }?.users.orEmpty().filterIsInstance<PublicUser>()
 			_users.value = ServerUsers(server.id, with(known).ifEmpty { null })
-			_users.value = ServerUsers(server.id, with(serverUserRepository.getPublicServerUsers(server)))
+			var publicUsers = serverUserRepository.getPublicServerUsers(server)
+			// Without an answer (a TV just waking up) the known ones stay, and the others follow once the server is there
+			if (publicUsers == null) _users.value = ServerUsers(server.id, with(known))
+			for (pause in ROW_RETRY_DELAYS_MS) {
+				if (publicUsers != null) break
+				delay(pause)
+				publicUsers = serverUserRepository.getPublicServerUsers(server)
+			}
+			if (publicUsers != null) _users.value = ServerUsers(server.id, with(publicUsers))
 		}
 	}
 

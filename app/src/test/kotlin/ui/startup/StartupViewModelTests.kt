@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -59,6 +60,25 @@ class StartupViewModelTests : FunSpec({
 			answer.complete(listOf(publicMara, ben))
 			advanceUntilIdle()
 			viewModel.users.value?.users.orEmpty() shouldContainExactly listOf(ben, mara)
+		}
+	}
+
+	test("public users that did not come follow once the server answers, the known ones stay") {
+		runTest(dispatcher) {
+			val answers = ArrayDeque<List<PublicUser>?>(listOf(listOf(ben), null, null, listOf(publicMara, ben)))
+			val viewModel = viewModel(mockk {
+				every { getStoredServerUsers(server) } returns listOf(mara)
+				coEvery { getPublicServerUsers(server) } answers { answers.removeFirst() }
+			})
+			viewModel.loadUsers(server)
+			advanceUntilIdle()
+			viewModel.loadUsers(server)
+			advanceTimeBy(100)
+			viewModel.users.value?.users.orEmpty() shouldContainExactly listOf(ben, mara)
+			answers.size shouldBe 2
+			advanceUntilIdle()
+			viewModel.users.value?.users.orEmpty() shouldContainExactly listOf(ben, mara)
+			answers.size shouldBe 0
 		}
 	}
 
