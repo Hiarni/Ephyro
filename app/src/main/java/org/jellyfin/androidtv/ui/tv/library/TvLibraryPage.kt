@@ -338,18 +338,15 @@ class TvLibraryPage(
 			is LibraryOverlay.Surprise -> SurpriseDialog(
 				item = open.item,
 				onPlay = {
-					closeOverlay(LibraryChipId.SURPRISE)
+					closeSurprise()
 					playbackHelper.retrieveAndPlay(open.item.id, false, activity)
 				},
 				onAnother = { surprise() },
 				onDetails = {
-					closeOverlay(LibraryChipId.SURPRISE)
+					closeSurprise()
 					navigationRepository.navigate(Destinations.itemDetails(open.item.id))
 				},
-				onClose = {
-					surpriseJob?.cancel()
-					closeOverlay(LibraryChipId.SURPRISE)
-				},
+				onClose = ::closeSurprise,
 			)
 
 			null -> Unit
@@ -476,6 +473,12 @@ class TvLibraryPage(
 				is LibraryGenreOffer.Menu -> overlay.value = LibraryOverlay.Genre(offer)
 			}
 		}
+	}
+
+	/** Without the next film that may still be on its way: it would open the dialog again. */
+	private fun closeSurprise() {
+		surpriseJob?.cancel()
+		closeOverlay(LibraryChipId.SURPRISE)
 	}
 
 	/** Shows a random unwatched film that fits the filters; the one before stays until the next is there. */
