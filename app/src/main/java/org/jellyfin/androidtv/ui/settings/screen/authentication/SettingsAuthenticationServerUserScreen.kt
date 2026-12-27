@@ -67,7 +67,10 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 				captionContent = { Text(stringResource(R.string.lbl_remove_user_content)) },
 				onClick = {
 					lifecycleScope.launch {
-						if (user != null) serverUserRepository.deleteStoredUser(user)
+						if (user != null) {
+							authenticationRepository.logout(user)
+							serverUserRepository.deleteStoredUser(user)
+						}
 						router.back()
 					}
 				},

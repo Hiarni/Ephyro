@@ -107,6 +107,7 @@ class StartupViewModel(
 	}
 
 	fun removeUser(server: Server, user: PrivateUser) {
+		authenticationRepository.logout(user)
 		serverUserRepository.deleteStoredUser(user)
 		onAccountGone()
 		loadUsers(server)
