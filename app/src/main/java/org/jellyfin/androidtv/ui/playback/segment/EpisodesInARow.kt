@@ -4,7 +4,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.plus
-import org.jellyfin.androidtv.ui.playback.rewrite.endsStream
 import org.jellyfin.androidtv.ui.playback.rewrite.eventStream
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.model.PlayState
@@ -45,7 +44,7 @@ class EpisodesInARow(private val now: () -> Duration) {
 		last?.takeIf { it.id == id && it.since == null }?.since = now()
 	}
 
-	/** The player left [id]: the time in the menus after it is none it was watched. */
+	/** The player paused or left [id]: the time until it goes on, or in the menus after it, is none it was watched. */
 	@Synchronized
 	fun stopped(id: UUID) {
 		val item = last?.takeIf { it.id == id } ?: return
@@ -85,9 +84,9 @@ class EpisodesInARowService(private val episodes: EpisodesInARow) : PlayerServic
 		state.backendEvents.onEach(::onEvent).launchIn(coroutineScope + Dispatchers.Main.immediate)
 	}
 
-	private fun onEvent(event: PlayerBackendEvent) {
+	internal fun onEvent(event: PlayerBackendEvent) {
 		val id = event.eventStream?.queueEntry?.baseItem?.id ?: return
-		if (event.endsStream) episodes.stopped(id)
-		else if (event is PlayerBackendEvent.PlayStateChanged && event.state == PlayState.PLAYING) episodes.playing(id)
+		if (event is PlayerBackendEvent.PlayStateChanged && event.state == PlayState.PLAYING) episodes.playing(id)
+		else episodes.stopped(id)
 	}
 }

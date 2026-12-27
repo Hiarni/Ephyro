@@ -3,6 +3,14 @@ package org.jellyfin.androidtv.ui.playback
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARow
+import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARowService
+import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.core.mediastream.MediaStreamContainer
+import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.model.PlayState
+import org.jellyfin.playback.core.queue.QueueEntry
+import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -93,6 +101,45 @@ class EpisodesInARowTests : FunSpec({
 			row.playing(first.id)
 			time += 44.minutes
 			row.stopped(first.id)
+			after(5.minutes, episode()) shouldBe true
+		}
+	}
+
+	test("only what the player plays counts, not a pause, the search after it or another stream") {
+		Clock().run {
+			val service = EpisodesInARowService(row)
+			fun stream(item: BaseItemDto) = PlayableMediaStream(
+				identifier = "stream",
+				conversionMethod = MediaConversionMethod.None,
+				container = MediaStreamContainer("mkv"),
+				tracks = emptyList(),
+				queueEntry = QueueEntry().apply { baseItem = item },
+				url = "https://example.invalid/stream",
+			)
+			fun state(item: BaseItemDto, state: PlayState) =
+				service.onEvent(PlayerBackendEvent.PlayStateChanged(state, stream(item), Duration.ZERO))
+
+			val wrong = episode()
+			after(Duration.ZERO, wrong) shouldBe false
+			state(wrong, PlayState.PLAYING)
+			time += 20.seconds
+			state(wrong, PlayState.PAUSED)
+			time += 10.minutes
+			state(wrong, PlayState.PLAYING)
+			time += 10.seconds
+			state(wrong, PlayState.STOPPED)
+
+			val first = episode()
+			after(10.minutes, first) shouldBe false
+			state(wrong, PlayState.STOPPED)
+			state(first, PlayState.PAUSED)
+			state(first, PlayState.PLAYING)
+			time += 1.minutes
+			// Another quality: the old stream goes, the new one starts
+			service.onEvent(PlayerBackendEvent.MediaStreamReplaced(stream(first), 1.minutes))
+			state(first, PlayState.PLAYING)
+			time += 44.minutes
+			service.onEvent(PlayerBackendEvent.MediaStreamEnded(stream(first), 45.minutes))
 			after(5.minutes, episode()) shouldBe true
 		}
 	}
