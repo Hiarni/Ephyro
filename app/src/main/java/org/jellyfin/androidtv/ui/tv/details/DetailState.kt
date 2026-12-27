@@ -67,7 +67,7 @@ data class DetailState(
 		get() {
 			if (item.type != BaseItemKind.SERIES) return null
 			// The server counts the specials as a season
-			val count = seasonList?.count { !it.isSpecials } ?: item.childCount
+			val count = seasonList?.takeIf { it.isNotEmpty() }?.count { !it.isSpecials } ?: item.childCount
 			return count?.takeIf { it > 0 }
 		}
 

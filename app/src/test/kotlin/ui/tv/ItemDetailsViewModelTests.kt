@@ -299,6 +299,15 @@ class ItemDetailsViewModelTests : FunSpec({
 			settle(2_500)
 			state.seasonList shouldBe listOf(season)
 		}
+		// Away for longer than it asks again: coming back to the page does
+		page({ failing = "seasons"; DetailArguments(put(series).id) }) {
+			settle(120_000)
+			server.failing = null
+			server.seasonList = listOf(season)
+			model.onResumed()
+			settle(2_500)
+			state.seasonList shouldBe listOf(season)
+		}
 	}
 
 	test("without a playback in between nothing is loaded") {

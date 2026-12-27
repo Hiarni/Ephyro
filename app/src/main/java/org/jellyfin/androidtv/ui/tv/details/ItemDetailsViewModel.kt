@@ -254,6 +254,8 @@ class ItemDetailsViewModel(
 				state.seriesTimer != null -> loadSchedule(state.seriesTimer)
 				state.program != null -> refreshProgram()
 				wasPlayed() && state.item.type != BaseItemKind.MUSIC_ARTIST -> afterPlayback(state)
+				// The server did not answer for a while: the page would stay without episodes
+				state.title.type == BaseItemKind.SERIES && state.seasonList?.isEmpty() == true -> loadExtras(state.title)
 			}
 		}
 	}
