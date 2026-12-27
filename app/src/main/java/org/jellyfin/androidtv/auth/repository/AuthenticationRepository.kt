@@ -133,7 +133,12 @@ class AuthenticationRepositoryImpl(
 		)
 
 		authenticateFinish(server, userInfo, accessToken)
-		val success = setActiveSession(user, server)
+		val success = try {
+			setActiveSession(user, server)
+		} catch (err: ApiClientException) {
+			Timber.e(err, "The server stopped answering after the sign in")
+			return@flow emit(ServerUnavailableState)
+		}
 		if (success) {
 			emit(AuthenticatedState)
 		} else {
@@ -146,11 +151,14 @@ class AuthenticationRepositoryImpl(
 	private fun authenticateToken(server: Server, user: User) = flow {
 		emit(AuthenticatingState)
 
-		val success = setActiveSession(user, server)
-		if (!success) {
-			if (!server.versionSupported) emit(ServerVersionNotSupported(server))
-			else emit(RequireSignInState)
-		} else try {
+		try {
+			val success = setActiveSession(user, server)
+			if (!success) {
+				if (!server.versionSupported) emit(ServerVersionNotSupported(server))
+				else emit(RequireSignInState)
+				return@flow
+			}
+
 			// Update user info
 			val userInfo by userApiClient.userApi.getCurrentUser()
 			authenticateFinish(server, userInfo, user.accessToken.orEmpty())

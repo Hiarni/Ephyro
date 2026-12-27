@@ -1,0 +1,84 @@
+package org.jellyfin.androidtv.auth
+
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.nulls.shouldBeNull
+import io.kotest.matchers.shouldBe
+import io.mockk.coEvery
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+import org.jellyfin.androidtv.auth.model.AuthenticationStoreServer
+import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
+import org.jellyfin.androidtv.auth.model.Server
+import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.auth.repository.SessionRepositoryImpl
+import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
+import org.jellyfin.androidtv.auth.repository.UserRepositoryImpl
+import org.jellyfin.androidtv.auth.store.AuthenticationStore
+import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import org.jellyfin.sdk.api.client.exception.TimeoutException
+import org.jellyfin.sdk.api.operations.UserApi
+import org.jellyfin.sdk.model.DeviceInfo
+import java.util.UUID
+
+class SessionRepositoryTests : FunSpec({
+	val serverId = UUID.randomUUID()
+	val userId = UUID.randomUUID()
+
+	class Setup {
+		val servers = mockk<ServerRepository>(relaxed = true) {
+			coEvery { getServer(serverId, any()) } returns Server(serverId, "Demo", "http://demo.test", version = "12.4.0")
+		}
+		val users = UserRepositoryImpl()
+		val userApi = mockk<UserApi>()
+		val api = mockk<ApiClient>(relaxed = true) { every { getOrCreateApi(UserApi::class, any()) } returns userApi }
+		val store = mockk<AuthenticationStore>(relaxed = true) {
+			every { getServer(serverId) } returns AuthenticationStoreServer(name = "Demo", address = "http://demo.test")
+			every { getUser(serverId, userId) } returns AuthenticationStoreUser(name = "A", accessToken = "token")
+		}
+		val sessions = SessionRepositoryImpl(
+			authenticationPreferences = mockk(relaxed = true),
+			authenticationStore = store,
+			userApiClient = api,
+			preferencesRepository = mockk(relaxed = true),
+			defaultDeviceInfo = DeviceInfo("id", "name"),
+			userRepository = users,
+			serverRepository = servers,
+			telemetryPreferences = mockk(relaxed = true),
+			onSessionChanged = {},
+		)
+	}
+
+	test("a sign in left before the server answered does not leave the app waiting") {
+		runTest {
+			val setup = Setup()
+			coEvery { setup.servers.getServer(serverId, any()) } coAnswers { awaitCancellation() }
+			val job = launch(start = CoroutineStart.UNDISPATCHED) { setup.sessions.switchCurrentSession(serverId, userId) }
+			setup.sessions.state.value shouldBe SessionRepositoryState.SWITCHING_SESSION
+			job.cancelAndJoin()
+
+			setup.sessions.state.value shouldBe SessionRepositoryState.READY
+			setup.sessions.currentSession.value.shouldBeNull()
+			setup.users.currentUser.value.shouldBeNull()
+		}
+	}
+
+	test("a server that does not answer is no refused account") {
+		runTest {
+			val setup = Setup()
+			coEvery { setup.userApi.getCurrentUser() } throws TimeoutException()
+			shouldThrow<TimeoutException> { setup.sessions.switchCurrentSession(serverId, userId) }
+			setup.sessions.state.value shouldBe SessionRepositoryState.READY
+
+			coEvery { setup.userApi.getCurrentUser() } throws InvalidStatusException(401)
+			setup.sessions.switchCurrentSession(serverId, userId) shouldBe false
+			setup.sessions.currentSession.value.shouldBeNull()
+		}
+	}
+})

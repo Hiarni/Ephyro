@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.auth.repository
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,7 @@ import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
@@ -48,6 +50,7 @@ interface SessionRepository {
 	val state: StateFlow<SessionRepositoryState>
 
 	suspend fun restoreSession(destroyOnly: Boolean)
+	/** False when the session can not be used. Throws an [ApiClientException] when the server does not answer. */
 	suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean
 	fun destroyCurrentSession()
 }
@@ -79,15 +82,19 @@ class SessionRepositoryImpl(
 			val alwaysAuthenticate = authenticationPreferences[AuthenticationPreferences.alwaysAuthenticate]
 			val autoLoginBehavior = authenticationPreferences[AuthenticationPreferences.autoLoginUserBehavior]
 
-			when {
-				alwaysAuthenticate -> destroyCurrentSession()
-				autoLoginBehavior == DISABLED -> destroyCurrentSession()
-				autoLoginBehavior == LAST_USER && !destroyOnly -> setCurrentSession(createLastUserSession())
-				autoLoginBehavior == SPECIFIC_USER && !destroyOnly -> {
-					val serverId = authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()
-					val userId = authenticationPreferences[AuthenticationPreferences.autoLoginUserId].toUUIDOrNull()
-					if (serverId != null && userId != null) setCurrentSession(createUserSession(serverId, userId))
+			try {
+				when {
+					alwaysAuthenticate -> destroyCurrentSession()
+					autoLoginBehavior == DISABLED -> destroyCurrentSession()
+					autoLoginBehavior == LAST_USER && !destroyOnly -> setCurrentSession(createLastUserSession())
+					autoLoginBehavior == SPECIFIC_USER && !destroyOnly -> {
+						val serverId = authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()
+						val userId = authenticationPreferences[AuthenticationPreferences.autoLoginUserId].toUUIDOrNull()
+						if (serverId != null && userId != null) setCurrentSession(createUserSession(serverId, userId))
+					}
 				}
+			} catch (err: ApiClientException) {
+				Timber.w(err, "Unable to restore the session: the server does not answer")
 			}
 
 			_state.value = SessionRepositoryState.READY
@@ -104,16 +111,22 @@ class SessionRepositoryImpl(
 		_state.value = SessionRepositoryState.SWITCHING_SESSION
 		Timber.i("Switching current session to user $userId")
 
-		val session = createUserSession(serverId, userId)
-		if (session == null) {
-			Timber.w("Could not switch to non-existing session for user $userId")
-			_state.value = SessionRepositoryState.READY
-			return false
-		}
+		try {
+			val session = createUserSession(serverId, userId)
+			if (session == null) {
+				Timber.w("Could not switch to non-existing session for user $userId")
+				return false
+			}
 
-		val switched = setCurrentSession(session)
-		_state.value = SessionRepositoryState.READY
-		return switched
+			return setCurrentSession(session)
+		} catch (err: CancellationException) {
+			// The user left before the server answered: nobody is signed in, not half of a session either
+			destroyCurrentSession()
+			throw err
+		} finally {
+			// Whatever happens: the start screen waits for this state
+			_state.value = SessionRepositoryState.READY
+		}
 	}
 
 	override fun destroyCurrentSession() {
@@ -125,6 +138,7 @@ class SessionRepositoryImpl(
 		_state.value = SessionRepositoryState.READY
 	}
 
+	/** False when the session can not be used. Throws when the server does not answer. */
 	private suspend fun setCurrentSession(session: Session?): Boolean {
 		var server: Server? = null
 
@@ -157,6 +171,8 @@ class SessionRepositoryImpl(
 			} catch (err: ApiClientException) {
 				Timber.e(err, "Unable to authenticate: bad response when getting user info")
 				destroyCurrentSession()
+				// Only an answer of the server says something about the account, without one it is just not there
+				if (err !is InvalidStatusException) throw err
 				return false
 			}
 
