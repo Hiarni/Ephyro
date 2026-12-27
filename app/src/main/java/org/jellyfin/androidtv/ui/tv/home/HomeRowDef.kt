@@ -155,7 +155,13 @@ object HomeRowDefs {
 					libraryName = library.name.orEmpty(),
 					backdropKey = HomeBackdrop.latestKey(library.id),
 					preferParentThumb = settings.seriesThumbnails,
-					triggers = setOf(ChangeTriggerType.LibraryUpdated),
+					// Its cards show the watched state and the favorites too
+					triggers = setOf(
+						ChangeTriggerType.LibraryUpdated,
+						ChangeTriggerType.TvPlayback,
+						ChangeTriggerType.MoviePlayback,
+						ChangeTriggerType.FavoriteUpdate,
+					),
 				)
 			}
 

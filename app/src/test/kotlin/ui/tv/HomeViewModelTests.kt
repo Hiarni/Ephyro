@@ -429,6 +429,25 @@ class HomeViewModelTests : FunSpec({
 		}
 	}
 
+	test("what was watched or marked elsewhere shows in the latest rows too") {
+		home(listOf(HomeSectionType.LATEST_MEDIA)) {
+			val library = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, name = "Films")
+			val latest = HomeRowQuery.Latest(library.id)
+			answers[latest] = { listOf(film("A")) }
+			libraries.value = listOf(library)
+			start()
+			listOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback, ChangeTriggerType.FavoriteUpdate).forEach { trigger ->
+				model.onPaused()
+				requests.clear()
+				happened.clear()
+				happened[trigger] = now
+				model.onResumed()
+				settle(ROW_RETURN_DELAY_MS * 2)
+				requests shouldBe listOf(latest)
+			}
+		}
+	}
+
 	test("the Live TV buttons only show with programs on air") {
 		home(listOf(HomeSectionType.LIVE_TV)) {
 			settings = settings.copy(liveTvAccess = true)

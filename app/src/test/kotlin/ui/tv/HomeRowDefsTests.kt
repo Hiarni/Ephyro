@@ -29,7 +29,13 @@ class HomeRowDefsTests : FunSpec({
 		)
 		rows.map { it.key } shouldBe listOf("resume", "latestmedia:${movies.id}", "latestmedia:${shows.id}", "nextup")
 		rows[1].libraryName shouldBe movies.name
-		rows[1].triggers shouldBe setOf(ChangeTriggerType.LibraryUpdated)
+		// New items, and what the cards show of the ones there: the watched state and the favorites
+		rows[1].triggers shouldBe setOf(
+			ChangeTriggerType.LibraryUpdated,
+			ChangeTriggerType.TvPlayback,
+			ChangeTriggerType.MoviePlayback,
+			ChangeTriggerType.FavoriteUpdate,
+		)
 	}
 
 	test("latest leaves out unsupported libraries and those excluded on the server") {
