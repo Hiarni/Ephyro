@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
@@ -25,7 +24,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,14 +46,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.repeatOnLifecycle
-import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.Icon
-import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Seekbar
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.IconButton
@@ -78,8 +72,6 @@ import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.apiclient.itemImages
 import org.jellyfin.androidtv.util.apiclient.parentImages
 import org.jellyfin.playback.core.PlaybackManager
-import org.jellyfin.playback.core.model.PlayState
-import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.playback.jellyfin.lyrics.lyrics
 import org.jellyfin.playback.jellyfin.lyrics.lyricsFlow
 import org.jellyfin.playback.jellyfin.queue.baseItem
@@ -106,7 +98,7 @@ private val ButtonGap = 10.dp
 private val TimeWidth = 58.dp
 
 /** The bar moves less than a pixel in this time. */
-private const val POLL_MS = 250L
+private val POLL = 250.milliseconds
 
 @Immutable
 data class NowPlayingHeaderRow(val state: NowPlayingState) : TvColumnRow {
@@ -245,30 +237,9 @@ private fun NowPlayingButton(
 	}
 }
 
-/** The position, read only while the page is shown and never while the music is stopped: that would create the player. */
-@Composable
-private fun rememberPosition(playbackManager: PlaybackManager): PositionInfo {
-	val lifecycle = LocalLifecycleOwner.current.lifecycle
-	val playState by playbackManager.state.playState.collectAsState()
-	val position by produceState(PositionInfo.EMPTY, playState, lifecycle) {
-		if (playState == PlayState.STOPPED || playState == PlayState.ERROR) {
-			value = PositionInfo.EMPTY
-			return@produceState
-		}
-		lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-			while (true) {
-				value = playbackManager.state.positionInfo
-				// Also when paused: the bar shows a jump from here, and the next one starts at it
-				delay(POLL_MS)
-			}
-		}
-	}
-	return position
-}
-
 @Composable
 private fun NowPlayingProgress(playbackManager: PlaybackManager, modifier: Modifier) {
-	val position = rememberPosition(playbackManager)
+	val position by rememberPlayerPositionInfo(playbackManager, POLL)
 	val times = remember(position.active.inWholeSeconds, position.duration) { NowPlayingTimes.of(position.active, position.duration) }
 	Row(
 		verticalAlignment = Alignment.CenterVertically,
@@ -355,13 +326,11 @@ private fun NowPlayingCover(playbackManager: PlaybackManager) {
 	}
 
 	if (lyrics != null) {
-		val playState by playbackManager.state.playState.collectAsState()
 		val position by rememberPlayerPositionInfo(playbackManager)
 		LyricsDtoBox(
 			lyricDto = lyrics,
 			currentTimestamp = position.active,
 			duration = position.duration,
-			paused = playState != PlayState.PLAYING,
 			fontSize = 12.sp,
 			color = Color.White,
 			modifier = Modifier

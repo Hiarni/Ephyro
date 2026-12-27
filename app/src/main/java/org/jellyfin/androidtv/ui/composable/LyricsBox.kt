@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.composable
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.ui.base.LocalTextStyle
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.sdk.model.api.LyricDto
 import org.jellyfin.sdk.model.extensions.ticks
 import kotlin.time.Duration
@@ -158,12 +160,15 @@ fun LyricsBox(
 	modifier: Modifier = Modifier,
 	currentTimestamp: Duration = Duration.ZERO,
 	duration: Duration = Duration.ZERO,
-	paused: Boolean = false,
 	fontSize: TextUnit = LocalTextStyle.current.fontSize,
 	color: Color = LocalTextStyle.current.color,
 ) = Box(modifier) {
 	var totalHeight by remember { mutableFloatStateOf(0f) }
-	val progress by rememberPlayerProgress(!paused, currentTimestamp, duration)
+	// The time comes once a second: glides there until the next one
+	val progress by animateFloatAsState(
+		targetValue = PositionInfo.EMPTY.copy(active = currentTimestamp, duration = duration).progress(),
+		animationSpec = tween(1_000, easing = LinearEasing),
+	)
 
 	LyricsBoxContent(
 		items = lines,
@@ -186,7 +191,6 @@ fun LyricsDtoBox(
 	modifier: Modifier = Modifier,
 	currentTimestamp: Duration = Duration.ZERO,
 	duration: Duration = Duration.ZERO,
-	paused: Boolean = false,
 	fontSize: TextUnit = LocalTextStyle.current.fontSize,
 	color: Color = LocalTextStyle.current.color,
 ) = Box(modifier) {
@@ -206,7 +210,6 @@ fun LyricsDtoBox(
 			lines = lyrics.map { it.text },
 			currentTimestamp = currentTimestamp,
 			duration = duration,
-			paused = paused,
 			fontSize = fontSize,
 			color = color,
 		)
