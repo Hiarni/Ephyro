@@ -7,11 +7,11 @@ import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import org.jellyfin.sdk.model.api.UserDto
-import org.jellyfin.sdk.model.serializer.toUUID
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
-fun ServerDiscoveryInfo.toServer(): Server = Server(
-	id = id.toUUID(),
+/** Null for an answer without a valid id: anything in the network can answer the search. */
+fun ServerDiscoveryInfo.toServer(): Server? = Server(
+	id = id.toUUIDOrNull() ?: return null,
 	name = name,
 	address = address,
 )

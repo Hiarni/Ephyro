@@ -7,9 +7,13 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.spyk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreServer
+import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
 import org.jellyfin.androidtv.auth.model.ConnectedState
+import org.jellyfin.androidtv.auth.model.Server
+import org.jellyfin.androidtv.auth.model.UnableToConnectState
 import org.jellyfin.androidtv.auth.repository.ServerRepositoryImpl
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.sdk.Jellyfin
@@ -18,10 +22,12 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.Response
 import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.operations.BrandingApi
+import org.jellyfin.sdk.api.operations.SystemApi
 import org.jellyfin.sdk.discovery.RecommendedServerInfo
 import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.api.BrandingOptionsDto
 import org.jellyfin.sdk.model.api.PublicSystemInfo
+import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
 import java.util.UUID
 
 class ServerRepositoryTests : FunSpec({
@@ -80,5 +86,66 @@ class ServerRepositoryTests : FunSpec({
 		server.name shouldBe "Demo"
 		server.loginDisclaimer shouldBe "Hallo"
 		server.splashscreenEnabled shouldBe true
+	}
+
+	test("a server without a valid id is not added") {
+		val info = PublicSystemInfo(id = null, serverName = "Demo", version = "12.4.0", startupWizardCompleted = true)
+		val server = mockk<RecommendedServerInfo>(relaxed = true) {
+			every { score } returns RecommendedServerInfoScore.GREAT
+			every { this@mockk.address } returns address
+			every { systemInfo } returns Result.success(info)
+		}
+		val jellyfin = spyk(Jellyfin(mockk<JellyfinOptions>(relaxed = true))) {
+			coEvery { discovery.getAddressCandidates(any()) } returns listOf(address)
+			coEvery { discovery.getRecommendedServers(any<Collection<String>>(), any()) } returns listOf(server)
+		}
+		ServerRepositoryImpl(jellyfin, mockk()).addServer(address).toList().last().shouldBeInstanceOf<UnableToConnectState>()
+	}
+
+	test("an answer in the network without a valid id is passed over") {
+		fun answer(id: String) = ServerDiscoveryInfo(address = address, id = id, name = id)
+		val jellyfin = spyk(Jellyfin(mockk<JellyfinOptions>(relaxed = true))) {
+			every { discovery.discoverLocalServers(any(), any()) } returns flowOf(answer("abc"), answer(id.toString()))
+		}
+		val repository = ServerRepositoryImpl(jellyfin, mockk())
+		repository.loadDiscoveryServers()
+		repository.discoveredServers.value.map { it.id } shouldBe listOf(id)
+	}
+
+	test("a user who signed out during the refresh stays signed out, a removed server stays removed") {
+		val user = UUID.randomUUID()
+		fun server(token: String?) = AuthenticationStoreServer(
+			name = "Alt", address = address, version = "12.3.0", users = mapOf(user to AuthenticationStoreUser(name = "A", accessToken = token)),
+		)
+		for (after in listOf(server(null), null)) {
+			var stored: AuthenticationStoreServer? = server("token")
+			val store = mockk<AuthenticationStore> {
+				every { getServer(id) } answers { stored }
+				every { putServer(id, any()) } answers { stored = secondArg(); true }
+			}
+			val brandingApi = mockk<BrandingApi> {
+				coEvery { getBrandingOptions() } answers { Response(BrandingOptionsDto(splashscreenEnabled = true), 200, emptyMap()) }
+			}
+			val systemApi = mockk<SystemApi> {
+				coEvery { getPublicSystemInfo() } answers {
+					stored = after
+					Response(PublicSystemInfo(id = id.toString(), serverName = "Neu", version = "12.4.0"), 200, emptyMap())
+				}
+			}
+			val api = mockk<ApiClient> {
+				every { getOrCreateApi(BrandingApi::class, any()) } returns brandingApi
+				every { getOrCreateApi(SystemApi::class, any()) } returns systemApi
+			}
+			val jellyfin = spyk(Jellyfin(mockk<JellyfinOptions>(relaxed = true))) {
+				every { createApi(any(), any(), any(), any(), any()) } returns api
+			}
+			ServerRepositoryImpl(jellyfin, store).updateServer(Server(id, "Alt", address), force = true) shouldBe (after != null)
+			stored?.name shouldBe after?.let { "Neu" }
+			stored?.users?.get(user)?.accessToken shouldBe null
+		}
+	}
+
+	test("a new name or version makes another server, so the screens show it") {
+		(Server(id, "Alt", address, version = "12.3.0") == Server(id, "Neu", address, version = "12.4.0")) shouldBe false
 	}
 })

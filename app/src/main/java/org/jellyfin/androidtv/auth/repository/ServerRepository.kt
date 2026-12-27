@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreServer
 import org.jellyfin.androidtv.auth.model.ConnectedState
@@ -28,7 +28,7 @@ import org.jellyfin.sdk.discovery.RecommendedServerInfoScore
 import org.jellyfin.sdk.model.ServerVersion
 import org.jellyfin.sdk.model.api.BrandingOptionsDto
 import org.jellyfin.sdk.model.api.ServerDiscoveryInfo
-import org.jellyfin.sdk.model.serializer.toUUID
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.time.Instant
 import java.util.UUID
@@ -86,7 +86,7 @@ class ServerRepositoryImpl(
 
 		jellyfin.discovery
 			.discoverLocalServers()
-			.map(ServerDiscoveryInfo::toServer)
+			.mapNotNull(ServerDiscoveryInfo::toServer)
 			.collect { server ->
 				servers += server
 				_discoveredServers.emit(servers.toList())
@@ -135,9 +135,9 @@ class ServerRepositoryImpl(
 		})
 
 		val chosenRecommendation = greatRecommendation ?: goodRecommendations.firstOrNull()
-		if (chosenRecommendation != null && chosenRecommendation.systemInfo.isSuccess) {
-			// Get system info
-			val systemInfo = chosenRecommendation.systemInfo.getOrThrow()
+		val systemInfo = chosenRecommendation?.systemInfo?.getOrNull()
+		val id = systemInfo?.id?.toUUIDOrNull()
+		if (chosenRecommendation != null && systemInfo != null && id != null) {
 
 			// Get branding info
 			val api = jellyfin.createApi(chosenRecommendation.address)
@@ -148,8 +148,6 @@ class ServerRepositoryImpl(
 				Timber.w(err, "Unable to load branding options")
 				null
 			}
-
-			val id = systemInfo.id!!.toUUID()
 
 			val storedServer = authenticationStore.getServer(id)
 			val server = storedServer?.copy(
@@ -222,22 +220,21 @@ class ServerRepositoryImpl(
 		// Only update every 10 minutes
 		if (now - server.lastRefreshed < 600000 && server.version != null && !forceUpdate) return null
 
-		val newServer = withContext(Dispatchers.IO) {
+		val (branding, systemInfo) = withContext(Dispatchers.IO) {
 			val api = jellyfin.createApi(server.address)
-
-			// Get login disclaimer
-			val branding = api.getBrandingOptionsOrDefault()
-			val systemInfo by api.systemApi.getPublicSystemInfo()
-
-			server.copy(
-				name = systemInfo.serverName ?: server.name,
-				version = systemInfo.version ?: server.version,
-				loginDisclaimer = branding.loginDisclaimer ?: server.loginDisclaimer,
-				splashscreenEnabled = branding.splashscreenEnabled,
-				setupCompleted = systemInfo.startupWizardCompleted ?: server.setupCompleted,
-				lastRefreshed = now
-			)
+			api.getBrandingOptionsOrDefault() to api.systemApi.getPublicSystemInfo().content
 		}
+
+		// The answer took a while: the server may have been removed or a user signed out since, that must not come back
+		val stored = authenticationStore.getServer(id) ?: return null
+		val newServer = stored.copy(
+			name = systemInfo.serverName ?: stored.name,
+			version = systemInfo.version ?: stored.version,
+			loginDisclaimer = branding.loginDisclaimer ?: stored.loginDisclaimer,
+			splashscreenEnabled = branding.splashscreenEnabled,
+			setupCompleted = systemInfo.startupWizardCompleted ?: stored.setupCompleted,
+			lastRefreshed = now
+		)
 		authenticationStore.putServer(id, newServer)
 
 		return newServer
