@@ -9,7 +9,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -59,6 +61,8 @@ fun RangeControl(
 ) {
 	val focused by interactionSource.collectIsFocusedAsState()
 	val knobSize by animateFloatAsState(if (focused) 1.75f else 1f)
+	// Where the keys are already: several can come before the new value is composed, each has to count
+	var target by remember(value) { mutableFloatStateOf(value) }
 
 	Box(
 		modifier = modifier
@@ -71,12 +75,15 @@ fun RangeControl(
 				val isKeyDown = it.type == KeyEventType.KeyDown
 
 				val newValue = when {
-					isKeyDown && isForward -> (value + stepForward).coerceAtMost(max)
-					isKeyDown && isRewind -> (value - stepBackward).coerceAtLeast(min)
-					else -> value
+					isKeyDown && isForward -> (target + stepForward).coerceAtMost(max)
+					isKeyDown && isRewind -> (target - stepBackward).coerceAtLeast(min)
+					else -> target
 				}
 
-				if (value != newValue && onValueChange != null) onValueChange(newValue)
+				if (target != newValue && onValueChange != null) {
+					target = newValue
+					onValueChange(newValue)
+				}
 
 				return@onKeyEvent isScrubbing
 			}
