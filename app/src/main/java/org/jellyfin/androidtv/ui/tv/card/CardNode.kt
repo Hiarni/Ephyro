@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil3.decode.DataSource
+import coil3.network.HttpException
 import coil3.request.Disposable
 import coil3.request.ImageRequest
 import coil3.request.transformations
@@ -81,11 +82,19 @@ import org.jellyfin.androidtv.ui.decodeBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
+import java.io.IOException
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 private const val FOCUS_ANIMATION_MS = 150f
 private const val CROSSFADE_MS = 100f
+
+/** How long a cover waits before it is asked for again after a failure. */
+private val COVER_RETRY_DELAYS_MS = listOf(5_000L, 15_000L, 60_000L)
+
+/** Whether a cover that failed can come later: not when the server answered that it has none. */
+internal fun isWorthRetrying(error: Throwable): Boolean =
+	(error as? HttpException)?.response?.code?.let { it !in 400..499 } ?: (error is IOException || error is HttpException)
 
 /** What a card does when used; kept apart from the look, so a new lambda only swaps the reference. */
 internal class CardCallbacks(
@@ -195,6 +204,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 
 	private var image: ImageBitmap? = null
 	private var imageUrl: String? = null
+	private var retryJob: Job? = null
 	private var fadeJob: Job? = null
 	private var imageAlpha = 1f
 	private var request: Disposable? = null
@@ -260,6 +270,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		if (placeholder == null) placeholderHash = null
 		image = null
 		imageUrl = null
+		retryJob = null
 		fadeJob = null
 		scaleJob = null
 		enterPressed = false
@@ -359,9 +370,11 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		}
 	}
 
-	private fun loadImage() {
+	private fun loadImage(retries: Int = 0) {
 		val url = model.imageUrl
 		if (url == imageUrl) return
+		retryJob?.cancel()
+		retryJob = null
 		request?.dispose()
 		request = null
 		fadeJob?.cancel()
@@ -392,9 +405,23 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 					image = bitmap
 					if (fade && result.dataSource != DataSource.MEMORY_CACHE) fadeIn() else imageAlpha = 1f
 					invalidateDraw()
+				}, onError = { _, result ->
+					if (imageUrl == url && isWorthRetrying(result.throwable)) retryImage(url, retries)
 				})
 				.build()
 		)
+	}
+
+	/** The server was out of reach: asks again while the card is on the screen, later each time. */
+	private fun retryImage(url: String, retries: Int) {
+		val wait = COVER_RETRY_DELAYS_MS.getOrNull(retries) ?: return
+		retryJob = coroutineScope.launch {
+			delay(wait)
+			if (imageUrl != url) return@launch
+			imageUrl = null
+			// The new request cancels this job, so it is the last thing done here
+			loadImage(retries + 1)
+		}
 	}
 
 	private fun fadeIn() {
