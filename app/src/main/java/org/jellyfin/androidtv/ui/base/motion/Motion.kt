@@ -19,7 +19,7 @@ data class Motion(
 	/** Size of the selected cover in percent of the others. */
 	val cardZoom: Int = CARD_ZOOM_DEFAULT,
 	/** Pages, pictures and covers change softly instead of at once. */
-	val transitions: Boolean = true,
+	val transitions: Boolean = false,
 ) {
 	val cardScale: Float get() = cardZoom / 100f
 }

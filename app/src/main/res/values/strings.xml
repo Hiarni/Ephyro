@@ -596,7 +596,6 @@
     <string name="pref_card_zoom_description">How far the selected cover grows. At 0 % only the frame shows the selection.</string>
     <string name="pref_transitions">Soft transitions</string>
     <string name="pref_transitions_description">Pages, pictures and covers fade softly. Off: everything changes at once.</string>
-    <string name="pref_transitions_off">no transitions</string>
     <string name="pref_hide_spoilers">Spoiler protection</string>
     <string name="pref_hide_spoilers_description">Hide picture and description of unwatched episodes. The picture of the series is shown instead.</string>
     <string name="summary_hidden">Description hidden by spoiler protection. OK shows it.</string>

@@ -76,7 +76,7 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		 * Size of the selected cover in percent and whether pages and pictures change softly (see MotionSettings)
 		 */
 		var cardZoom = intPreference("card_zoom_percent", 120)
-		var transitionsEnabled = booleanPreference("transitions_enabled", true)
+		var transitionsEnabled = booleanPreference("transitions_enabled", false)
 
 		/**
 		 * Hide picture and description of episodes that were not watched yet (see Spoilers)

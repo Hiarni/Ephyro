@@ -21,7 +21,7 @@ import org.koin.compose.koinInject
 @Composable
 fun motionLabel(motion: Motion): String {
 	val zoom = "${stringResource(R.string.pref_card_zoom)}: ${motion.cardZoom - 100} %"
-	return if (motion.transitions) zoom else "$zoom · ${stringResource(R.string.pref_transitions_off)}"
+	return if (motion.transitions) "$zoom · ${stringResource(R.string.pref_transitions)}" else zoom
 }
 
 /** How far the selected cover grows and whether pages and pictures change softly. */

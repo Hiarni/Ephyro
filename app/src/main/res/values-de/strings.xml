@@ -596,7 +596,6 @@
     <string name="pref_card_zoom_description">Wie weit das gewählte Cover wächst. Bei 0 % zeigt nur der Rahmen die Auswahl.</string>
     <string name="pref_transitions">Weiche Übergänge</string>
     <string name="pref_transitions_description">Seiten, Bilder und Cover blenden sanft über. Aus: alles wechselt sofort.</string>
-    <string name="pref_transitions_off">ohne Übergänge</string>
     <string name="pref_hide_spoilers">Spoiler-Schutz</string>
     <string name="pref_hide_spoilers_description">Bild und Beschreibung ungesehener Folgen ausblenden. Statt des Bildes erscheint das der Serie.</string>
     <string name="summary_hidden">Beschreibung wegen Spoiler-Schutz ausgeblendet. OK zeigt sie.</string>
