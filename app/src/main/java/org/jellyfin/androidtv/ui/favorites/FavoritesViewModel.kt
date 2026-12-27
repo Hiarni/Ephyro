@@ -43,29 +43,41 @@ fun interface FavoritesLoader {
 	suspend fun load(kind: BaseItemKind): List<BaseItemDto>
 }
 
-private const val ROW_LIMIT = 100
+private const val PAGE_SIZE = 200
+
+/** All items of a list the server sends in pages: [page] gets the start and the size. */
+internal suspend fun allPages(size: Int = PAGE_SIZE, page: suspend (start: Int, size: Int) -> List<BaseItemDto>): List<BaseItemDto> {
+	val items = mutableListOf<BaseItemDto>()
+	do {
+		val next = page(items.size, size)
+		items += next
+	} while (next.size == size)
+	return items
+}
 
 fun apiFavoritesLoader(api: ApiClient) = FavoritesLoader { kind ->
 	withContext(Dispatchers.IO) {
 		if (kind == BaseItemKind.PERSON) api.personsApi.getPersons(
 			GetPersonsRequest(
 				isFavorite = true,
-				limit = ROW_LIMIT,
 				fields = ItemRepository.itemFields,
 			)
 		).content.items
-		else api.itemsApi.getItems(
-			GetItemsRequest(
-				isFavorite = true,
-				includeItemTypes = setOf(kind),
-				recursive = true,
-				sortBy = setOf(ItemSortBy.SORT_NAME),
-				limit = ROW_LIMIT,
-				imageTypeLimit = 1,
-				fields = ItemRepository.itemFields,
-				enableTotalRecordCount = false,
-			)
-		).content.items
+		else allPages { start, size ->
+			api.itemsApi.getItems(
+				GetItemsRequest(
+					isFavorite = true,
+					includeItemTypes = setOf(kind),
+					recursive = true,
+					sortBy = setOf(ItemSortBy.SORT_NAME),
+					startIndex = start,
+					limit = size,
+					imageTypeLimit = 1,
+					fields = ItemRepository.itemFields,
+					enableTotalRecordCount = false,
+				)
+			).content.items
+		}
 	}
 }
 
