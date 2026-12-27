@@ -28,8 +28,6 @@ import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.metadata
 import org.jellyfin.playback.core.queue.queue
 import timber.log.Timber
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 
 @OptIn(UnstableApi::class)
 internal class MediaSessionPlayer(
@@ -185,23 +183,7 @@ internal class MediaSessionPlayer(
 		seekCommand: Int,
 	): ListenableFuture<*> = scope.future(Dispatchers.Main) {
 		Timber.d("handleSeek(mediaItemIndex=$mediaItemIndex, positionMs=$positionMs, seekCommand=$seekCommand)")
-
-		// Queue progress
-		@Suppress("SwitchIntDef")
-		when (seekCommand) {
-			COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-			COMMAND_SEEK_TO_PREVIOUS -> manager.queue.previous()
-
-			COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-			COMMAND_SEEK_TO_NEXT -> manager.queue.next()
-		}
-
-		// Seeking
-		val to = when (positionMs) {
-			C.TIME_UNSET -> Duration.ZERO
-			else -> positionMs.milliseconds
-		}
-		state.seek(to)
+		manager.queue.handleSessionSeek(mediaItemIndex, positionMs, seekCommand) { state.seek(it) }
 	}
 
 	override fun handleSetPlaybackParameters(playbackParameters: PlaybackParameters): ListenableFuture<*> {
