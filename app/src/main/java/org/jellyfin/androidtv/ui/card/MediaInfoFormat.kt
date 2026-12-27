@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.card
 
 import android.content.Context
 import android.text.format.Formatter
+import androidx.core.os.ConfigurationCompat
 import kotlin.math.abs
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -232,7 +233,7 @@ object MediaInfoFormat {
 		if (code.isNullOrBlank() || code.equals("und", ignoreCase = true)) return null
 		val lower = code.lowercase()
 		val locale = if (lower.length == 2) Locale(lower) else iso3Locales[bibliographic[lower] ?: lower]
-		val display = context.resources.configuration.locales[0]
+		val display = ConfigurationCompat.getLocales(context.resources.configuration)[0] ?: Locale.getDefault()
 		return locale?.getDisplayLanguage(display)?.replaceFirstChar { it.titlecase(display) } ?: code
 	}
 }
