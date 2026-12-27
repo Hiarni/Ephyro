@@ -40,6 +40,7 @@ private class FakeTarget(override var live: Boolean = false) : PlayerControlTarg
 	override var paused = false
 	override var position = 10.minutes
 	override var duration = 60.minutes
+	override var ready = true
 	override val stepBack = 10.seconds
 	override val stepForward = 30.seconds
 	val calls = mutableListOf<String>()
@@ -324,6 +325,34 @@ class PlayerControlTests : FunSpec({
 		val context = PlayerKeyContext(layer = PlayerLayer.BAR, onSeekbar = true, seekable = false)
 		playerCommand(OK, context) shouldBe PlayerCommand.TOGGLE_PLAY
 		playerCommand(KeyEvent.KEYCODE_DPAD_LEFT, context) shouldBe PlayerCommand.PASS
+	}
+
+	test("no jump until the stream of the video is there: the one before still plays") {
+		runTest {
+			val target = FakeTarget().apply { ready = false }
+			val state = state(target)
+			state.press(RIGHT)
+			target.ready = true
+			pass(5.seconds)
+			target.calls.shouldBeEmpty()
+			state.press(RIGHT)
+			pass(5.seconds)
+			target.calls shouldBe listOf("seek ${10.minutes + 30.seconds}")
+		}
+	}
+
+	test("another video hides the bar again after a jump at the end, and leaves its own offer to skip") {
+		runTest {
+			val state = state(FakeTarget(), PlayerControlOptions(hideAfter = 3.seconds))
+			state.press(UP)
+			state.onSeekbarFocus(true)
+			state.press(RIGHT)
+			state.offerSkip(8.seconds)
+			state.onItemChanged()
+			state.skipOffered shouldBe true
+			pass(4.seconds)
+			state.layer shouldBe PlayerLayer.NONE
+		}
 	}
 
 	test("another video drops a jump of the one before") {

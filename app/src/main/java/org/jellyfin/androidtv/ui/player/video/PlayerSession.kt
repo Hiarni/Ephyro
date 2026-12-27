@@ -11,6 +11,7 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.rewrite.LiveTvPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.VideoQueueSupplier
 import org.jellyfin.playback.core.PlaybackManager
+import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.mediastream.isLiveChannel
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.queue.queue
@@ -49,12 +50,14 @@ class PlayerSession(
 	val item: BaseItemDto? get() = queue.entry.value?.baseItem
 	override val live: Boolean get() = queue.entry.value?.isLiveChannel == true
 	override val paused: Boolean get() = isPaused(player.playState.value, player.buffering.value, started.value)
-	override val position: Duration get() = player.positionInfo.active
+	override val ready: Boolean
+		get() = queue.entry.value.let { it != null && playbackManager.getService<MediaStreamService>()?.currentStream?.value?.queueEntry === it }
+	override val position: Duration get() = if (ready) player.positionInfo.active else Duration.ZERO
 	override val duration: Duration
-		get() = player.positionInfo.duration.takeIf { it > Duration.ZERO }
+		get() = player.positionInfo.duration.takeIf { ready && it > Duration.ZERO }
 			?: item?.runTimeTicks?.takeIf { !live && queue.entry.value != null }?.ticks
 			?: Duration.ZERO
-	val buffered: Duration get() = player.positionInfo.buffer
+	val buffered: Duration get() = if (ready) player.positionInfo.buffer else Duration.ZERO
 	override val stepBack: Duration get() = playbackManager.options.defaultRewindAmount()
 	override val stepForward: Duration get() = playbackManager.options.defaultFastForwardAmount()
 
@@ -77,7 +80,9 @@ class PlayerSession(
 		player.pause()
 	}
 
-	override fun seekTo(position: Duration) = player.seek(position)
+	override fun seekTo(position: Duration) {
+		if (ready) player.seek(position)
+	}
 	override fun close() = onClose()
 
 	val hasNext: Boolean get() = queue.entryIndex.value < queue.estimatedSize - 1

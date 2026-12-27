@@ -21,6 +21,9 @@ interface PlayerControlTarget {
 	val paused: Boolean
 	val position: Duration
 
+	/** Whether the player shows this video already. Until its stream is there the one before goes on: no place to jump to yet. */
+	val ready: Boolean get() = true
+
 	/** Zero while it is not known. */
 	val duration: Duration
 	val stepBack: Duration
@@ -104,7 +107,7 @@ class PlayerControlState(
 	/** Keys whose press what has the focus got. A release without one began on another screen. */
 	private val passed = mutableSetOf<Int>()
 
-	private val seekable get() = !target.live && target.duration > Duration.ZERO
+	private val seekable get() = !target.live && target.ready && target.duration > Duration.ZERO
 
 	/** Whether the page about the video stands in for the plain bar. */
 	fun showsPage(paused: Boolean) = paused && !target.live && options.pauseLook == PauseLook.INFO
@@ -254,12 +257,13 @@ class PlayerControlState(
 		infoVisible = !infoVisible
 	}
 
-	/** Another video or channel plays: a jump or an offer belongs to the one before. */
+	/** Another video or channel plays: a jump belongs to the one before. An offer to skip is withdrawn by who made it. */
 	fun onItemChanged() {
 		seekJob?.cancel()
 		seek = null
 		if (layer == PlayerLayer.SEEK || layer == PlayerLayer.CHAPTERS) layer = PlayerLayer.NONE
-		withdrawSkip()
+		// The jump kept the bar from hiding
+		touch()
 	}
 
 	/** Playback went on or stopped by itself or from outside, for example with the phone. */
