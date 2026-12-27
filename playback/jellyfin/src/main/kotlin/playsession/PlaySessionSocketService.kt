@@ -1,9 +1,12 @@
 package org.jellyfin.playback.jellyfin.playsession
 
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -29,7 +32,10 @@ class PlaySessionSocketService(
 	override suspend fun onInitialize() {
 		coroutineScope.launch(Dispatchers.IO) {
 			if (lifecycle == null) subscribe(this)
-			else lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) { subscribe(this) }
+			else combine(lifecycle.currentStateFlow, manager.queue.entry, state.playState) { screen, entry, playState ->
+				// Also while the screensaver or another app is in front of the music
+				screen == Lifecycle.State.RESUMED || (entry != null && (playState == PlayState.PLAYING || playState == PlayState.PAUSED))
+			}.distinctUntilChanged().collectLatest { listen -> if (listen) coroutineScope { subscribe(this) } }
 		}
 	}
 
