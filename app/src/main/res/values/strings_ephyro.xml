@@ -322,6 +322,7 @@
 	<string name="player_on">On</string>
 	<string name="player_timeline">Seek bar</string>
 	<string name="player_sleep_at_end">At the end</string>
+	<string name="segment_action_skip_in_a_row">Skip from the second episode in a row</string>
 	<string name="player_skip_intro">Skip intro</string>
 	<string name="player_skip_recap">Skip recap</string>
 	<string name="player_skip_preview">Skip preview</string>

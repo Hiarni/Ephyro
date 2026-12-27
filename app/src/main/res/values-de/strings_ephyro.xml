@@ -322,6 +322,7 @@
 	<string name="player_on">An</string>
 	<string name="player_timeline">Zeitleiste</string>
 	<string name="player_sleep_at_end">Am Ende</string>
+	<string name="segment_action_skip_in_a_row">Ab der zweiten Folge am Stück überspringen</string>
 	<string name="player_skip_intro">Intro überspringen</string>
 	<string name="player_skip_recap">Rückblick überspringen</string>
 	<string name="player_skip_preview">Vorschau überspringen</string>

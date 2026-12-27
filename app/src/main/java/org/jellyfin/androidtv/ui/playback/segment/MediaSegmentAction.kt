@@ -22,4 +22,9 @@ enum class MediaSegmentAction(
 	 * segments with a duration of at least 3 seconds to avoid UI flickering.
 	 */
 	ASK_TO_SKIP(R.string.segment_action_ask_to_skip),
+
+	/**
+	 * [ASK_TO_SKIP] for the first episode, [SKIP] for every one of the same series watched right after it, see [EpisodesInARow].
+	 */
+	SKIP_IN_A_ROW(R.string.segment_action_skip_in_a_row),
 }

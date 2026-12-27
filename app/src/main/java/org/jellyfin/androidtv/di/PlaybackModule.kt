@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
+import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.media3.datasource.HttpDataSource
@@ -25,6 +26,7 @@ import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
+import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARow
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
@@ -33,6 +35,7 @@ import org.jellyfin.playback.core.plugin.playbackPlugin
 import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
+import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
 import org.jellyfin.playback.media3.exoplayer.SubtitleLook
 import org.jellyfin.playback.media3.exoplayer.exoPlayerPlugin
@@ -124,7 +127,11 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	// Segment action per type from the settings (skip, ask or nothing), read again for each item. The music path (music and anything
 	// a mixed list brings along) skips intros as before, see isMusicPath
 	val mediaSegmentRepository = get<MediaSegmentRepository>()
-	val segmentActions = { entry: QueueEntry -> mediaSegmentRepository.getPlayerSegmentActions(isMusicPath(entry)) }
+	val episodesInARow = EpisodesInARow { SystemClock.elapsedRealtime().milliseconds }
+	val segmentActions = { entry: QueueEntry ->
+		val musicPath = isMusicPath(entry)
+		mediaSegmentRepository.getPlayerSegmentActions(musicPath, inARow = !musicPath && episodesInARow.started(entry.baseItem))
+	}
 	val languages = get<VideoQueueManager>().trackLanguages
 	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle, languages))
 

@@ -17,6 +17,11 @@ interface MediaSegmentRepository {
 			MediaSegmentType.COMMERCIAL,
 		)
 
+		/** What can be chosen for a type: only intros and recaps are the same from episode to episode. */
+		fun actionsFor(type: MediaSegmentType): List<MediaSegmentAction> = MediaSegmentAction.entries.filter {
+			it != MediaSegmentAction.SKIP_IN_A_ROW || type == MediaSegmentType.INTRO || type == MediaSegmentType.RECAP
+		}
+
 		/**
 		 * The new player's actions on the music path: intros are skipped whatever the preferences say, as the new player always did
 		 * there. The preferences belong to the video players.
@@ -29,17 +34,17 @@ interface MediaSegmentRepository {
 
 	/**
 	 * The action per supported type for the new player, which applies the minimum durations itself. Read it again for each item so
-	 * changed preferences apply.
+	 * changed preferences apply. [inARow]: the item follows an episode of the same series, see [EpisodesInARow].
 	 */
-	fun getPlayerSegmentActions(): Map<MediaSegmentType, PlayerMediaSegmentAction> =
-		MediaSegmentRepository.SupportedTypes.associateWith { type -> getDefaultSegmentTypeAction(type).toPlayerAction() }
+	fun getPlayerSegmentActions(inARow: Boolean = false): Map<MediaSegmentType, PlayerMediaSegmentAction> =
+		MediaSegmentRepository.SupportedTypes.associateWith { type -> getDefaultSegmentTypeAction(type).toPlayerAction(inARow) }
 
 	/**
 	 * The new player's actions for an item: [MusicPlayerSegmentActions] on the music path (see
 	 * [org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath]), otherwise [getPlayerSegmentActions].
 	 */
-	fun getPlayerSegmentActions(musicPath: Boolean): Map<MediaSegmentType, PlayerMediaSegmentAction> =
-		if (musicPath) MediaSegmentRepository.MusicPlayerSegmentActions else getPlayerSegmentActions()
+	fun getPlayerSegmentActions(musicPath: Boolean, inARow: Boolean): Map<MediaSegmentType, PlayerMediaSegmentAction> =
+		if (musicPath) MediaSegmentRepository.MusicPlayerSegmentActions else getPlayerSegmentActions(inARow)
 }
 
 fun Map<MediaSegmentType, MediaSegmentAction>.toMediaSegmentActionsString() =
@@ -58,10 +63,11 @@ fun String.toMediaSegmentActions(): Map<MediaSegmentType, MediaSegmentAction> = 
 	}
 	.toMap()
 
-fun MediaSegmentAction.toPlayerAction(): PlayerMediaSegmentAction = when (this) {
+fun MediaSegmentAction.toPlayerAction(inARow: Boolean): PlayerMediaSegmentAction = when (this) {
 	MediaSegmentAction.NOTHING -> PlayerMediaSegmentAction.NOTHING
 	MediaSegmentAction.SKIP -> PlayerMediaSegmentAction.SKIP
 	MediaSegmentAction.ASK_TO_SKIP -> PlayerMediaSegmentAction.ASK_TO_SKIP
+	MediaSegmentAction.SKIP_IN_A_ROW -> if (inARow) PlayerMediaSegmentAction.SKIP else PlayerMediaSegmentAction.ASK_TO_SKIP
 }
 
 class MediaSegmentRepositoryImpl(

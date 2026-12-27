@@ -9,7 +9,6 @@ import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
-import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentAction
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.sdk.model.api.MediaSegmentType
@@ -27,7 +26,7 @@ fun SettingsPlaybackMediaSegmentScreen(
 		title = stringResource(segmentType.nameRes),
 		overline = stringResource(R.string.pref_playback_media_segments),
 	) {
-		items(MediaSegmentAction.entries) { entry ->
+		items(MediaSegmentRepository.actionsFor(segmentType)) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },
 				trailingContent = { RadioButton(checked = action == entry) },

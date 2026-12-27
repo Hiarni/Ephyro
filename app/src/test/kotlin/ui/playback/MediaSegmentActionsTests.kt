@@ -83,7 +83,7 @@ class MediaSegmentActionsTests : FunSpec({
 		)
 
 		for (actions in preferences) {
-			FakeRepository(actions).getPlayerSegmentActions(musicPath = true) shouldBe
+			FakeRepository(actions).getPlayerSegmentActions(musicPath = true, inARow = false) shouldBe
 				mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
 		}
 	}
@@ -91,8 +91,21 @@ class MediaSegmentActionsTests : FunSpec({
 	test("off the music path the preferences apply") {
 		val repository = FakeRepository(mapOf(MediaSegmentType.OUTRO to MediaSegmentAction.SKIP))
 
-		repository.getPlayerSegmentActions(musicPath = false) shouldBe repository.getPlayerSegmentActions()
-		repository.getPlayerSegmentActions(musicPath = false)[MediaSegmentType.OUTRO] shouldBe PlayerMediaSegmentAction.SKIP
+		repository.getPlayerSegmentActions(musicPath = false, inARow = false) shouldBe repository.getPlayerSegmentActions()
+		repository.getPlayerSegmentActions(musicPath = false, inARow = false)[MediaSegmentType.OUTRO] shouldBe PlayerMediaSegmentAction.SKIP
+	}
+
+	test("in a row only the first episode asks") {
+		val repository = FakeRepository(mapOf(MediaSegmentType.INTRO to MediaSegmentAction.SKIP_IN_A_ROW))
+
+		repository.getPlayerSegmentActions(musicPath = false, inARow = false)[MediaSegmentType.INTRO] shouldBe PlayerMediaSegmentAction.ASK_TO_SKIP
+		repository.getPlayerSegmentActions(musicPath = false, inARow = true)[MediaSegmentType.INTRO] shouldBe PlayerMediaSegmentAction.SKIP
+	}
+
+	test("only intros and recaps can be skipped in a row") {
+		MediaSegmentRepository.SupportedTypes.filter { MediaSegmentAction.SKIP_IN_A_ROW in MediaSegmentRepository.actionsFor(it) } shouldBe
+			listOf(MediaSegmentType.INTRO, MediaSegmentType.RECAP)
+		MediaSegmentRepository.actionsFor(MediaSegmentType.OUTRO).size shouldBe 3
 	}
 
 	test("music is always on the music path") {
@@ -108,7 +121,7 @@ class MediaSegmentActionsTests : FunSpec({
 		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.VIDEO, BaseItemKind.EPISODE)) {
 			val queued = entry(kind, MediaType.VIDEO)
 			isMusicPath(queued) shouldBe true
-			defaults.getPlayerSegmentActions(isMusicPath(queued)) shouldBe mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
+			defaults.getPlayerSegmentActions(isMusicPath(queued), inARow = false) shouldBe mapOf(MediaSegmentType.INTRO to PlayerMediaSegmentAction.SKIP)
 		}
 		isMusicPath(null) shouldBe true
 	}
@@ -119,7 +132,7 @@ class MediaSegmentActionsTests : FunSpec({
 		for (kind in listOf(BaseItemKind.MUSIC_VIDEO, BaseItemKind.EPISODE, BaseItemKind.MOVIE)) {
 			val queued = entry(kind, MediaType.VIDEO, StreamOptions())
 			isMusicPath(queued) shouldBe false
-			defaults.getPlayerSegmentActions(isMusicPath(queued))[MediaSegmentType.INTRO] shouldBe PlayerMediaSegmentAction.ASK_TO_SKIP
+			defaults.getPlayerSegmentActions(isMusicPath(queued), inARow = false)[MediaSegmentType.INTRO] shouldBe PlayerMediaSegmentAction.ASK_TO_SKIP
 		}
 	}
 })
