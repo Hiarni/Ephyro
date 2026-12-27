@@ -16,7 +16,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -30,14 +29,10 @@ fun SettingsDeveloperScreen() {
 	val context = LocalContext.current
 	val isTvDevice = remember(context) { context.isTvDevice() }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_about_title).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_developer_link)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_developer_link),
+		overline = stringResource(R.string.pref_about_title),
+	) {
 		item {
 			// Legacy debug flag
 			// Not in use by much components anymore

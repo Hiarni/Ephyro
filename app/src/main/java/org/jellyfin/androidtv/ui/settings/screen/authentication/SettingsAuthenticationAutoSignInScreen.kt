@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.authentication
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,7 +21,6 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -46,14 +44,10 @@ fun SettingsAuthenticationAutoSignInScreen() {
 
 	val storedServers by serverRepository.storedServers.collectAsState()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_login).uppercase()) },
-				headingContent = { Text(stringResource(R.string.auto_sign_in)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.auto_sign_in),
+		overline = stringResource(R.string.pref_servers_accounts),
+	) {
 		item {
 			ListButton(
 				headingContent = { Text(stringResource(R.string.user_picker_disable_title)) },
@@ -83,7 +77,7 @@ fun SettingsAuthenticationAutoSignInScreen() {
 		}
 
 		for (server in storedServers) {
-			item { ListSection(headingContent = { Text(server.name) }) }
+			group(server.name)
 
 			val users = serverUserRepository.getStoredServerUsers(server)
 			val serverId = server.id.toString()

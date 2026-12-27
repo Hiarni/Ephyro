@@ -1,8 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -20,7 +18,6 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.player.video.PlayerButton
@@ -51,15 +48,11 @@ enum class PlayerControlSetting(val key: String, @StringRes val title: Int) {
 fun SettingsPlayerControlsScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_player_controls)) },
-				captionContent = { Text(stringResource(R.string.pref_player_controls_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_player_controls),
+		overline = stringResource(R.string.pref_player_and_controls),
+		caption = stringResource(R.string.pref_player_controls_description),
+	) {
 		item { Choice(PlayerControlSetting.STYLE, UserPreferences.playerControlsStyle) { it.nameRes } }
 		item { ButtonsEntry() }
 		item { Choice(PlayerControlSetting.PAUSE, UserPreferences.playerPauseView) { it.nameRes } }
@@ -130,13 +123,10 @@ private fun <T> Choices(setting: PlayerControlSetting, preference: Preference<T>
 	val router = LocalRouter.current
 	var value by rememberPreference(koinInject<UserPreferences>(), preference)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_player_controls).uppercase()) },
-				headingContent = { Text(stringResource(setting.title)) },
-			)
-		}
+	SettingsColumn(
+		title = stringResource(setting.title),
+		overline = stringResource(R.string.pref_player_controls),
+	) {
 		items(entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },
@@ -161,14 +151,11 @@ fun SettingsPlayerButtonsScreen() {
 	val buttons = orderedPlayerButtons(order)
 	val shown = shownPlayerButtons(stored)
 
-	SettingsColumn {
-		item(key = "title") {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_player_controls).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_player_buttons)) },
-				captionContent = { Text(stringResource(R.string.sortable_hint)) },
-			)
-		}
+	SettingsColumn(
+		title = stringResource(R.string.pref_player_buttons),
+		overline = stringResource(R.string.pref_player_controls),
+		caption = stringResource(R.string.sortable_hint),
+	) {
 		itemsIndexed(buttons, key = { _, button -> button.name }) { index, button ->
 			SortableListButton(
 				index = index,

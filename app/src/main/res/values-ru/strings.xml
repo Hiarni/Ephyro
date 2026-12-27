@@ -6,7 +6,6 @@
     <string name="byletter_letters">АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЭЮЯ</string>
     <string name="pref_playback">Воспроизведение</string>
     <string name="pref_max_bitrate_title">Макс. поток. скорость</string>
-    <string name="settings_title">Предпочтения</string>
     <string name="chapters">Разделы</string>
     <string name="lbl_settings">Предпочтения</string>
     <string name="lbl_continue_watching">Продолжить просмотр</string>
@@ -321,12 +320,10 @@
     <string name="server_issue_invalid_product">Программное обеспечение сервера несовместимо</string>
     <string name="server_issue_unable_to_connect">Невозможно подключиться</string>
     <string name="server_connection_failed_candidates">Не удалось подключиться к серверу, пробуем следующие адреса: %1$s</string>
-    <string name="pref_customization">Настройка</string>
     <string name="sort_accounts_by">Сортировка учётных записей по</string>
     <string name="pref_audio">Аудио</string>
     <string name="pref_subtitles">Субтитры</string>
     <string name="pref_video">Видео</string>
-    <string name="pref_login">Вход</string>
     <string name="pref_libraries">Медиатеки</string>
     <string name="pref_accounts">Учётные записи</string>
     <string name="home_section_resume_book">Продолжение чтения</string>
@@ -412,7 +409,6 @@
     <string name="photos">Фото</string>
     <string name="all_channels">Все каналы</string>
     <string name="lbl_home">Главная</string>
-    <string name="pref_playback_advanced">Дополнительные параметры воспроизведения</string>
     <string name="current_queue">Текущая очередь</string>
     <string name="continue_listening">Продолжить прослушивание</string>
     <string name="random">Случайный</string>
@@ -500,11 +496,9 @@
     <string name="pref_media_queueing">Добавлять в очередь все серии</string>
     <string name="pref_playback_next_up">Очередное</string>
     <string name="pref_playback_media_segments">Медиасегменты</string>
-    <string name="pref_customization_subtitles">Субтитры</string>
     <string name="pref_playback_inactivity_prompt">Сообщение о неактивности</string>
     <string name="pref_prerolls_enabled">Включить режим кинотеатра</string>
     <string name="pref_prerolls_enabled_description">Воспроизводить пользовательские заставки перед фильмами</string>
-    <string name="pref_playback_prerolls">Преролл</string>
     <string name="pref_subtitles_weight">Ширина текста</string>
     <string name="font_weight_100">Тонкий</string>
     <string name="font_weight_200">Сверхсветлый</string>

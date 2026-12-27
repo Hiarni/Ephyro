@@ -34,7 +34,6 @@
     <string name="lbl_continue_watching">দেখতে থাকুন</string>
     <string name="lbl_settings">পছন্দসমূহ</string>
     <string name="chapters">অধ্যায়</string>
-    <string name="settings_title">পছন্দসমূহ</string>
     <string name="pref_max_bitrate_title">সর্বাধিক স্ট্রিমিং বিটরেট</string>
     <string name="pref_playback">প্লেব্যাক</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>

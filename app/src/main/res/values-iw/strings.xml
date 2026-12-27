@@ -133,7 +133,6 @@
     <string name="lbl_continue_watching">המשך צפייה</string>
     <string name="lbl_settings">העדפות</string>
     <string name="chapters">פרקים</string>
-    <string name="settings_title">העדפות</string>
     <string name="pref_max_bitrate_title">קצב סיביות מרבי להזרמה</string>
     <string name="pref_playback">ניגון</string>
     <string name="byletter_letters">אבגדהוזחטיכלמנסעפצקרשת</string>
@@ -281,11 +280,9 @@
     <string name="pref_audio">שמע</string>
     <string name="pref_subtitles">כתוביות</string>
     <string name="pref_video">וידאו</string>
-    <string name="pref_login">התחברות</string>
     <string name="pref_libraries">ספריות</string>
     <string name="pref_accounts">משתמשים</string>
     <string name="sort_accounts_by">מיין משתמשים לפי</string>
-    <string name="pref_customization">התאמה אישית</string>
     <string name="server_issue_ssl_handshake">לחיצת היד של פרוטוקול SSL נכשלה</string>
     <string name="server_issue_timeout">תם הזמן הקצוב להתחברות</string>
     <string name="server_issue_outdated_version">השרת משתמש בגרסה %1$s שאינה נתמכת עוד, אנא עדכנו את השרת לגרסה %2$s ומעלה</string>
@@ -443,7 +440,6 @@
     </plurals>
     <string name="app_notification_update_soon">יש לעדכן את השרת מגרסה %1$s לגרסה %2$s לפחות בכדי להמשיך להשתמש באפליקציה אחרי העדכון הבא.</string>
     <string name="pref_screensaver_ageratingmax_unlimited">השבתת מקסימום</string>
-    <string name="pref_playback_advanced">העדפות ניגון מתקדמות</string>
     <string name="unreleased">טרם יצא</string>
     <string name="pref_screensaver_ageratingrequired_enabled">מציג רק פריטים שיש להם הגבלת גיל</string>
     <string name="pref_screensaver_ageratingmax">הגבלת גיל מרבית</string>
@@ -492,8 +488,6 @@
     <string name="pref_media_queueing_description">הוספת פרקים נוספים לתור בעת הפעלת סדרות טלוויזיה</string>
     <string name="pref_playback_next_up">הבא בתור</string>
     <string name="pref_playback_media_segments">פלחי מדיה</string>
-    <string name="pref_customization_subtitles">כתוביות</string>
-    <string name="pref_playback_prerolls">סרטונים מוקדמים</string>
     <string name="pref_playback_inactivity_prompt">הנחיית חוסר פעילות</string>
     <string name="pref_prerolls_enabled">הפעלת מצב קולנוע</string>
     <string name="pref_prerolls_enabled_description">הפעלת פתיחה מותאמת אישית לפני סרטים</string>

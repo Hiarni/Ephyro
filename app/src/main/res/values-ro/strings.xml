@@ -66,7 +66,6 @@
     <string name="lbl_continue_watching">Continuă vizionarea</string>
     <string name="lbl_settings">Preferințe</string>
     <string name="chapters">Capitole</string>
-    <string name="settings_title">Preferințe</string>
     <string name="pref_max_bitrate_title">Bitrate maxim al streamului</string>
     <string name="pref_playback">Redare</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -276,11 +275,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Subtitrări</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Autentificare</string>
     <string name="pref_libraries">Colecții</string>
     <string name="pref_accounts">Conturi</string>
     <string name="sort_accounts_by">Sorteaza conturi după</string>
-    <string name="pref_customization">Personalizare</string>
     <string name="server_issue_ssl_handshake">Handshake-ul SSL a eșuat</string>
     <string name="server_issue_timeout">Conexiunea a expirat</string>
     <string name="server_issue_outdated_version">Serverul folosește o versiune neacceptată %1$s. Te rugăm să actualizezi la %2$s sau mai nouă</string>
@@ -410,7 +407,6 @@
     <string name="lbl_home">Acasă</string>
     <string name="lbl_runtime">Durată</string>
     <string name="random">Aleatoriu</string>
-    <string name="pref_playback_advanced">Preferințe avansate de redare</string>
     <string name="unreleased">Nu a fost încă lansat</string>
     <string name="dolby_vision">Dolby Vision</string>
     <string name="person_birthday_and_age">Născut %1$s (%2$d)</string>
@@ -488,8 +484,6 @@
     <string name="copied_to_clipboard">Copiat în clipboard</string>
     <string name="pref_playback_next_up">Urmează</string>
     <string name="pref_playback_media_segments">Segmente media</string>
-    <string name="pref_customization_subtitles">Subtitrări</string>
-    <string name="pref_playback_prerolls">Clipuri introductive</string>
     <string name="pref_playback_inactivity_prompt">Notificare de inactivitate</string>
     <string name="pref_prerolls_enabled">Activează modul cinema</string>
     <string name="pref_prerolls_enabled_description">Redă intro-uri personalizate înainte de filme</string>

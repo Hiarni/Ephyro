@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,7 +31,6 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.ui.settings.util.copyAction
@@ -61,16 +59,11 @@ fun SettingsGitHubScreen() {
 	val context = LocalContext.current
 	var focused by rememberSaveable { mutableStateOf(GitHubPage.REPOSITORY) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_github)) },
-				captionContent = { Text(stringResource(R.string.github_scan)) },
-			)
-		}
-
-		item {
+	SettingsColumn(
+		title = stringResource(R.string.pref_github),
+		overline = stringResource(R.string.pref_about_title),
+		caption = stringResource(R.string.github_scan),
+		pinned = {
 			Row(
 				horizontalArrangement = Arrangement.spacedBy(16.dp),
 				verticalAlignment = Alignment.CenterVertically,
@@ -83,8 +76,8 @@ fun SettingsGitHubScreen() {
 				)
 				Text(focused.url.removePrefix("https://"), color = JellyfinTheme.colorScheme.listCaption)
 			}
-		}
-
+		},
+	) {
 		items(GitHubPage.entries) { page ->
 			val copy = copyAction(ClipData.newPlainText(stringResource(page.title), page.url))
 			ListButton(

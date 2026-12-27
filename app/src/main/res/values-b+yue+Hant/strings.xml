@@ -6,7 +6,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">播放</string>
     <string name="pref_max_bitrate_title">最高串流碼率</string>
-    <string name="settings_title">偏好設定</string>
     <string name="chapters">章節</string>
     <string name="state_disabled">已停用</string>
     <string name="lbl_settings">偏好設定</string>
@@ -344,11 +343,9 @@
     <string name="server_issue_outdated_version">伺服器版本 %1$s 太舊唔支援，唔該升級至 %2$s 或更新版本</string>
     <string name="server_issue_timeout">連線逾時</string>
     <string name="server_issue_ssl_handshake">SSL 握手失敗</string>
-    <string name="pref_customization">自訂</string>
     <string name="sort_accounts_by">帳戶排序依據</string>
     <string name="pref_accounts">帳戶</string>
     <string name="pref_libraries">媒體櫃</string>
-    <string name="pref_login">登入</string>
     <string name="pref_video">影片</string>
     <string name="pref_subtitles">字幕</string>
     <string name="pref_audio">音訊</string>
@@ -405,7 +402,6 @@
     <string name="clear_image_cache_content">已用：%1$s</string>
     <string name="random">隨機</string>
     <string name="unreleased">仲未推出</string>
-    <string name="pref_playback_advanced">進階播放偏好設定</string>
     <string name="pref_screensaver_ageratingmax">最高分級限制</string>
     <string name="pref_screensaver_ageratingmax_zero">老少咸宜</string>
     <string name="pref_screensaver_ageratingmax_entry">最高至 %1$d 歲</string>
@@ -448,8 +444,6 @@
     <string name="copied_to_clipboard">複製咗去剪貼簿</string>
     <string name="pref_playback_next_up">跟住落嚟</string>
     <string name="pref_playback_media_segments">媒體片段</string>
-    <string name="pref_customization_subtitles">字幕</string>
-    <string name="pref_playback_prerolls">前置廣告</string>
     <string name="pref_playback_inactivity_prompt">閒置提示</string>
     <string name="pref_prerolls_enabled">開啟電影模式</string>
     <string name="pref_prerolls_enabled_description">喺電影開始之前播自訂片頭</string>

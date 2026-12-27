@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.ZoomMode
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -25,14 +23,10 @@ fun SettingsPlaybackZoomModeScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 	var playerZoomMode by rememberPreference(userPreferences, UserPreferences.playerZoomMode)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback_advanced).uppercase()) },
-				headingContent = { Text(stringResource(R.string.default_video_zoom)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.default_video_zoom),
+		overline = stringResource(R.string.pref_picture_and_sound),
+	) {
 		items(ZoomMode.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

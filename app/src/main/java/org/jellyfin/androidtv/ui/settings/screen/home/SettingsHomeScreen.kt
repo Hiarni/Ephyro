@@ -5,7 +5,6 @@ import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import androidx.work.WorkManager
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -17,7 +16,6 @@ import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -34,11 +32,16 @@ fun SettingsHomeScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 	val userSettingPreferences = koinInject<UserSettingPreferences>()
 
-	SettingsColumn {
+	SettingsColumn(
+		title = stringResource(R.string.home_prefs),
+		overline = stringResource(R.string.settings),
+	) {
 		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.home_prefs)) },
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_home_rows)) },
+				captionContent = { Text(stringResource(R.string.pref_home_rows_description)) },
+				onClick = { router.push(Routes.HOME_ROWS) },
+				modifier = Modifier.focusKey(Routes.HOME_ROWS)
 			)
 		}
 
@@ -54,6 +57,8 @@ fun SettingsHomeScreen() {
 			)
 		}
 
+		group(R.string.settings_home_order)
+
 		itemsIndexed(userSettingPreferences.homesections) { index, section ->
 			ListButton(
 				headingContent = { Text(stringResource(R.string.home_section_i, index + 1)) },
@@ -63,20 +68,7 @@ fun SettingsHomeScreen() {
 			)
 		}
 
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_home_rows)) },
-				captionContent = { Text(stringResource(R.string.pref_home_rows_description)) },
-				onClick = { router.push(Routes.HOME_ROWS) },
-				modifier = Modifier.focusKey(Routes.HOME_ROWS)
-			)
-		}
-
-		item {
-			ListSection(
-				headingContent = { Text(stringResource(R.string.lbl_next_up)) },
-			)
-		}
+		group(R.string.lbl_next_up)
 
 		item {
 			val homeNextUpMaxDays by rememberPreference(userPreferences, UserPreferences.homeNextUpMaxDays)

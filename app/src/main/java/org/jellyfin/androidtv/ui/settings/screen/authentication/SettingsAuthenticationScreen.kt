@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.authentication
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -19,7 +18,6 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -39,19 +37,10 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 
 	val storedServers by serverRepository.storedServers.collectAsState()
 
-	SettingsColumn {
-		if (launchedFromLogin) item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.app_name).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_login)) },
-			)
-		} else item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_login)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_servers_accounts),
+		overline = stringResource(if (launchedFromLogin) R.string.app_name else R.string.settings),
+	) {
 		item {
 			var autoLoginUserBehavior by rememberPreference(authenticationPreferences, AuthenticationPreferences.autoLoginUserBehavior)
 			var autoLoginServerId by rememberPreference(authenticationPreferences, AuthenticationPreferences.autoLoginServerId)
@@ -89,7 +78,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		}
 
 		if (storedServers.isNotEmpty()) {
-			item { ListSection(headingContent = { Text(stringResource(R.string.lbl_manage_servers)) }) }
+			group(R.string.lbl_manage_servers)
 
 			items(storedServers) { server ->
 				ListButton(
@@ -112,7 +101,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		// Disallow changing the "always authenticate" option from the login screen
 		// because that could allow a kid to disable the function to access a parent's account
 		if (!launchedFromLogin) {
-			item { ListSection(headingContent = { Text(stringResource(R.string.advanced_settings)) }) }
+			group(R.string.advanced_settings)
 
 			item {
 				var alwaysAuthenticate by rememberPreference(authenticationPreferences, AuthenticationPreferences.alwaysAuthenticate)

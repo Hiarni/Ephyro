@@ -20,7 +20,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -32,14 +31,10 @@ import kotlin.time.Duration.Companion.milliseconds
 fun SettingsPlaybackPhotoPlayerScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.photo_player)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.photo_player),
+		overline = stringResource(R.string.settings),
+	) {
 		item {
 			var photoPlayerPresentationDelay by rememberPreference(userPreferences, UserPreferences.photoPlayerPresentationDelay)
 			val interactionSource = remember { MutableInteractionSource() }

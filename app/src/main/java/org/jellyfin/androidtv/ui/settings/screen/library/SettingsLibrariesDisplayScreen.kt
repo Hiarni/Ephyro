@@ -14,7 +14,6 @@ import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -32,14 +31,10 @@ fun SettingsLibrariesDisplayScreen(itemId: UUID, displayPreferencesId: String) {
 
 	val allowViewSelection = item != null && userViewsRepository.allowViewSelection(item.collectionType)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_libraries).uppercase()) },
-				headingContent = { Text(item?.name.orEmpty()) },
-			)
-		}
-
+	SettingsColumn(
+		title = item?.name.orEmpty(),
+		overline = stringResource(R.string.pref_libraries),
+	) {
 		item {
 			// Read again whenever a library setting was saved, e.g. by the cover size page closing after this page came back
 			val revision by preferencesRepository.libraryPreferencesRevision.collectAsState()

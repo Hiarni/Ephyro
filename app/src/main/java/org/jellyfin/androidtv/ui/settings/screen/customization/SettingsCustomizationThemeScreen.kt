@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,7 +21,6 @@ import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.base.palette
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -34,14 +32,10 @@ fun SettingsCustomizationThemeScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 	var appTheme by rememberPreference(userPreferences, UserPreferences.appTheme)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_app_theme)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_app_theme),
+		overline = stringResource(R.string.pref_interface),
+	) {
 		items(AppTheme.entries) { entry ->
 			ListButton(
 				leadingContent = { ThemeSwatch(entry.palette) },

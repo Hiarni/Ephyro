@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
 import android.text.format.DateFormat
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -11,7 +10,6 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.composable.rememberCurrentTime
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
@@ -82,15 +80,11 @@ fun SettingsCustomizationTimeZoneScreen() {
 	val chosen = remember { AppTimeZone.chosen(context) }
 	val chosenRegion = TimeZoneRegion.of(chosen)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_clock).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_time_zone)) },
-				captionContent = { Text(stringResource(R.string.pref_time_zone_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_time_zone),
+		overline = stringResource(R.string.pref_clock),
+		caption = stringResource(R.string.pref_time_zone_description),
+	) {
 		item {
 			val system = AppTimeZone.system.id
 			ZoneButton(
@@ -124,15 +118,11 @@ fun SettingsCustomizationTimeZoneRegionScreen(region: TimeZoneRegion) {
 	val chosen = remember { AppTimeZone.chosen(context) }
 	val cities = remember(region) { TimeZoneCities.of(region, context.locale) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_time_zone).uppercase()) },
-				headingContent = { Text(stringResource(region.nameRes)) },
-				captionContent = { Text(stringResource(R.string.pref_time_zone_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(region.nameRes),
+		overline = stringResource(R.string.pref_time_zone),
+		caption = stringResource(R.string.pref_time_zone_description),
+	) {
 		items(cities, key = { (id, _) -> id }) { (id, city) ->
 			ZoneButton(id = id, heading = city, caption = zoneTime(id), chosen = chosen)
 		}

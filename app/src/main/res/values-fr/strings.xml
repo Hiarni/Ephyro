@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Lecture</string>
     <string name="pref_max_bitrate_title">Débit de streaming maximum</string>
-    <string name="settings_title">Préférences</string>
     <string name="chapters">Chapitres</string>
     <string name="lbl_settings">Préférences</string>
     <string name="lbl_continue_watching">Continuer de regarder</string>
@@ -323,11 +322,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Sous-titres</string>
     <string name="pref_video">Vidéo</string>
-    <string name="pref_login">Se connecter</string>
     <string name="pref_libraries">Bibliothèques</string>
     <string name="pref_accounts">Comptes</string>
     <string name="sort_accounts_by">Trier les comptes par</string>
-    <string name="pref_customization">Personnalisation</string>
     <string name="searchable_hint">Chercher dans Ephyro</string>
     <string name="home_section_resume_book">Continuer à lire</string>
     <string name="lbl_shuffle_queue">Mode aléatoire</string>
@@ -441,7 +438,6 @@
     <string name="pref_screensaver_ageratingrequired_title">Requiert une restriction d\'âge</string>
     <string name="pref_screensaver_ageratingrequired_enabled">Ne montrer que les éléments avec une restriction d\'âge définie</string>
     <string name="lbl_home">Accueil</string>
-    <string name="pref_playback_advanced">Préférences de lecture avancées</string>
     <string name="all_channels">Toutes les chaînes</string>
     <string name="app_notification_update_soon">Mettez à jour votre serveur de %1$s à %2$s minimum pour pouvoir continuer à utiliser l\'application après la prochaine mise à jour.</string>
     <string name="current_queue">Liste de lecture actuelle</string>
@@ -490,8 +486,6 @@
     <string name="copied_to_clipboard">Copié dans le presse-papier</string>
     <string name="pref_playback_next_up">A suivre</string>
     <string name="pref_playback_media_segments">Segments Média</string>
-    <string name="pref_customization_subtitles">Sous-titres</string>
-    <string name="pref_playback_prerolls">Introductions vidéo</string>
     <string name="pref_playback_inactivity_prompt">Alerte d\'inactivité</string>
     <string name="pref_prerolls_enabled">Activer le mode Cinéma</string>
     <string name="pref_prerolls_enabled_description">Lire introductions personnalisées avant les films (pré-rolls)</string>

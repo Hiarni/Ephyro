@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -13,7 +12,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -39,15 +37,11 @@ fun SettingsCustomizationCoverSpacingScreen() {
 	val navigationRepository = koinInject<NavigationRepository>()
 	var current by remember { mutableIntStateOf(userPreferences[UserPreferences.coverSpacing]) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_libraries).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_cover_spacing)) },
-				captionContent = { Text(stringResource(R.string.pref_cover_spacing_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_cover_spacing),
+		overline = stringResource(R.string.pref_covers),
+		caption = stringResource(R.string.pref_cover_spacing_description),
+	) {
 		items(coverSpacingOptions) { (dp, label) ->
 			ListButton(
 				headingContent = { Text(stringResource(label)) },

@@ -26,7 +26,6 @@
     <string name="lbl_continue_watching">Žiūrėti toliau</string>
     <string name="lbl_settings">Parinktys</string>
     <string name="chapters">Skyriai</string>
-    <string name="settings_title">Nuostatos</string>
     <string name="btn_cancel">Atšaukti</string>
     <string name="loading">Įkeliama…</string>
     <string name="video_error_unknown_error">Nepavyko įkelti vaizdo įrašo</string>
@@ -214,7 +213,6 @@
     <string name="pref_subtitles_size">Teksto dydis</string>
     <string name="server_issue_unable_to_connect">Nepavyko prisijungti</string>
     <string name="server_issue_invalid_product">Serverio programinė įranga yra nesuderinama</string>
-    <string name="pref_customization">Pritaikymas</string>
     <string name="server_connecting">Jungiamasi prie %1$s</string>
     <string name="image_type_thumbnail">Miniatiūra</string>
     <string name="lbl_colored_backgrounds">Spalva koduojami fonai</string>
@@ -239,7 +237,6 @@
     <string name="pref_clock_display_browsing">Naršant</string>
     <string name="license_license">Licencija</string>
     <string name="add_user">Pridėti paskyrą</string>
-    <string name="pref_login">Prisijungimas</string>
     <string name="discovered_servers_title">Surasti serveriai</string>
     <string name="who_is_watching">Kas žiūri\?</string>
     <string name="lbl_starting_early_ending_on_schedule">Prasideda %1$s anksčiau ir baigiasi pagal grafiką</string>
@@ -447,7 +444,6 @@
     <string name="item_delete_confirm_message">Ar tikrai norite ištrinti šį elementą iš serverio? Šio veiksmo atšaukti negalima.</string>
     <string name="dts_x">DTS:X</string>
     <string name="dts_hd">DTS-HD</string>
-    <string name="pref_playback_advanced">Išplėstinės atkūrimo nuostatos</string>
     <string name="pref_screensaver_ageratingmax_entry">Iki %1$d amžiaus</string>
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="pref_screensaver_ageratingrequired_title">Reikalauti amžiaus cenzo</string>
@@ -489,7 +485,6 @@
     <string name="settings">Nustatymai</string>
     <string name="copied_to_clipboard">Nukopijuota į iškarpinę</string>
     <string name="pref_playback_next_up">Toliau</string>
-    <string name="pref_customization_subtitles">Subtitrai</string>
     <string name="lbl_date_episode_added">Serijos pridėjimo data</string>
     <string name="playback_info">Atkūrimo informacija</string>
     <string name="playback_info_play_method">Atkūrimo metodas %1$s</string>
@@ -511,7 +506,6 @@
     <string name="pref_burn_subtitles_when_transcoding">Įrašyti subtitrus transkoduojant</string>
     <string name="playback_info_audio_title">Garsas</string>
     <string name="pref_burn_subtitles_when_transcoding_description">Visada įrašyti subtitrus į vaizdo įrašą transkoduojant. Tai gali išspręsti subtitrų sinchronizavimo problemas, bet išjungia subtitrų pritaikymą.</string>
-    <string name="pref_playback_prerolls">Išankstiniai pasirodymai</string>
     <string name="pref_playback_inactivity_prompt">Neaktyvumo raginimas</string>
     <string name="pref_prerolls_enabled">Įjungti kino režimą</string>
     <string name="pref_prerolls_enabled_description">Prieš filmus paleisti pasirinktines įžangas</string>

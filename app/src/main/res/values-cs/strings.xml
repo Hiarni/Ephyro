@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Přehrávání</string>
     <string name="pref_max_bitrate_title">Maximální datový tok</string>
-    <string name="settings_title">Předvolby</string>
     <string name="chapters">Kapitoly</string>
     <string name="lbl_settings">Předvolby</string>
     <string name="lbl_continue_watching">Pokračovat ve sledování</string>
@@ -324,11 +323,9 @@
     <string name="pref_audio">Zvuk</string>
     <string name="pref_subtitles">Titulky</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Přihlášení</string>
     <string name="pref_libraries">Knihovny</string>
     <string name="pref_accounts">Účty</string>
     <string name="sort_accounts_by">Seřadit účty podle</string>
-    <string name="pref_customization">Přizpůsobení</string>
     <string name="home_section_resume_book">Pokračovat ve čtení</string>
     <string name="lbl_shuffle_queue">Přepnout náhodné přehrávání</string>
     <string name="pref_crash_report_logs_disabled">Logy nebudou přikládány ke hlášení pádů</string>
@@ -432,7 +429,6 @@
     <string name="lbl_runtime">Doba přehrávání</string>
     <string name="clear_image_cache">Vymazat vyrovnávací paměť obrázků</string>
     <string name="clear_image_cache_content">Použito: %1$s</string>
-    <string name="pref_playback_advanced">Rozšířené možnosti přehrávání</string>
     <string name="random">Náhodný</string>
     <string name="unreleased">Dosud nevydáno</string>
     <string name="lbl_home">Domů</string>
@@ -490,8 +486,6 @@
     <string name="copied_to_clipboard">Zkopírováno do schránky</string>
     <string name="pref_playback_next_up">Další na řadě</string>
     <string name="pref_playback_media_segments">Segmenty média</string>
-    <string name="pref_customization_subtitles">Titulky</string>
-    <string name="pref_playback_prerolls">Prerolly</string>
     <string name="pref_playback_inactivity_prompt">Dotaz na neaktivitu</string>
     <string name="pref_prerolls_enabled">Povolit režim kina</string>
     <string name="pref_prerolls_enabled_description">Přehrát vlastní znělky před filmy</string>

@@ -11,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.BitstreamAudioFormat
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -25,15 +24,11 @@ fun SettingsPlaybackCodecScreen() {
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback_advanced).uppercase()) },
-				headingContent = { Text(stringResource(R.string.preference_codecs)) },
-				captionContent = { Text(stringResource(R.string.preference_codecs_summary)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.preference_codecs),
+		overline = stringResource(R.string.pref_picture_and_sound),
+		caption = stringResource(R.string.preference_codecs_summary),
+	) {
 		item {
 			var userAVCLevel by rememberPreference(userPreferences, UserPreferences.userAVCLevel)
 
@@ -56,8 +51,7 @@ fun SettingsPlaybackCodecScreen() {
 			)
 		}
 
-		items(BitstreamAudioFormat.entries.size) { index ->
-			val format = BitstreamAudioFormat.entries[index]
+		items(BitstreamAudioFormat.entries) { format ->
 			val mode = userPreferences[format.preference]
 
 			ListButton(

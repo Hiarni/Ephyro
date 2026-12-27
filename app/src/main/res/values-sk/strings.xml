@@ -2,7 +2,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <string name="btn_cancel">Zrušiť</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
-    <string name="settings_title">Nastavenia</string>
     <string name="chapters">Kapitoly</string>
     <string name="lbl_play_all">Prehrať všetko</string>
     <string name="lbl_other">Ostatné</string>
@@ -324,11 +323,9 @@
     <string name="pref_audio">Zvuk</string>
     <string name="pref_subtitles">Titulky</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Prihlásenie</string>
     <string name="pref_libraries">Knižnice</string>
     <string name="pref_accounts">Účty</string>
     <string name="sort_accounts_by">Zoradiť účty podľa</string>
-    <string name="pref_customization">Prispôsobenie</string>
     <string name="home_section_resume_book">Pokračovať v čítaní</string>
     <string name="lbl_shuffle_queue">Prepnúť náhodné prehrávanie</string>
     <string name="action_connect">Pripojiť</string>
@@ -434,7 +431,6 @@
     </plurals>
     <string name="random">Náhodne</string>
     <string name="unreleased">Zatiaľ nevydané</string>
-    <string name="pref_playback_advanced">Pokročilé nastavenia prehrávania</string>
     <string name="lbl_home">Domov</string>
     <string name="pref_screensaver_ageratingmax">Maximálne vekové hodnotenie</string>
     <string name="pref_screensaver_ageratingmax_zero">Všetky vekové kategórie</string>
@@ -490,8 +486,6 @@
     <string name="copied_to_clipboard">Skopírované do schránky</string>
     <string name="pref_playback_next_up">Nasleduje</string>
     <string name="pref_playback_media_segments">Mediálne segmenty</string>
-    <string name="pref_customization_subtitles">Titulky</string>
-    <string name="pref_playback_prerolls">Prerolly</string>
     <string name="pref_playback_inactivity_prompt">Oznámenie o nečinnosti</string>
     <string name="pref_prerolls_enabled">Povoliť režim kina</string>
     <string name="pref_prerolls_enabled_description">Prehrať vlastné intrá pred filmom</string>

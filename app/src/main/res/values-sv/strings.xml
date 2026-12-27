@@ -3,7 +3,6 @@
     <string name="video_error_unknown_error">Kunde inte ladda videon</string>
     <string name="btn_cancel">Avbryt</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ</string>
-    <string name="settings_title">Inställningar</string>
     <string name="loading">Laddar…</string>
     <string name="lbl_direct_stream_live">Realtidsströmma direktsänd-TV</string>
     <string name="msg_error_live_stream">Fel vid strömming av direktsänd-TV. Kommer försöka igen…</string>
@@ -317,11 +316,9 @@
     <string name="pref_audio">Ljud</string>
     <string name="pref_subtitles">Undertexter</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Logga in</string>
     <string name="pref_libraries">Bibliotek</string>
     <string name="pref_accounts">Konton</string>
     <string name="sort_accounts_by">Sortera konton efter</string>
-    <string name="pref_customization">Anpassning</string>
     <string name="server_issue_ssl_handshake">SSL-handskakning misslyckades</string>
     <string name="server_issue_timeout">Anslutningen överskred tidsbegränsningen</string>
     <string name="server_issue_outdated_version">Servern har inte stöd för version %1$s. Vänligen uppdatera till %2$s eller senare</string>
@@ -433,7 +430,6 @@
         <item quantity="other">%1$s titlar</item>
     </plurals>
     <string name="pref_screensaver_ageratingrequired_enabled">Visa bara de titlar som har åldersbegränsning</string>
-    <string name="pref_playback_advanced">Avancerade uppspelningsinställningar</string>
     <string name="past_week">Förra veckan</string>
     <string name="scheduled_in_next_24_hours">Schemalagd för de senaste 24 timmarna</string>
     <string name="past_24_hours">Senaste 24 timmarna</string>
@@ -484,7 +480,6 @@
     <string name="pref_media_queueing">Köa alla avsnitt</string>
     <string name="pref_media_queueing_description">Lägg till följande avsnitt till kön när TV-serier spelas</string>
     <string name="pref_playback_media_segments">Media segment</string>
-    <string name="pref_customization_subtitles">Undertexter</string>
     <string name="pref_prerolls_enabled">Aktivera bioläge</string>
     <string name="pref_subtitles_weight">Text vikt</string>
     <string name="font_weight_100">Tunn</string>
@@ -504,7 +499,6 @@
     <string name="video_player_external">Extern app</string>
     <string name="filters">Filter</string>
     <string name="pref_playback_next_up">Nästa på tur</string>
-    <string name="pref_playback_prerolls">Förfilmer</string>
     <string name="pref_playback_inactivity_prompt">Inaktivitetsmeddelande</string>
     <string name="color_presets">Förinställningar</string>
     <string name="playback_video_player_external_empty">Du har inga videospelarappar installerade på din enhet som kan öppna Ephyro videor.</string>

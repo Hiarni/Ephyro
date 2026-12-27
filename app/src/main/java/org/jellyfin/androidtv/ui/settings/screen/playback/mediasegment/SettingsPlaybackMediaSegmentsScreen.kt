@@ -1,13 +1,11 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback.mediasegment
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
@@ -20,14 +18,10 @@ fun SettingsPlaybackMediaSegmentsScreen() {
 	val router = LocalRouter.current
 	val mediaSegmentRepository = koinInject<MediaSegmentRepository>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_playback_media_segments)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_playback_media_segments),
+		overline = stringResource(R.string.pref_player_and_controls),
+	) {
 		items(MediaSegmentRepository.SupportedTypes) { segmentType ->
 			val action = mediaSegmentRepository.getDefaultSegmentTypeAction(segmentType)
 

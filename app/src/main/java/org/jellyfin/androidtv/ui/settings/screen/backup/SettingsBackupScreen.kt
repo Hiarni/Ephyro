@@ -20,7 +20,6 @@ import org.jellyfin.androidtv.preference.SettingsBackup
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.koin.compose.koinInject
@@ -54,15 +53,11 @@ fun SettingsBackupScreen() {
 		}
 	}
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_backup)) },
-				captionContent = { Text(stringResource(R.string.pref_backup_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_backup),
+		overline = stringResource(R.string.settings),
+		caption = stringResource(R.string.pref_backup_description),
+	) {
 		item {
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_upload), contentDescription = null) },

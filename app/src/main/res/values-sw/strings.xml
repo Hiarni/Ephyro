@@ -6,7 +6,6 @@
     <string name="byletter_letters">A B C D E F G H I J K L M N O P R S T U V W Y Z</string>
     <string name="pref_playback">Uchezaji</string>
     <string name="pref_max_bitrate_title">Kiwango cha juu cha biti za utiririshaji</string>
-    <string name="settings_title">Mapendeleo</string>
     <string name="chapters">Visehemu</string>
     <string name="state_disabled">Kimelemazwa</string>
     <string name="lbl_settings">Mapendeleo</string>
@@ -299,11 +298,9 @@
     <string name="server_issue_outdated_version">Seva inatumia toleo la %1$s lisilotumika. Tafadhali sahihisha kwenda %2$s au jipya zaidi</string>
     <string name="server_issue_timeout">Muda wa kuunganisha umeisha</string>
     <string name="server_issue_ssl_handshake">Hitilafu ya muunganisho salama wa SSL</string>
-    <string name="pref_customization">Marekebisho binafsi</string>
     <string name="sort_accounts_by">Panga akaunti kwa</string>
     <string name="pref_accounts">Akaunti</string>
     <string name="pref_libraries">Maktaba</string>
-    <string name="pref_login">Ingia</string>
     <string name="pref_video">Video</string>
     <string name="pref_subtitles">manukuu</string>
     <string name="pref_audio">Sauti</string>
@@ -405,7 +402,6 @@
     <string name="clear_image_cache_content">Imetumika: %1$s</string>
     <string name="random">Bila mpangilio</string>
     <string name="unreleased">Bado haijatolewa</string>
-    <string name="pref_playback_advanced">Mapendeleo ya juu ya uchezaji</string>
     <string name="pref_screensaver_ageratingmax">Ukadiriaji wa juu wa umri</string>
     <string name="pref_screensaver_ageratingmax_zero">Umri wote</string>
     <string name="pref_screensaver_ageratingmax_entry">Mpaka umri wa %1$d</string>
@@ -448,8 +444,6 @@
     <string name="copied_to_clipboard">Imekiliwa kwenye ubao wa kunakili</string>
     <string name="pref_playback_next_up">Inayofuata</string>
     <string name="pref_playback_media_segments">Sehemu za maudhui</string>
-    <string name="pref_customization_subtitles">Tafsiri</string>
-    <string name="pref_playback_prerolls">Vionjo vya ufunguzi</string>
     <string name="pref_playback_inactivity_prompt">Ilani ya kutokuwa na shughuli</string>
     <string name="pref_prerolls_enabled">Washa hali ya sinema</string>
     <string name="pref_prerolls_enabled_description">Cheza utangulizi maalum kabla ya filamu</string>

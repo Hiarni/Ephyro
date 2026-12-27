@@ -148,7 +148,6 @@
     <string name="lbl_continue_watching">İzlemeye devam et</string>
     <string name="lbl_settings">Tercihler</string>
     <string name="chapters">Bölümler</string>
-    <string name="settings_title">Tercihler</string>
     <string name="pref_max_bitrate_title">Maksimum akış bit hızı</string>
     <string name="pref_playback">Oynatma</string>
     <string name="byletter_letters">ABCÇDEFGĞHIİJKLMNOÖPRSŞTUÜVYZ</string>
@@ -326,7 +325,6 @@
     <string name="lbl_latest_in">%1$s kütüphanesine son eklenenler</string>
     <string name="pref_accounts">Hesaplar</string>
     <string name="server_issue_timeout">Bağlantı zaman aşımına uğradı</string>
-    <string name="pref_customization">Özelleştirme</string>
     <string name="server_issue_missing_version">Sunucu sürümü algılanamadı</string>
     <string name="server_issue_outdated_version">Sunucu desteklenmeyen %1$s sürümünü kullanıyor. Lütfen %2$s veya daha yeni bir sürüme güncelleyin</string>
     <string name="server_issue_unsupported_version">Sunucu desteklenmeyen %1$s sürümünü kullanıyor</string>
@@ -366,7 +364,6 @@
     <string name="pref_audio">Ses</string>
     <string name="pref_refresh_rate_scale_on_device">Cihaz üzerinde ölçeklendir</string>
     <string name="pref_libraries">Kütüphaneler</string>
-    <string name="pref_login">Oturum aç</string>
     <string name="pref_subtitles">Altyazılar</string>
     <string name="home_section_resume_book">Okumaya devam et</string>
     <string name="action_login">Oturum aç</string>
@@ -426,7 +423,6 @@
     <string name="clear_image_cache">Resim önbelleğini temizle</string>
     <string name="random">Rastgele</string>
     <string name="unreleased">Henüz yayınlanmadı</string>
-    <string name="pref_playback_advanced">Gelişmiş oynatma tercihleri</string>
     <string name="pref_screensaver_ageratingmax">En yüksek yaş derecelendirmesi</string>
     <string name="pref_screensaver_ageratingmax_entry">%1$d yaşına kadar</string>
     <string name="pref_screensaver_ageratingmax_zero">Bütün yaşlar</string>
@@ -482,8 +478,6 @@
     <string name="copied_to_clipboard">Panoya kopyalandı</string>
     <string name="pref_playback_next_up">Sıradaki</string>
     <string name="pref_playback_media_segments">Medya bölümleri</string>
-    <string name="pref_customization_subtitles">Altyazılar</string>
-    <string name="pref_playback_prerolls">Ön tanıtımlar</string>
     <string name="subtitle_preview_text">Altyazılar böyle görünecek</string>
     <string name="color_alpha">Şeffaflık</string>
     <string name="playback_video_player">Video oynatıcı</string>

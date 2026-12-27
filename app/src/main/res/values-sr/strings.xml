@@ -42,7 +42,6 @@
     <string name="lbl_continue_watching">Настави гледање</string>
     <string name="lbl_settings">Поставке</string>
     <string name="chapters">Поглавља</string>
-    <string name="settings_title">Поставке</string>
     <string name="pref_max_bitrate_title">Максимални проток</string>
     <string name="pref_playback">Пуштање</string>
     <string name="byletter_letters">АБВГДЂЕЖЗИЈКЛЉМНЊОПРСТЋУФХЦЧЏШABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -341,8 +340,6 @@
     <string name="lbl_runtime">Време гледања</string>
     <string name="lbl_shuffle_queue">Насумично</string>
     <string name="color_blue">Плаво</string>
-    <string name="pref_customization">Прилагођавање</string>
-    <string name="pref_login">Улогуј се</string>
     <string name="state_disabled">Искључено</string>
     <string name="color_green">Зелено</string>
     <string name="pref_accounts">Налози</string>
@@ -380,7 +377,6 @@
     <string name="random">Насумично</string>
     <string name="clear_image_cache">Очисти кеширање слике</string>
     <string name="rewind">Премотај</string>
-    <string name="pref_playback_advanced">Напредна подешавања репродукције</string>
     <string name="pref_screensaver_ageratingrequired_enabled">Приказуј само ставке које су оцењене према узрасту</string>
     <string name="app_notification_update_soon">Ажурирајте сервер са верзије %1$s најмање на %2$s да бисте наставили коришћење апликације после следећег ажурирања.</string>
     <string name="segment_action_ask_to_skip">Питај да прескочиш</string>
@@ -490,8 +486,6 @@
     <string name="copied_to_clipboard">Ископирано у привремену меморију</string>
     <string name="pref_playback_next_up">Следи</string>
     <string name="pref_playback_media_segments">Делови медија</string>
-    <string name="pref_customization_subtitles">Титлови</string>
-    <string name="pref_playback_prerolls">Уводни снимци</string>
     <string name="pref_playback_inactivity_prompt">Обавештење о мировању</string>
     <string name="pref_prerolls_enabled">Омогући биоскопски режим</string>
     <string name="pref_prerolls_enabled_description">Пусти прилагођени увод пре филмова</string>

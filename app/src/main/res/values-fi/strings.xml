@@ -118,7 +118,6 @@
     <string name="lbl_continue_watching">Jatka katselua</string>
     <string name="lbl_settings">Asetukset</string>
     <string name="chapters">Kappaleet</string>
-    <string name="settings_title">Asetukset</string>
     <string name="pref_playback">Toisto</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZÅÄÖ</string>
     <string name="lbl_directed_by">Ohjannut</string>
@@ -193,10 +192,8 @@
     <string name="home_section_resume_book">Jatka lukemista</string>
     <string name="pref_audio">Ääni</string>
     <string name="pref_subtitles">Tekstitykset</string>
-    <string name="pref_login">Kirjautuminen</string>
     <string name="pref_libraries">Kirjastot</string>
     <string name="pref_accounts">Tilit</string>
-    <string name="pref_customization">Mukautus</string>
     <string name="server_issue_ssl_handshake">SSL-kättely epäonnistui</string>
     <string name="server_issue_timeout">Yhteys aikakatkaistiin</string>
     <string name="server_issue_unsupported_version">Palvelimen versio on %1$s, eikä sitä tueta</string>
@@ -405,7 +402,6 @@
     <string name="continue_listening">Jatka kuuntelua</string>
     <string name="clear_image_cache">Tyhjennä kuvavälimuisti</string>
     <string name="app_notification_update_soon">Päivitä palvelin versiosta %1$s vähintään versioon %2$s jatkaaksesi äpin käyttöä seuraavan päivityksen jälkeen.</string>
-    <string name="pref_playback_advanced">Toiston lisäasetukset</string>
     <string name="lbl_subtitle_text_stroke_color">Tekstityksen reunan väri</string>
     <string name="unreleased">Ei vielä julkaistu</string>
     <string name="random">Satunnainen</string>
@@ -480,7 +476,6 @@
     <string name="settings">Asetukset</string>
     <string name="copied_to_clipboard">Kopioitu leikepöydälle</string>
     <string name="pref_playback_next_up">Seuraavaksi</string>
-    <string name="pref_customization_subtitles">Tekstitykset</string>
     <string name="pref_playback_inactivity_prompt">Toimettomuuskehote</string>
     <string name="pref_prerolls_enabled_description">Toista omia introja videoiden alussa</string>
     <string name="pref_media_queueing">Lisää kaikki jaksot jonoon</string>
@@ -506,7 +501,6 @@
     <string name="filters">Suodattimet</string>
     <string name="pref_prerolls_enabled">Käytä teatteritilaa</string>
     <string name="pref_playback_media_segments">Mediaosiot</string>
-    <string name="pref_playback_prerolls">Videospotit</string>
     <string name="backdrop_behavior_with_blur">Tausta sumennuksella</string>
     <string name="backdrop_behavior_without_blur">Tausta ilman sumennusta</string>
     <string name="lbl_date_show_added">Sarjan lisäyspäivä</string>

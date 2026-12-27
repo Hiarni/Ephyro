@@ -79,7 +79,6 @@
     <string name="lbl_search">Serĉu</string>
     <string name="lbl_genres">Ĝenroj</string>
     <string name="lbl_settings">Preferoj</string>
-    <string name="settings_title">Preferoj</string>
     <string name="pref_playback">Ludado</string>
     <string name="byletter_letters">ABCĈDEFGĜHĤIJĴKLMNOPRSŜTUŬVZ</string>
     <string name="btn_cancel">Rezignu</string>
@@ -324,11 +323,9 @@
     <string name="pref_audio">Aŭdio</string>
     <string name="pref_subtitles">Subtekstoj</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Ensaluto</string>
     <string name="pref_libraries">Plurmeditekoj</string>
     <string name="pref_accounts">Kontoj</string>
     <string name="sort_accounts_by">Ordigi kontojn laŭ</string>
-    <string name="pref_customization">Adapto</string>
     <string name="home_section_resume_book">Daŭrigi legadon</string>
     <string name="lbl_shuffle_queue">Baskuligi Mikson</string>
     <string name="login_quickconnect_step_3">3. Enigu la sekvan kodon:</string>

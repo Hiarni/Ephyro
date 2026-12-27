@@ -24,12 +24,12 @@ import org.jellyfin.androidtv.ui.base.form.ColorSwatch
 import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsSwitch
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.composable.SubtitleStylePreview
 import org.jellyfin.design.Tokens
 import org.koin.compose.koinInject
@@ -47,15 +47,10 @@ fun SettingsSubtitlesScreen() {
 	var subtitlesTextSize by rememberPreference(userPreferences, UserPreferences.subtitlesTextSize)
 	var subtitlesOffsetPosition by rememberPreference(userPreferences, UserPreferences.subtitlesOffsetPosition)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_subtitles)) },
-			)
-		}
-
-		item {
+	SettingsColumn(
+		title = stringResource(R.string.pref_subtitles),
+		overline = stringResource(R.string.settings),
+		pinned = {
 			SubtitleStylePreview(
 				userPreferences = userPreferences,
 				subtitlesBackgroundColor = subtitlesBackgroundColor,
@@ -64,7 +59,9 @@ fun SettingsSubtitlesScreen() {
 				subtitleTextStrokeColor = subtitleTextStrokeColor,
 				subtitlesTextSize = subtitlesTextSize,
 			)
-		}
+		},
+	) {
+		group(R.string.settings_group_look)
 
 		item {
 			val interactionSource = remember { MutableInteractionSource() }
@@ -207,5 +204,11 @@ fun SettingsSubtitlesScreen() {
 				}
 			}
 		}
+
+		group(R.string.settings_subtitle_formats)
+
+		item { SettingsSwitch(UserPreferences.pgsDirectPlay, R.string.preference_enable_pgs, R.string.preference_enable_pgs_description) }
+		item { SettingsSwitch(UserPreferences.assDirectPlay, R.string.preference_enable_ass, R.string.preference_enable_ass_description) }
+		item { SettingsSwitch(UserPreferences.subtitlesBurnDuringTranscode, R.string.pref_burn_subtitles_when_transcoding, R.string.pref_burn_subtitles_when_transcoding_description) }
 	}
 }

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,7 +38,6 @@ import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -62,10 +60,11 @@ fun SettingsCustomizationClockLookScreen(place: ClockPlace) {
 	val settings = koinInject<ClockSettings>()
 	val look by settings.look(place)
 
-	SettingsColumn {
-		item { ClockHeading(place, R.string.pref_clock_look) }
-		item { ClockPreview(look) }
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_clock_look),
+		overline = stringResource(place.titleRes),
+		pinned = { ClockPreview(look) },
+	) {
 		items(ClockStyle.entries) { style ->
 			ListButton(
 				headingContent = { Text(stringResource(style.nameRes)) },
@@ -75,7 +74,7 @@ fun SettingsCustomizationClockLookScreen(place: ClockPlace) {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_clock_options)) }) }
+		group(R.string.pref_clock_options)
 
 		item {
 			ClockSizeControl(
@@ -113,7 +112,7 @@ fun SettingsCustomizationClockLookScreen(place: ClockPlace) {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_clock_hours)) }) }
+		group(R.string.pref_clock_hours)
 
 		items(ClockHours.entries) { hours ->
 			ListButton(
@@ -136,10 +135,11 @@ fun SettingsCustomizationClockColorScreen(place: ClockPlace) {
 	val defaults = if (place == ClockPlace.APP) UserPreferences.clockLook else UserPreferences.screensaverClockLook
 	val defaultColor = defaults.color.defaultValue
 
-	SettingsColumn {
-		item { ClockHeading(place, R.string.pref_focus_frame_color) }
-		item { ClockPreview(look) }
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_focus_frame_color),
+		overline = stringResource(place.titleRes),
+		pinned = { ClockPreview(look) },
+	) {
 		items(FocusFrameColor.entries) { color ->
 			ListButton(
 				leadingContent = { ColorSwatch(color = focusFrameColor(color, look.hue), modifier = Modifier.size(18.dp)) },
@@ -164,13 +164,8 @@ fun SettingsCustomizationClockColorScreen(place: ClockPlace) {
 	}
 }
 
-@Composable
-private fun ClockHeading(place: ClockPlace, headingRes: Int) = ListSection(
-	overlineContent = {
-		Text(stringResource(if (place == ClockPlace.APP) R.string.pref_clock else R.string.pref_clock_screensaver).uppercase())
-	},
-	headingContent = { Text(stringResource(headingRes)) },
-)
+private val ClockPlace.titleRes
+	get() = if (this == ClockPlace.APP) R.string.pref_clock else R.string.pref_clock_screensaver
 
 /** The running clock as chosen. Not focusable. */
 @Composable

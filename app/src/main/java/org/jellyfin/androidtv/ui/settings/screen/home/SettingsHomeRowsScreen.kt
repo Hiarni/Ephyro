@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.home
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -11,7 +10,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -33,15 +31,11 @@ fun SettingsHomeRowsScreen() {
 	val looks = HomeRowLooks.parse(stored)
 	val rows = rememberHomeRowEntries()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.home_prefs).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_home_rows)) },
-				captionContent = { Text(stringResource(R.string.pref_home_rows_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_home_rows),
+		overline = stringResource(R.string.home_prefs),
+		caption = stringResource(R.string.pref_home_rows_description),
+	) {
 		items(rows, key = { it.key }) { row ->
 			val look = looks[row.key] ?: HomeRowLook()
 			ListButton(
@@ -68,14 +62,10 @@ fun SettingsHomeRowScreen(key: String) {
 		stored = HomeRowLooks.serialize(looks + (key to look))
 	}
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_home_rows).uppercase()) },
-				headingContent = { Text(row.title) },
-			)
-		}
-
+	SettingsColumn(
+		title = row.title,
+		overline = stringResource(R.string.pref_home_rows),
+	) {
 		item {
 			PercentSlider(
 				value = look.size,
@@ -88,7 +78,7 @@ fun SettingsHomeRowScreen(key: String) {
 		}
 
 		if (row.shaped) {
-			item { ListSection(headingContent = { Text(stringResource(R.string.pref_card_shape)) }) }
+			group(R.string.pref_card_shape)
 
 			items(CardShape.entries) { shape ->
 				ListButton(

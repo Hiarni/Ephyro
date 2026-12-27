@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.HEVCLevel
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -27,15 +25,11 @@ fun SettingsPlaybackHEVCLevelScreen() {
 	var userHEVCLevel by rememberPreference(userPreferences, UserPreferences.userHEVCLevel)
 	val manualOptions = HEVCLevel.entries.filter { it != HEVCLevel.AUTO }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.preference_codecs).uppercase()) },
-				headingContent = { Text(stringResource(R.string.user_hevc_level)) },
-				captionContent = { Text(stringResource(R.string.codec_level_warning)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.user_hevc_level),
+		overline = stringResource(R.string.preference_codecs),
+		caption = stringResource(R.string.codec_level_warning),
+	) {
 		item {
 			ListButton(
 				headingContent = { Text(stringResource(HEVCLevel.AUTO.nameRes)) },
@@ -49,7 +43,7 @@ fun SettingsPlaybackHEVCLevelScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.codec_level_manual)) }) }
+		group(R.string.codec_level_manual)
 
 		items(manualOptions) { level ->
 			ListButton(

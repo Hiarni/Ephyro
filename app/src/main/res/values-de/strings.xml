@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Wiedergabe</string>
     <string name="pref_max_bitrate_title">Max. Streaming-Bitrate</string>
-    <string name="settings_title">Einstellungen</string>
     <string name="chapters">Kapitel</string>
     <string name="lbl_settings">Einstellungen</string>
     <string name="lbl_continue_watching">Weiterschauen</string>
@@ -184,7 +183,7 @@
     <string name="lbl_news">Nachrichten</string>
     <string name="lbl_repeat_episodes">Wiederholungen</string>
     <string name="lbl_my_media">Meine Medien</string>
-    <string name="pref_about_title">Über</string>
+    <string name="pref_about_title">Über Ephyro</string>
     <string name="watch_now">Jetzt anschauen</string>
     <string name="pref_next_up_timeout_title">\'Als nächstes\' Timerdauer</string>
     <string name="pref_next_up_timeout_summary">Wie lange soll gewartet werden, bevor das nächste Element abgespielt wird</string>
@@ -300,7 +299,7 @@
     <string name="licenses_link">Lizenzen</string>
     <string name="searchable_settings_description">Medien</string>
     <string name="searchable_hint">Ephyro durchsuchen</string>
-    <string name="home_section_i">Startseitenabschnitt %1$d</string>
+    <string name="home_section_i">Reihe %1$d</string>
     <string name="home_section_none">Keiner</string>
     <string name="home_section_livetv">Live-TV</string>
     <string name="home_section_next_up">Als Nächstes</string>
@@ -316,11 +315,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Untertitel</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Anmeldung</string>
     <string name="pref_libraries">Bibliotheken</string>
     <string name="pref_accounts">Konten</string>
     <string name="sort_accounts_by">Konten sortieren nach</string>
-    <string name="pref_customization">Personalisierung</string>
     <string name="server_issue_ssl_handshake">SSL-Handshake fehlgeschlagen</string>
     <string name="server_issue_timeout">Zeitüberschreitung der Verbindung</string>
     <string name="server_issue_outdated_version">Server verwendet nicht unterstützte Version %1$s. Bitte auf %2$s oder neuer aktualisieren</string>
@@ -429,7 +426,6 @@
     <string name="pref_screensaver_ageratingmax">Maximale Altersfreigabe</string>
     <string name="pref_screensaver_ageratingrequired_enabled">Zeige nur Elemente die eine Altersfreigabe gesetzt haben</string>
     <string name="lbl_home">Startseite</string>
-    <string name="pref_playback_advanced">Erweiterte Wiedergabeeinstellungen</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Maximum deaktivieren</string>
     <string name="pref_screensaver_ageratingrequired_title">Altersfreigabe erforderlich</string>
     <string name="pref_screensaver_ageratingmax_zero">Jedes Alter</string>
@@ -480,15 +476,13 @@
     <string name="pref_subtitles_position">Versatz von unten</string>
     <string name="settings">Einstellungen</string>
     <string name="copied_to_clipboard">In Zwischenablage kopiert</string>
-    <string name="pref_customization_subtitles">Untertitel</string>
     <string name="pref_prerolls_enabled">Kinomodus aktivieren</string>
     <string name="pref_media_queueing_description">Bei Serienwiedergabe nachfolgende Folgen zur Warteschlange hinzufügen</string>
     <string name="pref_playback_next_up">Als Nächstes</string>
-    <string name="pref_playback_media_segments">Medienabschnitte</string>
+    <string name="pref_playback_media_segments">Intro und Abspann überspringen</string>
     <string name="pref_media_queueing">Alle Folgen einreihen</string>
     <string name="pref_prerolls_enabled_description">Benutzerdefinierte Intros vor Filmen abspielen</string>
     <string name="pref_playback_inactivity_prompt">Inaktivitätsfrage</string>
-    <string name="pref_playback_prerolls">Pre-Rolls</string>
     <string name="pref_subtitles_weight">Textstärke</string>
     <string name="font_weight_100">Dünn</string>
     <string name="font_weight_200">Sehr dünn</string>
@@ -583,7 +577,7 @@
     </plurals>
     <string name="bitstream_eac3">Bitstream Dolby Digital Plus</string>
     <string name="bitstream_truehd">Bitstream Dolby TrueHD</string>
-    <string name="photo_player">Foto-Player</string>
+    <string name="photo_player">Fotos</string>
     <string name="photo_display_duration">Anzeigedauer der Fotos</string>
     <string name="photo_display_duration_description">Wartezeit bis zum nächsten Foto</string>
     <string name="truehd">TrueHD</string>
@@ -591,7 +585,6 @@
     <string name="truehd_atmos">TrueHD Atmos</string>
     <string name="bitstream_dts">Bitstream Digital Theater System</string>
     <string name="lbl_3d">3D</string>
-    <string name="pref_motion">Bewegung</string>
     <string name="pref_card_zoom">Ausgewähltes Cover vergrößern</string>
     <string name="pref_card_zoom_description">Wie weit das gewählte Cover wächst. Bei 0 % zeigt nur der Rahmen die Auswahl.</string>
     <string name="pref_transitions">Weiche Übergänge</string>
@@ -616,7 +609,7 @@
     <string name="pref_details_buttons_description">Reihenfolge der Knöpfe, und welche zu sehen sind</string>
     <string name="pref_details_rows">Reihen</string>
     <string name="pref_details_rows_description">Reihenfolge von Besetzung, Kapiteln und Co., und was zu sehen ist</string>
-    <string name="pref_backup">Einstellungen sichern</string>
+    <string name="pref_backup">Sichern und übertragen</string>
     <string name="pref_backup_caption">Auf dem Server sichern, auf anderen Geräten einlesen</string>
     <string name="pref_backup_description">Die Sicherung liegt bei deinem Benutzer auf dem Jellyfin-Server. Melde dich auf einem anderen Gerät mit demselben Benutzer an und lies sie dort ein. Ton, Bildwiederholrate und Decoder bleiben auf jedem Gerät eigen.</string>
     <string name="pref_backup_save">Jetzt sichern</string>

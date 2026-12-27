@@ -165,7 +165,6 @@
     <string name="lbl_continue_watching">Lanjut menonton</string>
     <string name="lbl_settings">Preferensi</string>
     <string name="chapters">Bagian</string>
-    <string name="settings_title">Preferensi</string>
     <string name="pref_max_bitrate_title">Bitrate streaming maksimum</string>
     <string name="pref_playback">Pemutaran</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -345,7 +344,6 @@
     </plurals>
     <string name="channels">Saluran</string>
     <string name="photos">Foto</string>
-    <string name="pref_customization">Kustomisasi</string>
     <string name="current_queue">Antrian Saat Ini</string>
     <plurals name="minutes">
         <item quantity="other">%1$s menit</item>
@@ -369,7 +367,6 @@
     <string name="server_setup_incomplete">Pengaturan server belum selesai. Buka Jellyfin di peramban web untuk menyelesaikan sebelum masuk.</string>
     <string name="photo_albums">Album Foto</string>
     <string name="person_birthday_and_age">Lahir %1$s (%2$d)</string>
-    <string name="pref_login">Masuk</string>
     <string name="pref_libraries">Pustaka</string>
     <string name="pref_subtitles">Takarir</string>
     <string name="pref_crash_reports">Kirim laporan kerusakan ke server</string>
@@ -434,7 +431,6 @@
     <string name="indicator_subtitles">CC</string>
     <string name="dts_x">DTS:X</string>
     <string name="indicator_subtitles_hearing_impaired">SDH</string>
-    <string name="pref_playback_advanced">Preferensi pemutaran lanjutan</string>
     <string name="lbl_exit">Keluar</string>
     <string name="lbl_still_watching_short">2 episode atau 60 menit</string>
     <string name="lbl_still_watching_very_long">8 episode atau 240 menit</string>

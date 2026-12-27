@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +35,6 @@ import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.design.Tokens
@@ -84,14 +82,10 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 		}
 	}
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(item?.name.orEmpty().uppercase()) },
-				headingContent = { Text(stringResource(R.string.lbl_image_size)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.lbl_image_size),
+		overline = item?.name.orEmpty(),
+	) {
 		items(PosterSize.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },
@@ -105,7 +99,7 @@ fun SettingsLibrariesDisplayImageSizeScreen(itemId: UUID, displayPreferencesId: 
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_poster_scale_section)) }) }
+		group(R.string.pref_poster_scale_section)
 
 		item {
 			val interactionSource = remember { MutableInteractionSource() }

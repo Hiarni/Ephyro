@@ -2,7 +2,6 @@ package org.jellyfin.androidtv.ui.settings.screen.playback
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -18,7 +17,6 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListMessage
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -35,14 +33,10 @@ fun SettingsPlaybackPlayerScreen() {
 	val externalPlayerApps = remember(context) { externalAppRepository.getExternalPlayerApps(context) }
 	val currentExternalPlayer = remember(context) { externalAppRepository.getCurrentExternalPlayerApp(context) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.playback_video_player)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.playback_video_player),
+		overline = stringResource(R.string.pref_player_and_controls),
+	) {
 		item {
 			ListButton(
 				leadingContent = {
@@ -66,10 +60,10 @@ fun SettingsPlaybackPlayerScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.video_player_external)) }) }
+		group(R.string.video_player_external)
 
 		if (externalPlayerApps.isEmpty()) {
-			item {
+			note {
 				ListMessage {
 					Text(stringResource(R.string.playback_video_player_external_empty))
 				}

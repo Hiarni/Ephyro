@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_title">Параметри</string>
     <string name="pref_max_bitrate_title">Максимальний бітрейт трансляції</string>
     <string name="pref_playback">Відтворення</string>
     <string name="btn_cancel">Скасувати</string>
@@ -240,11 +239,9 @@
     <string name="pref_audio">Звук</string>
     <string name="pref_subtitles">Субтитри</string>
     <string name="pref_video">Відео</string>
-    <string name="pref_login">Авторизація</string>
     <string name="pref_libraries">Медіатеки</string>
     <string name="pref_accounts">Облікові записи</string>
     <string name="sort_accounts_by">Сортування облікових записів</string>
-    <string name="pref_customization">Персональні налаштування</string>
     <string name="server_issue_ssl_handshake">SSL-рукостискання не вдалось</string>
     <string name="server_issue_timeout">Термін підʼєднання сплив</string>
     <string name="server_issue_outdated_version">Сервер використовує несумісну версію %1$s. Будь ласка, оновіть до %2$s або новішої версії</string>
@@ -442,7 +439,6 @@
     <string name="lbl_runtime">Тривалість</string>
     <string name="random">Випадково</string>
     <string name="unreleased">Ще не випущено</string>
-    <string name="pref_playback_advanced">Розширені параметри відтворення</string>
     <string name="lbl_home">Головна</string>
     <string name="pref_screensaver_ageratingmax">Максимальний віковий рейтинг</string>
     <string name="pref_screensaver_ageratingmax_zero">Будь-який вік</string>
@@ -498,8 +494,6 @@
     <string name="copied_to_clipboard">Скопійовано в буфер обміну</string>
     <string name="pref_playback_next_up">Далі</string>
     <string name="pref_playback_media_segments">Медіа сегменти</string>
-    <string name="pref_customization_subtitles">Субтитри</string>
-    <string name="pref_playback_prerolls">Інтро</string>
     <string name="pref_playback_inactivity_prompt">Сповіщення про бездіяльність</string>
     <string name="pref_prerolls_enabled">Увімкнути режим кіно</string>
     <string name="pref_prerolls_enabled_description">Відтворювати власні заставки перед фільмами</string>

@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,7 +20,6 @@ import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.koin.compose.koinInject
@@ -37,14 +35,10 @@ fun SettingsLibrariesDisplayTitlesScreen(itemId: UUID, displayPreferencesId: Str
 	var titles by rememberLibraryPreference(libraryPreferences, LibraryPreferences.cardTitles)
 	var appliedTo by remember { mutableStateOf<Int?>(null) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(item?.name.orEmpty().uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_card_titles)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_card_titles),
+		overline = item?.name.orEmpty(),
+	) {
 		items(CardTitles.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

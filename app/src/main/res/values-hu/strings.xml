@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_title">Beállítások</string>
     <string name="pref_max_bitrate_title">Maximális streamelési bitráta</string>
     <string name="pref_playback">Lejátszás</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -324,11 +323,9 @@
     <string name="pref_audio">Hang</string>
     <string name="pref_subtitles">Feliratok</string>
     <string name="pref_video">Videó</string>
-    <string name="pref_login">Bejelentkezés</string>
     <string name="pref_libraries">Könyvtárak</string>
     <string name="pref_accounts">Fiókok</string>
     <string name="sort_accounts_by">Fiókok rendezése ez szerint</string>
-    <string name="pref_customization">Testreszabás</string>
     <string name="home_section_resume_book">Olvasás folytatása</string>
     <string name="lbl_shuffle_queue">Véletlenszerű lejátszás</string>
     <string name="login_quickconnect_step_3">3. Írjd be a következő kódot:</string>
@@ -426,7 +423,6 @@
     <string name="lbl_runtime">Futásidő</string>
     <string name="lbl_home">Kezdőlap</string>
     <string name="unreleased">Még nem kiadott</string>
-    <string name="pref_playback_advanced">Fejlett lejátszási beállítások</string>
     <string name="random">Véletlenszerű</string>
     <string name="pref_screensaver_ageratingmax">Maximum korhatár</string>
     <string name="pref_screensaver_ageratingmax_zero">Minden korosztály</string>
@@ -502,8 +498,6 @@
     <string name="copied_to_clipboard">Vágólapra másolva</string>
     <string name="pref_playback_next_up">Következő lépés</string>
     <string name="pref_playback_media_segments">Médiaszegmensek</string>
-    <string name="pref_customization_subtitles">Feliratok</string>
-    <string name="pref_playback_prerolls">Előzetes hirdetések</string>
     <string name="pref_playback_inactivity_prompt">Inaktivitási figyelmeztetés</string>
     <string name="pref_prerolls_enabled">Mozi mód engedélyezése</string>
     <string name="pref_prerolls_enabled_description">Egyéni intrók lejátszása filmek előtt</string>

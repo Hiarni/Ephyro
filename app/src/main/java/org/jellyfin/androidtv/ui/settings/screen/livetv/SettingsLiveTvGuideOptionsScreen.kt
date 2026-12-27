@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.livetv
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.LiveTvChannelOrder
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -33,14 +31,10 @@ fun SettingsLiveTvGuideOptionsScreen() {
 		rememberPreference(liveTvPreferences, LiveTvPreferences.showRepeatIndicator) to stringResource(R.string.lbl_repeat_episodes),
 	)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.lbl_live_tv_guide).uppercase()) },
-				headingContent = { Text(stringResource(R.string.settings)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.settings),
+		overline = stringResource(R.string.lbl_live_tv_guide),
+	) {
 		item {
 			var channelOrder by rememberPreference(liveTvPreferences, LiveTvPreferences.channelOrder)
 
@@ -74,7 +68,7 @@ fun SettingsLiveTvGuideOptionsScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.lbl_show_indicators)) }) }
+		group(R.string.lbl_show_indicators)
 
 		items(indicators) { (preference, label) ->
 			var enabled by preference

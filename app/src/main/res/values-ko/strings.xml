@@ -6,7 +6,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">재생</string>
     <string name="pref_max_bitrate_title">스트리밍 전송율 제한</string>
-    <string name="settings_title">설정</string>
     <string name="chapters">챕터</string>
     <string name="lbl_settings">설정</string>
     <string name="lbl_continue_watching">계속 시청하기</string>
@@ -302,7 +301,6 @@
     <string name="server_issue_unable_to_connect">연결할 수 없음</string>
     <string name="server_issue_unsupported_version">서버가 지원되지 않는 %1$s 버전을 사용하고 있습니다</string>
     <string name="server_issue_ssl_handshake">SSL 핸드셰이크 실패</string>
-    <string name="pref_login">로그인</string>
     <string name="action_use_quickconnect">퀵커넥트 사용</string>
     <string name="pref_telemetry_category">충돌 보고</string>
     <string name="pref_screensaver">화면 보호기</string>
@@ -337,7 +335,6 @@
     <string name="home_section_library_small">내 미디어 (작게)</string>
     <string name="home_section_resume_audio">계속 감상하기</string>
     <string name="home_section_active_recordings">활성화된 녹화</string>
-    <string name="pref_customization">사용자 설정</string>
     <string name="sort_accounts_by">계정 정렬 기준</string>
     <string name="pref_audio">오디오</string>
     <string name="home_section_resume_book">계속 읽기</string>
@@ -352,7 +349,6 @@
     <string name="indicator_subtitles">CC</string>
     <string name="dts_hd">DTS:HD</string>
     <string name="dca">DTS</string>
-    <string name="pref_playback_advanced">고급 재생 옵션</string>
     <plurals name="hours">
         <item quantity="other">%1$s 시간</item>
     </plurals>

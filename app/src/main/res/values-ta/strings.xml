@@ -81,7 +81,6 @@
     <string name="lbl_continue_watching">தொடர்ந்து பார்க்க</string>
     <string name="lbl_settings">அமைப்புகள்</string>
     <string name="chapters">அத்தியாயங்கள்</string>
-    <string name="settings_title">அமைப்புகள்</string>
     <string name="pref_max_bitrate_title">அதிகபட்ச ஸ்ட்ரீமிங் பிட்ரேட்</string>
     <string name="pref_playback">பின்னணி</string>
     <string name="msg_no_items">இயக்க உருப்படிகள் இல்லை</string>
@@ -314,11 +313,9 @@
     <string name="pref_audio">ஆடியோ</string>
     <string name="pref_subtitles">வசன வரிகள்</string>
     <string name="pref_video">காணொளி</string>
-    <string name="pref_login">புகுபதிகை</string>
     <string name="pref_libraries">நூலகங்கள்</string>
     <string name="pref_accounts">கணக்குகள்</string>
     <string name="sort_accounts_by">கணக்குகளை வரிசைப்படுத்தவும்</string>
-    <string name="pref_customization">தனிப்பயனாக்கம்</string>
     <string name="server_issue_ssl_handshake">SSL கைகுலுக்க முடியவில்லை</string>
     <string name="server_issue_timeout">இணைப்பின் நேரம் முடிந்தது</string>
     <string name="server_issue_outdated_version">சேவையகம் %1$s ஆதரிக்கப்படாத பதிப்பைப் பயன்படுத்துகிறது. தயவுசெய்து %2$s அல்லது புதியதாக புதுப்பிக்கவும்</string>
@@ -424,7 +421,6 @@
     <string name="photos">புகைப்படங்கள்</string>
     <string name="lbl_runtime">இயக்க நேரம்</string>
     <string name="random">சீரற்ற</string>
-    <string name="pref_playback_advanced">மேம்பட்ட பின்னணி விருப்பத்தேர்வுகள்</string>
     <string name="lbl_home">முகப்பு</string>
     <string name="pref_screensaver_ageratingrequired_enabled">வயது மதிப்பீட்டைக் கொண்ட உருப்படிகளை மட்டுமே காட்டுகிறது</string>
     <string name="unreleased">இன்னும் வெளியாகவில்லை</string>
@@ -526,8 +522,6 @@
     <string name="pref_burn_subtitles_when_transcoding">______________ ________ ____ ___ ______ _____ ___ _____</string>
     <string name="pref_burn_subtitles_when_transcoding_description">டிரான்ஸ்கோடிங் செய்யும்போதே சப்டைட்டில்களை வீடியோவில் உட்பொதித்துவிடவும். இது சப்டைட்டில் ஒத்திசைவுச் சிக்கல்களைச் சரிசெய்யக்கூடும், ஆனால் சப்டைட்டில்களைத் தனிப்பயனாக்கும் வசதியை முடக்கிவிடும்.</string>
     <string name="pref_playback_media_segments">_____ _________</string>
-    <string name="pref_customization_subtitles">________</string>
-    <string name="pref_playback_prerolls">__________</string>
     <string name="pref_playback_inactivity_prompt">_______ __________ _________</string>
     <string name="pref_prerolls_enabled">______ __________ ______</string>
     <string name="pref_prerolls_enabled_description">_________________ ____ _________ ___________ _________</string>

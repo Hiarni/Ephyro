@@ -111,12 +111,10 @@
     <string name="lbl_search">Chwilio</string>
     <string name="lbl_genres">Genreau</string>
     <string name="lbl_settings">Gosodiadau</string>
-    <string name="settings_title">Gosodiadau</string>
     <string name="pref_playback">Chwarae</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="btn_cancel">Canslo</string>
     <string name="pref_libraries">Llyfrgelloedd</string>
-    <string name="pref_login">Mewngofnodi</string>
     <string name="pref_video">Fideo</string>
     <string name="pref_subtitles">Isdeitlau</string>
     <string name="pref_audio">Sain</string>

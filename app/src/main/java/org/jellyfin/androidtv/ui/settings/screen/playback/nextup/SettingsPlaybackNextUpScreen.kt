@@ -23,7 +23,6 @@ import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -38,14 +37,10 @@ fun SettingsPlaybackNextUpScreen() {
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_playback_next_up)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_playback_next_up),
+		overline = stringResource(R.string.pref_player_and_controls),
+	) {
 		item {
 			var mediaQueuingEnabled by rememberPreference(userPreferences, UserPreferences.mediaQueuingEnabled)
 

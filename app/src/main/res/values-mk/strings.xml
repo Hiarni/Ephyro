@@ -38,7 +38,6 @@
     <string name="lbl_continue_watching">Продолжи со гледање</string>
     <string name="lbl_settings">Поставки</string>
     <string name="chapters">Поглавја</string>
-    <string name="settings_title">Поставки</string>
     <string name="pref_max_bitrate_title">Максимален битрејт на стриминг</string>
     <string name="pref_playback">Репродукција</string>
     <string name="byletter_letters">АБВГДЃЕЖЗЅИЈКЛМНЉОПРСТЌУФХЦЧЏШ</string>
@@ -200,7 +199,6 @@
     <string name="press_to_close">Притиснете за излез</string>
     <string name="advanced_settings">Напредно</string>
     <string name="color_blue">Сина</string>
-    <string name="pref_login">Најава</string>
     <string name="login_quickconnect_step_2">2. Отворете го корисничкото мени и одете на Quick Connect</string>
     <string name="login_quickconnect_step_3">3. Внесете ја следната шифра:</string>
     <string name="pref_refresh_rate_scale_on_tv">Прилагоди слика на ТВ</string>
@@ -261,7 +259,6 @@
     <string name="lbl_special">Специјално</string>
     <string name="lbl_on_channel">На %1$s</string>
     <string name="lbl_time_range">%1$s-%2$s</string>
-    <string name="pref_customization">Прилагодување</string>
     <string name="lbl_fit">Нормално</string>
     <string name="lbl_sign_out">Одјава</string>
     <string name="discovered_servers_title">Откриени сервери</string>

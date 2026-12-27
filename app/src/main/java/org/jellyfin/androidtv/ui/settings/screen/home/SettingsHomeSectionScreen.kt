@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.home
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -13,7 +12,6 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListMessage
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -36,14 +34,10 @@ fun SettingsHomeSectionScreen(index: Int) {
 
 	var sectionType by rememberPreference(userSettingPreferences, sectionPreference)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.home_prefs).uppercase()) },
-				headingContent = { Text(stringResource(R.string.home_section_i, index + 1)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.home_section_i, index + 1),
+		overline = stringResource(R.string.home_prefs),
+	) {
 		items(HomeSectionType.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

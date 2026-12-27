@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.LibraryPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -25,14 +23,10 @@ fun SettingsLibrariesDisplayGridScreen(itemId: UUID, displayPreferencesId: Strin
 	val libraryPreferences = rememberLibraryPreferences(displayPreferencesId) ?: return
 	var gridDirection by rememberLibraryPreference(libraryPreferences, LibraryPreferences.gridDirection)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(item?.name.orEmpty().uppercase()) },
-				headingContent = { Text(stringResource(R.string.grid_direction)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.grid_direction),
+		overline = item?.name.orEmpty(),
+	) {
 		items(GridDirection.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

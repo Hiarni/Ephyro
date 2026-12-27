@@ -7,8 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -47,11 +45,11 @@ import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.form.ColorSwatch
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsListScope
 import org.jellyfin.preference.PreferenceEnum
 import org.koin.compose.koinInject
 
@@ -116,18 +114,13 @@ fun SettingsCustomizationBadgesScreen() {
 	val choice by settings.choice
 	val anyBadge = choice.count.enabled || choice.watched.enabled || choice.favorite.enabled
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_libraries).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_card_badges)) },
-				captionContent = { Text(stringResource(R.string.pref_card_badges_description)) },
-			)
-		}
-
-		item { CardBadgePreview(settings.look, coverShape) }
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_card_badges_kinds)) }) }
+	SettingsColumn(
+		title = stringResource(R.string.pref_card_badges),
+		overline = stringResource(R.string.pref_covers),
+		caption = stringResource(R.string.pref_card_badges_description),
+		pinned = { CardBadgePreview(settings.look, coverShape) },
+	) {
+		group(R.string.pref_card_badges_kinds)
 
 		items(CardBadgeKind.entries) { kind ->
 			val enabled = choice.kind(kind).enabled
@@ -139,12 +132,7 @@ fun SettingsCustomizationBadgesScreen() {
 			)
 		}
 
-		item {
-			ListSection(
-				headingContent = { Text(stringResource(R.string.pref_card_badges_categories)) },
-				captionContent = { Text(stringResource(R.string.pref_card_badges_categories_description)) },
-			)
-		}
+		group(R.string.pref_card_badges_categories, R.string.pref_card_badges_categories_description)
 
 		items(CardBadgeCategory.entries) { category ->
 			ListButton(
@@ -155,7 +143,7 @@ fun SettingsCustomizationBadgesScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_card_badges_look)) }) }
+		group(R.string.pref_card_badges_look)
 
 		val openOption = { option: CardBadgeOption ->
 			router.push(Routes.CUSTOMIZATION_BADGES_OPTION, mapOf("option" to option.route))
@@ -165,7 +153,7 @@ fun SettingsCustomizationBadgesScreen() {
 		optionEntry(CardBadgeOption.POSITION, choice.position.nameRes, anyBadge, openOption)
 		optionEntry(CardBadgeOption.OPACITY, choice.opacity.nameRes, anyBadge, openOption)
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_card_badges_number)) }) }
+		group(R.string.pref_card_badges_number)
 
 		optionEntry(CardBadgeOption.COUNT_FROM, choice.countFrom.nameRes, choice.count.enabled, openOption)
 
@@ -180,7 +168,7 @@ fun SettingsCustomizationBadgesScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_card_badges_colors)) }) }
+		group(R.string.pref_card_badges_colors)
 
 		items(CardBadgeKind.entries) { kind ->
 			val kindChoice = choice.kind(kind)
@@ -213,19 +201,12 @@ fun SettingsCustomizationBadgeCategoryScreen(category: CardBadgeCategory) {
 	val coverShape = rememberCoverShape()
 	val choice by settings.choice
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_card_badges).uppercase()) },
-				headingContent = { Text(stringResource(category.nameRes)) },
-				captionContent = if (category == CardBadgeCategory.RECORDINGS) {
-					{ Text(stringResource(R.string.pref_card_badges_recordings_description)) }
-				} else null,
-			)
-		}
-
-		item { CardBadgePreview(settings.look, coverShape, remember(category) { previewCovers(category) }) }
-
+	SettingsColumn(
+		title = stringResource(category.nameRes),
+		overline = stringResource(R.string.pref_card_badges),
+		caption = if (category == CardBadgeCategory.RECORDINGS) stringResource(R.string.pref_card_badges_recordings_description) else null,
+		pinned = { CardBadgePreview(settings.look, coverShape, remember(category) { previewCovers(category) }) },
+	) {
 		items(category.offered.toList()) { kind ->
 			// Switched off for all covers on the page before: nothing to choose here
 			val enabled = choice.kind(kind).enabled
@@ -245,7 +226,7 @@ fun SettingsCustomizationBadgeCategoryScreen(category: CardBadgeCategory) {
 }
 
 /** The entry of an option on the main page: its name, the current value, opens the option's page. */
-private fun LazyListScope.optionEntry(
+private fun SettingsListScope.optionEntry(
 	option: CardBadgeOption,
 	valueRes: Int,
 	enabled: Boolean,
@@ -270,17 +251,12 @@ fun SettingsCustomizationBadgeOptionScreen(option: CardBadgeOption) {
 	val choice by settings.choice
 	val default = CardBadgeChoice.Default
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_card_badges).uppercase()) },
-				headingContent = { Text(stringResource(option.headingRes)) },
-				captionContent = option.descriptionRes?.let { res -> { Text(stringResource(res)) } },
-			)
-		}
-
-		item { CardBadgePreview(settings.look, coverShape) }
-
+	SettingsColumn(
+		title = stringResource(option.headingRes),
+		overline = stringResource(R.string.pref_card_badges),
+		caption = option.descriptionRes?.let { stringResource(it) },
+		pinned = { CardBadgePreview(settings.look, coverShape) },
+	) {
 		when (option) {
 			CardBadgeOption.SHAPE -> items(CardBadgeShape.entries) { shape ->
 				ListButton(
@@ -317,7 +293,7 @@ private val CardBadgeOption.descriptionRes: Int?
 	}
 
 /** Radio buttons for the entries of an option, the default marked; picking one keeps the page open for the preview. */
-private fun <T> LazyListScope.choices(
+private fun <T> SettingsListScope.choices(
 	entries: List<T>,
 	selected: T,
 	default: T,
@@ -345,16 +321,11 @@ fun SettingsCustomizationBadgeColorScreen(kind: CardBadgeKind) {
 	val kindChoice = choice.kind(kind)
 	val default = CardBadgeChoice.Default.kind(kind).color
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_card_badges).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_card_badges_color_title, stringResource(kind.nameRes))) },
-			)
-		}
-
-		item { CardBadgePreview(settings.look, coverShape) }
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_card_badges_color_title, stringResource(kind.nameRes)),
+		overline = stringResource(R.string.pref_card_badges),
+		pinned = { CardBadgePreview(settings.look, coverShape) },
+	) {
 		items(CardBadgeColor.entries) { color ->
 			ListButton(
 				leadingContent = { ColorSwatch(color = cardBadgeColor(color, kindChoice.hue), modifier = Modifier.size(18.dp)) },

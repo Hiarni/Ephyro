@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.home
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -41,14 +39,10 @@ fun SettingsHomeNextUpCutoffScreen() {
 	var homeNextUpMaxDays by rememberPreference(userPreferences, UserPreferences.homeNextUpMaxDays)
 	val options = getNextUpCutoffOptions()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.home_prefs).uppercase()) },
-				headingContent = { Text(stringResource(R.string.home_next_up_max_days)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.home_next_up_max_days),
+		overline = stringResource(R.string.home_prefs),
+	) {
 		items(options) { (days, label) ->
 			ListButton(
 				headingContent = { Text(label) },

@@ -53,7 +53,6 @@
     <string name="lbl_next_up">ถัดไป</string>
     <string name="lbl_continue_watching">รับชมต่อ</string>
     <string name="lbl_settings">การตั้งค่า</string>
-    <string name="settings_title">การตั้งค่า</string>
     <string name="pref_max_bitrate_title">อัตราบิตเรตการสตรีมสูงสุด</string>
     <string name="pref_playback">การเล่น</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -355,7 +354,6 @@
     <string name="server_issue_outdated_version">เซิร์ฟเวอร์ใช้เวอร์ชัน %1$s ซึ่งไม่รองรับ โปรดอัปเดตเป็น %2$s หรือใหม่กว่า</string>
     <string name="server_issue_timeout">หมดเวลาการเชื่อมต่อ</string>
     <string name="server_issue_ssl_handshake">การเชื่อมต่อ SSL ล้มเหลว</string>
-    <string name="pref_customization">การปรับแต่ง</string>
     <string name="sort_accounts_by">เรียงลำดับบัญชีตาม</string>
     <string name="pref_accounts">บัญชี</string>
     <string name="lbl_episode_number">E%1$d</string>
@@ -363,7 +361,6 @@
     <string name="lbl_name_date">%1$s (%2$s)</string>
     <string name="lbl_time_range">%1$s–%2$s</string>
     <string name="pref_libraries">คลัง</string>
-    <string name="pref_login">เข้าสู่ระบบ</string>
     <string name="pref_video">วิดีโอ</string>
     <string name="pref_audio">เสียง</string>
     <string name="home_section_resume_book">อ่านต่อ</string>
@@ -411,7 +408,6 @@
     <string name="clear_image_cache">ล้างแคชรูปภาพ</string>
     <string name="clear_image_cache_content">ใช้ไป: %1$s</string>
     <string name="random">สุ่ม</string>
-    <string name="pref_playback_advanced">การตั้งค่าการเล่นขั้นสูง</string>
     <string name="unreleased">ยังไม่ออกฉาย</string>
     <string name="pref_screensaver_ageratingmax">การจัดเรตอายุสูงสุด</string>
     <string name="pref_screensaver_ageratingmax_zero">ทุกช่วงอายุ</string>
@@ -457,13 +453,11 @@
     <string name="settings">การตั้งค่า</string>
     <string name="copied_to_clipboard">คัดลอกไปยังคลิปบอร์ดแล้ว</string>
     <string name="pref_playback_next_up">รายการถัดไป</string>
-    <string name="pref_customization_subtitles">คำบรรยาย</string>
     <string name="pref_playback_inactivity_prompt">แจ้งเตือนเมื่อไม่มีการใช้งาน</string>
     <string name="pref_prerolls_enabled">เปิดใช้งานโหมดโรงภาพยนตร์</string>
     <string name="pref_prerolls_enabled_description">เล่นวิดีโอเกริ่นนำแบบกำหนดเองก่อนเริ่มภาพยนตร์</string>
     <string name="pref_media_queueing">เข้าคิวทุกตอน</string>
     <string name="pref_playback_media_segments">ช่วงสื่อ</string>
-    <string name="pref_playback_prerolls">วิดีโอเกริ่นนำ</string>
     <string name="pref_media_queueing_description">เพิ่มตอนถัดไปเข้าคิวโดยอัตโนมัติเมื่อเล่นซีรีส์</string>
     <string name="pref_subtitles_weight">ความหนาตัวอักษร</string>
     <string name="font_weight_100">บางพิเศษ</string>

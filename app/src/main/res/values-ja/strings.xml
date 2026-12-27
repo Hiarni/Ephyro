@@ -5,7 +5,6 @@
     <string name="btn_cancel">キャンセル</string>
     <string name="pref_playback">再生</string>
     <string name="pref_max_bitrate_title">最大ストリーミングビットレート</string>
-    <string name="settings_title">設定</string>
     <string name="chapters">チャプター</string>
     <string name="lbl_settings">設定</string>
     <string name="lbl_continue_watching">視聴をつづける</string>
@@ -289,7 +288,6 @@
     <string name="image_size_xlarge">最大</string>
     <string name="who_is_watching">だれか視聴中？</string>
     <string name="color_blue">青</string>
-    <string name="pref_login">ログイン</string>
     <string name="action_login">サインイン</string>
     <string name="license_artifact">アーティファクト</string>
     <string name="image_type_poster">ポスター</string>
@@ -305,7 +303,6 @@
     <string name="msg_playback_not_allowed">現在、再生を許可していません</string>
     <string name="msg_playback_restricted">管理者は現在このアイテムの再生を制限しています</string>
     <string name="msg_live_tv_next">次の %1$d 時間を読み込みますか？</string>
-    <string name="pref_playback_advanced">詳細な再生設定</string>
     <string name="server_issue_outdated_version">サーバーはサポートしていないバージョン（%1$s）を使用しています。バージョン %2$s 以降に更新してください</string>
     <string name="login_connect_to">%1$s に接続中</string>
     <string name="login_quickconnect_step_1">1. 携帯電話で Jellyfin アプリを開くか、 Web ブラウザで Jellyfin を開き、ご自身のアカウントでサインイン</string>
@@ -412,7 +409,6 @@
     </plurals>
     <string name="lbl_starting_early_ending_after">予約の %1$s 早く開始、 %2$s 遅く終了</string>
     <string name="pref_next_up_timeout_title">「次に再生」タイマー期間</string>
-    <string name="pref_customization">カスタマイズ</string>
     <string name="pref_refresh_rate_scale_on_device">デバイス基準</string>
     <string name="speech_error_no_permission">マイク使用権限がありません。システム設定で有効にしてください。</string>
     <string name="skip_forward_length">スキップ長</string>
@@ -472,8 +468,6 @@
     <string name="copied_to_clipboard">クリップボードにコピー</string>
     <string name="pref_media_queueing_description">テレビ番組の再生中に次のエピソードをキューに加える</string>
     <string name="filters">フィルター</string>
-    <string name="pref_customization_subtitles">字幕</string>
-    <string name="pref_playback_prerolls">再生再開時に戻す</string>
     <string name="pref_playback_inactivity_prompt">無操作を通知</string>
     <string name="pref_prerolls_enabled">シネマモードを有効に</string>
     <string name="pref_prerolls_enabled_description">映画再生前にカスタムイントロを再生</string>

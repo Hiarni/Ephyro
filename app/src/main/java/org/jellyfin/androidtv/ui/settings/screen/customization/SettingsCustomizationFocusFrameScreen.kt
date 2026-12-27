@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -45,7 +44,6 @@ import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.form.RangeControlDefaults
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.design.Tokens
@@ -79,17 +77,12 @@ fun SettingsCustomizationFocusFrameScreen() {
 	val choice by settings.choice
 	val frameOn = choice.style != FocusFrameStyle.OFF
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_libraries).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_focus_frame)) },
-				captionContent = { Text(stringResource(R.string.pref_focus_frame_description)) },
-			)
-		}
-
-		item { FocusFramePreview(settings.look, coverShape) }
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_focus_frame),
+		overline = stringResource(R.string.pref_covers),
+		caption = stringResource(R.string.pref_focus_frame_description),
+		pinned = { FocusFramePreview(settings.look, coverShape) },
+	) {
 		items(FocusFrameStyle.entries) { style ->
 			ListButton(
 				headingContent = { Text(stringResource(style.nameRes)) },
@@ -100,7 +93,7 @@ fun SettingsCustomizationFocusFrameScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_focus_frame_color)) }) }
+		group(R.string.pref_focus_frame_color)
 
 		items(FocusFrameColor.entries) { color ->
 			ListButton(

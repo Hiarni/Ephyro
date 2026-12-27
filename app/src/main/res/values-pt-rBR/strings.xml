@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Reprodução</string>
     <string name="pref_max_bitrate_title">Bitrate máximo de streaming</string>
-    <string name="settings_title">Preferências</string>
     <string name="chapters">Capítulos</string>
     <string name="lbl_settings">Preferências</string>
     <string name="lbl_continue_watching">Continuar assistindo</string>
@@ -324,11 +323,9 @@
     <string name="pref_audio">Áudio</string>
     <string name="pref_subtitles">Legendas</string>
     <string name="pref_video">Vídeo</string>
-    <string name="pref_login">Login</string>
     <string name="pref_libraries">Bibliotecas</string>
     <string name="pref_accounts">Contas</string>
     <string name="sort_accounts_by">Ordenar contas por</string>
-    <string name="pref_customization">Customização</string>
     <string name="home_section_resume_book">Continue lendo</string>
     <string name="lbl_shuffle_queue">Alternar modo aleatório</string>
     <string name="action_connect">Conectar</string>
@@ -433,7 +430,6 @@
     <string name="clear_image_cache_content">Usado: %1$s</string>
     <string name="random">Aleatório</string>
     <string name="pref_screensaver_ageratingrequired_enabled">Exibindo apenas itens com classificação etária</string>
-    <string name="pref_playback_advanced">Preferências avançadas de reprodução</string>
     <string name="unreleased">Ainda não lançado</string>
     <string name="lbl_home">Início</string>
     <string name="pref_screensaver_ageratingmax">Classificação etária máxima</string>
@@ -488,7 +484,6 @@
     <string name="settings">Configurações</string>
     <string name="copied_to_clipboard">Copiado para a área de transferência</string>
     <string name="pref_playback_next_up">À seguir</string>
-    <string name="pref_customization_subtitles">Legendas</string>
     <string name="pref_prerolls_enabled">Ative o modo cinema</string>
     <string name="pref_playback_media_segments">Segmentos de mídia</string>
     <string name="pref_prerolls_enabled_description">Reproduzir aberturas personalizadas antes dos filmes</string>
@@ -512,7 +507,6 @@
     <string name="playback_video_player_external_empty">Você não tem nenhum reprodutor de vídeo instalado no dispositivo capaz de abrir vídeos do Ephyro.</string>
     <string name="filters">Filtros</string>
     <string name="pref_media_queueing">Adicionar todos os episódios à fila</string>
-    <string name="pref_playback_prerolls">Vídeos de introdução</string>
     <string name="video_player_internal">Reprodutor nativo</string>
     <string name="pref_playback_inactivity_prompt">Aviso de inatividade</string>
     <string name="backdrop_behavior_with_blur">Fundo com desfoque</string>

@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ</string>
     <string name="pref_playback">Afspilning</string>
     <string name="pref_max_bitrate_title">Maksimal streamingbitrate</string>
-    <string name="settings_title">Præferencer</string>
     <string name="chapters">Kapitler</string>
     <string name="lbl_settings">Præferencer</string>
     <string name="lbl_continue_watching">Se videre</string>
@@ -309,11 +308,9 @@
     <string name="pref_audio">Lyd</string>
     <string name="pref_subtitles">Undertekster</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Log ind</string>
     <string name="pref_libraries">Biblioteker</string>
     <string name="pref_accounts">Brugere</string>
     <string name="sort_accounts_by">Sorter brugere efter</string>
-    <string name="pref_customization">Brugerdefineret</string>
     <string name="server_issue_ssl_handshake">SSL håndtryk fejlede</string>
     <string name="server_issue_timeout">Forbindelsen blev afbrudt</string>
     <string name="server_issue_outdated_version">Serveren bruger version %1$s opdater venligst til %2$s eller nyere</string>
@@ -401,7 +398,6 @@
     <string name="photos">Fotos</string>
     <string name="channels">Kanaler</string>
     <string name="random">Tilfældig</string>
-    <string name="pref_playback_advanced">Avancerede afspilningsindstillinger</string>
     <string name="app_notification_update_soon">Opdater din server fra %1$s til mindst %2$s for at fortsætte med at bruge appen efter den næste opdatering.</string>
     <string name="unreleased">Endnu ikke udgivet</string>
     <plurals name="songs">
@@ -499,7 +495,6 @@
     <string name="settings">Indstillinger</string>
     <string name="pref_playback_next_up">Næste</string>
     <string name="pref_playback_media_segments">Media segment</string>
-    <string name="pref_customization_subtitles">Undertekster</string>
     <string name="pref_prerolls_enabled">Aktiver biograf mode</string>
     <string name="font_weight_100">Tynd</string>
     <string name="font_weight_200">Ekstra tynd</string>
@@ -549,7 +544,6 @@
     <string name="pref_burn_subtitles_when_transcoding">Indlejre undertekster når der transkodes</string>
     <string name="pref_burn_subtitles_when_transcoding_description">Brænd altid undertekster ind i videoen under transkodning. Dette kan løse problemer med synkronisering af undertekster, men deaktiverer tilpasning af undertekster.</string>
     <string name="copied_to_clipboard">Kopieret til udklipsholder</string>
-    <string name="pref_playback_prerolls">Forfilm</string>
     <string name="pref_playback_inactivity_prompt">Meddelelse om inaktivitet</string>
     <string name="pref_prerolls_enabled_description">Afspil brugerdefinerede introer før film</string>
     <string name="pref_media_queueing">Sæt alle episoder i kø</string>

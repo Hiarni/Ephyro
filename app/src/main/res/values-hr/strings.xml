@@ -51,7 +51,6 @@
     <string name="lbl_continue_watching">Nastavi gledati</string>
     <string name="lbl_settings">Postavke</string>
     <string name="chapters">Poglavlja</string>
-    <string name="settings_title">Postavke</string>
     <string name="pref_playback">Reprodukcija</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="btn_cancel">Odustani</string>
@@ -342,7 +341,6 @@
     <string name="login_quickconnect_step_3">3. Unesite sljedeći kod:</string>
     <string name="server_connection_failed_candidates">Nije moguće spojiti se na server, probano sa sljedećim adresama: %1$s</string>
     <string name="color_blue">Plavo</string>
-    <string name="pref_login">Prijavi se</string>
     <string name="home_section_resume_book">Nastavi čitati</string>
     <string name="server_unsupported_notification">Server koristi Jellyfin verziju %1$s koja nije podržana. Molimo ažurirajte verziju servera na %2$s kako bi nastavili koristiti ovu aplikaciju.</string>
     <string name="pref_crash_reports_enabled">Prijave o greški biti će poslane na vaš zadnje korišteni server</string>
@@ -350,7 +348,6 @@
     <string name="licenses_link">License</string>
     <string name="license_artifact">Artifakt</string>
     <string name="server_issue_invalid_product">Server software nije kompatibilan</string>
-    <string name="pref_customization">Personalizacija</string>
     <string name="action_use_password">Koristi lozinku</string>
     <string name="license_version">Verzija</string>
     <string name="license_repository">Repozitorij</string>
@@ -456,7 +453,6 @@
     <string name="lbl_subtitle_background_color">Boja pozadine</string>
     <string name="lbl_subtitle_text_stroke_color">Boja ruba</string>
     <string name="past_week">Prošli tjedan</string>
-    <string name="pref_playback_advanced">Napredne postavke reprodukcije</string>
     <string name="unreleased">Neobjavljeno</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Ukloni najvišu dobnu ocjenu</string>
     <string name="scheduled_in_next_24_hours">Na rasporedu slijedeća 24 sata</string>
@@ -490,8 +486,6 @@
     <string name="copied_to_clipboard">Kopirano u međuspremnik</string>
     <string name="pref_playback_next_up">Sljedeće</string>
     <string name="pref_playback_media_segments">Dijelovi medija</string>
-    <string name="pref_customization_subtitles">Podnaslovi</string>
-    <string name="pref_playback_prerolls">Uvodne najave</string>
     <string name="pref_playback_inactivity_prompt">Upozorenje o neaktivnosti</string>
     <string name="pref_prerolls_enabled">Omogući kino-način rada</string>
     <string name="pref_prerolls_enabled_description">Pusti prilagođene uvode prije filmova</string>

@@ -1,7 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.navigation
 
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,17 +13,45 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
+import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsLink
 import org.jellyfin.androidtv.ui.settings.composable.SortableListButton
 import org.jellyfin.androidtv.ui.shared.toolbar.ToolbarEntry
 import org.jellyfin.androidtv.ui.shared.toolbar.ToolbarSettings
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.compose.koinInject
+
+/** Where the app starts and what the bar at the top has. */
+@Composable
+fun SettingsNavigationScreen() {
+	val userPreferences = koinInject<UserPreferences>()
+
+	SettingsColumn(
+		title = stringResource(R.string.pref_navigation),
+		overline = stringResource(R.string.settings),
+	) {
+		item {
+			SettingsLink(
+				title = R.string.pref_toolbar,
+				route = Routes.CUSTOMIZATION_TOOLBAR,
+				caption = stringResource(R.string.pref_toolbar_description),
+			)
+		}
+
+		item {
+			SettingsLink(
+				title = R.string.pref_start_view,
+				route = Routes.CUSTOMIZATION_START_VIEW,
+				caption = startViewLabel(userPreferences[UserPreferences.startView]),
+			)
+		}
+	}
+}
 
 @Composable
 private fun rememberLibraries(): Collection<BaseItemDto> {
@@ -50,15 +76,11 @@ fun SettingsToolbarScreen() {
 	val libraries = rememberLibraries()
 	val entries = remember(choice, libraries) { choice.ordered(libraries) }
 
-	SettingsColumn {
-		item(key = "title") {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_toolbar)) },
-				captionContent = { Text(stringResource(R.string.sortable_hint)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_toolbar),
+		overline = stringResource(R.string.pref_navigation),
+		caption = stringResource(R.string.sortable_hint),
+	) {
 		itemsIndexed(entries, key = { _, entry -> entry.key }) { index, entry ->
 			val fixed = entry == ToolbarEntry.Home
 			val hidden = choice.isHidden(entry)
@@ -100,15 +122,11 @@ fun SettingsStartViewScreen() {
 	// A library that is gone opens the home screen
 	val selected = if (options.any { it.first == startView }) startView else StartView.HOME
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_start_view)) },
-				captionContent = { Text(stringResource(R.string.pref_start_view_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_start_view),
+		overline = stringResource(R.string.pref_navigation),
+		caption = stringResource(R.string.pref_start_view_description),
+	) {
 		items(options, key = { it.first }) { (key, name) ->
 			ListButton(
 				headingContent = { Text(name) },

@@ -10,7 +10,6 @@ import org.jellyfin.androidtv.preference.TelemetryPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -20,14 +19,10 @@ import org.koin.compose.koinInject
 fun SettingsTelemetryScreen() {
 	val telemetryPreferences = koinInject<TelemetryPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_telemetry_category)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_telemetry_category),
+		overline = stringResource(R.string.pref_about_title),
+	) {
 		item {
 			var crashReportEnabled by rememberPreference(telemetryPreferences, TelemetryPreferences.crashReportEnabled)
 			ListButton(

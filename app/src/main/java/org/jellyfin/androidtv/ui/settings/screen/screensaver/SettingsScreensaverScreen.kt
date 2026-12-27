@@ -12,7 +12,6 @@ import org.jellyfin.androidtv.ui.base.clock.ClockPlace
 import org.jellyfin.androidtv.ui.base.clock.ClockSettings
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -26,14 +25,10 @@ fun SettingsScreensaverScreen() {
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings_title).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_screensaver)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_screensaver),
+		overline = stringResource(R.string.settings),
+	) {
 		item {
 			var screensaverInAppEnabled by rememberPreference(userPreferences, UserPreferences.screensaverInAppEnabled)
 

@@ -1,101 +1,61 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.form.Checkbox
-import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
-import org.jellyfin.androidtv.ui.navigation.LocalRouter
-import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsLink
+import org.jellyfin.androidtv.ui.settings.composable.SettingsSwitch
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
 import org.koin.compose.koinInject
 
 /**
- * Everything about the details page: backdrop, cast, chapters, technical details and the trailer app.
+ * Everything about the details page: buttons, rows and their sizes, technical details and the trailer app.
  */
 @Composable
 fun SettingsCustomizationDetailsScreen() {
-	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
+	SettingsColumn(
+		title = stringResource(R.string.pref_details_page),
+		overline = stringResource(R.string.settings),
+	) {
+		group(R.string.settings_details_content)
+
 		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_details_page)) },
+			SettingsLink(
+				title = R.string.pref_details_buttons,
+				route = Routes.CUSTOMIZATION_DETAILS_BUTTONS,
+				caption = stringResource(R.string.pref_details_buttons_description),
 			)
 		}
 
 		item {
-			var enabled by rememberPreference(userPreferences, UserPreferences.detailsBackdropEnabled)
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_details_backdrop)) },
-				trailingContent = { Checkbox(checked = enabled) },
-				captionContent = { Text(stringResource(R.string.pref_details_backdrop_description)) },
-				onClick = { enabled = !enabled },
-				modifier = Modifier.focusKey("details_backdrop_enabled")
+			SettingsLink(
+				title = R.string.pref_details_rows,
+				route = Routes.CUSTOMIZATION_DETAILS_ROWS,
+				caption = stringResource(R.string.pref_details_rows_description),
 			)
 		}
 
+		item { SettingsSwitch(UserPreferences.techDetailsEnabled, R.string.tech_details_enabled, R.string.tech_details_enabled_description) }
+
 		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_details_buttons)) },
-				captionContent = { Text(stringResource(R.string.pref_details_buttons_description)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_DETAILS_BUTTONS) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_DETAILS_BUTTONS)
+			SettingsLink(
+				title = R.string.pref_trailer_player,
+				route = Routes.CUSTOMIZATION_TRAILER_PLAYER,
+				caption = trailerPlayerLabel(userPreferences[UserPreferences.trailerPlayer]),
 			)
 		}
 
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_details_rows)) },
-				captionContent = { Text(stringResource(R.string.pref_details_rows_description)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_DETAILS_ROWS) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_DETAILS_ROWS)
-			)
-		}
+		group(R.string.settings_details_sizes)
 
 		items(DetailRowSize.entries) { row ->
-			val height by rememberPreference(userPreferences, row.preference)
-			ListButton(
-				headingContent = { Text(stringResource(row.title)) },
-				captionContent = { Text(detailRowSizeLabel(row, height)) },
-				onClick = { router.push(row.route) },
-				modifier = Modifier.focusKey(row.route)
-			)
-		}
-
-		item {
-			var enabled by rememberPreference(userPreferences, UserPreferences.techDetailsEnabled)
-			ListButton(
-				headingContent = { Text(stringResource(R.string.tech_details_enabled)) },
-				trailingContent = { Checkbox(checked = enabled) },
-				captionContent = { Text(stringResource(R.string.tech_details_enabled_description)) },
-				onClick = { enabled = !enabled },
-				modifier = Modifier.focusKey("tech_details_enabled")
-			)
-		}
-
-		item {
-			val player by rememberPreference(userPreferences, UserPreferences.trailerPlayer)
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_trailer_player)) },
-				captionContent = { Text(trailerPlayerLabel(player)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_TRAILER_PLAYER) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_TRAILER_PLAYER)
-			)
+			SettingsLink(title = row.title, route = row.route, caption = detailRowSizeLabel(row, userPreferences[row.preference]))
 		}
 	}
 }

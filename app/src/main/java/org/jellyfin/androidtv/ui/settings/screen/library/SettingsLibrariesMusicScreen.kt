@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -10,7 +9,6 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -40,15 +38,11 @@ fun SettingsLibrariesMusicScreen(itemId: UUID) {
 	var stored by rememberPreference(userPreferences, UserPreferences.musicRowLooks)
 	val looks = HomeRowLooks.parse(stored)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_libraries).uppercase()) },
-				headingContent = { Text(item?.name.orEmpty()) },
-				captionContent = { Text(stringResource(R.string.pref_music_rows_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = item?.name.orEmpty(),
+		overline = stringResource(R.string.pref_libraries),
+		caption = stringResource(R.string.pref_music_rows_description),
+	) {
 		items(MusicRow.entries, key = { it.key }) { row ->
 			val key = row.lookKey(itemId)
 			PercentSlider(
@@ -61,7 +55,7 @@ fun SettingsLibrariesMusicScreen(itemId: UUID) {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_music_lists)) }) }
+		group(R.string.pref_music_lists)
 
 		items(lists) { (title, suffix) ->
 			ListButton(

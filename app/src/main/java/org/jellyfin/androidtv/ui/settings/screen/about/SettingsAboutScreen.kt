@@ -11,7 +11,6 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -22,19 +21,10 @@ import org.jellyfin.androidtv.ui.settings.util.copyAction
 fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 	val router = LocalRouter.current
 
-	SettingsColumn {
-		if (launchedFromLogin) item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_login).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_about_title)) },
-			)
-		} else item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_about_title)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_about_title),
+		overline = stringResource(if (launchedFromLogin) R.string.pref_servers_accounts else R.string.settings),
+	) {
 		if (!launchedFromLogin) item { UpdateListButton() }
 
 		item {
@@ -70,6 +60,27 @@ fun SettingsAboutScreen(launchedFromLogin: Boolean = false) {
 				onClick = copyAction(ClipData.newPlainText(heading, org.jellyfin.androidtv.Ephyro.UPSTREAM_URL)),
 				modifier = Modifier.focusKey("based_on")
 			)
+		}
+
+		if (!launchedFromLogin) {
+			item {
+				ListButton(
+					leadingContent = { Icon(painterResource(R.drawable.ic_github), contentDescription = null) },
+					headingContent = { Text(stringResource(R.string.pref_github)) },
+					captionContent = { Text(stringResource(R.string.pref_github_caption)) },
+					onClick = { router.push(Routes.GITHUB) },
+					modifier = Modifier.focusKey(Routes.GITHUB)
+				)
+			}
+
+			item {
+				ListButton(
+					leadingContent = { Icon(painterResource(R.drawable.ic_error), contentDescription = null) },
+					headingContent = { Text(stringResource(R.string.pref_telemetry_category)) },
+					onClick = { router.push(Routes.TELEMETRY) },
+					modifier = Modifier.focusKey(Routes.TELEMETRY)
+				)
+			}
 		}
 
 		item {

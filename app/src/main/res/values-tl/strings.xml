@@ -2,7 +2,6 @@
 <resources>
     <string name="btn_cancel">Kanselahin</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
-    <string name="settings_title">preperénsiyá</string>
     <string name="chapters">Mga Pangkat</string>
     <string name="lbl_settings">preperénsiyá</string>
     <string name="lbl_continue_watching">Patuloy na manood</string>

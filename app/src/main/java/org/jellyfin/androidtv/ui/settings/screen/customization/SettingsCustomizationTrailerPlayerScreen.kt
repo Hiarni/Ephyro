@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -13,7 +12,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -36,15 +34,11 @@ fun SettingsCustomizationTrailerPlayerScreen() {
 	val askLabel = stringResource(R.string.pref_trailer_player_ask)
 	val options = listOf("" to defaultLabel, TrailerUtils.PLAYER_ASK to askLabel) + apps.map { it.packageName to it.label }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_details_page).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_trailer_player)) },
-				captionContent = { Text(stringResource(R.string.pref_trailer_player_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_trailer_player),
+		overline = stringResource(R.string.pref_details_page),
+		caption = stringResource(R.string.pref_trailer_player_description),
+	) {
 		items(options, key = { it.first.ifEmpty { "default" } }) { (value, label) ->
 			ListButton(
 				headingContent = { Text(label) },

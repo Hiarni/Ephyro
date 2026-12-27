@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -13,7 +12,6 @@ import org.jellyfin.androidtv.preference.constant.BitstreamAudioMode
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -28,14 +26,10 @@ fun SettingsPlaybackBitstreamAudioScreen(
 	val userPreferences = koinInject<UserPreferences>()
 	var mode by rememberPreference(userPreferences, format.preference)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.preference_codecs).uppercase()) },
-				headingContent = { Text(stringResource(format.nameRes)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(format.nameRes),
+		overline = stringResource(R.string.preference_codecs),
+	) {
 		items(BitstreamAudioMode.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

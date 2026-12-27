@@ -1,53 +1,45 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
-import org.jellyfin.androidtv.ui.navigation.LocalRouter
-import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsLink
+import org.jellyfin.androidtv.ui.settings.composable.SettingsSwitch
 import org.koin.compose.koinInject
 
-/** Backdrops behind the home screen and the libraries: on or off, and for each row and library on its own */
+/** Backdrops: on or off, for each row and library on its own, and on the details pages */
 @Composable
 fun SettingsBackdropsScreen() {
-	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 
-	SettingsColumn {
+	SettingsColumn(
+		title = stringResource(R.string.pref_backdrops),
+		overline = stringResource(R.string.settings),
+	) {
 		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_backdrops)) },
+			SettingsLink(
+				title = R.string.lbl_show_backdrop,
+				route = Routes.CUSTOMIZATION_BACKDROP,
+				caption = stringResource(userPreferences[UserPreferences.backdropBehavior].nameRes),
 			)
 		}
 
 		item {
-			var backdropBehavior by rememberPreference(userPreferences, UserPreferences.backdropBehavior)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.lbl_show_backdrop)) },
-				captionContent = { Text(stringResource(backdropBehavior.nameRes)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_BACKDROP) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BACKDROP)
+			SettingsLink(
+				title = R.string.backdrop_areas,
+				route = Routes.CUSTOMIZATION_BACKDROP_AREAS,
+				caption = stringResource(R.string.backdrop_areas_caption),
 			)
 		}
 
 		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.backdrop_areas)) },
-				captionContent = { Text(stringResource(R.string.backdrop_areas_caption)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_BACKDROP_AREAS) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BACKDROP_AREAS)
+			SettingsSwitch(
+				preference = UserPreferences.detailsBackdropEnabled,
+				title = R.string.pref_details_backdrop,
+				description = R.string.pref_details_backdrop_description,
 			)
 		}
 	}

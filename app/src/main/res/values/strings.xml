@@ -8,10 +8,9 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Playback</string>
     <string name="pref_max_bitrate_title">Max streaming bitrate</string>
-    <string name="settings_title">Preferences</string>
     <string name="chapters">Chapters</string>
     <string name="state_disabled">Disabled</string>
-    <string name="lbl_settings">Preferences</string>
+    <string name="lbl_settings">Settings</string>
     <string name="lbl_home">Home</string>
     <string name="lbl_continue_watching">Continue watching</string>
     <string name="continue_listening">Continue listening</string>
@@ -240,7 +239,7 @@
     <string name="lbl_my_media">My media</string>
     <string name="pref_theme_dark">Dark (Default)</string>
     <string name="pref_theme_emerald">Classic emerald</string>
-    <string name="pref_about_title">About</string>
+    <string name="pref_about_title">About Ephyro</string>
     <string name="pref_next_up_timeout_summary">How long to wait before playing the next item</string>
     <string name="pref_next_up_timeout_title">Next up timer duration</string>
     <string name="pref_next_up_timeout_disabled">∞</string>
@@ -363,7 +362,7 @@
     <string name="home_section_next_up">Next up</string>
     <string name="home_section_livetv">Live TV</string>
     <string name="home_section_none">None</string>
-    <string name="home_section_i">Home section %1$d</string>
+    <string name="home_section_i">Row %1$d</string>
     <string name="home_next_up_max_days">Next up date cutoff</string>
     <string name="home_next_up_max_days_disabled">Disabled</string>
     <string name="tv_provider_enabled">Integrate with Android TV home</string>
@@ -382,11 +381,9 @@
     <string name="server_issue_outdated_version">Server uses unsupported version %1$s. Please update to %2$s or newer</string>
     <string name="server_issue_timeout">Connection timed out</string>
     <string name="server_issue_ssl_handshake">SSL handshake failed</string>
-    <string name="pref_customization">Customization</string>
     <string name="sort_accounts_by">Sort accounts by</string>
     <string name="pref_accounts">Accounts</string>
     <string name="pref_libraries">Libraries</string>
-    <string name="pref_login">Login</string>
     <string name="pref_video">Video</string>
     <string name="pref_subtitles">Subtitles</string>
     <string name="pref_audio">Audio</string>
@@ -443,7 +440,6 @@
     <string name="clear_image_cache_content">Used: %1$s</string>
     <string name="random">Random</string>
     <string name="unreleased">Not yet released</string>
-    <string name="pref_playback_advanced">Advanced playback preferences</string>
     <string name="pref_screensaver_ageratingmax">Maximum age rating</string>
     <string name="pref_screensaver_ageratingmax_zero">All ages</string>
     <string name="pref_screensaver_ageratingmax_entry">Up to age %1$d</string>
@@ -491,9 +487,7 @@
     <string name="settings">Settings</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="pref_playback_next_up">Next up</string>
-    <string name="pref_playback_media_segments">Media segments</string>
-    <string name="pref_customization_subtitles">Subtitles</string>
-    <string name="pref_playback_prerolls">Prerolls</string>
+    <string name="pref_playback_media_segments">Skip intro and credits</string>
     <string name="pref_playback_inactivity_prompt">Inactivity prompt</string>
     <string name="pref_prerolls_enabled">Enable cinema mode</string>
     <string name="pref_prerolls_enabled_description">Play custom intros before movies</string>
@@ -585,13 +579,12 @@
     <string name="bitstream_eac3">Bitstream Dolby Digital Plus</string>
     <string name="bitstream_dts">Bitstream Digital Theater System</string>
     <string name="bitstream_truehd">Bitstream Dolby TrueHD</string>
-    <string name="photo_player">Photo player</string>
+    <string name="photo_player">Photos</string>
     <string name="photo_display_duration">Photo display duration</string>
     <string name="photo_display_duration_description">How long to wait before showing the next photo</string>
     <string name="truehd">TrueHD</string>
     <string name="eac3_atmos">DD+ Atmos</string>
     <string name="truehd_atmos">TrueHD Atmos</string>
-    <string name="pref_motion">Motion</string>
     <string name="pref_card_zoom">Enlarge the selected cover</string>
     <string name="pref_card_zoom_description">How far the selected cover grows. At 0 % only the frame shows the selection.</string>
     <string name="pref_transitions">Soft transitions</string>
@@ -616,7 +609,7 @@
     <string name="pref_details_buttons_description">Order of the buttons, and which ones show</string>
     <string name="pref_details_rows">Rows</string>
     <string name="pref_details_rows_description">Order of cast, chapters and more, and what shows</string>
-    <string name="pref_backup">Back up settings</string>
+    <string name="pref_backup">Back up and transfer</string>
     <string name="pref_backup_caption">Save to the server, load on other devices</string>
     <string name="pref_backup_description">The copy is kept with your user on the Jellyfin server. Sign in as the same user on another device and load it there. Audio, refresh rate and decoder settings stay separate on each device.</string>
     <string name="pref_backup_save">Save now</string>

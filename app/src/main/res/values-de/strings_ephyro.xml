@@ -15,7 +15,7 @@
     <string name="update_error_file">Die Datei ist kein gültiges Update</string>
     <string name="update_error_install">Installation fehlgeschlagen</string>
     <string name="update_error_aborted">Installation abgebrochen</string>
-    <string name="update_toast">Ephyro %1$s ist da: Einstellungen › Über</string>
+    <string name="update_toast">Ephyro %1$s ist da: ganz oben in den Einstellungen</string>
     <string name="about_version">Ephyro-Version</string>
     <string name="about_based_on">Basiert auf Jellyfin für Android TV</string>
     <string name="about_based_on_caption">Von den Jellyfin-Mitwirkenden, Lizenz GPL-2.0</string>
@@ -139,7 +139,7 @@
 	<string name="backdrop_areas_description">Für jede Reihe der Startseite und jede Bibliothek einzeln an- oder ausschalten. Die Einstellung „Hintergründe anzeigen“ gilt weiterhin für alle.</string>
 	<string name="backdrop_areas_libraries">Bibliotheken</string>
 	<string name="pref_details_page">Detailseite</string>
-	<string name="pref_details_page_caption">Hintergrund, Darsteller, Kapitel, technische Details, Trailer</string>
+	<string name="pref_details_page_caption">Knöpfe, Reihen, technische Details, Trailer</string>
 	<string name="pref_chapter_size">Größe der Kapitelbilder</string>
 	<string name="pref_similar_size">Größe der Cover bei Ähnliches</string>
 	<string name="pref_size_default">Standard</string>
@@ -160,18 +160,12 @@
 		<item quantity="one">Für %1$d Bibliothek übernommen</item>
 		<item quantity="other">Für %1$d Bibliotheken übernommen</item>
 	</plurals>
-	<string name="pref_interface">Oberfläche</string>
-	<string name="pref_interface_caption">Design, Größe, Uhr</string>
-	<string name="pref_home_caption">Reihen, Weiterschauen, TV-Kanäle</string>
+	<string name="pref_interface">Design und Größe</string>
 	<string name="home_notification_dismiss_hint">OK zum Ausblenden</string>
-	<string name="pref_libraries_caption">Cover, Abstand, Fokusrahmen, Größe je Bibliothek</string>
 	<string name="pref_backdrops">Hintergründe</string>
-	<string name="pref_backdrops_caption">An oder aus, je Reihe und Bibliothek</string>
-	<string name="pref_per_library">Je Bibliothek</string>
-	<string name="settings_group_look">Darstellung</string>
-	<string name="settings_group_playback">Wiedergabe und Konto</string>
-	<string name="settings_group_app">App</string>
-	<string name="pref_servers_accounts">Server und Konten</string>
+	<string name="settings_group_look">Aussehen</string>
+	<string name="settings_group_app">Konto und App</string>
+	<string name="pref_servers_accounts">Konten und Server</string>
 	<string name="update_toolbar">Update %1$s</string>
 	<string name="lbl_guide_filter_none">Alle Sendungen</string>
 	<string name="lbl_guide_filter_active">Gefiltert nach: %1$s</string>
@@ -362,4 +356,24 @@
 	<string name="pref_theme_black_description">Reines Schwarz, ideal für OLED-Fernseher</string>
 	<string name="pref_color_scheme">Wie das App-Thema</string>
 	<string name="item_delete_confirm_named">„%1$s“ löschen?</string>
+	<string name="settings_position">%1$d von %2$d</string>
+	<string name="settings_position_group">%1$s · %2$d von %3$d</string>
+	<string name="settings_more">%1$d weitere</string>
+	<string name="settings_group_pages">Seiten</string>
+	<string name="settings_covers_zoom">Vergrößerung: %1$d %%</string>
+	<string name="settings_covers_shape">Form und Abstand</string>
+	<string name="settings_covers_selected">Ausgewähltes Cover</string>
+	<string name="settings_covers_content">Auf dem Cover</string>
+	<string name="settings_home_order">Reihenfolge der Reihen</string>
+	<string name="settings_details_content">Inhalt</string>
+	<string name="settings_details_sizes">Größen</string>
+	<string name="settings_player">Player</string>
+	<string name="settings_player_flow">Davor, dazwischen und danach</string>
+	<string name="settings_skip_segments_caption">Überspringen, fragen oder abspielen, je Abschnitt</string>
+	<string name="settings_streaming">Vom Server</string>
+	<string name="settings_subtitle_formats">Formate</string>
+	<string name="pref_covers">Cover</string>
+	<string name="pref_navigation">Obere Leiste und Start</string>
+	<string name="pref_player_and_controls">Player und Steuerung</string>
+	<string name="pref_picture_and_sound">Bild und Ton</string>
 </resources>

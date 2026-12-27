@@ -31,7 +31,6 @@
     <string name="lbl_more_like_this">Más como esto</string>
     <string name="lbl_previous_episode">Episodio anterior</string>
     <string name="btn_cancel">Cancelar</string>
-    <string name="settings_title">Configuración</string>
     <string name="chapters">Capítulos</string>
     <string name="lbl_settings">Configuración</string>
     <string name="lbl_views">Vistas</string>
@@ -314,11 +313,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Subtítulos</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Acceso</string>
     <string name="pref_libraries">Bibliotecas</string>
     <string name="pref_accounts">Cuentas</string>
     <string name="sort_accounts_by">Ordenar cuentas por</string>
-    <string name="pref_customization">Personalización</string>
     <string name="server_issue_ssl_handshake">Verificación SSL fallada</string>
     <string name="server_issue_timeout">Tiempo de conexión agotada</string>
     <string name="server_issue_outdated_version">La versión del servidor %1$s no tiene soporte, por favor actualiza a %2$s o superior</string>
@@ -423,7 +420,6 @@
     <string name="dolby_atmos">Dolby Atmos</string>
     <string name="dts_x">DTS:X</string>
     <string name="eac3">DD+</string>
-    <string name="pref_playback_advanced">Ajustes avanzados de reproducción</string>
     <string name="clear_image_cache">Vaciar caché de imágenes</string>
     <string name="clear_image_cache_content">Usado: %1$s</string>
     <plurals name="items">
@@ -490,7 +486,6 @@
     <string name="copied_to_clipboard">Copiado al portapapeles</string>
     <string name="pref_playback_next_up">Siguiente</string>
     <string name="pref_playback_media_segments">Segmentos de medio</string>
-    <string name="pref_customization_subtitles">Subtítulos</string>
     <string name="playback_info">Información de Reproducción</string>
     <string name="playback_info_play_method">Metodo de Reproducción: %1$s</string>
     <string name="playback_info_direct_play">Reproducción Directa</string>
@@ -511,7 +506,6 @@
     <string name="playback_buffer_extra_large">Extra grande</string>
     <string name="pref_burn_subtitles_when_transcoding">Incrustar subtítulos mientras se transcodifica</string>
     <string name="pref_burn_subtitles_when_transcoding_description">Siempre incrustar los subtítulos en el video durante la transcodificación. Esto puede solucionar problemas de sincronización de subtítulos, pero desactiva la personalización de los mismos.</string>
-    <string name="pref_playback_prerolls">Pre enrollados</string>
     <string name="pref_playback_inactivity_prompt">Mensaje de inactividad</string>
     <string name="pref_prerolls_enabled">Habilitar modo cine</string>
     <string name="pref_prerolls_enabled_description">Reproducir intros personalizadas antes de las películas</string>

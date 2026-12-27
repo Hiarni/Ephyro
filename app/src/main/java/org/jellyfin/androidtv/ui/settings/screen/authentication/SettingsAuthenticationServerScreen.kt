@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.authentication
 
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,7 +24,6 @@ import org.jellyfin.androidtv.ui.base.ProfilePicture
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -54,17 +52,13 @@ fun SettingsAuthenticationServerScreen(serverId: UUID) {
 
 	val users = remember(server) { server?.let(serverUserRepository::getStoredServerUsers) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_login).uppercase()) },
-				headingContent = { Text(server?.name.orEmpty()) },
-				captionContent = { Text(server?.address.orEmpty()) },
-			)
-		}
-
+	SettingsColumn(
+		title = server?.name.orEmpty(),
+		overline = stringResource(R.string.pref_servers_accounts),
+		caption = server?.address.orEmpty(),
+	) {
 		if (!users.isNullOrEmpty()) {
-			item { ListSection(headingContent = { Text(stringResource(R.string.pref_accounts)) }) }
+			group(R.string.pref_accounts)
 
 			items(users) { user ->
 				ListButton(
@@ -104,7 +98,7 @@ fun SettingsAuthenticationServerScreen(serverId: UUID) {
 			}
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.lbl_server)) }) }
+		group(R.string.lbl_server)
 
 		item {
 			ListButton(

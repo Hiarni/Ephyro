@@ -3,7 +3,6 @@
     <string name="loading">Cargando…</string>
     <string name="btn_cancel">Cancelar</string>
     <string name="byletter_letters">ABCDEFGHILMNÑOPQRSTUVXZ</string>
-    <string name="settings_title">Preferencias</string>
     <string name="chapters">Capítulos</string>
     <string name="lbl_settings">Preferencias</string>
     <string name="lbl_home">Inicio</string>

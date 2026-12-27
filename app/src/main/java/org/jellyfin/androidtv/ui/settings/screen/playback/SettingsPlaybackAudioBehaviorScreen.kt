@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.AudioBehavior
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -25,14 +23,10 @@ fun SettingsPlaybackAudioBehaviorScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 	var audioBehaviour by rememberPreference(userPreferences, UserPreferences.audioBehaviour)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback_advanced).uppercase()) },
-				headingContent = { Text(stringResource(R.string.lbl_audio_output)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.lbl_audio_output),
+		overline = stringResource(R.string.pref_picture_and_sound),
+	) {
 		items(AudioBehavior.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

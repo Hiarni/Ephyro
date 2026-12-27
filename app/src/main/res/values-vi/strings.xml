@@ -77,7 +77,6 @@
     <string name="lbl_continue_watching">Tiếp tục xem</string>
     <string name="lbl_settings">Tùy chọn</string>
     <string name="chapters">Phân cảnh</string>
-    <string name="settings_title">Tùy chọn</string>
     <string name="pref_max_bitrate_title">Tốc độ bit phát trực tuyến tối đa</string>
     <string name="pref_playback">Trình Phát</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -317,11 +316,9 @@
     <string name="server_issue_unable_to_connect">Không thể kết nối</string>
     <string name="server_connection_failed_candidates">Không thể kết nối với máy chủ, hãy thử các địa chỉ sau: %1$s</string>
     <string name="pref_subtitles">Phụ đề</string>
-    <string name="pref_login">Đăng nhập</string>
     <string name="pref_libraries">Thư viện</string>
     <string name="pref_accounts">Tài khoản</string>
     <string name="sort_accounts_by">Sắp xếp tài khoản theo</string>
-    <string name="pref_customization">Tùy biến</string>
     <string name="action_connect">Kết nối</string>
     <string name="pref_refresh_rate_scale_on_device">Tỉ lệ trên thiết bị</string>
     <string name="pref_refresh_rate_scale_on_tv">Tỉ lệ trên TV</string>
@@ -387,7 +384,6 @@
     <string name="all_channels">Tất cả các kênh</string>
     <string name="lbl_album_artists">Album nghệ sĩ</string>
     <string name="channels">Kênh</string>
-    <string name="pref_playback_advanced">Tùy chọn phát lại nâng cao</string>
     <string name="app_notification_update_soon">Cập nhật máy chủ của bạn từ %1$s lên ít nhất %2$s để tiếp tục sử dụng ứng dụng sau lần cập nhật tiếp theo.</string>
     <string name="unreleased">Chưa được phát hành</string>
     <string name="person_birthday_and_age">Sinh %1$s (%2$d)</string>
@@ -474,8 +470,6 @@
     <string name="copied_to_clipboard">Đã sao chép vào bảng nhớ tạm</string>
     <string name="pref_playback_next_up">Kế tiếp</string>
     <string name="pref_playback_media_segments">Phân đoạn phương tiện</string>
-    <string name="pref_customization_subtitles">Phụ đề</string>
-    <string name="pref_playback_prerolls">Đoạn đầu</string>
     <string name="pref_playback_inactivity_prompt">Lời nhắc không hoạt động</string>
     <string name="pref_prerolls_enabled">Bật chế độ rạp chiếu phim</string>
     <string name="pref_prerolls_enabled_description">Phát phần giới thiệu tùy chỉnh trước phim</string>

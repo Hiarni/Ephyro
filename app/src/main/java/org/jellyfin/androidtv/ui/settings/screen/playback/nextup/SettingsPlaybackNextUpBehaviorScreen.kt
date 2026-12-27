@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback.nextup
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.NextUpBehavior
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -25,14 +23,10 @@ fun SettingsPlaybackNextUpBehaviorScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 	var nextUpBehavior by rememberPreference(userPreferences, UserPreferences.nextUpBehavior)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback_next_up).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_next_up_behavior_title)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_next_up_behavior_title),
+		overline = stringResource(R.string.pref_playback_next_up),
+	) {
 		items(NextUpBehavior.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

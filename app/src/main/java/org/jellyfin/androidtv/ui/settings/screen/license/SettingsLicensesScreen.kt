@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.license
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -11,7 +10,6 @@ import com.mikepenz.aboutlibraries.util.withJson
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -30,14 +28,10 @@ fun SettingsLicensesScreen() {
 		libs.libraries.sortedBy { it.name.lowercase() }
 	}
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.licenses_link)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.licenses_link),
+		overline = stringResource(R.string.pref_about_title),
+	) {
 		items(libraries) { library ->
 			ListButton(
 				headingContent = { Text("${library.name} ${library.artifactVersion}") },

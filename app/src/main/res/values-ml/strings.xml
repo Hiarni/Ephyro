@@ -10,7 +10,6 @@
     <string name="lbl_continue_watching">കാണുന്നത് തുടരുക</string>
     <string name="lbl_settings">ക്രമീകരണങ്ങൾ</string>
     <string name="chapters">അധ്യായങ്ങൾ</string>
-    <string name="settings_title">മുൻഗണനകൾ</string>
     <string name="pref_max_bitrate_title">ഉയർന്ന സ്ട്രീമിംഗ് ബിറ്റ് റേറ്റ്</string>
     <string name="pref_playback">പ്ലേബാക്ക്</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>

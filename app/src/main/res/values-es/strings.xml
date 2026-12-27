@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ</string>
     <string name="pref_playback">Reproducir</string>
     <string name="pref_max_bitrate_title">Máximo bitrate de transmisión</string>
-    <string name="settings_title">Preferencias</string>
     <string name="chapters">Capítulos</string>
     <string name="lbl_settings">Preferencias</string>
     <string name="lbl_continue_watching">Continuar viendo</string>
@@ -326,11 +325,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Subtítulos</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Acceso</string>
     <string name="pref_libraries">Bibliotecas</string>
     <string name="pref_accounts">Cuentas</string>
     <string name="sort_accounts_by">Ordenar cuentas por</string>
-    <string name="pref_customization">Personalización</string>
     <string name="action_connect">Conectar</string>
     <string name="pref_refresh_rate_scale_on_device">Escala en el dispositivo</string>
     <string name="pref_refresh_rate_scale_on_tv">Escala en la TV</string>
@@ -433,7 +430,6 @@
         <item quantity="other">%1$s álbumes</item>
     </plurals>
     <string name="random">Aleatorio</string>
-    <string name="pref_playback_advanced">Preferencias avanzadas de reproducción</string>
     <string name="unreleased">Sin estrenar</string>
     <string name="lbl_home">Inicio</string>
     <string name="pref_screensaver_ageratingmax">Máxima clasificación por edades</string>
@@ -489,7 +485,6 @@
     <string name="settings">Ajustes</string>
     <string name="copied_to_clipboard">Copiado al portapapeles</string>
     <string name="pref_playback_next_up">A continuación</string>
-    <string name="pref_customization_subtitles">Subtítulos</string>
     <string name="pref_playback_inactivity_prompt">Aviso de inactividad</string>
     <string name="pref_prerolls_enabled">Activar modo cine</string>
     <string name="pref_prerolls_enabled_description">Reproducir intros personalizadas antes de las películas</string>
@@ -513,7 +508,6 @@
     <string name="playback_video_player">Reproductor de vídeo</string>
     <string name="video_player_internal">Reproductor de vídeo integrado</string>
     <string name="video_player_external">Aplicación externa</string>
-    <string name="pref_playback_prerolls">Intros</string>
     <string name="playback_video_player_external_empty">No tiene instalada ninguna aplicación de reproducción de vídeo en su dispositivo que pueda abrir vídeos de Ephyro.</string>
     <string name="filters">Filtros</string>
     <string name="backdrop_behavior_with_blur">Fondo con desenfoque</string>

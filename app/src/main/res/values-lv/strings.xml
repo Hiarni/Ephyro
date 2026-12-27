@@ -138,7 +138,6 @@
     <string name="lbl_continue_watching">Turpini skatīties</string>
     <string name="lbl_settings">Iestatījumi</string>
     <string name="chapters">Nodaļas</string>
-    <string name="settings_title">Iestatījumi</string>
     <string name="video_error_unknown_error">Neizdevās ielādēt video</string>
     <string name="pref_playback">Atskaņošana</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
@@ -208,7 +207,6 @@
     <string name="pref_clock_display_browsing">Pārlūkojot</string>
     <string name="server_connection_failed_candidates">Nevar izveidot savienojumu ar serveri, izmēģinātas šādas adreses: %1$s</string>
     <string name="pref_refresh_rate_scale_on_device">Mērgot iekārtā</string>
-    <string name="pref_customization">Pielāgošana</string>
     <string name="pref_telemetry_category">Avāriju ziņošana</string>
     <string name="pref_crash_report_logs">Iekļaut pierakstus</string>
     <string name="msg_live_tv_prev">Ielādēt iepriekšējās %1$d stundas?</string>
@@ -335,7 +333,6 @@
     <string name="server_issue_unable_to_connect">Nevar izveidot savienojumu</string>
     <string name="server_issue_missing_version">Nevar noteikt servera versiju</string>
     <string name="server_issue_unsupported_version">Serveris izmanto versiju %1$s, kas nav atbalstīta</string>
-    <string name="pref_login">Pierakstīties</string>
     <string name="server_issue_ssl_handshake">Neizdevās SSL rokasspiediens</string>
     <string name="pref_accounts">Konti</string>
     <string name="action_use_quickconnect">Izmantot Quick Connect</string>
@@ -387,7 +384,6 @@
     <string name="lbl_starting_early_ending_on_schedule">Sākt %1$s agri un beigt saskaņā ar grafiku</string>
     <string name="pref_screensaver_inapp_timeout">Sākt ekrānsaudzētāju pēc</string>
     <string name="dts_x">DTS:X</string>
-    <string name="pref_playback_advanced">Papildus atskaņošanas preferences</string>
     <string name="pref_screensaver_ageratingrequired_title">Pieprasīt vecuma reitingu</string>
     <string name="all_channels">Visi kanāli</string>
     <string name="scheduled_in_next_24_hours">Plānots nākamo 24 stundu laikā</string>
@@ -488,7 +484,6 @@
     <string name="copied_to_clipboard">Iekopēts starpliktuvē</string>
     <string name="pref_playback_next_up">Nākošais</string>
     <string name="pref_playback_media_segments">Multivides segmenti</string>
-    <string name="pref_customization_subtitles">Titri</string>
     <string name="pref_prerolls_enabled">Ieslēgt kinoteātra režīmu</string>
     <string name="color_custom">Pielāgo krāsas</string>
     <string name="color_alpha">Caurspīdīgums</string>
@@ -513,5 +508,4 @@
     <string name="pref_media_queueing">Pievienot rindai visas epizodes</string>
     <string name="pref_prerolls_enabled_description">Atskaņojiet pielāgotos ievadus pirms filmām</string>
     <string name="pref_playback_inactivity_prompt">Neaktivitātes paziņojums</string>
-    <string name="pref_playback_prerolls">Ievadvideo</string>
 </resources>

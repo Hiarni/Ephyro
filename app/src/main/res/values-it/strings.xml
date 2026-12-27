@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Riproduzione</string>
     <string name="pref_max_bitrate_title">Bitrate massimo di trasmissione</string>
-    <string name="settings_title">Preferenze</string>
     <string name="chapters">Capitoli</string>
     <string name="lbl_settings">Preferenze</string>
     <string name="lbl_continue_watching">Continua a guardare</string>
@@ -324,11 +323,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Sottotitoli</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Accesso</string>
     <string name="pref_libraries">Librerie</string>
     <string name="pref_accounts">Utenti</string>
     <string name="sort_accounts_by">Ordina gli utenti per</string>
-    <string name="pref_customization">Personalizzazione</string>
     <string name="home_section_resume_book">Continua a leggere</string>
     <string name="lbl_shuffle_queue">Riproduzione casuale</string>
     <string name="login_quickconnect_step_3">3. Inserisci il seguente codice:</string>
@@ -434,7 +431,6 @@
     <string name="lbl_runtime">Runtime</string>
     <string name="lbl_home">Home</string>
     <string name="random">Casuale</string>
-    <string name="pref_playback_advanced">Preferenze di riproduzione avanzate</string>
     <string name="all_channels">Tutti i canali</string>
     <string name="current_queue">Coda corrente</string>
     <string name="unreleased">Non ancora uscito</string>
@@ -490,8 +486,6 @@
     <string name="settings">Impostazioni</string>
     <string name="pref_playback_next_up">Prossimo</string>
     <string name="pref_playback_media_segments">Segmenti</string>
-    <string name="pref_customization_subtitles">Sottotitoli</string>
-    <string name="pref_playback_prerolls">Intro</string>
     <string name="pref_playback_inactivity_prompt">Avviso di inattività</string>
     <string name="pref_prerolls_enabled">Abilita la modalità cinema</string>
     <string name="pref_prerolls_enabled_description">Riproduci intro personalizzai prima dei film</string>

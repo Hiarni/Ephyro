@@ -11,7 +11,6 @@ import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -27,23 +26,18 @@ fun SettingsSubtitlesBackgroundColorScreen() {
 	var subtitlesBackgroundColor by rememberPreference(userPreferences, UserPreferences.subtitlesBackgroundColor)
 	val colorValue = Color(subtitlesBackgroundColor).convert(ColorSpaces.Srgb)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_subtitles).uppercase()) },
-				headingContent = { Text(stringResource(R.string.lbl_subtitle_background_color)) },
-			)
-		}
-
-		item {
+	SettingsColumn(
+		title = stringResource(R.string.lbl_subtitle_background_color),
+		overline = stringResource(R.string.pref_subtitles),
+		pinned = {
 			SubtitleStylePreview(
 				userPreferences = userPreferences,
 				subtitlesBackgroundColor = subtitlesBackgroundColor,
 			)
-		}
-
+		},
+	) {
 		// Presets
-		item { ListSection(headingContent = { Text(stringResource(R.string.color_presets)) }) }
+		group(R.string.color_presets)
 
 		item {
 			SubtitleColorPresetsControl(
@@ -55,7 +49,7 @@ fun SettingsSubtitlesBackgroundColorScreen() {
 
 		// Color channels
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.color_custom)) }) }
+		group(R.string.color_custom)
 
 		item {
 			ListColorChannelRangeControl(

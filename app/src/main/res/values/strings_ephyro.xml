@@ -15,7 +15,7 @@
     <string name="update_error_file">The file isn\'t a valid update</string>
     <string name="update_error_install">Installation failed</string>
     <string name="update_error_aborted">Installation cancelled</string>
-    <string name="update_toast">Ephyro %1$s is available: Settings › About</string>
+    <string name="update_toast">Ephyro %1$s is available: at the top of the settings</string>
     <string name="about_version">Ephyro version</string>
     <string name="about_based_on">Based on Jellyfin for Android TV</string>
     <string name="about_based_on_caption">By the Jellyfin contributors, licensed under GPL-2.0</string>
@@ -139,7 +139,7 @@
 	<string name="backdrop_areas_description">Turn the backdrop on or off for each home row and each library. The setting above still applies to all of them.</string>
 	<string name="backdrop_areas_libraries">Libraries</string>
 	<string name="pref_details_page">Details page</string>
-	<string name="pref_details_page_caption">Backdrop, cast, chapters, technical details, trailers</string>
+	<string name="pref_details_page_caption">Buttons, rows, technical details, trailers</string>
 	<string name="pref_chapter_size">Size of chapter pictures</string>
 	<string name="pref_similar_size">Size of covers in More like this</string>
 	<string name="pref_size_default">Default</string>
@@ -160,18 +160,12 @@
 		<item quantity="one">Used for %1$d library</item>
 		<item quantity="other">Used for %1$d libraries</item>
 	</plurals>
-	<string name="pref_interface">Interface</string>
-	<string name="pref_interface_caption">Theme, size, clock</string>
-	<string name="pref_home_caption">Rows, continue watching, TV channels</string>
+	<string name="pref_interface">Design and size</string>
 	<string name="home_notification_dismiss_hint">Press OK to dismiss</string>
-	<string name="pref_libraries_caption">Covers, gaps, focus frame, size of each library</string>
 	<string name="pref_backdrops">Backdrops</string>
-	<string name="pref_backdrops_caption">On or off, for each row and library</string>
-	<string name="pref_per_library">Each library</string>
 	<string name="settings_group_look">Look</string>
-	<string name="settings_group_playback">Playback and accounts</string>
-	<string name="settings_group_app">App</string>
-	<string name="pref_servers_accounts">Servers and accounts</string>
+	<string name="settings_group_app">Account and app</string>
+	<string name="pref_servers_accounts">Accounts and servers</string>
 	<string name="update_toolbar">Update %1$s</string>
 	<string name="lbl_guide_filter_none">Showing all programs</string>
 	<string name="lbl_guide_filter_active">Content filtered. Showing channels with %1$s</string>
@@ -362,4 +356,24 @@
 	<string name="pref_theme_black_description">Pure black, ideal for OLED TVs</string>
 	<string name="pref_color_scheme">Like the app theme</string>
 	<string name="item_delete_confirm_named">Delete “%1$s”?</string>
+	<string name="settings_position">%1$d of %2$d</string>
+	<string name="settings_position_group">%1$s · %2$d of %3$d</string>
+	<string name="settings_more">%1$d more</string>
+	<string name="settings_group_pages">Pages</string>
+	<string name="settings_covers_zoom">Zoom: %1$d %%</string>
+	<string name="settings_covers_shape">Shape and gaps</string>
+	<string name="settings_covers_selected">Selected cover</string>
+	<string name="settings_covers_content">On the cover</string>
+	<string name="settings_home_order">Order of the rows</string>
+	<string name="settings_details_content">Content</string>
+	<string name="settings_details_sizes">Sizes</string>
+	<string name="settings_player">Player</string>
+	<string name="settings_player_flow">Before, between and after</string>
+	<string name="settings_skip_segments_caption">Skip, ask or play, for each kind of segment</string>
+	<string name="settings_streaming">From the server</string>
+	<string name="settings_subtitle_formats">Formats</string>
+	<string name="pref_covers">Covers</string>
+	<string name="pref_navigation">Top bar and start</string>
+	<string name="pref_player_and_controls">Player and controls</string>
+	<string name="pref_picture_and_sound">Picture and sound</string>
 </resources>

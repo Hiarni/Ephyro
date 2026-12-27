@@ -11,7 +11,6 @@
     <string name="rewind">Retroceder</string>
     <string name="server_unsupported_notification">Este servidor utiliza a versão %1$s do Jellyfin, que não é suportada. Atualiza para o Jellyfin %2$s ou mais recente para continuares a utilizar a aplicação.</string>
     <string name="image_type_poster">Cartaz</string>
-    <string name="pref_customization">Personalização</string>
     <string name="msg_live_tv_next">Carregar as próximas %1$d horas?</string>
     <string name="server_issue_unable_to_connect">Não é possível ligar</string>
     <string name="preference_enable_pgs">Reproduzir diretamente legendas PGS</string>
@@ -32,7 +31,6 @@
     <string name="btn_cancel">Cancelar</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Playback</string>
-    <string name="settings_title">Ajustes</string>
     <string name="state_disabled">Desativado</string>
     <string name="lbl_settings">Ajustes</string>
     <string name="lbl_home">Início</string>

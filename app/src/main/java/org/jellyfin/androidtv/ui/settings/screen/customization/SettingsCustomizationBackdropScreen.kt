@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.BackdropBehavior
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -25,14 +23,10 @@ fun SettingsCustomizationBackdropScreen() {
 	val userPreferences = koinInject<UserPreferences>()
 	var backdropBehavior by rememberPreference(userPreferences, UserPreferences.backdropBehavior)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_backdrops).uppercase()) },
-				headingContent = { Text(stringResource(R.string.lbl_show_backdrop)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.lbl_show_backdrop),
+		overline = stringResource(R.string.pref_backdrops),
+	) {
 		items(BackdropBehavior.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

@@ -1,100 +1,33 @@
 package org.jellyfin.androidtv.ui.settings.screen.library
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
-import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.badge.CardBadgeSettings
-import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
-import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
-import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
-import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
-import org.jellyfin.androidtv.ui.settings.screen.customization.cardBadgesLabel
-import org.jellyfin.androidtv.ui.settings.screen.customization.coverSpacingLabel
-import org.jellyfin.androidtv.ui.settings.screen.customization.focusFrameLabel
 import org.jellyfin.sdk.model.api.CollectionType
 import org.koin.androidx.compose.koinViewModel
-import org.koin.compose.koinInject
 
+/** The view of each library. What all covers have in common is on the page of the covers. */
 @Composable
 fun SettingsLibrariesScreen() {
 	val router = LocalRouter.current
-	val userPreferences = koinInject<UserPreferences>()
 	val viewModel = koinViewModel<SettingsLibrariesScreenViewModel>()
 	val userViews by viewModel.userViews.collectAsState()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_libraries)) },
-			)
-		}
-
-		item {
-			val navigationRepository = koinInject<NavigationRepository>()
-			var coverRoundedCorners by rememberPreference(userPreferences, UserPreferences.coverRoundedCorners)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cover_rounded)) },
-				trailingContent = { Checkbox(checked = coverRoundedCorners) },
-				captionContent = { Text(stringResource(R.string.pref_cover_rounded_description)) },
-				onClick = {
-					coverRoundedCorners = !coverRoundedCorners
-					// Cards are drawn when rows are built, start over from a fresh home screen
-					navigationRepository.reset()
-				},
-				modifier = Modifier.focusKey("cover_rounded_corners")
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_cover_spacing)) },
-				captionContent = { Text(coverSpacingLabel(userPreferences[UserPreferences.coverSpacing])) },
-				onClick = { router.push(Routes.CUSTOMIZATION_COVER_SPACING) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_COVER_SPACING)
-			)
-		}
-
-		item {
-			val focusFrame by koinInject<FocusFrameSettings>().choice
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_focus_frame)) },
-				captionContent = { Text(focusFrameLabel(focusFrame)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_FOCUS_FRAME) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_FOCUS_FRAME)
-			)
-		}
-
-		item {
-			val badges by koinInject<CardBadgeSettings>().choice
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_card_badges)) },
-				captionContent = { Text(cardBadgesLabel(badges)) },
-				onClick = { router.push(Routes.CUSTOMIZATION_BADGES) },
-				modifier = Modifier.focusKey(Routes.CUSTOMIZATION_BADGES)
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_per_library)) }) }
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_libraries),
+		overline = stringResource(R.string.settings),
+	) {
 		items(userViews) { userView ->
 			val allowGridView = viewModel.allowGridView(userView.collectionType)
 			val displayPreferencesId = userView.displayPreferencesId
@@ -108,7 +41,7 @@ fun SettingsLibrariesScreen() {
 				)
 			} else if (userView.collectionType == CollectionType.MUSIC) {
 				ListButton(
-					leadingContent = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+					leadingContent = { Icon(painterResource(libraryIcon(userView.collectionType)), contentDescription = null) },
 					headingContent = { Text(userView.name.orEmpty()) },
 					onClick = { router.push(Routes.LIBRARIES_MUSIC, mapOf("itemId" to userView.id.toString())) },
 					modifier = Modifier.focusKey("library_${userView.id}")
@@ -117,7 +50,7 @@ fun SettingsLibrariesScreen() {
 				val canOpen = allowGridView && displayPreferencesId != null
 
 				ListButton(
-					leadingContent = { Icon(painterResource(R.drawable.ic_folder), contentDescription = null) },
+					leadingContent = { Icon(painterResource(libraryIcon(userView.collectionType)), contentDescription = null) },
 					headingContent = { Text(userView.name.orEmpty()) },
 					enabled = canOpen,
 					onClick = {
@@ -133,4 +66,13 @@ fun SettingsLibrariesScreen() {
 			}
 		}
 	}
+}
+
+private fun libraryIcon(type: CollectionType?) = when (type) {
+	CollectionType.MOVIES -> R.drawable.ic_movie
+	CollectionType.TVSHOWS -> R.drawable.ic_tv
+	CollectionType.MUSIC -> R.drawable.ic_album
+	CollectionType.BOXSETS -> R.drawable.ic_photos
+	CollectionType.HOMEVIDEOS, CollectionType.PHOTOS -> R.drawable.ic_photo
+	else -> R.drawable.ic_folder
 }

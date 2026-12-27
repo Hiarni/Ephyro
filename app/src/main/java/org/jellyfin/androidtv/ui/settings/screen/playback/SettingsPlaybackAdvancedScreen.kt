@@ -21,19 +21,17 @@ import androidx.compose.ui.unit.dp
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.constant.getQualityProfiles
 import org.jellyfin.androidtv.preference.UserPreferences
-import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.form.RangeControl
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsAsyncActionListButton
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsSwitch
 import org.jellyfin.androidtv.util.profile.createDeviceProfileReport
 import org.jellyfin.design.Tokens
 import org.jellyfin.sdk.api.client.ApiClient
@@ -41,87 +39,20 @@ import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.model.ServerVersion
 import org.koin.compose.koinInject
 import java.text.DecimalFormat
-import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
+/** Everything about picture, sound and what the server is asked for. */
 @Composable
 fun SettingsPlaybackAdvancedScreen() {
 	val context = LocalContext.current
 	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
-	val userSettingPreferences = koinInject<UserSettingPreferences>()
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_playback_advanced)) },
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_customization)) }) }
-
-		item {
-			var resumeSubtractDuration by rememberPreference(userPreferences, UserPreferences.resumeSubtractDuration)
-			val options = getResumeSubtractDurationOptions()
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.lbl_resume_preroll)) },
-				captionContent = { Text(options[resumeSubtractDuration].orEmpty()) },
-				onClick = { router.push(Routes.PLAYBACK_RESUME_SUBTRACT_DURATION) },
-				modifier = Modifier.focusKey(Routes.PLAYBACK_RESUME_SUBTRACT_DURATION)
-			)
-		}
-
-		item {
-			var skipForwardLength by rememberPreference(userSettingPreferences, UserSettingPreferences.skipForwardLength)
-			val interactionSource = remember { MutableInteractionSource() }
-
-			ListControl(
-				headingContent = { Text(stringResource(R.string.skip_forward_length)) },
-				interactionSource = interactionSource,
-				modifier = Modifier.focusKey("skip_forward_length")
-			) {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					RangeControl(
-						modifier = Modifier
-							.height(4.dp)
-							.weight(1f),
-						interactionSource = interactionSource,
-						// 5 - 30 seconds with 5 second increment
-						min = 5_000f,
-						max = 30_000f,
-						stepForward = 5_000f,
-						value = skipForwardLength.toFloat(),
-						onValueChange = { skipForwardLength = it.roundToInt() }
-					)
-
-					Spacer(Modifier.width(Tokens.Space.spaceSm))
-
-					Box(
-						modifier = Modifier.sizeIn(minWidth = 32.dp),
-						contentAlignment = Alignment.CenterEnd
-					) {
-						Text("${skipForwardLength / 1000}s")
-					}
-				}
-			}
-		}
-
-		item {
-			var bufferLength by rememberPreference(userPreferences, UserPreferences.bufferLength)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.playback_buffer_length)) },
-				captionContent = { Text(stringResource(bufferLength.nameRes)) },
-				onClick = { router.push(Routes.PLAYBACK_BUFFER_LENGTH) },
-				modifier = Modifier.focusKey(Routes.PLAYBACK_BUFFER_LENGTH)
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_video)) }) }
+	SettingsColumn(
+		title = stringResource(R.string.pref_picture_and_sound),
+		overline = stringResource(R.string.settings),
+	) {
+		group(R.string.pref_video)
 
 		item {
 			var maxBitrate by rememberPreference(userPreferences, UserPreferences.maxBitrate)
@@ -147,27 +78,26 @@ fun SettingsPlaybackAdvancedScreen() {
 		}
 
 		item {
-			val transcodeBehavior by rememberPreference(userPreferences, UserPreferences.transcodeBehavior)
+			var playerZoomMode by rememberPreference(userPreferences, UserPreferences.playerZoomMode)
 
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_transcode_behavior)) },
-				captionContent = { Text(stringResource(transcodeBehavior.nameRes)) },
-				onClick = { router.push(Routes.PLAYBACK_TRANSCODE_BEHAVIOR) },
-				modifier = Modifier.focusKey(Routes.PLAYBACK_TRANSCODE_BEHAVIOR)
+				headingContent = { Text(stringResource(R.string.default_video_zoom)) },
+				captionContent = { Text(stringResource(playerZoomMode.nameRes)) },
+				onClick = { router.push(Routes.PLAYBACK_ZOOM_MODE) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_ZOOM_MODE)
 			)
 		}
 
 		item {
-			var tunnelingEnabled by rememberPreference(userPreferences, UserPreferences.tunnelingEnabled)
-
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_tunneling)) },
-				captionContent = { Text(stringResource(R.string.pref_tunneling_description)) },
-				trailingContent = { Checkbox(checked = tunnelingEnabled) },
-				onClick = { tunnelingEnabled = !tunnelingEnabled },
-				modifier = Modifier.focusKey("tunneling_enabled")
+				headingContent = { Text(stringResource(R.string.preference_hdr_overrides)) },
+				captionContent = { Text(stringResource(R.string.preference_hdr_overrides_summary)) },
+				onClick = { router.push(Routes.PLAYBACK_HDR_OVERRIDES) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_HDR_OVERRIDES)
 			)
 		}
+
+		item { SettingsSwitch(UserPreferences.tunnelingEnabled, R.string.pref_tunneling, R.string.pref_tunneling_description) }
 
 		item {
 			var videoStartDelay by rememberPreference(userPreferences, UserPreferences.videoStartDelay)
@@ -207,87 +137,7 @@ fun SettingsPlaybackAdvancedScreen() {
 			}
 		}
 
-		item {
-			var playerZoomMode by rememberPreference(userPreferences, UserPreferences.playerZoomMode)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.default_video_zoom)) },
-				captionContent = { Text(stringResource(playerZoomMode.nameRes)) },
-				onClick = { router.push(Routes.PLAYBACK_ZOOM_MODE) },
-				modifier = Modifier.focusKey(Routes.PLAYBACK_ZOOM_MODE)
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.preference_hdr_overrides)) },
-				captionContent = { Text(stringResource(R.string.preference_hdr_overrides_summary)) },
-				onClick = { router.push(Routes.PLAYBACK_HDR_OVERRIDES) },
-				modifier = Modifier.focusKey(Routes.PLAYBACK_HDR_OVERRIDES)
-			)
-		}
-
-		item {
-			ListButton(
-				headingContent = { Text(stringResource(R.string.preference_codecs)) },
-				captionContent = { Text(stringResource(R.string.preference_codecs_summary)) },
-				onClick = { router.push(Routes.PLAYBACK_CODEC) },
-				modifier = Modifier.focusKey(Routes.PLAYBACK_CODEC)
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_subtitles)) }) }
-
-		item {
-			var pgsDirectPlay by rememberPreference(userPreferences, UserPreferences.pgsDirectPlay)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.preference_enable_pgs)) },
-				captionContent = { Text(stringResource(R.string.preference_enable_pgs_description)) },
-				trailingContent = { Checkbox(checked = pgsDirectPlay) },
-				onClick = { pgsDirectPlay = !pgsDirectPlay },
-				modifier = Modifier.focusKey("pgs_direct_play")
-			)
-		}
-
-		item {
-			var assDirectPlay by rememberPreference(userPreferences, UserPreferences.assDirectPlay)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.preference_enable_ass)) },
-				captionContent = { Text(stringResource(R.string.preference_enable_ass_description)) },
-				trailingContent = { Checkbox(checked = assDirectPlay) },
-				onClick = { assDirectPlay = !assDirectPlay },
-				modifier = Modifier.focusKey("ass_direct_play")
-			)
-		}
-
-		item {
-			var subtitlesBurnDuringTranscode by rememberPreference(userPreferences, UserPreferences.subtitlesBurnDuringTranscode)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_burn_subtitles_when_transcoding)) },
-				captionContent = { Text(stringResource(R.string.pref_burn_subtitles_when_transcoding_description)) },
-				trailingContent = { Checkbox(checked = subtitlesBurnDuringTranscode) },
-				onClick = { subtitlesBurnDuringTranscode = !subtitlesBurnDuringTranscode },
-				modifier = Modifier.focusKey("subtitles_burn_during_transcode")
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_live_tv_cat)) }) }
-
-		item {
-			var liveTvDirectPlayEnabled by rememberPreference(userPreferences, UserPreferences.liveTvDirectPlayEnabled)
-
-			ListButton(
-				headingContent = { Text(stringResource(R.string.lbl_direct_stream_live)) },
-				trailingContent = { Checkbox(checked = liveTvDirectPlayEnabled) },
-				onClick = { liveTvDirectPlayEnabled = !liveTvDirectPlayEnabled },
-				modifier = Modifier.focusKey("live_tv_direct_play_enabled")
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_audio)) }) }
+		group(R.string.pref_audio)
 
 		item {
 			var audioBehaviour by rememberPreference(userPreferences, UserPreferences.audioBehaviour)
@@ -300,29 +150,45 @@ fun SettingsPlaybackAdvancedScreen() {
 			)
 		}
 
+		item { SettingsSwitch(UserPreferences.audioNightMode, R.string.pref_audio_night_mode) }
+		item { SettingsSwitch(UserPreferences.preferExoPlayerFfmpeg, R.string.prefer_exoplayer_ffmpeg, R.string.prefer_exoplayer_ffmpeg_content) }
+
+		group(R.string.settings_streaming)
+
 		item {
-			var audioNightMode by rememberPreference(userPreferences, UserPreferences.audioNightMode)
+			val transcodeBehavior by rememberPreference(userPreferences, UserPreferences.transcodeBehavior)
 
 			ListButton(
-				headingContent = { Text(stringResource(R.string.pref_audio_night_mode)) },
-				trailingContent = { Checkbox(checked = audioNightMode) },
-				onClick = { audioNightMode = !audioNightMode },
-				modifier = Modifier.focusKey("audio_night_mode")
+				headingContent = { Text(stringResource(R.string.pref_transcode_behavior)) },
+				captionContent = { Text(stringResource(transcodeBehavior.nameRes)) },
+				onClick = { router.push(Routes.PLAYBACK_TRANSCODE_BEHAVIOR) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_TRANSCODE_BEHAVIOR)
 			)
 		}
 
 		item {
-			var preferExoPlayerFfmpeg by rememberPreference(userPreferences, UserPreferences.preferExoPlayerFfmpeg)
 			ListButton(
-				headingContent = { Text(stringResource(R.string.prefer_exoplayer_ffmpeg)) },
-				trailingContent = { Checkbox(checked = preferExoPlayerFfmpeg) },
-				captionContent = { Text(stringResource(R.string.prefer_exoplayer_ffmpeg_content)) },
-				onClick = { preferExoPlayerFfmpeg = !preferExoPlayerFfmpeg },
-				modifier = Modifier.focusKey("prefer_exoplayer_ffmpeg")
+				headingContent = { Text(stringResource(R.string.preference_codecs)) },
+				captionContent = { Text(stringResource(R.string.preference_codecs_summary)) },
+				onClick = { router.push(Routes.PLAYBACK_CODEC) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_CODEC)
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_troubleshooting)) }) }
+		item {
+			var bufferLength by rememberPreference(userPreferences, UserPreferences.bufferLength)
+
+			ListButton(
+				headingContent = { Text(stringResource(R.string.playback_buffer_length)) },
+				captionContent = { Text(stringResource(bufferLength.nameRes)) },
+				onClick = { router.push(Routes.PLAYBACK_BUFFER_LENGTH) },
+				modifier = Modifier.focusKey(Routes.PLAYBACK_BUFFER_LENGTH)
+			)
+		}
+
+		item { SettingsSwitch(UserPreferences.liveTvDirectPlayEnabled, R.string.lbl_direct_stream_live) }
+
+		group(R.string.pref_troubleshooting)
 
 		item {
 			val api = koinInject<ApiClient>()

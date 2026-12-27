@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -10,7 +9,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -29,15 +27,11 @@ fun SettingsCustomizationUiScaleScreen() {
 	val navigationRepository = koinInject<NavigationRepository>()
 	val current = userPreferences[UserPreferences.uiScalePercent]
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_ui_scale)) },
-				captionContent = { Text(stringResource(R.string.pref_ui_scale_description)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_ui_scale),
+		overline = stringResource(R.string.pref_interface),
+		caption = stringResource(R.string.pref_ui_scale_description),
+	) {
 		items(UiScale.options) { percent ->
 			ListButton(
 				headingContent = { Text(uiScaleLabel(percent)) },

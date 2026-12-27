@@ -8,7 +8,6 @@
     <string name="btn_cancel">రద్దు</string>
     <string name="pref_playback">ప్లేబ్యాక్</string>
     <string name="pref_max_bitrate_title">గరిష్ట స్ట్రీమింగ్ బిట్‌రేట్</string>
-    <string name="settings_title">ప్రాధాన్యతలు</string>
     <string name="chapters">అధ్యాయాలు</string>
     <string name="state_disabled">నిలిపివేయబడింది</string>
     <string name="lbl_settings">ప్రాధాన్యతలు</string>

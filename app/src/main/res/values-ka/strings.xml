@@ -4,7 +4,6 @@
     <string name="btn_cancel">გაუქმება</string>
     <string name="byletter_letters">აბგდევზთიკლმნოპჟრსტუფქღყშჩცწჭხჯჰ</string>
     <string name="pref_playback">დაკვრა</string>
-    <string name="settings_title">მორგება</string>
     <string name="chapters">თავები</string>
     <string name="state_disabled">გათიშულია</string>
     <string name="lbl_settings">მორგება</string>
@@ -119,10 +118,8 @@
     <string name="color_red">წითელი</string>
     <string name="color_green">მწვანე</string>
     <string name="color_blue">ლურჯი</string>
-    <string name="pref_customization">მორგება</string>
     <string name="pref_accounts">ანგარიშები</string>
     <string name="pref_libraries">ბიბლიოთეკები</string>
-    <string name="pref_login">შესვლა</string>
     <string name="pref_video">ვიდეო</string>
     <string name="pref_subtitles">სუბტიტრები</string>
     <string name="pref_audio">აუდიო</string>
@@ -152,8 +149,6 @@
     <string name="pref_troubleshooting">პრობლემების აღმოფხვრა</string>
     <string name="rewind">გადახვევა</string>
     <string name="settings">მორგება</string>
-    <string name="pref_customization_subtitles">სუბტიტრები</string>
-    <string name="pref_playback_prerolls">პრეროლები</string>
     <string name="font_weight_100">თხელი</string>
     <string name="font_weight_300">ღია</string>
     <string name="font_weight_400">ნორმალური</string>
@@ -386,7 +381,6 @@
     <string name="person_birthday_and_age">დაიბადა %1$s (%2$d)</string>
     <string name="clear_image_cache">გამოსახულების კეშის გასუფთავება</string>
     <string name="unreleased">ჯერ არ გამოსულა</string>
-    <string name="pref_playback_advanced">დაკვრის დამატებითი მორგება</string>
     <string name="pref_screensaver_ageratingmax">მაქს. ასაკობრივი რეიტინგი</string>
     <string name="pref_screensaver_ageratingrequired_title">ასაკობრივი რეიტინგის მოთხოვნა</string>
     <string name="past_24_hours">ბოლო 24 საათი</string>

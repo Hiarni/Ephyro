@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.livetv
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -11,7 +10,6 @@ import org.jellyfin.androidtv.preference.SystemPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -30,14 +28,10 @@ fun SettingsLiveTvGuideFiltersScreen() {
 		rememberPreference(systemPreferences, SystemPreferences.liveTvGuideFilterPremiere) to stringResource(R.string.lbl_new_only),
 	)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.lbl_live_tv_guide).uppercase()) },
-				headingContent = { Text(stringResource(R.string.filters)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.filters),
+		overline = stringResource(R.string.lbl_live_tv_guide),
+	) {
 		items(filters) { (preference, label) ->
 			var enabled by preference
 

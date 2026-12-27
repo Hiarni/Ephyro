@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNÑOPQRSTUVWXYZ</string>
     <string name="pref_playback">Reproducción</string>
     <string name="pref_max_bitrate_title">Velocidad de bits máxima</string>
-    <string name="settings_title">Preferencias</string>
     <string name="chapters">Capítulos</string>
     <string name="lbl_settings">Preferencias</string>
     <string name="lbl_continue_watching">Continuar viendo</string>
@@ -327,11 +326,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Subtítulos</string>
     <string name="pref_video">Vídeo</string>
-    <string name="pref_login">Inicio de sesión</string>
     <string name="pref_libraries">Bibliotecas</string>
     <string name="pref_accounts">Cuentas</string>
     <string name="sort_accounts_by">Organizar cuentas por</string>
-    <string name="pref_customization">Personalización</string>
     <string name="server_issue_ssl_handshake">El protocolo de enlace SSL ha fallado</string>
     <string name="server_issue_timeout">Se agotó el tiempo de espera de la conexión</string>
     <string name="server_issue_outdated_version">La versión del servidor %1$s no tiene soporte, por favor actualizar a la versión %2$s o superior</string>
@@ -381,7 +378,6 @@
     <string name="ac3">Dolby Digital</string>
     <string name="eac3">Dolby Digital+</string>
     <string name="random">Aleatorio</string>
-    <string name="pref_playback_advanced">Ajustes avanzados de reproducción</string>
     <string name="pref_screensaver_ageratingrequired_title">Requerir clasificación por edad</string>
     <string name="pref_screensaver_ageratingrequired_enabled">Solo enseñar contenido con clasificación por edad</string>
     <string name="all_channels">Todos los canales</string>

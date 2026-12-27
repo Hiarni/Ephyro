@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -14,7 +13,6 @@ import org.jellyfin.androidtv.ui.base.clock.ClockPlace
 import org.jellyfin.androidtv.ui.base.clock.ClockSettings
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -29,14 +27,10 @@ fun SettingsCustomizationClockScreen() {
 	val clockSettings = koinInject<ClockSettings>()
 	var clockBehavior by rememberPreference(userPreferences, UserPreferences.clockBehavior)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_interface).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_clock)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_clock),
+		overline = stringResource(R.string.pref_interface),
+	) {
 		items(ClockPlace.entries) { place ->
 			val look by clockSettings.look(place)
 			ListButton(
@@ -58,7 +52,7 @@ fun SettingsCustomizationClockScreen() {
 			)
 		}
 
-		item { ListSection(headingContent = { Text(stringResource(R.string.pref_clock_display)) }) }
+		group(R.string.pref_clock_display)
 
 		items(ClockBehavior.entries) { entry ->
 			ListButton(

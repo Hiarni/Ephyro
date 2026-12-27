@@ -100,7 +100,6 @@
     <string name="lbl_continue_watching">متابعة المشاهدة</string>
     <string name="lbl_settings">التفضيلات</string>
     <string name="chapters">الفصول</string>
-    <string name="settings_title">التفضيلات</string>
     <string name="pref_max_bitrate_title">الحد الأقصى لمعدل البث</string>
     <string name="pref_playback">التشغيل</string>
     <string name="byletter_letters">أبتثجحخدذرزسشصضطظعغفقكلمنهوي</string>
@@ -314,11 +313,9 @@
     <string name="pref_audio">الصوت</string>
     <string name="pref_subtitles">الترجمات</string>
     <string name="pref_video">فيديو</string>
-    <string name="pref_login">تسجيل الدخول</string>
     <string name="pref_libraries">المكتبات</string>
     <string name="pref_accounts">الحسابات</string>
     <string name="sort_accounts_by">ترتيب الحسابات حسب</string>
-    <string name="pref_customization">التخصيص</string>
     <string name="server_issue_ssl_handshake">فشلت مصادقة SSL</string>
     <string name="server_issue_timeout">انتهت مهلة الاتصال</string>
     <string name="server_issue_outdated_version">يستخدم الخادم إصدارًا غير مدعوم %1$s. يرجى التحديث إلى %2$s أو أحدث</string>
@@ -434,7 +431,6 @@
     <string name="ac3">DD</string>
     <string name="eac3">DD+</string>
     <string name="random">عشوائي</string>
-    <string name="pref_playback_advanced">تفضيلات التشغيل المتقدمة</string>
     <string name="clear_image_cache_content">المستخدم: %1$s</string>
     <string name="clear_image_cache">مسح ذاكرة التخزين المؤقت للصور</string>
     <string name="pref_screensaver_ageratingmax">الحد الأقصى للتصنيف العمري</string>
@@ -516,8 +512,6 @@
     <string name="pref_playback_next_up">التالي</string>
     <string name="pref_playback_media_segments">مقاطع الوسائط</string>
     <string name="pref_media_queueing_description">أضف الحلقات اللاحقة إلى قائمة الانتظار عند تشغيل المسلسلات التلفزيونية</string>
-    <string name="pref_customization_subtitles">الترجمات</string>
-    <string name="pref_playback_prerolls">العروض التمهيدية</string>
     <string name="pref_playback_inactivity_prompt">مطالبة عدم النشاط</string>
     <string name="pref_subtitles_weight">وزن النص</string>
     <string name="font_weight_100">رفيع</string>

@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -15,7 +14,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -35,16 +33,12 @@ fun SettingsCustomizationBackdropAreasScreen() {
 	val latestKeys = homeRows.filter { it.latest }.map { it.key }
 	val libraries = views.filter { userViewsRepository.allowGridView(it.collectionType) }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_backdrops).uppercase()) },
-				headingContent = { Text(stringResource(R.string.backdrop_areas)) },
-				captionContent = { Text(stringResource(R.string.backdrop_areas_description)) },
-			)
-		}
-
-		item { ListSection(headingContent = { Text(stringResource(R.string.home_prefs)) }) }
+	SettingsColumn(
+		title = stringResource(R.string.backdrop_areas),
+		overline = stringResource(R.string.pref_backdrops),
+		caption = stringResource(R.string.backdrop_areas_description),
+	) {
+		group(R.string.home_prefs)
 
 		items(homeRows, key = { "home_${it.key}" }) { row ->
 			var enabled by remember(row.key) { mutableStateOf(HomeBackdrop.isHomeRowEnabled(userPreferences, row.key)) }
@@ -61,7 +55,7 @@ fun SettingsCustomizationBackdropAreasScreen() {
 		}
 
 		if (libraries.isNotEmpty()) {
-			item { ListSection(headingContent = { Text(stringResource(R.string.backdrop_areas_libraries)) }) }
+			group(R.string.backdrop_areas_libraries)
 		}
 
 		items(libraries, key = { "library_${it.id}" }) { library ->

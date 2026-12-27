@@ -5,7 +5,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZÆØÅ</string>
     <string name="pref_playback">Avspilling</string>
     <string name="pref_max_bitrate_title">Maks bithastighet på strømming</string>
-    <string name="settings_title">Innstillinger</string>
     <string name="chapters">Kapitler</string>
     <string name="lbl_settings">Innstillinger</string>
     <string name="lbl_continue_watching">Fortsett å se</string>
@@ -323,7 +322,6 @@
     <string name="lbl_starting_early_ending_on_schedule">Starter %1$s tidlig og slutter til planlagt tid</string>
     <string name="home_section_library">Mediene mine</string>
     <string name="sort_accounts_by">Sorter brukere etter</string>
-    <string name="pref_login">Logg Inn</string>
     <string name="action_use_password">Bruk passord</string>
     <string name="login_quickconnect_step_2">2. Åpne brukermenyen og gå til Quick Connect-siden</string>
     <string name="action_connect">Koble til</string>
@@ -345,7 +343,6 @@
     <string name="home_section_resume_audio">Fortsett å lytte</string>
     <string name="home_section_active_recordings">Aktive opptak</string>
     <string name="server_issue_unable_to_connect">Kunne ikke koble til</string>
-    <string name="pref_customization">Tilpasning</string>
     <string name="pref_accounts">Brukere</string>
     <string name="pref_subtitles">Undertekster</string>
     <string name="pref_audio">Lyd</string>
@@ -402,7 +399,6 @@
     <string name="disable_ui_mode_warning">Slå av enhetstype-advarsel</string>
     <string name="lbl_runtime">Spilletid</string>
     <string name="random">Tilfeldig</string>
-    <string name="pref_playback_advanced">Avanserte avspillingspreferanser</string>
     <string name="unreleased">Ikke utgitt enda</string>
     <string name="person_birthday_and_age">Født %1$s (%2$d)</string>
     <string name="dolby_vision">Dolby Vision</string>
@@ -482,8 +478,6 @@
     <string name="copied_to_clipboard">Kopiert til utklippstavlen</string>
     <string name="pref_playback_next_up">Neste</string>
     <string name="pref_playback_media_segments">Mediasegmenter</string>
-    <string name="pref_customization_subtitles">Undertekster</string>
-    <string name="pref_playback_prerolls">Forhåndsspillinger</string>
     <string name="pref_playback_inactivity_prompt">Inaktivitetsmelding</string>
     <string name="pref_prerolls_enabled">Skru på kinomodus</string>
     <string name="pref_prerolls_enabled_description">Spill av egendefinerte introer før filmer</string>

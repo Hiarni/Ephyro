@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.ui.settings.screen.backup.SettingsBackupScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.CardBadgeOption
 import org.jellyfin.androidtv.ui.settings.screen.customization.DetailRowSize
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsBackdropsScreen
+import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCoversScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropAreasScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBackdropScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationBadgeCategoryScreen
@@ -32,7 +33,6 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomiza
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationCoverSpacingScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationDetailsScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationFocusFrameScreen
-import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationMotionScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationThemeScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.SettingsCustomizationTimeZoneRegionScreen
@@ -63,6 +63,7 @@ import org.jellyfin.androidtv.ui.settings.screen.license.SettingsLicensesScreen
 import org.jellyfin.androidtv.ui.settings.screen.livetv.SettingsLiveTvGuideChannelOrderScreen
 import org.jellyfin.androidtv.ui.settings.screen.livetv.SettingsLiveTvGuideFiltersScreen
 import org.jellyfin.androidtv.ui.settings.screen.livetv.SettingsLiveTvGuideOptionsScreen
+import org.jellyfin.androidtv.ui.settings.screen.navigation.SettingsNavigationScreen
 import org.jellyfin.androidtv.ui.settings.screen.navigation.SettingsStartViewScreen
 import org.jellyfin.androidtv.ui.settings.screen.navigation.SettingsToolbarScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.PlayerControlSetting
@@ -79,7 +80,6 @@ import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackInacti
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackMaxBitrateScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackPhotoPlayerScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackPlayerScreen
-import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackPrerollsScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackRefreshRateSwitchingBehaviorScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackResumeSubtractDurationScreen
 import org.jellyfin.androidtv.ui.settings.screen.playback.SettingsPlaybackScreen
@@ -118,7 +118,6 @@ object Routes {
 	const val CUSTOMIZATION_TIME_ZONE_REGION = "/customization/time-zone/{region}"
 	const val CUSTOMIZATION_BACKDROP = "/customization/backdrop"
 	const val CUSTOMIZATION_UI_SCALE = "/customization/ui-scale"
-	const val CUSTOMIZATION_MOTION = "/customization/motion"
 	const val CUSTOMIZATION_COVER_SPACING = "/customization/cover-spacing"
 	const val CUSTOMIZATION_FOCUS_FRAME = "/customization/focus-frame"
 	const val CUSTOMIZATION_BADGES = "/customization/badges"
@@ -141,6 +140,8 @@ object Routes {
 	const val CUSTOMIZATION_SUBTITLES_TEXT_COLOR = "/customization/subtitles/text-color"
 	const val CUSTOMIZATION_SUBTITLES_BACKGROUND_COLOR = "/customization/subtitles/background-color"
 	const val CUSTOMIZATION_SUBTITLES_EDGE_COLOR = "/customization/subtitles/edge-color"
+	const val COVERS = "/covers"
+	const val NAVIGATION = "/navigation"
 	const val LIBRARIES = "/libraries"
 	const val LIBRARIES_MUSIC = "/libraries/music/{itemId}"
 	const val LIBRARIES_DISPLAY = "/libraries/display/{itemId}/{displayPreferencesId}"
@@ -165,7 +166,6 @@ object Routes {
 	const val PLAYBACK_NEXT_UP = "/playback/next-up"
 	const val PLAYBACK_NEXT_UP_BEHAVIOR = "/playback/next-up/behavior"
 	const val PLAYBACK_INACTIVITY_PROMPT = "/playback/inactivity-prompt"
-	const val PLAYBACK_PREROLLS = "/playback/prerolls"
 	const val PLAYBACK_MEDIA_SEGMENTS = "/playback/media-segments"
 	const val PLAYBACK_MEDIA_SEGMENT = "/playback/media-segments/{segmentType}"
 	const val PLAYBACK_ADVANCED = "/playback/advanced"
@@ -224,6 +224,9 @@ val routes = mapOf<String, RouteComposable>(
 	Routes.CUSTOMIZATION_THEME to {
 		SettingsCustomizationThemeScreen()
 	},
+	Routes.NAVIGATION to {
+		SettingsNavigationScreen()
+	},
 	Routes.CUSTOMIZATION_TOOLBAR to {
 		SettingsToolbarScreen()
 	},
@@ -251,8 +254,8 @@ val routes = mapOf<String, RouteComposable>(
 	Routes.CUSTOMIZATION_UI_SCALE to {
 		SettingsCustomizationUiScaleScreen()
 	},
-	Routes.CUSTOMIZATION_MOTION to {
-		SettingsCustomizationMotionScreen()
+	Routes.COVERS to {
+		SettingsCoversScreen()
 	},
 	Routes.CUSTOMIZATION_COVER_SPACING to {
 		SettingsCustomizationCoverSpacingScreen()
@@ -399,9 +402,6 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.PLAYBACK_INACTIVITY_PROMPT to {
 		SettingsPlaybackInactivityPromptScreen()
-	},
-	Routes.PLAYBACK_PREROLLS to {
-		SettingsPlaybackPrerollsScreen()
 	},
 	Routes.PLAYBACK_MEDIA_SEGMENTS to {
 		SettingsPlaybackMediaSegmentsScreen()

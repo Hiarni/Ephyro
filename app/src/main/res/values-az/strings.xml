@@ -6,7 +6,6 @@
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="pref_playback">Oxutma</string>
     <string name="pref_max_bitrate_title">Maksimum axın sürəti (bitrate)</string>
-    <string name="settings_title">Seçimlər</string>
     <string name="chapters">Fəsillər</string>
     <string name="state_disabled">Söndürülüb</string>
     <string name="lbl_settings">Seçimlər</string>

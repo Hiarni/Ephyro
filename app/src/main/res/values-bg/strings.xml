@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="settings_title">Настройки</string>
     <string name="pref_max_bitrate_title">Максимален битрейт на потока</string>
     <string name="pref_playback">Възпроизвеждане</string>
     <string name="byletter_letters">АБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЫЬЮЯ</string>
@@ -296,10 +295,8 @@
     <string name="home_prefs">Начало</string>
     <string name="home_section_none">Няма</string>
     <string name="searchable_settings_description">Медия</string>
-    <string name="pref_customization">Персонализиране</string>
     <string name="pref_accounts">Акаунти</string>
     <string name="pref_libraries">Библиотеки</string>
-    <string name="pref_login">Вписване</string>
     <string name="pref_video">Видео</string>
     <string name="pref_subtitles">Субтитри</string>
     <string name="pref_audio">Аудио</string>
@@ -328,7 +325,6 @@
     <string name="indicator_subtitles_hearing_impaired">SDH</string>
     <string name="rewind">Превъртане назад</string>
     <string name="settings">Настройки</string>
-    <string name="pref_customization_subtitles">Субтитри</string>
     <string name="font_weight_100">Тънък</string>
     <string name="font_weight_300">Светъл</string>
     <string name="font_weight_400">Нормален</string>
@@ -389,7 +385,6 @@
     <string name="login_connect_to">Свързване към %1$s</string>
     <string name="clear_image_cache">Изчисти кеша на изображенията</string>
     <string name="unreleased">Неизлязъл</string>
-    <string name="pref_playback_advanced">Разширени настройки за възпроизвеждане</string>
     <string name="pref_screensaver_ageratingmax">Максимална възрастова оценка</string>
     <string name="pref_screensaver_ageratingrequired_title">Изисквай възрастова оценка</string>
     <string name="pref_next_up_timeout_summary">Колко време да се чака, преди визпорйзвеждане на следващия елемент</string>
@@ -471,7 +466,6 @@
     <string name="speech_error_unknown">Възникна неочаквана грешка по време на гласовото разпознаване.</string>
     <string name="still_watching_label">Още ли гледате?</string>
     <string name="copied_to_clipboard">Копирано в клипборда</string>
-    <string name="pref_playback_prerolls">Предварителни видеа (Prerolls)</string>
     <string name="pref_prerolls_enabled">Активиране на режим Кино</string>
     <string name="pref_prerolls_enabled_description">Възпроизвеждане на персонализирани интрота преди филми</string>
     <string name="pref_media_queueing">Добавяне на всички епизоди в опашката</string>

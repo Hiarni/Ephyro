@@ -12,7 +12,6 @@
     <string name="byletter_letters">ABCÇDEËFGGHIJKLMNOPQRSTUVXYZ</string>
     <string name="pref_playback">Shfaq</string>
     <string name="pref_max_bitrate_title">Shpejtësia maksimale e transmetimit në bit</string>
-    <string name="settings_title">Preferenca</string>
     <string name="chapters">Kapitujt</string>
     <string name="lbl_settings">Preferenca</string>
     <string name="lbl_views">Pamje</string>

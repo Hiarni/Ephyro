@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
@@ -52,14 +50,10 @@ fun SettingsDetailsRowSizeScreen(row: DetailRowSize) {
 	val userPreferences = koinInject<UserPreferences>()
 	var size by rememberPreference(userPreferences, row.preference)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_details_page).uppercase()) },
-				headingContent = { Text(stringResource(row.title)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(row.title),
+		overline = stringResource(R.string.pref_details_page),
+	) {
 		items(row.heights) { height ->
 			ListButton(
 				headingContent = { Text(detailRowSizeLabel(row, height)) },

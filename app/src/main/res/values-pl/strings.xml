@@ -53,7 +53,6 @@
     <string name="lbl_continue_watching">Kontynuuj oglądanie</string>
     <string name="lbl_settings">Preferencje</string>
     <string name="chapters">Rozdziały</string>
-    <string name="settings_title">Preferencje</string>
     <string name="byletter_letters">ABCDEFGHIJKLMNOPQRSTUVWXYZ</string>
     <string name="btn_cancel">Anuluj</string>
     <string name="loading">Ładowanie…</string>
@@ -307,11 +306,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Napisy</string>
     <string name="pref_video">Wideo</string>
-    <string name="pref_login">Login</string>
     <string name="pref_libraries">Biblioteki</string>
     <string name="pref_accounts">Konta</string>
     <string name="sort_accounts_by">Sortuj konta według</string>
-    <string name="pref_customization">Dostosowywanie</string>
     <string name="server_issue_ssl_handshake">Uzgodnienie SSL nieudane</string>
     <string name="server_issue_timeout">Przekroczono limit czasu połączenia</string>
     <string name="server_issue_outdated_version">Serwer używa nieobsługiwanej wersji %1$s. Zaktualizuj do %2$s lub nowszej</string>
@@ -442,7 +439,6 @@
     <string name="clear_image_cache">Wyczyść pamięć podręczną obrazów</string>
     <string name="random">Losowy</string>
     <string name="unreleased">Jeszcze niewydany</string>
-    <string name="pref_playback_advanced">Zaawansowane preferencje odtwarzania</string>
     <string name="lbl_home">Start</string>
     <string name="pref_screensaver_ageratingmax_zero">Każdy wiek</string>
     <string name="pref_screensaver_ageratingmax_unlimited">Wyłącz maksymalny wiek</string>
@@ -498,13 +494,11 @@
     <string name="copied_to_clipboard">Skopiowano do schowka</string>
     <string name="pref_playback_next_up">Następne</string>
     <string name="pref_playback_media_segments">Segmenty mediów</string>
-    <string name="pref_customization_subtitles">Napisy</string>
     <string name="pref_playback_inactivity_prompt">Monit o brak aktywności</string>
     <string name="pref_prerolls_enabled">Włącz tryb kinowy</string>
     <string name="pref_prerolls_enabled_description">Odtwarzaj niestandardowe intra przed filmami</string>
     <string name="pref_media_queueing">Dodaj wszystkie odcinki do kolejki</string>
     <string name="pref_media_queueing_description">Dodawaj kolejne odcinki do kolejki podczas odtwarzania seriali telewizyjnych</string>
-    <string name="pref_playback_prerolls">Reklamy pre-roll</string>
     <string name="pref_subtitles_weight">Grubość tekstu</string>
     <string name="font_weight_100">Cienki</string>
     <string name="font_weight_200">Bardzo lekki tekst</string>

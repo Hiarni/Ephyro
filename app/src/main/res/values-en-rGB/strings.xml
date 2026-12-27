@@ -163,7 +163,7 @@
     <string name="lbl_on_now">On now</string>
     <string name="lbl_next_up">Next up</string>
     <string name="lbl_continue_watching">Continue watching</string>
-    <string name="lbl_settings">Preferences</string>
+    <string name="lbl_settings">Settings</string>
     <string name="lbl_home">Home</string>
     <string name="chapters">Chapters</string>
     <string name="lbl_image_size">Image size</string>
@@ -176,7 +176,6 @@
     <string name="lbl_premieres">Premieres</string>
     <string name="lbl_new_episodes">New episodes</string>
     <string name="lbl_new_only">New only</string>
-    <string name="settings_title">Preferences</string>
     <string name="lbl_news">News</string>
     <string name="pref_max_bitrate_title">Max streaming bitrate</string>
     <string name="pref_playback">Playback</string>
@@ -184,7 +183,7 @@
     <string name="btn_cancel">Cancel</string>
     <string name="loading">Loading…</string>
     <string name="video_error_unknown_error">Failed to load video</string>
-    <string name="pref_about_title">About</string>
+    <string name="pref_about_title">About Ephyro</string>
     <string name="lbl_my_media">My media</string>
     <string name="watch_now">Watch now</string>
     <string name="pref_next_up_timeout_title">Next up timer duration</string>
@@ -302,7 +301,7 @@
     <string name="pref_subtitles_size">Text size</string>
     <string name="searchable_settings_description">Media</string>
     <string name="searchable_hint">Search Ephyro</string>
-    <string name="home_section_i">Home section %1$d</string>
+    <string name="home_section_i">Row %1$d</string>
     <string name="home_section_none">None</string>
     <string name="home_section_livetv">Live TV</string>
     <string name="home_section_next_up">Next up</string>
@@ -325,11 +324,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Subtitles</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Login</string>
     <string name="pref_libraries">Libraries</string>
     <string name="pref_accounts">Accounts</string>
     <string name="sort_accounts_by">Sort accounts by</string>
-    <string name="pref_customization">Customisation</string>
     <string name="home_section_resume_book">Continue reading</string>
     <string name="lbl_shuffle_queue">Toggle shuffle</string>
     <string name="episode_name_special">special</string>
@@ -426,7 +423,6 @@
     </plurals>
     <string name="clear_image_cache_content">Used: %1$s</string>
     <string name="random">Random</string>
-    <string name="pref_playback_advanced">Advanced playback preferences</string>
     <string name="unreleased">Not yet released</string>
     <string name="pref_screensaver_ageratingmax">Maximum age rating</string>
     <string name="pref_screensaver_ageratingmax_zero">All ages</string>
@@ -481,9 +477,7 @@
     <string name="settings">Settings</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="pref_playback_next_up">Next up</string>
-    <string name="pref_playback_media_segments">Media segments</string>
-    <string name="pref_customization_subtitles">Subtitles</string>
-    <string name="pref_playback_prerolls">Prerolls</string>
+    <string name="pref_playback_media_segments">Skip intro and credits</string>
     <string name="pref_playback_inactivity_prompt">Inactivity prompt</string>
     <string name="pref_prerolls_enabled">Enable cinema mode</string>
     <string name="pref_prerolls_enabled_description">Play custom intros before films</string>
@@ -587,7 +581,7 @@
     <string name="bitstream_eac3">Bitstream Dolby Digital Plus</string>
     <string name="bitstream_dts">Bitstream Digital Theatre System</string>
     <string name="bitstream_truehd">Bitstream Dolby TrueHD</string>
-    <string name="photo_player">Photo player</string>
+    <string name="photo_player">Photos</string>
     <string name="photo_display_duration">Photo display duration</string>
     <string name="photo_display_duration_description">How long to wait before showing the next photo</string>
     <string name="lbl_3d">3D</string>

@@ -19,7 +19,6 @@ import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -42,14 +41,10 @@ fun SettingsAuthenticationServerUserScreen(serverId: UUID, userId: UUID) {
 
 	val user = remember(server) { server?.let(serverUserRepository::getStoredServerUsers)?.find { user -> user.id == userId } }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(server?.name?.uppercase().orEmpty()) },
-				headingContent = { Text(user?.name.orEmpty()) },
-			)
-		}
-
+	SettingsColumn(
+		title = user?.name.orEmpty(),
+		overline = server?.name?.orEmpty(),
+	) {
 		item {
 			ListButton(
 				leadingContent = { Icon(painterResource(R.drawable.ic_logout), contentDescription = null) },

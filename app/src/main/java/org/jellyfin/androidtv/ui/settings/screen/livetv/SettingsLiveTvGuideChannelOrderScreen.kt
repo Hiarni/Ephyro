@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.livetv
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -12,7 +11,6 @@ import org.jellyfin.androidtv.preference.constant.LiveTvChannelOrder
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -26,14 +24,10 @@ fun SettingsLiveTvGuideChannelOrderScreen() {
 	var channelOrder by rememberPreference(liveTvPreferences, LiveTvPreferences.channelOrder)
 	val channelOrderEnum = LiveTvChannelOrder.fromString(channelOrder)
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.settings).uppercase()) },
-				headingContent = { Text(stringResource(R.string.lbl_sort_by)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.lbl_sort_by),
+		overline = stringResource(R.string.settings),
+	) {
 		items(LiveTvChannelOrder.entries) { entry ->
 			ListButton(
 				headingContent = { Text(stringResource(entry.nameRes)) },

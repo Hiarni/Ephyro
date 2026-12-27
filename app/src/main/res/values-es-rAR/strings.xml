@@ -43,7 +43,6 @@
     <string name="lbl_continue_watching">Continuar viendo</string>
     <string name="lbl_settings">Preferencias</string>
     <string name="chapters">Capítulos</string>
-    <string name="settings_title">Preferencias</string>
     <string name="btn_cancel">Cancelar</string>
     <string name="loading">Cargando…</string>
     <string name="video_error_unknown_error">Error al cargar el video</string>
@@ -290,11 +289,9 @@
     <string name="pref_audio">Audio</string>
     <string name="pref_subtitles">Subtítulos</string>
     <string name="pref_video">Video</string>
-    <string name="pref_login">Acceso</string>
     <string name="pref_libraries">Bibliotecas</string>
     <string name="pref_accounts">Cuentas</string>
     <string name="sort_accounts_by">Ordenar cuentas por</string>
-    <string name="pref_customization">Personalización</string>
     <string name="server_issue_ssl_handshake">El emparejamiento (handshake) SSL falló</string>
     <string name="server_issue_timeout">No se pudo conectar</string>
     <string name="server_issue_outdated_version">El servidor está usando la versión sin soporte %1$s. Por favor, actualice a la versión %2$s o posterior</string>
@@ -414,7 +411,6 @@
     <string name="lbl_subtitle_background_color">Color del fondo</string>
     <string name="random">Aleatorio</string>
     <string name="prefer_exoplayer_ffmpeg">Preferir FFmpeg para la reproducción de audio</string>
-    <string name="pref_playback_advanced">Preferencias avanzadas de reproducción</string>
     <string name="segment_action_skip">Omitir</string>
     <string name="unreleased">No se ha publicado aún</string>
     <string name="pref_screensaver_ageratingrequired_enabled">Mostrando solo elementos con una calificación de edad establecida</string>
@@ -490,8 +486,6 @@
     </plurals>
     <string name="pref_playback_next_up">A continuación</string>
     <string name="pref_playback_media_segments">Segmentos de medios</string>
-    <string name="pref_customization_subtitles">Subtítulos</string>
-    <string name="pref_playback_prerolls">Intro</string>
     <string name="pref_playback_inactivity_prompt">Aviso de inactividad</string>
     <string name="pref_prerolls_enabled">Activar modo cine</string>
     <string name="pref_prerolls_enabled_description">Reproducir intros personalizadas antes de las películas</string>

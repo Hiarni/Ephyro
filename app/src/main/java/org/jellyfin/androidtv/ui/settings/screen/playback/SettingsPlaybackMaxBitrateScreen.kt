@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.playback
 
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -14,7 +13,6 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.form.RadioButton
 import org.jellyfin.androidtv.ui.base.list.ListButton
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
@@ -29,14 +27,10 @@ fun SettingsPlaybackMaxBitrateScreen() {
 	var maxBitrate by rememberPreference(userPreferences, UserPreferences.maxBitrate)
 	val options = remember(context) { getQualityProfiles(context).toList() }
 
-	SettingsColumn {
-		item {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_playback_advanced).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_max_bitrate_title)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_max_bitrate_title),
+		overline = stringResource(R.string.pref_picture_and_sound),
+	) {
 		items(options) { (value, label) ->
 			ListButton(
 				headingContent = { Text(label) },

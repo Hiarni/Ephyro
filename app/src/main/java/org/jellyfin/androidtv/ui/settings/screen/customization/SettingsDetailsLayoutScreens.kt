@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.settings.screen.customization
 
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -9,7 +8,6 @@ import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.base.list.ListSection
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
@@ -29,15 +27,11 @@ fun SettingsDetailsButtonsScreen() {
 	val layout = DetailLayout(StoredOrder.parse(order), StoredOrder.parse(hidden).toSet())
 	val keys = DetailLayout.buttons.map { it.name }
 
-	SettingsColumn {
-		item(key = "title") {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_details_page).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_details_buttons)) },
-				captionContent = { Text(stringResource(R.string.sortable_hint)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_details_buttons),
+		overline = stringResource(R.string.pref_details_page),
+		caption = stringResource(R.string.sortable_hint),
+	) {
 		itemsIndexed(layout.ordered(DetailLayout.buttons) { it.name }, key = { _, action -> action.name }) { index, action ->
 			val fixed = action in DetailLayout.fixedButtons
 			val shown = action.name !in layout.hidden
@@ -64,15 +58,11 @@ fun SettingsDetailsRowsScreen() {
 	val layout = DetailLayout(StoredOrder.parse(order), StoredOrder.parse(hidden).toSet())
 	val keys = DetailRowKind.entries.map { it.key }
 
-	SettingsColumn {
-		item(key = "title") {
-			ListSection(
-				overlineContent = { Text(stringResource(R.string.pref_details_page).uppercase()) },
-				headingContent = { Text(stringResource(R.string.pref_details_rows)) },
-				captionContent = { Text(stringResource(R.string.sortable_hint)) },
-			)
-		}
-
+	SettingsColumn(
+		title = stringResource(R.string.pref_details_rows),
+		overline = stringResource(R.string.pref_details_page),
+		caption = stringResource(R.string.sortable_hint),
+	) {
 		itemsIndexed(layout.ordered(DetailRowKind.entries) { it.key }, key = { _, row -> row.key }) { index, row ->
 			val shown = when (row) {
 				DetailRowKind.CAST -> cast

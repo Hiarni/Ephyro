@@ -24,7 +24,6 @@
     <string name="video_error_unknown_error">वीडियो लोड करने में विफल</string>
     <string name="btn_cancel">रद्द करे</string>
     <string name="byletter_letters">ए बी सी डी ई एफ जी एच आई जे के एल एम एन ओ पी क्यू आर एस टी यू वी डब्ल्यू एक्स वाई जेड</string>
-    <string name="settings_title">पसंद</string>
     <string name="state_disabled">अक्षम</string>
     <string name="lbl_next_up">अगला</string>
     <string name="lbl_views">बार देखा गया</string>
@@ -286,7 +285,6 @@
     <string name="action_use_password">पासवर्ड का उपयोग करें</string>
     <string name="pref_crash_report_logs_enabled">लॉग को क्रैश रिपोर्ट में शामिल किया जाएगा</string>
     <string name="user_picker_disable_title">निष्क्रिय करें</string>
-    <string name="pref_customization">कस्टम सेटिंग्स</string>
     <string name="home_section_resume_book">पढ़ना जारी रखें</string>
     <string name="press_to_close">बंद करने के लिए यहां दबाएं</string>
     <string name="help">सहायता केंद्र</string>
@@ -313,7 +311,6 @@
     <string name="license_author">ऑथर</string>
     <string name="licenses_link">लाइसेंस लिंक</string>
     <string name="color_blue">नीला</string>
-    <string name="pref_login">लॉग इन</string>
     <string name="pref_telemetry_category">क्रैश रिपोर्टिंग</string>
     <string name="pref_crash_report_logs">लॉग शामिल करें</string>
     <string name="item_deletion_failed">%1$s को हटाया नहीं जा सका</string>
@@ -422,7 +419,6 @@
     <string name="skip_forward_length">स्किप फॉरवर्ड लंबाई</string>
     <string name="pref_screensaver_inapp_enabled_description">ऐप खुला होने पर जेलीफिन स्क्रीनसेवर दिखाएं</string>
     <string name="dolby_vision">डॉल्बी विजन</string>
-    <string name="pref_playback_advanced">उन्नत प्लेबैक विकल्प</string>
     <string name="pref_screensaver_ageratingrequired_enabled">केवल आयु रेटिंग सेट वाले आइटम दिखाए जा रहे हैं</string>
     <string name="all_channels">सभी चैनल</string>
     <string name="indicator_subtitles_hearing_impaired">एसडीएच</string>
@@ -500,8 +496,6 @@
     <string name="copied_to_clipboard">क्लिपबोर्ड पर कॉपी किया गया</string>
     <string name="pref_playback_next_up">आगे</string>
     <string name="pref_playback_media_segments">मीडिया के सेगमेंट</string>
-    <string name="pref_customization_subtitles">उपशीर्षक</string>
-    <string name="pref_playback_prerolls">प्रीरोल्स</string>
     <string name="pref_playback_inactivity_prompt">निष्क्रियता का संकेत</string>
     <string name="pref_prerolls_enabled">सिनेमा मोड चालू करें</string>
     <string name="pref_prerolls_enabled_description">मूवी से पहले कस्टम इंट्रो चलाएं</string>
