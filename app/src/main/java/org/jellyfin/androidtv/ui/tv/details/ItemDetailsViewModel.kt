@@ -193,7 +193,7 @@ class ItemDetailsViewModel(
 
 	private fun showNextUp(series: UUID, episode: BaseItemDto?) {
 		val before = _state.value ?: return
-		update(series) { it.copy(nextUp = episode) }
+		update(series) { it.copy(nextUp = episode, nextUpKnown = true) }
 		val after = _state.value ?: return
 		if (!DetailActions.canResume(before) && DetailActions.canResume(after)) _events.trySend(DetailEvent.OfferResume)
 	}

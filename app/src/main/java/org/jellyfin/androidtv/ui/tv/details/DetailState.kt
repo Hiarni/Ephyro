@@ -30,6 +30,8 @@ data class DetailState(
 	val version: Int = 0,
 	/** The next episode of a series, null as long as it is not known or when there is none. */
 	val nextUp: BaseItemDto? = null,
+	/** The server answered: without [nextUp] there is none. */
+	val nextUpKnown: Boolean = false,
 	/** The episode before this one. */
 	val previous: UUID? = null,
 	/**

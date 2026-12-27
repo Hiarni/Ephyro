@@ -87,6 +87,11 @@ class DetailActionsTests : FunSpec({
 		// Only the first episode was started: nothing counts as watched yet
 		resumes(DetailState(series, nextUp = episode.copy(userData = detailUserData(minutes = 3)))) shouldBe true
 		resumes(DetailState(series, nextUp = episode)) shouldBe false
+
+		val started = DetailState(series.copy(userData = detailUserData().copy(playedPercentage = 90.0)))
+		resumes(started) shouldBe true
+		resumes(started.copy(nextUpKnown = true)) shouldBe false
+		resumes(started.copy(nextUpKnown = true, nextUp = episode)) shouldBe true
 	}
 
 	test("the button of a series names the episode once it is known") {

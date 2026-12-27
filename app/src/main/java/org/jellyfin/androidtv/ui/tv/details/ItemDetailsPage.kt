@@ -330,7 +330,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailAction.QUEUE -> addToQueue(item)
 			DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, item)
 			DetailAction.VERSIONS -> overlay = DetailOverlay.Versions
-			DetailAction.TRAILER -> playTrailers(item)
+			// Like the button: another version may not name them
+			DetailAction.TRAILER -> playTrailers(state.title)
 			DetailAction.RECORD -> model.toggleRecording()
 			DetailAction.RECORD_SERIES ->
 				state.program?.seriesTimerId.let { if (it == null) model.recordSeries() else overlay = DetailOverlay.CancelRecordings(it) }

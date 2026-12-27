@@ -139,6 +139,8 @@ object DetailActions {
 		val item = state.item
 		if (item.canResume) return true
 		if (item.type != BaseItemKind.SERIES || item.userData?.played == true) return false
+		// Started, but only specials or episodes without a number are left: the server names none to go on with
+		if (state.nextUpKnown && state.nextUp == null) return false
 		return (item.userData?.playedPercentage ?: 0.0) > 0 || state.nextUp?.canResume == true
 	}
 
