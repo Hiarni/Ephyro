@@ -187,6 +187,12 @@ class PlaybackInfoRequestsTests : FunSpec({
 		dto.allowAudioStreamCopy shouldBe true
 	}
 
+	test("after the last try with the original picture the server may not copy it anymore") {
+		val dto = request(movie(), StreamOptions(enableDirectPlay = false, enableDirectStream = false, allowStreamCopy = false))
+		dto.allowVideoStreamCopy shouldBe false
+		dto.allowAudioStreamCopy shouldBe false
+	}
+
 	test("a negative audio index is left out so the server picks its default") {
 		request(movie(), StreamOptions(audioStreamIndex = -1)).audioStreamIndex.shouldBeNull()
 	}

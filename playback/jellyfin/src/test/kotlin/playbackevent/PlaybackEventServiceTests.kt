@@ -66,6 +66,7 @@ class PlaybackEventServiceTests : FunSpec({
 		setup.player.play(stream)
 		setup.player.error(stream)
 		entry.streamOptions?.enableDirectStream shouldBe false
+		entry.streamOptions?.allowStreamCopy shouldBe false
 		setup.player.refreshes.last().done.complete(true)
 
 		stream = testStream(entry, MediaConversionMethod.Remux, identifier = "third")

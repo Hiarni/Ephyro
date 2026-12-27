@@ -85,6 +85,7 @@ class PlaybackEventService(
 					options.copy(
 						enableDirectPlay = decision.enableDirectPlay,
 						enableDirectStream = decision.enableDirectStream,
+						allowStreamCopy = decision.allowStreamCopy,
 						liveDirect = options.liveDirect && !decision.liveDirectFailed,
 					)
 				}

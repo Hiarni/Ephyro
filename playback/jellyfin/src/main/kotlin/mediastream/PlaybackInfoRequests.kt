@@ -53,8 +53,8 @@ fun createPlaybackInfoDto(
 		audioStreamIndex = options?.audioStreamIndex?.takeIf { it >= 0 },
 		subtitleStreamIndex = options?.subtitleStreamIndex,
 		alwaysBurnInSubtitleWhenTranscoding = options?.burnInSubtitles,
-		allowVideoStreamCopy = true,
-		allowAudioStreamCopy = true,
+		allowVideoStreamCopy = options?.allowStreamCopy != false,
+		allowAudioStreamCopy = options?.allowStreamCopy != false,
 		autoOpenLiveStream = live || options != null,
 	)
 }

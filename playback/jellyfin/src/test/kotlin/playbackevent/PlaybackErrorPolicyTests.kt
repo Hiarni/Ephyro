@@ -9,8 +9,8 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 
-private val withoutDirectPlay = PlaybackErrorDecision.Retry(enableDirectPlay = false, enableDirectStream = true)
-private val withoutDirectStream = PlaybackErrorDecision.Retry(enableDirectPlay = false, enableDirectStream = false)
+private val withoutDirectPlay = PlaybackErrorDecision.Retry(enableDirectPlay = false, enableDirectStream = true, allowStreamCopy = true)
+private val withoutDirectStream = PlaybackErrorDecision.Retry(enableDirectPlay = false, enableDirectStream = false, allowStreamCopy = false)
 
 class PlaybackErrorPolicyTests : FunSpec({
 	test("first without direct play, then without direct stream, then it gives up") {
@@ -50,7 +50,7 @@ class PlaybackErrorPolicyTests : FunSpec({
 		val policy = PlaybackErrorPolicy(TestTimeSource())
 		val channel = Any()
 
-		policy.onError(channel, liveDirect = true) shouldBe withoutDirectStream.copy(liveDirectFailed = true)
+		policy.onError(channel, liveDirect = true) shouldBe withoutDirectStream.copy(liveDirectFailed = true, allowStreamCopy = true)
 		policy.onError(channel, liveDirect = false) shouldBe withoutDirectStream
 		policy.onError(channel, liveDirect = false) shouldBe PlaybackErrorDecision.GiveUp
 	}

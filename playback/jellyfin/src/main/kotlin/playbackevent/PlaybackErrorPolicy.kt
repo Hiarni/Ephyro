@@ -11,6 +11,8 @@ sealed interface PlaybackErrorDecision {
 	data class Retry(
 		val enableDirectPlay: Boolean,
 		val enableDirectStream: Boolean,
+		/** False: the server has to make the picture and the sound anew, the player failed with the original ones in another container. */
+		val allowStreamCopy: Boolean,
 		/** Live TV played directly and failed: from now on the server transcodes this channel. */
 		val liveDirectFailed: Boolean = false,
 	) : PlaybackErrorDecision
@@ -56,6 +58,7 @@ class PlaybackErrorPolicy(
 		return PlaybackErrorDecision.Retry(
 			enableDirectPlay = false,
 			enableDirectStream = errors < 2 && !liveDirectFailed,
+			allowStreamCopy = errors < 2,
 			liveDirectFailed = liveDirect,
 		)
 	}

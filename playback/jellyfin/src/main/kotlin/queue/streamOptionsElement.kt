@@ -42,6 +42,8 @@ data class StreamOptions(
 	val enableDirectPlay: Boolean = true,
 	/** False after the player failed with direct stream (remux) too. */
 	val enableDirectStream: Boolean = true,
+	/** False after that too: a transcode may keep the original picture and sound otherwise, and fail the same way. */
+	val allowStreamCopy: Boolean = true,
 )
 
 private val streamOptionsKey = ElementKey<StreamOptions>("StreamOptions")
