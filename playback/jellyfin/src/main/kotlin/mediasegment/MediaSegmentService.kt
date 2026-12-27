@@ -1,14 +1,20 @@
 package org.jellyfin.playback.jellyfin.mediasegment
 
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
@@ -34,8 +40,12 @@ import java.util.concurrent.atomic.AtomicReference
 class MediaSegmentService(
 	private val api: ApiClient,
 	private val segmentActions: (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction>,
+	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) : PlayerService() {
 	companion object {
+		/** An item that is not further than this when its segments arrive started at its beginning, not where the user was. */
+		private val LATE_START = 15.seconds
+
 		const val TIMED_EVENT_PREFIX = "MediaSegment:"
 	}
 
@@ -48,15 +58,18 @@ class MediaSegmentService(
 
 	private val askTracker = MediaSegmentAskTracker()
 
+	@OptIn(ExperimentalCoroutinesApi::class)
 	override suspend fun onInitialize() {
 		// Load media segments for an item as soon as it becomes the currently playing item
 		manager.queue.entry
 			// The player drops the blocks of the previous item without deactivating them, so withdraw its offer here
 			.withdrawOfferOnChange(askTracker) { event -> _askToSkip.tryEmit(event) }
-			.onEach { entry ->
+			// Latest: the request for the item before must not hold up this one
+			.mapLatest { entry ->
 				val actions = segmentActions(entry)
 				fetchMediaSegments(entry, actions)
 				createTimedEvents(entry, actions)
+				activateMissedSegments(entry)
 			}
 			.launchIn(coroutineScope)
 	}
@@ -66,11 +79,26 @@ class MediaSegmentService(
 	 * item than the playing one, e.g. an offer accepted just after the next item started.
 	 */
 	fun skip(segment: MediaSegmentDto) {
-		coroutineScope.launch(Dispatchers.Main) {
+		coroutineScope.launch(mainDispatcher) {
 			val playingItemId = manager.queue.entry.value?.baseItem?.id
 			if (!MediaSegmentAskTracker.belongsTo(segment, playingItemId)) return@launch
 			manager.state.skipTo(segment.endTicks.ticks)
 		}
+	}
+
+	/**
+	 * A preloaded item starts before its segments are there, and the player only tells of a block when it passes the start: make up
+	 * for one that began already.
+	 */
+	private suspend fun activateMissedSegments(entry: QueueEntry) = withContext(mainDispatcher) {
+		if (manager.getService<MediaStreamService>()?.currentStream?.value?.queueEntry !== entry) return@withContext
+		val position = state.positionInfo.active
+		if (position > LATE_START) return@withContext
+
+		entry.timedEvents.orEmpty()
+			.filterIsInstance<TimedEvent.Block>()
+			.filter { it.key?.startsWith(TIMED_EVENT_PREFIX) == true && it.start < position && it.end > position }
+			.forEach { it.onActivate?.invoke(BlockActivation.Natural(position)) }
 	}
 
 	private suspend fun fetchMediaSegments(entry: QueueEntry, actions: Map<MediaSegmentType, MediaSegmentAction>) {
