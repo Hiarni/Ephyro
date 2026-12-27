@@ -3,6 +3,9 @@ package org.jellyfin.androidtv.ui.tv.music
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import org.jellyfin.playback.core.queue.QueueEntry
+import java.util.IdentityHashMap
+import java.util.WeakHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -127,12 +130,16 @@ class NowPlayingViewModel(
 	private val itemChanges = MutableStateFlow(0)
 	private var shown: List<BaseRowItem> = emptyList()
 
+	/** Tells a track that is in the queue twice apart, also when it moves up. */
+	private val numbers = WeakHashMap<QueueEntry, Int>()
+
 	/** The current track and the ones after it. */
 	val queue: StateFlow<ItemRow?> = combine(tracks, factory.filterNotNull(), itemChanges) { tracks, factory, _ -> tracks to factory }
 		.mapLatest { (tracks, factory) ->
 			val current = tracks.map(::current)
 			shown = current
 			if (current.isEmpty()) return@mapLatest null
+			val keys = current.associateWithTo(IdentityHashMap(), ::keyOf)
 			ItemRow(
 				key = QUEUE_ROW,
 				title = null,
@@ -140,7 +147,7 @@ class NowPlayingViewModel(
 					buildRowEntries(
 						items = current,
 						previous = emptyList(),
-						id = { it.itemId.toString() },
+						id = keys::getValue,
 						unchanged = { _, _ -> false },
 						create = factory::card,
 					)
@@ -153,6 +160,11 @@ class NowPlayingViewModel(
 
 	fun setFactory(factory: QueueCardFactory) {
 		this.factory.value = factory
+	}
+
+	private fun keyOf(track: BaseRowItem): String {
+		if (track !is AudioQueueBaseRowItem) return track.itemId.toString()
+		return "${track.itemId}:${numbers.getOrPut(track.queueEntry) { numbers.size }}"
 	}
 
 	/** The row item with what the entry of the queue holds now. */

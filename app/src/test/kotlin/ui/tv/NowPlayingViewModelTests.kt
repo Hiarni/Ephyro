@@ -167,6 +167,22 @@ class NowPlayingViewModelTests : FunSpec({
 		}
 	}
 
+	test("A track keeps its card when the ones before it are over, also if one of them was the same") {
+		page { player, model ->
+			val item = song("One")
+			val tracks = listOf(track(item), track(song("Two")), track(item), track(song("Three")))
+			player.tracks.value = tracks
+			model.setFactory(::card)
+			testScheduler.runCurrent()
+			val keys = model.queue.value.shouldNotBeNull().entries.map { it.model.key }
+
+			// Made anew from the same entries of the queue with every change
+			player.tracks.value = tracks.drop(1).map { AudioQueueBaseRowItem((it as AudioQueueBaseRowItem).queueEntry) }
+			testScheduler.runCurrent()
+			model.queue.value.shouldNotBeNull().entries.map { it.model.key } shouldBe keys.drop(1)
+		}
+	}
+
 	test("Setting a favorite reaches the menu of the track") {
 		page { player, model ->
 			val item = song("One")
