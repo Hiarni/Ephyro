@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.mockk.every
+import io.mockk.mockk
 import io.mockk.verify
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +85,31 @@ class StreamRestartServiceTests : FunSpec({
 			player.refreshes.single().done.complete(true)
 			verify(exactly = if (buffering) 0 else 1) { player.state.pause() }
 		}
+	}
+
+	test("a video held by the start delay is not paused for good") {
+		val (player, restarts) = setup()
+		every { player.state.playState } returns MutableStateFlow(PlayState.PAUSED)
+		every { player.state.buffering } returns MutableStateFlow(false)
+		player.startDelay = mockk { every { isWaiting } returns true }
+		val entry = videoEntry()
+		player.play(testStream(entry))
+
+		restarts.restart(entry) { it }
+		player.refreshes.single().seekTo()
+		player.refreshes.single().done.complete(true)
+		verify(exactly = 0) { player.state.pause() }
+	}
+
+	test("before its first stream an entry does not take over the position of the one before") {
+		val (player, restarts) = setup()
+		player.play(testStream(videoEntry()))
+		val entry = videoEntry()
+		player.entry.value = entry
+
+		restarts.restart(entry) { it.copy(audioStreamIndex = 2) } shouldBe true
+		entry.streamOptions shouldBe StreamOptions(audioStreamIndex = 2)
+		player.refreshes.single().seekTo() shouldBe null
 	}
 
 	test("nothing happens for an entry that is not current, or music") {

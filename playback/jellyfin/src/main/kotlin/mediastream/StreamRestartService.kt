@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import org.jellyfin.playback.core.mediastream.MediaStreamService
+import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
@@ -51,7 +52,13 @@ class StreamRestartService(
 		val live = entry.baseItem?.isLiveTvChannel == true
 		// A position an unfinished restart is heading to is not lost when another one follows
 		val target = position ?: restart?.takeIf { it.entry === entry }?.position
-		val startTicks = if (live) null else (target ?: state.positionInfo.active).inWholeTicks
+		val startTicks = when {
+			live -> null
+			target != null -> target.inWholeTicks
+			// Until the entry has its first stream the player is still at the entry before
+			mediaStreamService.plays(entry) -> state.positionInfo.active.inWholeTicks
+			else -> options.startTicks
+		}
 		entry.streamOptions = change(options).copy(startTicks = startTicks)
 		Timber.i("Restarting stream of $entry at $target with ${entry.streamOptions}")
 
@@ -61,8 +68,11 @@ class StreamRestartService(
 			try {
 				var paused = false
 				val restarted = mediaStreamService.refreshStream(entry) {
-					paused = state.playState.value == PlayState.PAUSED && !state.buffering.value
-					if (live) null else restart.position ?: state.positionInfo.active
+					val plays = mediaStreamService.plays(entry)
+					// Loading, or held by the start delay, is not paused by the user
+					paused = plays && state.playState.value == PlayState.PAUSED && !state.buffering.value &&
+						manager.getService<StartDelayService>()?.isWaiting != true
+					if (live) null else restart.position ?: if (plays) state.positionInfo.active else null
 				}
 				// The backend plays what it gets, in the step after this one: a paused video stays paused
 				if (restarted && paused) {
@@ -75,4 +85,6 @@ class StreamRestartService(
 		}
 		return true
 	}
+
+	private fun MediaStreamService.plays(entry: QueueEntry) = currentStream.value?.queueEntry === entry
 }

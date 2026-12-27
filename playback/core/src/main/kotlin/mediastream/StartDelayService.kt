@@ -24,6 +24,9 @@ class StartDelayService(
 ) : PlayerCommandHandler() {
 	private var start: Job? = null
 
+	/** Whether the player is only held until the delay is over, not paused by anybody. */
+	val isWaiting get() = start != null
+
 	override suspend fun onInitialize() {
 		manager.getService<MediaStreamService>()?.currentStream
 			?.onEach { stream -> onStreamChanged(stream) }

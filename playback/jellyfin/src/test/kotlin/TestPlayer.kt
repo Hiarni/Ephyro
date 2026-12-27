@@ -20,6 +20,7 @@ import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
+import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PositionInfo
@@ -42,6 +43,7 @@ internal class TestPlayer(private val job: Job) {
 	val currentStream = MutableStateFlow<PlayableMediaStream?>(null)
 	val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 16)
 	var next: QueueEntry? = null
+	var startDelay: StartDelayService? = null
 
 	/** How often the queue was told to go on. */
 	var skips = 0
@@ -84,6 +86,7 @@ internal class TestPlayer(private val job: Job) {
 		every { state } returns this@TestPlayer.state
 		every { getService(QueueService::class) } returns queue
 		every { getService(MediaStreamService::class) } returns mediaStreamService
+		every { getService(StartDelayService::class) } answers { startDelay }
 	}
 
 	/** Start [service] like the playback manager does, the function is internal to the core module. */
