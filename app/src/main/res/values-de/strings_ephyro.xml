@@ -194,7 +194,7 @@
 	<string name="lbl_guide_filter_active">Gefiltert nach: %1$s</string>
 	<string name="library_settings_unavailable">Bibliotheks-Einstellungen nicht ladbar: Standardwerte, nichts wird gespeichert</string>
 	<string name="pref_toolbar">Navigation oben</string>
-	<string name="pref_toolbar_description">Bibliotheken, Favoriten und Suche ordnen, Unnötiges ausblenden</string>
+	<string name="pref_toolbar_description">Bibliotheken, Favoriten, Merkliste und Suche ordnen, Unnötiges ausblenden</string>
 	<string name="pref_toolbar_home_fixed">Immer sichtbar, der Weg zurück von überall</string>
 	<string name="pref_start_view">Startansicht</string>
 	<string name="pref_start_view_description">Womit sich die App öffnet</string>

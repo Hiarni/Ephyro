@@ -194,7 +194,7 @@
 	<string name="lbl_guide_filter_active">Content filtered. Showing channels with %1$s</string>
 	<string name="library_settings_unavailable">Library settings unavailable: using the defaults, nothing is saved</string>
 	<string name="pref_toolbar">Navigation at the top</string>
-	<string name="pref_toolbar_description">Order the libraries, favorites and search, hide what you don’t need</string>
+	<string name="pref_toolbar_description">Order the libraries, favorites, watchlist and search, hide what you don’t need</string>
 	<string name="pref_toolbar_home_fixed">Always shown, the way back from everywhere</string>
 	<string name="pref_start_view">Start with</string>
 	<string name="pref_start_view_description">The view the app opens with</string>
