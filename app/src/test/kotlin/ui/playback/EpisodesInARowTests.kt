@@ -55,6 +55,16 @@ class EpisodesInARowTests : FunSpec({
 		}
 	}
 
+	test("an episode gone on with the next evening is the first one again") {
+		Clock().run {
+			val second = episode()
+			after(Duration.ZERO, episode()) shouldBe false
+			after(45.minutes, second) shouldBe true
+			after(20.hours, second) shouldBe false
+			after(45.minutes, episode()) shouldBe true
+		}
+	}
+
 	test("looking for the right episode is not watching") {
 		Clock().run {
 			after(Duration.ZERO, episode()) shouldBe false

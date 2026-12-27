@@ -21,11 +21,12 @@ class EpisodesInARow(private val now: () -> Duration) {
 		private val BROWSED = 2.minutes
 	}
 
-	private class Started(val id: UUID, val series: UUID, val at: Duration, val length: Duration, val inARow: Boolean)
+	/** [seen]: when it was asked for last, at first the same as [at]. */
+	private class Started(val id: UUID, val series: UUID, val at: Duration, val length: Duration, val inARow: Boolean, var seen: Duration = at)
 
 	private var last: Started? = null
 
-	/** [item] starts to play; returns whether it is at least the second episode in a row. Asked again the answer stays. */
+	/** [item] starts to play; returns whether it is at least the second episode in a row. Asked again the same evening the answer stays. */
 	fun started(item: BaseItemDto?): Boolean {
 		val series = item?.seriesId?.takeIf { item.type == BaseItemKind.EPISODE }
 		// Trailers and intros of the cinema mode play in between
@@ -33,12 +34,15 @@ class EpisodesInARow(private val now: () -> Duration) {
 
 		val time = now()
 		val before = last?.takeIf { it.series == series }
-		if (before?.id == item.id) return before.inARow
+		val sameEvening = before != null && time - before.seen <= before.length + BREAK
+		if (before?.id == item.id && sameEvening) {
+			before.seen = time
+			return before.inARow
+		}
 
-		val elapsed = before?.let { time - it.at }
 		val inARow = when {
-			before == null || elapsed == null || elapsed > before.length + BREAK -> false
-			elapsed < BROWSED -> before.inARow
+			before == null || !sameEvening -> false
+			time - before.at < BROWSED -> before.inARow
 			else -> true
 		}
 		last = Started(item.id, series, time, item.runTimeTicks?.ticks ?: Duration.ZERO, inARow)
