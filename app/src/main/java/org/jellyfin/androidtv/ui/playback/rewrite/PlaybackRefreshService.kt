@@ -53,7 +53,7 @@ val PlayerBackendEvent.endsStream: Boolean
 		is PlayerBackendEvent.VideoSizeChanged -> false
 	}
 
-private val PlayerBackendEvent.eventStream: PlayableMediaStream?
+internal val PlayerBackendEvent.eventStream: PlayableMediaStream?
 	get() = when (this) {
 		is PlayerBackendEvent.MediaStreamEnded -> stream
 		is PlayerBackendEvent.MediaStreamReplaced -> stream

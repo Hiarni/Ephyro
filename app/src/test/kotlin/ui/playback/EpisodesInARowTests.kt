@@ -74,6 +74,29 @@ class EpisodesInARowTests : FunSpec({
 		}
 	}
 
+	test("the time in the menus after the wrong episode is not watching either") {
+		Clock().run {
+			val wrong = episode()
+			after(Duration.ZERO, wrong) shouldBe false
+			time += 20.seconds
+			row.stopped(wrong.id)
+			after(3.minutes, episode()) shouldBe false
+		}
+	}
+
+	test("a new stream of the same episode goes on counting, e.g. in another quality") {
+		Clock().run {
+			val first = episode()
+			after(Duration.ZERO, first) shouldBe false
+			time += 1.minutes
+			row.stopped(first.id)
+			row.playing(first.id)
+			time += 44.minutes
+			row.stopped(first.id)
+			after(5.minutes, episode()) shouldBe true
+		}
+	}
+
 	test("the same episode again gets the same answer, trailers and films do not count") {
 		Clock().run {
 			val first = episode()

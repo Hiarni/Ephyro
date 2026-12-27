@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
 import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARow
+import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARowService
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
@@ -128,6 +129,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	// a mixed list brings along) skips intros as before, see isMusicPath
 	val mediaSegmentRepository = get<MediaSegmentRepository>()
 	val episodesInARow = EpisodesInARow { SystemClock.elapsedRealtime().milliseconds }
+	install(playbackPlugin { provide(EpisodesInARowService(episodesInARow)) })
 	val segmentActions = { entry: QueueEntry ->
 		val musicPath = isMusicPath(entry)
 		mediaSegmentRepository.getPlayerSegmentActions(musicPath, inARow = !musicPath && episodesInARow.started(entry.baseItem))
