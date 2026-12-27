@@ -135,6 +135,7 @@ class MutablePlayerState(
 
 	override fun play() {
 		commandHandlers.forEach(PlayerCommandHandler::onPlayPause)
+		commandHandlers.forEach(PlayerCommandHandler::onPlay)
 		backendService.backend?.play()
 	}
 
@@ -146,6 +147,7 @@ class MutablePlayerState(
 
 	override fun unpause() {
 		commandHandlers.forEach(PlayerCommandHandler::onPlayPause)
+		commandHandlers.forEach(PlayerCommandHandler::onPlay)
 		backendService.backend?.play()
 	}
 

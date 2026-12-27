@@ -23,6 +23,9 @@ abstract class PlayerCommandHandler : PlayerService() {
 	/** Someone wants playback to go on, or to pause. The backend does so afterwards. */
 	open fun onPlayPause() = Unit
 
+	/** Someone wants playback to go on, asked after [onPlayPause]. */
+	open fun onPlay() = Unit
+
 	/** Seek to [to] and return true, or return false to leave it to the backend. */
 	open fun onSeek(to: Duration, kind: SeekKind): Boolean = false
 }

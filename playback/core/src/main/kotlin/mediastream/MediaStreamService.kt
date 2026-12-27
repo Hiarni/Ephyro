@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.playback.core.element.ElementKey
 import org.jellyfin.playback.core.element.element
 import org.jellyfin.playback.core.model.PlayState
-import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.plugin.PlayerCommandHandler
 import org.jellyfin.playback.core.queue.EntryEndInterceptor
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
@@ -58,7 +58,8 @@ private var QueueEntry.spentStream by element(spentMediaStreamKey)
  * only the window that can be sought in. The preload would open the next channel, and take a second tuner, again and again.
  *
  * When no stream can be resolved for the current entry the [MediaStreamFailureHandler] service is asked first; entries it does
- * not handle are skipped.
+ * not handle are skipped, but only [MAX_SKIPS] in a row: with the server gone every one fails, and the place in the queue would be
+ * lost. Play asks for the entry it stopped at again.
  */
 class MediaStreamService internal constructor(
 	private val mediaStreamResolvers: Collection<MediaStreamResolver>,
@@ -67,8 +68,9 @@ class MediaStreamService internal constructor(
 	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 	private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 	private val entryEndInterceptor: EntryEndInterceptor? = null,
-) : PlayerService() {
+) : PlayerCommandHandler() {
 	private companion object {
+		private const val MAX_SKIPS = 2
 		private const val TIMED_EVENT_PRELOAD = "MediaStreamServicePreloadNext"
 
 		/** A stop report that takes longer must not keep the next channel from starting. */
@@ -78,6 +80,10 @@ class MediaStreamService internal constructor(
 	// Main thread only: the number of the newest stream request and the entry it is for
 	private var requestCounter = 0
 	private var currentEntry: QueueEntry? = null
+
+	// Main thread only: entries skipped since one had a stream, and the entry it stopped at for want of one
+	private var skips = 0
+	private var failedEntry: QueueEntry? = null
 
 	// Main thread only: runs until the server knows that the last live stream stopped
 	private var liveStreamStop: Job? = null
@@ -98,6 +104,7 @@ class MediaStreamService internal constructor(
 			Timber.d("Queue entry changed to $entry")
 
 			currentEntry = entry
+			failedEntry = null
 			val request = ++requestCounter
 
 			if (entry == null) {
@@ -274,6 +281,7 @@ class MediaStreamService internal constructor(
 		if (mediaStream !== stream) replaceStream(stream)
 		// The stop report of a live stream closes it on the server: playing the entry again needs a new one
 		if (stream.liveStreamId != null) spentStream = stream
+		skips = 0
 		val backend = requireNotNull(manager.backend)
 		backend.playItem(this)
 		if (position != null) backend.seekTo(position)
@@ -313,12 +321,22 @@ class MediaStreamService internal constructor(
 			if (handleFailure(entry, error)) return
 
 			// A channel that fails (no free tuner) must not run through all the others
-			if (!entry.isLiveChannel && manager.queue.peekNext() != null) {
+			if (!entry.isLiveChannel && skips < MAX_SKIPS && manager.queue.peekNext() != null) {
+				skips++
 				manager.queue.next(usePlaybackOrder = true, useRepeatMode = false)
 			} else {
+				skips = 0
+				failedEntry = entry
 				stopBackend()
 			}
 		}
+	}
+
+	override fun onPlay() {
+		val entry = failedEntry?.takeIf { it === currentEntry } ?: return
+		failedEntry = null
+		val request = ++requestCounter
+		coroutineScope.launch(mainDispatcher) { playEntry(entry, request) }
 	}
 
 	private fun preloadNextEntry() = coroutineScope.launch(mainDispatcher) {

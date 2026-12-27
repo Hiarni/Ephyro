@@ -348,6 +348,29 @@ class MediaStreamServiceTests : FunSpec({
 		coVerify(exactly = 1) { player.queue.next(usePlaybackOrder = true, useRepeatMode = false) }
 	}
 
+	test("with the server gone only two entries are skipped, play asks for the one it stopped at again") {
+		val player = Player(job).apply { started() }
+		val queue = List(10) { QueueEntry() }
+		player.next = queue.last()
+		var index = 0
+		coEvery { player.queue.next(any(), any()) } answers { queue[++index].also { player.entries.value = it } }
+		player.entries.value = queue[0]
+		repeat(3) { player.resolver.answer(queue[it], null) }
+
+		player.entries.value shouldBe queue[2]
+		player.resolver.requested shouldBe queue.take(3)
+
+		player.service.onPlay()
+		val stream = stream(queue[2])
+		player.resolver.answer(queue[2], stream)
+		verify(exactly = 1) { player.backend.playItem(queue[2]) }
+		player.service.currentStream.value shouldBe stream
+
+		// Nothing to ask for again: it plays
+		player.service.onPlay()
+		player.resolver.requested.size shouldBe 4
+	}
+
 	test("a late failure of an entry that is no longer current is not reported") {
 		val player = Player(job).apply { started() }
 		val a = QueueEntry()
