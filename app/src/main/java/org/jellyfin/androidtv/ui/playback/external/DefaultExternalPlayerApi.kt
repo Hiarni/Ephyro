@@ -16,6 +16,9 @@ class DefaultExternalPlayerApi : ExternalPlayerApi {
 		private const val EXTRA_POSITION = "position"
 
 		private const val RESULT_CODE_OK = Activity.RESULT_OK
+
+		/** Also what comes from a player that sets no result. */
+		private const val RESULT_CODE_CANCELED = Activity.RESULT_CANCELED
 	}
 
 	// Do not claim to support anything so this implementation will only be used as fallback.
@@ -28,6 +31,7 @@ class DefaultExternalPlayerApi : ExternalPlayerApi {
 
 	override fun parseResult(result: ActivityResult): ExternalPlayResult = when (result.resultCode) {
 		RESULT_CODE_OK -> ExternalPlayResult.Success()
+		RESULT_CODE_CANCELED -> ExternalPlayResult.Success(completed = false)
 		else -> ExternalPlayResult.Failed
 	}
 }

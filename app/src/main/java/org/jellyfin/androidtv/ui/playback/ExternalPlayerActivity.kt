@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -218,6 +219,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 				component = resolveInfo.activityInfo.componentName.flattenToString(),
 				serverId = serverId,
 				userId = userId,
+				startedAt = SystemClock.elapsedRealtime(),
 			)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
@@ -242,7 +244,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 			return
 		}
 
-		if (!playResult.tellsAnything) return finish()
+		if (!playResult.tellsAnything((SystemClock.elapsedRealtime() - item.startedAt).milliseconds)) return finish()
 
 		val runtime = item.runTimeTicks?.ticks
 
