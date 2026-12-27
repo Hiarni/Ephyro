@@ -13,13 +13,16 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
+import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.sockets.subscribe
@@ -30,6 +33,7 @@ import org.jellyfin.sdk.model.api.GeneralCommandType
 import org.jellyfin.sdk.model.api.LibraryChangedMessage
 import org.jellyfin.sdk.model.api.LibraryUpdateInfo
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlayMessage
 import org.jellyfin.sdk.model.extensions.get
 import org.jellyfin.sdk.model.extensions.getValue
@@ -46,6 +50,7 @@ class SocketHandler(
 	private val navigationRepository: NavigationRepository,
 	private val audioManager: AudioManager,
 	private val playbackHelper: PlaybackHelper,
+	private val mediaManager: MediaManager,
 	private val lifecycle: Lifecycle,
 ) {
 	init {
@@ -141,16 +146,34 @@ class SocketHandler(
 
 	private fun onPlayMessage(message: PlayMessage) {
 		val itemIds = message.data?.itemIds ?: return
+		val command = message.data?.playCommand
+		if (command == PlayCommand.PLAY_NEXT || command == PlayCommand.PLAY_LAST) {
+			// What plays goes on. A video has no queue to add to
+			if (openVideoPlayers.any) return Timber.i("Not queueing items: a video is playing")
+			if (mediaManager.hasAudioQueueItems()) return addToQueue(itemIds)
+		}
 
 		runCatching {
 			playbackHelper.retrieveAndPlay(
 				itemIds,
-				false,
+				command == PlayCommand.PLAY_SHUFFLE,
 				message.data?.startPositionTicks,
 				message.data?.startIndex,
 				context
 			)
 		}.onFailure { Timber.w(it, "Failed to start playback") }
+	}
+
+	/** At the end of the queue, also for "play next": it can not take entries in between. */
+	private fun addToQueue(itemIds: List<UUID>) {
+		lifecycle.coroutineScope.launch(Dispatchers.Main) {
+			val items = try {
+				withContext(Dispatchers.IO) { api.itemsApi.getItems(ids = itemIds, fields = ItemRepository.itemFields).content.items }
+			} catch (err: ApiClientException) {
+				return@launch Timber.w(err, "Unable to load items for the queue")
+			}
+			mediaManager.addToAudioQueue(items.filter { it.mediaType == MediaType.AUDIO }.sortedBy { itemIds.indexOf(it.id) })
+		}
 	}
 
 	private suspend fun onDisplayContent(itemId: UUID, itemKind: BaseItemKind) = withContext(Dispatchers.Main) {
