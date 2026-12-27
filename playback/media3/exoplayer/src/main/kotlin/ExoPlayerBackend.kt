@@ -464,8 +464,7 @@ class ExoPlayerBackend(
 		audioPipeline.setItem(currentOptions().audioNightMode, item.mediaType == MediaType.Video)
 
 		// Enjoy!
-		// The url carries the access token: log it without
-		Timber.i("Playing ${item.mediaStream?.url?.replace(Regex("(?i)(ApiKey|api_key)=[^&]*"), "\$1=…")}")
+		Timber.i("Playing ${item.mediaStream?.url?.let(::urlForLog)}")
 		exoPlayer.play()
 	}
 
