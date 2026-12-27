@@ -56,6 +56,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:host="youtu.be" android:scheme="https" />
         </intent>
+
+        <!-- Voice search: without this no speech recognizer is found on Android 11 and later -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
     </queries>
 
     <application
