@@ -46,11 +46,12 @@ gone, every page is rebuilt with Jetpack Compose, and there is one player instea
 - **Size from 50 to 120 %** for the interface, plus separate cover sizes for each library and each row
 - **Focus frame, badges and clock** in many shapes and colors, badges set separately for each kind of media
 - **Pick your own order:** top bar, buttons and rows of the details page, buttons in the player
+- **Settings that keep you oriented:** sorted by area, and the edge always shows where you are and how much is left
 - **Take your settings along:** back them up with your user on the server and load them on the next device
 
 ### See what really happens
 
-<img src=".github/screenshots/technik.webp" width="100%" alt="Technical details: playback direct or converted, video, audio and subtitles as cards">
+<img src=".github/screenshots/technik-en.webp" width="100%" alt="Technical details: playback direct or converted, video, audio and subtitles as cards">
 
 Even before you start, the technical details show whether a movie plays directly or the server converts it, and why.
 
@@ -79,19 +80,19 @@ Even before you start, the technical details show whether a movie plays directly
 
 | Home | Library |
 | :---: | :---: |
-| <img src=".github/screenshots/startseite.webp" width="420" alt="Home"> | <img src=".github/screenshots/bibliothek.webp" width="420" alt="Library"> |
+| <img src=".github/screenshots/startseite-en.webp" width="420" alt="Home"> | <img src=".github/screenshots/bibliothek-en.webp" width="420" alt="Library"> |
 
 | Details page | Series |
 | :---: | :---: |
-| <img src=".github/screenshots/details.webp" width="420" alt="Details page"> | <img src=".github/screenshots/serie.webp" width="420" alt="Series"> |
+| <img src=".github/screenshots/details-en.webp" width="420" alt="Details page"> | <img src=".github/screenshots/serie-en.webp" width="420" alt="Series"> |
 
 | Paused player | TV guide |
 | :---: | :---: |
-| <img src=".github/screenshots/player.webp" width="420" alt="Paused player"> | <img src=".github/screenshots/livetv.webp" width="420" alt="TV guide"> |
+| <img src=".github/screenshots/player-en.webp" width="420" alt="Paused player"> | <img src=".github/screenshots/livetv-en.webp" width="420" alt="TV guide"> |
 
 | Music | Screensaver |
 | :---: | :---: |
-| <img src=".github/screenshots/musik.webp" width="420" alt="Music"> | <img src=".github/screenshots/schoner.webp" width="420" alt="Screensaver"> |
+| <img src=".github/screenshots/musik-en.webp" width="420" alt="Music"> | <img src=".github/screenshots/schoner-en.webp" width="420" alt="Screensaver"> |
 
 <sub>All titles, covers and people in these pictures are made up.</sub>
 

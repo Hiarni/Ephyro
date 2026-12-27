@@ -46,6 +46,7 @@ Leanback ist raus, jede Seite ist mit Jetpack Compose neu gebaut, und statt zwei
 - **Größe von 50 bis 120 %** für die Oberfläche, dazu eigene Cover-Größen je Bibliothek und je Reihe
 - **Fokusrahmen, Abzeichen und Uhr** in vielen Formen und Farben, Abzeichen für jede Medienart einzeln
 - **Reihenfolge selbst bestimmen:** Leiste oben, Knöpfe und Reihen der Detailseite, Knöpfe im Player
+- **Übersichtliche Einstellungen:** nach Bereichen sortiert, am Rand siehst du immer, wo du bist und wie viel noch kommt
 - **Einstellungen mitnehmen:** beim eigenen Benutzer auf dem Server sichern und auf dem nächsten Gerät einlesen
 
 ### Sehen, was wirklich passiert
