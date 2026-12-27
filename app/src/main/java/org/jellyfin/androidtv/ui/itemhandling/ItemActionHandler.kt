@@ -135,6 +135,8 @@ class ItemActionHandler(
 	}
 
 	private fun playFirstUnwatched(parentId: UUID, activity: ComponentActivity) {
+		fun page() = navigationRepository.backStack.value.last().id
+		val page = page()
 		activity.lifecycleScope.launch {
 			val result = runCatching {
 				withContext(Dispatchers.IO) {
@@ -146,11 +148,14 @@ class ItemActionHandler(
 						sortOrder = setOf(SortOrder.ASCENDING),
 						limit = 1,
 						excludeItemTypes = setOf(),
-						filters = setOf(ItemFilter.IS_UNPLAYED),
+						// A season counts as unwatched, however much of it was seen, and sorts before its episodes
+						filters = setOf(ItemFilter.IS_UNPLAYED, ItemFilter.IS_NOT_FOLDER),
 					).content.items.firstOrNull()
 				}
 			}
 			ensureActive()
+			// With a slow server the player would open over the page the user went on to
+			if (page() != page) return@launch
 
 			// Back on the main thread for the messages
 			result.fold(
