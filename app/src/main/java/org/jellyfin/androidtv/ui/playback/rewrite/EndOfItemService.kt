@@ -106,7 +106,9 @@ class EndOfItemService(
 	override suspend fun onEntryEnd(entry: QueueEntry): EntryEndAction = onEntryEnd(entry, manager.queue, state)
 
 	/** The sleep timer is left out: it is used up when asked, and may still be turned off. */
-	override fun stopsAfter(entry: QueueEntry): Boolean {
+	override suspend fun stopsAfter(entry: QueueEntry): Boolean = stopsAfter(entry, manager.queue)
+
+	internal suspend fun stopsAfter(entry: QueueEntry, queue: Queue): Boolean {
 		if (entry.isLiveChannel) return true
 		if (isMusicPath(entry)) return false
 
@@ -116,6 +118,7 @@ class EndOfItemService(
 			sleepTimerEndsHere = { false },
 			stillWatchingDue = stillWatchingDueAfter(entry.baseItem?.runTimeTicks?.ticks ?: Duration.ZERO),
 			nextUpBehavior = nextUpBehavior(),
+			nextIsPart = isPart(queue.peekNext(usePlaybackOrder = false, useRepeatMode = false)?.baseItem?.id),
 		) != EndOfItemAction.ADVANCE
 	}
 
@@ -128,13 +131,16 @@ class EndOfItemService(
 
 		val item = entry.baseItem
 		var asleep = false
+		val nextIsPart = isPart(nextItem?.id)
+		// "At the end" of the title is at the end of its last file
+		if (nextIsPart && nextItem != null) SleepTimer.moveEnd(item?.id, nextItem.id)
 		val action = endOfItemAction(
 			type = item?.type,
 			hasNext = item != null && nextItem != null,
 			sleepTimerEndsHere = { sleepTimerEndsAt(item?.id).also { asleep = it } },
 			stillWatchingDue = stillWatchingDue(),
 			nextUpBehavior = nextUpBehavior(),
-			nextIsPart = isPart(nextItem?.id),
+			nextIsPart = nextIsPart,
 		)
 		Timber.i("Item ${item?.id} ended: $action")
 

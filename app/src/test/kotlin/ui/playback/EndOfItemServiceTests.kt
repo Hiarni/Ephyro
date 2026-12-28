@@ -122,14 +122,20 @@ class EndOfItemServiceTests : FunSpec({
 	afterTest { SleepTimer.clear() }
 
 	test("only when playback goes on by itself the next item is loaded ahead") {
-		val setup = Setup(entry(), entry())
-		setup.service.stopsAfter(setup.current) shouldBe true
+		runTest {
+			val setup = Setup(entry(), entry())
+			setup.service.stopsAfter(setup.current, setup.queue) shouldBe true
 
-		setup.nextUpBehavior = NextUpBehavior.DISABLED
-		setup.service.stopsAfter(setup.current) shouldBe false
-		setup.stillWatchingDueAfter = true
-		setup.service.stopsAfter(setup.current) shouldBe true
-		setup.service.stopsAfter(entry(BaseItemKind.TRAILER)) shouldBe false
+			setup.nextUpBehavior = NextUpBehavior.DISABLED
+			setup.service.stopsAfter(setup.current, setup.queue) shouldBe false
+			setup.stillWatchingDueAfter = true
+			setup.service.stopsAfter(setup.current, setup.queue) shouldBe true
+			setup.service.stopsAfter(entry(BaseItemKind.TRAILER), setup.queue) shouldBe false
+
+			// The second file of the title is not asked about
+			setup.part = setup.next?.baseItem?.id
+			setup.service.stopsAfter(setup.current, setup.queue) shouldBe false
+		}
 	}
 
 	test("the second file of an episode follows without a question, and the sleep timer waits for it") {
@@ -137,10 +143,12 @@ class EndOfItemServiceTests : FunSpec({
 		val second = entry()
 		Setup(first, second).collecting {
 			stillWatchingDue = true
+			SleepTimer.stopAtEndOf(first.baseItem!!.id)
 			part = second.baseItem!!.id
 			end() shouldBe EntryEndAction.NEXT_IN_QUEUE
 			verify(exactly = 0) { player.stop() }
 			events shouldBe emptyList()
+			SleepTimer.endOfItemId shouldBe second.baseItem!!.id
 		}
 	}
 

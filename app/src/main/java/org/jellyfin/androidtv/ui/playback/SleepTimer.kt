@@ -33,6 +33,11 @@ object SleepTimer {
 		endOfItemId = itemId
 	}
 
+	/** The title of [itemId] goes on in [nextId]: so does the timer set to its end. */
+	fun moveEnd(itemId: UUID?, nextId: UUID) {
+		if (endOfItemId != null && endOfItemId == itemId) endOfItemId = nextId
+	}
+
 	fun clear() {
 		deadline = null
 		endOfItemId = null

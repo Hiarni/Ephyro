@@ -31,5 +31,5 @@ fun interface EntryEndInterceptor {
 	 * Whether playback is going to stop after [entry] as things are now, so the next entry is not preloaded. Asked shortly before
 	 * the end, must not change anything.
 	 */
-	fun stopsAfter(entry: QueueEntry): Boolean = false
+	suspend fun stopsAfter(entry: QueueEntry): Boolean = false
 }

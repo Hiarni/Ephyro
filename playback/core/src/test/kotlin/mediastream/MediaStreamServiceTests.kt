@@ -658,7 +658,7 @@ class MediaStreamServiceTests : FunSpec({
 	test("nothing is preloaded when playback stops after the current entry to ask") {
 		val asking = object : EntryEndInterceptor {
 			override suspend fun onEntryEnd(entry: QueueEntry) = EntryEndAction.HOLD
-			override fun stopsAfter(entry: QueueEntry) = true
+			override suspend fun stopsAfter(entry: QueueEntry) = true
 		}
 		val player = Player(job, preloadDuration = 15.seconds, entryEndInterceptor = asking).apply { started() }
 		val a = QueueEntry()
