@@ -10,6 +10,14 @@
 
 </div>
 
+## 1.2.0
+
+- „Kürzlich hinzugefügt“ zeigt so viele Titel, wie du willst: 5, 10, 20, 30, 50 oder 100, für alle Reihen oder für jede einzeln (Einstellungen › Startseite)
+- Gesehenes bleibt auf Wunsch in „Kürzlich hinzugefügt“, statt zu verschwinden; der Schalter gilt für dein Jellyfin-Konto, also auch in anderen Apps
+- Filme und Folgen gelten nach dem Ansehen auf Wunsch nicht als gesehen, getrennt einstellbar (Einstellungen › Player und Steuerung › Nach dem Ansehen)
+- Darstellerbilder auf der Detailseite lassen sich rund anzeigen, der Name steht dann immer darunter (ab Werk aus)
+- Der Balken im Player läuft in den Farben des Farbschemas, im Standard von Violett nach Pink
+
 ## 1.1.0
 
 - Serien ohne Umwege: Die Staffeln sind jetzt Reiter, die Folgen stehen gleich darunter, und ein Knopf macht genau dort weiter, wo du aufgehört hast

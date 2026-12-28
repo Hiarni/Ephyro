@@ -44,6 +44,7 @@ Leanback ist raus, jede Seite ist mit Jetpack Compose neu gebaut, und statt zwei
 
 - **Vier Farbschemas** für die ganze App, darunter Schwarz für OLED-Fernseher
 - **Größe von 50 bis 120 %** für die Oberfläche, dazu eigene Cover-Größen je Bibliothek und je Reihe
+- **„Kürzlich hinzugefügt“ nach Maß:** 5 bis 100 Titel, für jede Reihe einzeln, auf Wunsch auch mit schon Gesehenem
 - **Fokusrahmen, Abzeichen und Uhr** in vielen Formen und Farben, Abzeichen für jede Medienart einzeln
 - **Reihenfolge selbst bestimmen:** Leiste oben, Knöpfe und Reihen der Detailseite, Knöpfe im Player
 - **Übersichtliche Einstellungen:** nach Bereichen sortiert, am Rand siehst du immer, wo du bist und wie viel noch kommt
@@ -62,6 +63,7 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Ein Player, drei Stile** | Info-Pause, Kino-Leiste oder Leiste mit Seitenfach; die Pause zeigt Beschreibung, Formate und Kapitel oder die nächsten Folgen |
 | **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle, wenn der Server welche hat; gedrückt halten wird schneller |
 | **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert |
+| **Als gesehen markieren, oder nicht** | Für Filme und Folgen getrennt abschaltbar |
 | **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
 | **Spoiler-Schutz** | Auf Wunsch bleiben Bild und Beschreibung ungesehener Folgen verborgen |
 | **Serien ohne Umwege** | Staffeln als Reiter, die Folgen gleich darunter, ein Knopf macht bei der nächsten ungesehenen weiter; Intro und Rückblick auf Wunsch erst ab der zweiten Folge am Stück überspringen |

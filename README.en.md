@@ -44,6 +44,7 @@ gone, every page is rebuilt with Jetpack Compose, and there is one player instea
 
 - **Four color themes** for the whole app, including Black for OLED TVs
 - **Size from 50 to 120 %** for the interface, plus separate cover sizes for each library and each row
+- **“Recently added” made to measure:** 5 to 100 titles, set for each row, with what you already watched if you like
 - **Focus frame, badges and clock** in many shapes and colors, badges set separately for each kind of media
 - **Pick your own order:** top bar, buttons and rows of the details page, buttons in the player
 - **Settings that keep you oriented:** sorted by area, and the edge always shows where you are and how much is left
@@ -62,6 +63,7 @@ Even before you start, the technical details show whether a movie plays directly
 | **One player, three styles** | Info pause, cinema bar or bar with side drawer; pausing shows the description, formats and chapters or the next episodes |
 | **Skipping with the remote** | Left/right skips directly, with a preview image of the target if the server has them; holding the key gets faster |
 | **Resume, even after a power cut** | The position is saved on the server all along |
+| **Mark as watched, or not** | Can be turned off separately for films and episodes |
 | **Sleep timer and night mode** | Pause after 15 to 90 minutes or at the end of the episode; night mode evens out loud and quiet parts |
 | **Spoiler protection** | If you like, picture and description of unwatched episodes stay hidden |
 | **Series without detours** | Seasons as tabs with the episodes right below, one button goes on with the next unwatched one; if you like, intro and recap are only skipped from the second episode in a row |

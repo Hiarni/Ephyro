@@ -10,6 +10,14 @@
 
 </div>
 
+## 1.2.0
+
+- “Recently added” shows as many titles as you like: 5, 10, 20, 30, 50 or 100, for all rows or for each one on its own (Settings › Home)
+- What you watched can stay in “Recently added” instead of disappearing; the switch counts for your Jellyfin account, so in other apps too
+- Films and episodes can stay unwatched after you watched them, set separately (Settings › Player and controls › After watching)
+- Cast pictures on the details page can be round, with the name always below (off by default)
+- The bar in the player runs through the colors of the color scheme, from violet to pink by default
+
 ## 1.1.0
 
 - Series without detours: seasons are now tabs with the episodes right below, and one button goes on exactly where you left off
