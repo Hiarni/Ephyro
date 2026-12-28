@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.preference.UserPreferences
@@ -29,6 +30,7 @@ import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
 import org.jellyfin.androidtv.ui.settings.composable.SortableListButton
 import org.jellyfin.androidtv.util.StoredOrder
+import org.jellyfin.androidtv.util.TimeUtils
 import org.jellyfin.preference.Preference
 import org.jellyfin.preference.PreferenceEnum
 import org.koin.compose.koinInject
@@ -37,6 +39,7 @@ import org.koin.compose.koinInject
 enum class PlayerControlSetting(val key: String, @StringRes val title: Int) {
 	STYLE("style", R.string.pref_player_style),
 	PAUSE("pause", R.string.pref_player_pause),
+	PAUSE_REWIND("pause-rewind", R.string.pref_player_pause_rewind),
 	HIDE("hide", R.string.pref_player_hide_after),
 	DIM("dim", R.string.pref_player_dim),
 	END_TIME("end-time", R.string.pref_player_end_time),
@@ -56,6 +59,7 @@ fun SettingsPlayerControlsScreen() {
 		item { Choice(PlayerControlSetting.STYLE, UserPreferences.playerControlsStyle) { it.nameRes } }
 		item { ButtonsEntry() }
 		item { Choice(PlayerControlSetting.PAUSE, UserPreferences.playerPauseView) { it.nameRes } }
+		item { PauseRewindEntry() }
 		item { Switch(UserPreferences.playerStayWhilePaused, R.string.pref_player_stay_paused, R.string.pref_player_stay_paused_description) }
 		item { Choice(PlayerControlSetting.HIDE, UserPreferences.playerHideAfter) { it.nameRes } }
 		item { Choice(PlayerControlSetting.DIM, UserPreferences.playerDim) { it.nameRes } }
@@ -76,6 +80,46 @@ private fun <T : Enum<T>> Choice(setting: PlayerControlSetting, preference: Pref
 		onClick = { router.push(Routes.PLAYBACK_CONTROL, mapOf("setting" to setting.key)) },
 		modifier = Modifier.focusKey("player_${setting.key}"),
 	)
+}
+
+private val pauseRewindSeconds = listOf(0, 2, 5, 10, 15)
+
+@Composable
+private fun pauseRewindText(seconds: Int) =
+	if (seconds == 0) stringResource(R.string.player_off) else TimeUtils.formatSeconds(LocalContext.current, seconds)
+
+@Composable
+private fun PauseRewindEntry() {
+	val router = LocalRouter.current
+	val seconds by rememberPreference(koinInject<UserPreferences>(), UserPreferences.playerPauseRewind)
+	ListButton(
+		headingContent = { Text(stringResource(R.string.pref_player_pause_rewind)) },
+		captionContent = { Text(pauseRewindText(seconds)) },
+		onClick = { router.push(Routes.PLAYBACK_CONTROL, mapOf("setting" to PlayerControlSetting.PAUSE_REWIND.key)) },
+		modifier = Modifier.focusKey("player_${PlayerControlSetting.PAUSE_REWIND.key}"),
+	)
+}
+
+@Composable
+private fun PauseRewindChoices() {
+	val router = LocalRouter.current
+	var value by rememberPreference(koinInject<UserPreferences>(), UserPreferences.playerPauseRewind)
+	SettingsColumn(
+		title = stringResource(R.string.pref_player_pause_rewind),
+		overline = stringResource(R.string.pref_player_controls),
+	) {
+		items(pauseRewindSeconds) { seconds ->
+			ListButton(
+				headingContent = { Text(pauseRewindText(seconds)) },
+				trailingContent = { RadioButton(checked = value == seconds) },
+				onClick = {
+					value = seconds
+					router.back()
+				},
+				modifier = Modifier.focusKey("pause_rewind_$seconds", initialFocus = value == seconds),
+			)
+		}
+	}
 }
 
 @Composable
@@ -123,6 +167,7 @@ private fun Switch(preference: Preference<Boolean>, @StringRes title: Int, @Stri
 fun SettingsPlayerControlScreen(setting: PlayerControlSetting) = when (setting) {
 	PlayerControlSetting.STYLE -> Choices(setting, UserPreferences.playerControlsStyle, PlayerControlsStyle.entries) { it.descriptionRes }
 	PlayerControlSetting.PAUSE -> Choices(setting, UserPreferences.playerPauseView, PlayerPauseView.entries)
+	PlayerControlSetting.PAUSE_REWIND -> PauseRewindChoices()
 	PlayerControlSetting.HIDE -> Choices(setting, UserPreferences.playerHideAfter, PlayerHideAfter.entries)
 	PlayerControlSetting.DIM -> Choices(setting, UserPreferences.playerDim, PlayerDim.entries)
 	PlayerControlSetting.END_TIME -> Choices(setting, UserPreferences.playerEndTime, PlayerEndTime.entries)

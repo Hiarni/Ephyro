@@ -24,6 +24,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.extensions.ticks
 import java.util.UUID
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** The speed of videos, kept until the app ends. Music and live TV always play at 1. */
 object VideoSpeed {
@@ -69,14 +70,33 @@ class PlayerSession(
 		return started && state == PlayState.PAUSED && !buffering
 	}
 
+	/** Where the user paused. */
+	private var pausedAt: Duration? = null
+
 	override fun play() = when (player.playState.value) {
 		PlayState.STOPPED, PlayState.ERROR -> player.play()
-		PlayState.PLAYING, PlayState.PAUSED -> player.unpause()
+		PlayState.PLAYING -> player.unpause()
+		PlayState.PAUSED -> {
+			rewindAfterPause()
+			player.unpause()
+		}
+	}
+
+	/** A few seconds back, to find into the video again. Who chose another position in the meantime wants exactly that one. */
+	private fun rewindAfterPause() {
+		val from = pausedAt
+		pausedAt = null
+		val by = userPreferences[UserPreferences.playerPauseRewind].seconds
+		if (by <= Duration.ZERO || from == null || live || !ready || (position - from).absoluteValue > SAME_POSITION) return
+		// Going back in a file that has no index would need another stream
+		if (playbackManager.backend.isSeekable() != true) return
+		player.seek((position - by).coerceAtLeast(Duration.ZERO))
 	}
 
 	override fun pause() {
 		// Also before the first picture
 		started.value = true
+		if (!paused) pausedAt = position
 		player.pause()
 	}
 
@@ -159,5 +179,6 @@ class PlayerSession(
 
 	private companion object {
 		const val MAX_FOLLOWING = 24
+		val SAME_POSITION = 1.seconds
 	}
 }

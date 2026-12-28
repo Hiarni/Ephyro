@@ -383,6 +383,9 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var playerPauseView = enumPreference("player_pause_view", PlayerPauseView.STYLE)
 		var playerHideAfter = enumPreference("player_hide_after", PlayerHideAfter.MEDIUM)
 		var playerStayWhilePaused = booleanPreference("player_stay_while_paused", true)
+
+		/** Seconds the video goes back when it goes on after a pause. */
+		var playerPauseRewind = intPreference("player_pause_rewind", 0)
 		var playerDim = enumPreference("player_dim", PlayerDim.MEDIUM)
 		var playerEndTime = enumPreference("player_end_time", PlayerEndTime.REMAINING)
 		var playerClock = booleanPreference("player_clock", true)
