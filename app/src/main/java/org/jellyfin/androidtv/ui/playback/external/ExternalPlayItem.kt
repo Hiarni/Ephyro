@@ -24,6 +24,8 @@ data class ExternalPlayItem(
 	val userId: String? = null,
 	/** When it was started, in the time since the device booted. */
 	val startedAt: Long = 0,
+	/** Where it was started. */
+	val startTicks: Long = 0,
 )
 
 /**

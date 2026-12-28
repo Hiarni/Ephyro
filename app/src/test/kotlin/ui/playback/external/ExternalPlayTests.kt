@@ -34,7 +34,7 @@ class ExternalPlayTests : FunSpec({
 		vlc.tellsAnything(5.seconds, 2.hours) shouldBe false
 		vlc.tellsAnything(90.minutes, 2.hours) shouldBe true
 		vlc.tellsAnything(90.minutes, null) shouldBe true
-		// A home video shorter than a minute
+		// A home video shorter than a minute, or the last seconds of a film
 		vlc.tellsAnything(40.seconds, 40.seconds) shouldBe true
 		vlc.tellsAnything(5.seconds, 40.seconds) shouldBe false
 	}

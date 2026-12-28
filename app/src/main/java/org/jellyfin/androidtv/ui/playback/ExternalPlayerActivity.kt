@@ -220,6 +220,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 				serverId = serverId,
 				userId = userId,
 				startedAt = SystemClock.elapsedRealtime(),
+				startTicks = position.inWholeTicks,
 			)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
@@ -245,7 +246,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 		}
 
 		val runtime = item.runTimeTicks?.ticks
-		if (!playResult.tellsAnything(open = (SystemClock.elapsedRealtime() - item.startedAt).milliseconds, runtime)) return finish()
+		val open = (SystemClock.elapsedRealtime() - item.startedAt).milliseconds
+		if (!playResult.tellsAnything(open, left = runtime?.minus(item.startTicks.ticks))) return finish()
 
 		// Determine end position for reporting
 		val endPosition = when {

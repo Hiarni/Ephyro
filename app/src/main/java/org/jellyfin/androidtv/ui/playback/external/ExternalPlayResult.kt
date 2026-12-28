@@ -18,17 +18,17 @@ sealed interface ExternalPlayResult {
 		private companion object {
 			val ONLY_LEFT = 1.minutes
 
-			/** So much of a shorter video is the whole of it. */
+			/** When less than that was left to watch, so much of it is the whole. */
 			const val WATCHED = 0.9
 		}
 
 		/**
-		 * Whether there is something to report after the player was open for [open] with a video of [runtime]. Not when it was only left: told of the end
-		 * without a position, the server takes the item for watched. VLC answers the same when an item is over and when it was left
+		 * Whether there is something to report after the player was open for [open] with [left] still to watch. Not when it was only
+		 * left: told of the end without a position, the server takes the item for watched. VLC answers the same when an item is over and when it was left
 		 * before the first picture, other players say nothing at all, so only the time tells.
 		 */
-		fun tellsAnything(open: Duration, runtime: Duration?) = position != null || completed == true ||
-			(completed == null && open >= minOf(ONLY_LEFT, runtime?.takeIf { it > Duration.ZERO }?.times(WATCHED) ?: ONLY_LEFT))
+		fun tellsAnything(open: Duration, left: Duration?) = position != null || completed == true ||
+			(completed == null && open >= minOf(ONLY_LEFT, left?.takeIf { it > Duration.ZERO }?.times(WATCHED) ?: ONLY_LEFT))
 	}
 
 	data object Failed : ExternalPlayResult
