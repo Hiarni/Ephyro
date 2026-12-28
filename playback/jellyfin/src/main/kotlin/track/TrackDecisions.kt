@@ -11,39 +11,51 @@ const val SUBTITLES_OFF = -1
 
 /**
  * Index of the audio track to play: the one chosen for this item ([requested]), otherwise the first one in the language chosen
- * last ([language]), the server's default, or the first one. Null without audio tracks.
+ * last ([language]), the server's default, or the first one. Null without audio tracks. Of several in the language the one like the
+ * chosen one ([trait]) is preferred. A chosen track without a language is only found by its title.
  */
 fun chooseAudioTrack(
 	tracks: List<MediaStreamAudioTrack>,
 	requested: Int?,
 	language: String?,
 	serverDefault: Int?,
+	trait: TrackTrait? = null,
 ): Int? = null
 	?: tracks.firstOrNull { it.index == requested }?.index
-	?: tracks.firstOrNull { !language.isNullOrEmpty() && it.language == language }?.index
+	?: tracks.filter { it.language.orEmpty() == language.orEmpty() }
+		.let { same -> same.firstOrNull { it.title.isLike(trait) } ?: same.firstOrNull().takeUnless { language.isNullOrEmpty() } }?.index
 	?: tracks.firstOrNull { it.index == serverDefault }?.index
 	?: tracks.firstOrNull()?.index
 
 /**
  * Index of the subtitle track to show, or [SUBTITLES_OFF]. The one chosen for this item ([requested]) comes first. Otherwise the
  * [language] chosen last decides: empty keeps subtitles off, and one this item does not have too; within the language the server's
- * default is preferred, then the first. Without a language the server's default is shown.
+ * tracks like the chosen one ([trait]) come first: with its title, or else as forced or full as it. Among those the server's default
+ * is preferred, then the first. Without a language only a track with the title of the chosen one is shown, or the server's default.
  */
 fun chooseSubtitleTrack(
 	tracks: List<MediaStreamSubtitleTrack>,
 	requested: Int?,
 	language: String?,
 	serverDefault: Int?,
+	trait: TrackTrait? = null,
 ): Int {
 	if (requested != null) return tracks.firstOrNull { it.index == requested }?.index ?: SUBTITLES_OFF
 
 	val candidates = when {
-		language == null -> tracks.filter { it.index == serverDefault }
+		language == null -> tracks.filter { it.language.isNullOrEmpty() && it.title.isLike(trait) }
+			.ifEmpty { tracks.filter { it.index == serverDefault } }
 		language.isEmpty() -> emptyList()
-		else -> tracks.filter { it.language == language }
+		else -> tracks.filter { it.language == language }.let { same ->
+			same.filter { it.title.isLike(trait) }
+				.ifEmpty { same.filter { trait != null && it.isForced == trait.forced } }
+				.ifEmpty { same }
+		}
 	}
 	return (candidates.firstOrNull { it.index == serverDefault } ?: candidates.firstOrNull())?.index ?: SUBTITLES_OFF
 }
+
+private fun String?.isLike(trait: TrackTrait?) = !isNullOrBlank() && this == trait?.title
 
 /** How a chosen track gets on the screen or the speakers. */
 enum class TrackAction {

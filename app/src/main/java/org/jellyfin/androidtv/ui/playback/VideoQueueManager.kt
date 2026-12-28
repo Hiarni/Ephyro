@@ -14,10 +14,6 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 class VideoQueueManager {
 	private var _currentVideoQueue: List<BaseItemDto> = emptyList()
 	private var _currentMediaPosition = -1
-	@Volatile
-	private var _lastPlayedAudioLanguageIsoCode: String? = null
-	@Volatile
-	private var _lastPlayedSubtitleLanguageIsoCode: String? = null
 
 	fun setCurrentVideoQueue(items: List<BaseItemDto>?) {
 		if (items.isNullOrEmpty()) return clearVideoQueue()
@@ -36,17 +32,18 @@ class VideoQueueManager {
 
 	fun getCurrentMediaPosition() = _currentMediaPosition
 
-	/** The languages chosen last for the new player, shared with the legacy one: both use the same queue. */
-	val trackLanguages = object : TrackLanguageMemory {
-		override var audioLanguage: String? by ::_lastPlayedAudioLanguageIsoCode
-		override var subtitleLanguage: String? by ::_lastPlayedSubtitleLanguageIsoCode
-	}
+	/** The tracks chosen last, until the queue is cleared. */
+	val trackLanguages: TrackLanguageMemory = TrackLanguageMemory.InMemory()
 
 	fun clearVideoQueue() {
 		_currentVideoQueue = emptyList()
 		_currentMediaPosition = -1
-		_lastPlayedAudioLanguageIsoCode = null
-		_lastPlayedSubtitleLanguageIsoCode = null
+		with(trackLanguages) {
+			audioLanguage = null
+			subtitleLanguage = null
+			audioTrait = null
+			subtitleTrait = null
+		}
 	}
 }
 

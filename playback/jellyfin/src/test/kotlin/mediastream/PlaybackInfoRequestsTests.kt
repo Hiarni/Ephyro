@@ -9,6 +9,7 @@ import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
+import org.jellyfin.playback.jellyfin.track.TrackTrait
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.DeviceProfile
@@ -317,6 +318,27 @@ class PlaybackInfoRequestsTests : FunSpec({
 		StreamOptions(audioStreamIndex = 1, subtitleStreamIndex = -1).withRememberedTracks(source, languages) shouldBe
 			StreamOptions(audioStreamIndex = 1, subtitleStreamIndex = -1)
 		StreamOptions().withRememberedTracks(source, TrackLanguageMemory.InMemory()) shouldBe StreamOptions()
+	}
+
+	test("the tracks like the ones chosen last are asked for") {
+		val source = source(
+			streams = listOf(
+				audioStream(1, "ger").copy(displayTitle = "German"), audioStream(2, "ger").copy(displayTitle = "Commentary"),
+				subtitleStream(3, "ger").copy(displayTitle = "German (Forced)", isForced = true), subtitleStream(4, "ger").copy(displayTitle = "German"),
+			),
+			defaultSubtitleStreamIndex = 3,
+		)
+		val languages = TrackLanguageMemory.InMemory().apply {
+			audioLanguage = "ger"
+			audioTrait = TrackTrait("Commentary")
+			subtitleLanguage = "ger"
+			subtitleTrait = TrackTrait("German")
+		}
+		StreamOptions().withRememberedTracks(source, languages) shouldBe StreamOptions(audioStreamIndex = 2, subtitleStreamIndex = 4)
+
+		// A chosen track without a language that this item does not have: the server picks
+		languages.audioLanguage = null
+		StreamOptions().withRememberedTracks(source, languages).audioStreamIndex.shouldBeNull()
 	}
 
 	test("the server draws the subtitles it can't deliver, or all of a transcode with the setting") {

@@ -6,6 +6,7 @@ import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.track.SUBTITLES_OFF
 import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
+import org.jellyfin.playback.jellyfin.track.TrackTrait
 import org.jellyfin.playback.jellyfin.track.chooseSubtitleTrack
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -120,34 +121,37 @@ fun BaseItemDto.preferredMediaSource(): MediaSourceInfo? {
  * the stream is requested, not when the entry is created: the user can switch while the next items are already in the queue.
  */
 internal fun StreamOptions.withRememberedTracks(source: MediaSourceInfo?, languages: TrackLanguageMemory): StreamOptions = copy(
-	audioStreamIndex = audioStreamIndex ?: audioStreamIndexForLanguage(source, languages.audioLanguage),
-	subtitleStreamIndex = subtitleStreamIndex ?: subtitleStreamIndexForLanguage(source, languages.subtitleLanguage),
+	audioStreamIndex = audioStreamIndex ?: audioStreamIndexForLanguage(source, languages.audioLanguage, languages.audioTrait),
+	subtitleStreamIndex = subtitleStreamIndex ?: subtitleStreamIndexForLanguage(source, languages.subtitleLanguage, languages.subtitleTrait),
 )
 
 /**
- * Jellyfin index of the first audio stream of [source] in [language] (the language last chosen in the player), or null when
+ * Jellyfin index of the audio stream of [source] like the one chosen last ([language] and [trait]), or null when
  * there is no such stream or no language, so the server picks its default.
  */
-fun audioStreamIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
-	if (source == null || language.isNullOrEmpty()) return null
-	return source.mediaStreams
-		?.firstOrNull { it.type == MediaStreamType.AUDIO && it.language == language }
-		?.index
+fun audioStreamIndexForLanguage(source: MediaSourceInfo?, language: String?, trait: TrackTrait? = null): Int? {
+	if (language.isNullOrEmpty() && trait == null) return null
+	val streams = source?.mediaStreams ?: return null
+	// Without the server's default none stands for "leave it to the server"
+	val tracks = streams.filter { it.type == MediaStreamType.AUDIO && it.language.orEmpty() == language.orEmpty() }
+	return (tracks.firstOrNull { !it.displayTitle.isNullOrBlank() && it.displayTitle == trait?.title }
+		?: tracks.firstOrNull().takeUnless { language.isNullOrEmpty() })?.index
 }
 
 /**
  * Jellyfin index of the subtitle stream of [source] to ask for with the [language] chosen last, [SUBTITLES_OFF] when subtitles were
  * turned off or there are none in this language, or null to leave it to the server. Same choice as [chooseSubtitleTrack].
  */
-fun subtitleStreamIndexForLanguage(source: MediaSourceInfo?, language: String?): Int? {
-	if (language == null) return null
-	if (language.isEmpty()) return SUBTITLES_OFF
+fun subtitleStreamIndexForLanguage(source: MediaSourceInfo?, language: String?, trait: TrackTrait? = null): Int? {
+	if (language == null && trait == null) return null
+	if (language?.isEmpty() == true) return SUBTITLES_OFF
 	val streams = source?.mediaStreams ?: return null
 	return chooseSubtitleTrack(
 		tracks = streams.toTracks { it }.filterIsInstance<MediaStreamSubtitleTrack>(),
 		requested = null,
 		language = language,
 		serverDefault = source.defaultSubtitleStreamIndex,
+		trait = trait,
 	)
 }
 

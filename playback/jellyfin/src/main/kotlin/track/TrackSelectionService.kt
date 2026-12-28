@@ -43,7 +43,7 @@ data class PlaybackTracks(
 /**
  * Chooses the tracks of each video when it starts and switches them for the user, like the legacy player: in the player when the
  * stream has them, otherwise with a new stream at the current position (see [audioAction] and [subtitleAction]). A choice is kept for
- * the item in its [StreamOptions] and as a language for the next ones in [languages].
+ * the item in its [StreamOptions] and by language and title for the next ones in [languages].
  *
  * Main thread only. The music path has no track choice (see [isVideoPlayback]).
  */
@@ -82,8 +82,10 @@ class TrackSelectionService(
 			entry = stream.queueEntry,
 			audio = audio,
 			subtitles = subtitles,
-			selectedAudio = chooseAudioTrack(audio, options.audioStreamIndex, languages.audioLanguage, stream.audioIndex),
-			selectedSubtitle = chooseSubtitleTrack(subtitles, options.subtitleStreamIndex, languages.subtitleLanguage, stream.subtitleIndex),
+			selectedAudio = chooseAudioTrack(audio, options.audioStreamIndex, languages.audioLanguage, stream.audioIndex, languages.audioTrait),
+			selectedSubtitle = chooseSubtitleTrack(
+				subtitles, options.subtitleStreamIndex, languages.subtitleLanguage, stream.subtitleIndex, languages.subtitleTrait,
+			),
 		)
 		// The stream starts only now: a resume position may not have reached the player yet
 		val startPosition = state.positionInfo.active.takeIf { it > Duration.ZERO } ?: options.startTicks?.ticks
@@ -108,8 +110,9 @@ class TrackSelectionService(
 		val track = _tracks.value.audio.firstOrNull { it.index == index } ?: return false
 		if (audioAction(track, stream, options.canTranscode) == TrackAction.UNAVAILABLE) return false
 
-		// The language counts for the next items too, also when this one plays it already
-		track.language?.let { languages.audioLanguage = it }
+		// Counts for the next items too, also when this one plays it already
+		languages.audioLanguage = track.language
+		languages.audioTrait = TrackTrait(track.title)
 		stream.queueEntry.streamOptions = options.copy(audioStreamIndex = index)
 		if (_tracks.value.selectedAudio == index) return true
 
@@ -130,6 +133,7 @@ class TrackSelectionService(
 
 		val track = _tracks.value.subtitles.firstOrNull { it.index == index }
 		languages.subtitleLanguage = if (track == null) "" else track.language
+		languages.subtitleTrait = track?.let { TrackTrait(it.title, it.isForced) }
 
 		Timber.i("Switching subtitles from ${_tracks.value.selectedSubtitle} to ${track?.index}")
 		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = track?.index ?: SUBTITLES_OFF)
@@ -220,7 +224,7 @@ class TrackSelectionService(
 		audio: MediaStreamAudioTrack?,
 	): ((StreamOptions) -> StreamOptions)? = when {
 		audio == null || !options.canTranscode -> null
-		options.audioStreamIndex == null && languages.audioLanguage == null -> null
+		options.audioStreamIndex == null && languages.audioLanguage == null && languages.audioTrait == null -> null
 		audio.index != stream.audioIndex -> { it -> it.copy(audioStreamIndex = audio.index) }
 		// Asked for this track, the server still sent the original file: take a stream with only this track
 		stream.conversionMethod == MediaConversionMethod.None && options.enableDirectPlay -> { it ->

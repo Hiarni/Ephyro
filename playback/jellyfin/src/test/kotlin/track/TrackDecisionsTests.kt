@@ -48,6 +48,36 @@ class TrackDecisionsTests : FunSpec({
 		chooseSubtitleTrack(subtitles, SUBTITLES_OFF, "ger", 4) shouldBe SUBTITLES_OFF
 	}
 
+	test("of several subtitles in the language those like the chosen ones are shown") {
+		fun titled(index: Int, title: String?, forced: Boolean = false, language: String? = "ger") =
+			subtitleTrack(index, language).copy(title = title, isForced = forced)
+
+		val tracks = listOf(titled(3, "German (Forced)", forced = true), titled(4, "German"), titled(5, "German SDH"))
+		// The server prefers the forced ones, the user chose the full ones
+		chooseSubtitleTrack(tracks, null, "ger", 3, TrackTrait("German")) shouldBe 4
+		chooseSubtitleTrack(tracks, null, "ger", 3, TrackTrait("German SDH")) shouldBe 5
+		// Named differently in this episode: at least full ones
+		chooseSubtitleTrack(tracks, null, "ger", 3, TrackTrait("Deutsch")) shouldBe 4
+		chooseSubtitleTrack(tracks, null, "ger", 4, TrackTrait("Deutsch erzwungen", forced = true)) shouldBe 3
+		// Only forced ones here: better than none, as before
+		chooseSubtitleTrack(tracks.take(1), null, "ger", null, TrackTrait("German")) shouldBe 3
+		// Without a language only the title tells
+		val unknown = tracks + titled(6, "Fan", language = null) + titled(7, null, language = null)
+		chooseSubtitleTrack(unknown, null, null, 3, TrackTrait("Fan")) shouldBe 6
+		chooseSubtitleTrack(unknown, null, null, 3, TrackTrait("Other")) shouldBe 3
+		chooseSubtitleTrack(unknown, null, null, 3, TrackTrait(null)) shouldBe 3
+	}
+
+	test("of several audio tracks in the language the one like the chosen one plays") {
+		val audio = listOf(
+			audioTrack(1, "ger").copy(title = "German"), audioTrack(2, "ger").copy(title = "Commentary"), audioTrack(3, null).copy(title = "Fan dub"),
+		)
+		chooseAudioTrack(audio, null, "ger", 1, TrackTrait("Commentary")) shouldBe 2
+		chooseAudioTrack(audio, null, "ger", 1, TrackTrait("Other")) shouldBe 1
+		chooseAudioTrack(audio, null, null, 1, TrackTrait("Fan dub")) shouldBe 3
+		chooseAudioTrack(audio, null, null, 2, TrackTrait("Other")) shouldBe 2
+	}
+
 	test("audio: chosen track, then the remembered language, the server's default, the first one") {
 		val audio = listOf(audioTrack(1, "eng"), audioTrack(2, "ger"), audioTrack(3, "ger"))
 
