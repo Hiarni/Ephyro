@@ -80,6 +80,24 @@ class SdkPlaybackHelperTests : FunSpec({
 		episodeQueue(chosen) { emptyList() } shouldBe listOf(chosen)
 	}
 
+	test("a long list from the remote control is loaded in parts and keeps its order") {
+		val ids = List(250) { UUID.randomUUID() }
+		val sizes = mutableListOf<Int>()
+		// The server answers in its own order and does not know one of them
+		val found = itemsById(ids) { some -> sizes += some.size; some.filter { it != ids[7] }.reversed().map { BaseItemDto(id = it, type = BaseItemKind.AUDIO) } }
+		sizes shouldBe listOf(100, 100, 50)
+		found.map { it.id } shouldBe ids - ids[7]
+	}
+
+	test("of a list that is too long the titles from the chosen one on play") {
+		val ids = List(10) { UUID.randomUUID() }
+		idsToPlay(ids, 3, 10) shouldBe ids
+		idsToPlay(ids, null, 4) shouldBe ids.take(4)
+		idsToPlay(ids, 3, 4) shouldBe ids.subList(3, 7)
+		idsToPlay(ids, 9, 4) shouldBe ids.takeLast(4)
+		idsToPlay(ids, 99, 4) shouldBe ids.takeLast(4)
+	}
+
 	test("every file of an episode is queued behind it") {
 		val (partA, partB) = List(2) { episode(UUID.randomUUID()) }
 		val list = listOf(episode(first, parts = 3), episode(second), episode(third, parts = 1))

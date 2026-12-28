@@ -13,16 +13,17 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.model.DataRefreshService
-import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.ui.itemhandling.ItemLauncherHelper
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.util.PlaybackHelper
+import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
+import org.jellyfin.androidtv.util.sdk.idsToPlay
+import org.jellyfin.androidtv.util.sdk.itemsById
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
-import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.api.sockets.subscribe
@@ -175,11 +176,11 @@ class SocketHandler(
 	private fun addToQueue(itemIds: List<UUID>) {
 		lifecycle.coroutineScope.launch(Dispatchers.Main) {
 			val items = try {
-				withContext(Dispatchers.IO) { api.itemsApi.getItems(ids = itemIds, fields = ItemRepository.itemFields).content.items }
+				withContext(Dispatchers.IO) { api.itemsById(idsToPlay(itemIds, null, SdkPlaybackHelper.ITEM_QUERY_LIMIT)) }
 			} catch (err: ApiClientException) {
 				return@launch Timber.w(err, "Unable to load items for the queue")
 			}
-			mediaManager.addToAudioQueue(items.filter { it.mediaType == MediaType.AUDIO }.sortedBy { itemIds.indexOf(it.id) })
+			mediaManager.addToAudioQueue(items.filter { it.mediaType == MediaType.AUDIO })
 		}
 	}
 

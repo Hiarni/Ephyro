@@ -186,7 +186,9 @@ class SdkPlaybackHelper(
 					recursive = true,
 					limit = ITEM_QUERY_LIMIT,
 					fields = ItemRepository.itemFields,
-					albumIds = listOf(mainItem.id)
+					// Not albumIds: the server goes by the name then and adds audio books and albums called the same
+					parentId = mainItem.id,
+					includeItemTypes = setOf(BaseItemKind.AUDIO),
 				)
 
 				response.items
@@ -294,11 +296,7 @@ class SdkPlaybackHelper(
 	override fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context) {
 		launchPlayback(context) {
 			val items = withContext(Dispatchers.IO) {
-				val response by api.itemsApi.getItems(
-					ids = itemIds,
-					fields = ItemRepository.itemFields,
-				)
-				response.items.withParts(::getParts)
+				api.itemsById(idsToPlay(itemIds, index, ITEM_QUERY_LIMIT)).withParts(::getParts)
 			}
 
 			// A title deleted or hidden from the user is missing in the answer
