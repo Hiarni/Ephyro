@@ -40,6 +40,7 @@ class ServerUserRepositoryImpl(
 				accessToken = authInfo?.accessToken,
 				imageTag = userInfo.imageTag,
 				lastUsed = userInfo.lastUsed,
+				hasPin = userInfo.pin != null,
 			)
 		}
 		?.sortedWith(compareByDescending<PrivateUser> { it.lastUsed }.thenBy { it.name })

@@ -78,6 +78,7 @@ import org.jellyfin.androidtv.ui.tv.details.SummaryDialog
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.koin.compose.koinInject
 import java.util.UUID
+import org.jellyfin.androidtv.ui.base.dialog.PinDialog
 
 private val ActionsWidth = 500.dp
 
@@ -120,6 +121,41 @@ fun UsersScreen(viewModel: StartupViewModel, serverId: UUID) {
 		}
 	}
 
+	var asking by remember { mutableStateOf<User?>(null) }
+	fun choose(user: User) {
+		if (viewModel.asksPin(user)) asking = user else signIn(user)
+	}
+
+	// Who is signed in by itself is asked without being chosen
+	val locked by viewModel.lockedAccount.collectAsState()
+	LaunchedEffect(locked, users) {
+		val account = locked?.takeIf { it.serverId == serverId } ?: return@LaunchedEffect
+		if (asking == null) asking = users?.firstOrNull { it.id == account.userId && viewModel.asksPin(it) }
+	}
+	asking?.let { user ->
+		fun close() {
+			viewModel.forgetLockedAccount()
+			asking = null
+		}
+
+		val wrong = stringResource(R.string.pin_wrong)
+		PinDialog(
+			title = stringResource(R.string.pin_of, user.name),
+			onPin = { pin ->
+				if (!viewModel.isPin(user, pin)) return@PinDialog wrong
+				close()
+				signIn(user)
+				null
+			},
+			onClose = ::close,
+			alternative = stringResource(R.string.pin_forgotten),
+			onAlternative = {
+				close()
+				viewModel.pages.show(StartupPage.Login(server.id, user.name))
+			},
+		)
+	}
+
 	Column(
 		horizontalAlignment = Alignment.CenterHorizontally,
 		modifier = Modifier
@@ -150,7 +186,7 @@ fun UsersScreen(viewModel: StartupViewModel, serverId: UUID) {
 					UserEntry(
 						user = user,
 						image = viewModel.getUserImage(server, user),
-						onClick = { signIn(user) },
+						onClick = { choose(user) },
 						onSignOut = { viewModel.signOut(server, user) },
 						onRemove = { viewModel.removeUser(server, it) },
 						modifier = with(focus) { Modifier.listFocusEntry(user.id.toString()) },
@@ -215,6 +251,7 @@ private fun UserEntry(
 	UserCard(
 		name = user.name,
 		image = image,
+		locked = user is PrivateUser && user.hasPin && user.accessToken != null,
 		onClick = onClick,
 		onLongClick = { menu.open(USER_CARD_ZOOM) },
 		modifier = modifier.then(with(menu) { Modifier.menuAnchor(USER_CARD_ZOOM) }),

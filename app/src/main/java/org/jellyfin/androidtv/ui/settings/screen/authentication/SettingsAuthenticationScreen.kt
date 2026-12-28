@@ -6,17 +6,23 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.repository.UserPins
+import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.base.Icon
 import org.jellyfin.androidtv.ui.base.Text
+import org.jellyfin.androidtv.ui.base.dialog.PinDialog
 import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
@@ -41,6 +47,23 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 	}
 
 	val storedServers by serverRepository.storedServers.collectAsState()
+
+	val pins = koinInject<UserPins>()
+	// Only for whoever is signed in, not in front of the picker
+	val account by koinInject<SessionRepository>().currentSession.collectAsState()
+	val session = account.takeUnless { launchedFromLogin }
+	val user by koinInject<UserRepository>().currentUser.collectAsState()
+	var hasPin by remember(session) { mutableStateOf(session != null && pins.isSet(session.serverId, session.userId)) }
+	var settingPin by remember { mutableStateOf(false) }
+	if (settingPin && session != null) NewPinDialog(
+		name = user?.name.orEmpty(),
+		onPin = { pin ->
+			if (pins.set(session.serverId, session.userId, pin)) hasPin = true
+			settingPin = false
+		},
+		onClose = { settingPin = false },
+	)
+	val scope = rememberCoroutineScope()
 
 	SettingsColumn(
 		title = stringResource(R.string.pref_servers_accounts),
@@ -82,6 +105,24 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 				captionContent = { Text(stringResource(sortBy.nameRes)) },
 				onClick = { router.push(Routes.AUTHENTICATION_SORT_BY) },
 				modifier = Modifier.focusKey(Routes.AUTHENTICATION_SORT_BY)
+			)
+		}
+
+		if (session != null) item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_pin)) },
+				captionContent = { Text(stringResource(R.string.pref_pin_description)) },
+				trailingContent = { Text(stringResource(if (hasPin) R.string.pin_set else R.string.pin_not_set)) },
+				onClick = { settingPin = true },
+				modifier = Modifier.focusKey("pin")
+			)
+		}
+
+		if (session != null && hasPin) item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pin_remove)) },
+				onClick = { scope.launch { if (pins.set(session.serverId, session.userId, null)) hasPin = false } },
+				modifier = Modifier.focusKey("pin_remove")
 			)
 		}
 
@@ -132,4 +173,24 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 			)
 		}
 	}
+}
+
+/** Asks twice: a slip would lock the user out. */
+@Composable
+private fun NewPinDialog(name: String, onPin: suspend (String) -> Unit, onClose: () -> Unit) {
+	var first by remember { mutableStateOf<String?>(null) }
+	val different = stringResource(R.string.pin_different)
+	PinDialog(
+		title = stringResource(if (first == null) R.string.pin_new_of else R.string.pin_repeat_of, name),
+		onPin = { pin ->
+			val before = first
+			when (before) {
+				null -> first = pin
+				pin -> onPin(pin)
+				else -> first = null
+			}
+			different.takeIf { before != null && before != pin }
+		},
+		onClose = onClose,
+	)
 }

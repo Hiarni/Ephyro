@@ -456,4 +456,17 @@
 	<string name="player_subtitle_not_read_in">Die Untertitel sind auf dem Server. Sie erscheinen hier, sobald er sie eingelesen hat</string>
 	<string name="play_with">Mit %1$s abspielen</string>
 	<string name="detail_tracks">Ton und Untertitel</string>
+	<string name="pref_pin">PIN für dieses Konto</string>
+	<string name="pref_pin_description">Beim Anmelden und beim Wechseln, nur auf diesem Gerät</string>
+	<string name="pin_set">Gesetzt</string>
+	<string name="pin_not_set">Nicht gesetzt</string>
+	<string name="pin_remove">PIN entfernen</string>
+	<string name="pin_of">PIN für %1$s</string>
+	<string name="pin_new_of">Neue PIN für %1$s</string>
+	<string name="pin_repeat_of">PIN für %1$s wiederholen</string>
+	<string name="pin_wrong">Falsche PIN</string>
+	<string name="pin_different">Die beiden PINs sind verschieden, bitte noch einmal</string>
+	<string name="pin_forgotten">Vergessen? Mit Passwort anmelden</string>
+	<string name="pin_delete_digit">Letzte Ziffer löschen</string>
+	<string name="pin_asked">Fragt nach einer PIN</string>
 </resources>

@@ -13,4 +13,6 @@ data class AuthenticationStoreUser(
 	@SerialName("last_used") val lastUsed: Long = Instant.now().toEpochMilli(),
 	@SerialName("image_tag") val imageTag: String? = null,
 	@SerialName("access_token") val accessToken: String? = null,
+	/** What [org.jellyfin.androidtv.auth.repository.UserPins] keeps of the PIN asked for on this device. */
+	@SerialName("pin") val pin: String? = null,
 )

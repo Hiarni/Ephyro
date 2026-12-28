@@ -28,24 +28,37 @@ import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.operations.UserApi
 import org.jellyfin.sdk.model.DeviceInfo
 import java.util.UUID
+import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
+import org.jellyfin.sdk.api.client.Response
+import org.jellyfin.sdk.api.operations.ClientLogApi
+import org.jellyfin.sdk.model.api.UserDto
 
 class SessionRepositoryTests : FunSpec({
 	val serverId = UUID.randomUUID()
 	val userId = UUID.randomUUID()
 
-	class Setup {
+	class Setup(pin: String? = null, behavior: UserSelectBehavior = UserSelectBehavior.LAST_USER) {
 		val servers = mockk<ServerRepository>(relaxed = true) {
 			coEvery { getServer(serverId, any()) } returns Server(serverId, "Demo", "http://demo.test", version = "12.4.0")
 		}
 		val users = UserRepositoryImpl()
 		val userApi = mockk<UserApi>()
-		val api = mockk<ApiClient>(relaxed = true) { every { getOrCreateApi(UserApi::class, any()) } returns userApi }
+		val api = mockk<ApiClient>(relaxed = true) {
+			every { getOrCreateApi(UserApi::class, any()) } returns userApi
+			every { getOrCreateApi(ClientLogApi::class, any()) } returns mockk(relaxed = true)
+		}
 		val store = mockk<AuthenticationStore>(relaxed = true) {
 			every { getServer(serverId) } returns AuthenticationStoreServer(name = "Demo", address = "http://demo.test")
-			every { getUser(serverId, userId) } returns AuthenticationStoreUser(name = "A", accessToken = "token")
+			every { getUser(serverId, userId) } returns AuthenticationStoreUser(name = "A", accessToken = "token", pin = pin)
 		}
 		val sessions = SessionRepositoryImpl(
-			authenticationPreferences = mockk(relaxed = true),
+			authenticationPreferences = mockk(relaxed = true) {
+				every { this@mockk[AuthenticationPreferences.alwaysAuthenticate] } returns false
+				every { this@mockk[AuthenticationPreferences.autoLoginUserBehavior] } returns behavior
+				every { this@mockk[AuthenticationPreferences.lastServerId] } returns serverId.toString()
+				every { this@mockk[AuthenticationPreferences.lastUserId] } returns userId.toString()
+			},
 			authenticationStore = store,
 			userApiClient = api,
 			preferencesRepository = mockk(relaxed = true),
@@ -101,6 +114,35 @@ class SessionRepositoryTests : FunSpec({
 			coEvery { setup.userApi.getCurrentUser() } throws InvalidStatusException(401)
 			setup.sessions.switchCurrentSession(serverId, userId) shouldBe false
 			setup.sessions.currentSession.value.shouldBeNull()
+		}
+	}
+
+	test("whoever has a PIN is not signed in by the start of the app, it is asked for") {
+		runTest {
+			val setup = Setup(pin = "salt:hash")
+			setup.sessions.restoreSession(destroyOnly = false)
+			setup.sessions.currentSession.value.shouldBeNull()
+			setup.sessions.lockedAccount.value?.userId shouldBe userId
+			coVerify(exactly = 0) { setup.userApi.getCurrentUser() }
+
+			setup.sessions.forgetLockedAccount()
+			setup.sessions.lockedAccount.value.shouldBeNull()
+		}
+	}
+
+	test("leaving the app locks only an account with a PIN, switching the user asks nobody") {
+		for (pin in listOf(null, "salt:hash")) runTest {
+			val setup = Setup(pin)
+			coEvery { setup.userApi.getCurrentUser() } returns Response(UserDto(id = userId, name = "A", hasPassword = true, hasConfiguredPassword = true, hasConfiguredEasyPassword = false), 200, emptyMap())
+			setup.sessions.switchCurrentSession(serverId, userId) shouldBe true
+			setup.sessions.lockedAccount.value.shouldBeNull()
+
+			setup.sessions.restoreSession(destroyOnly = true)
+			setup.sessions.currentSession.value?.userId shouldBe userId.takeIf { pin == null }
+			setup.sessions.lockedAccount.value?.userId shouldBe userId.takeIf { pin != null }
+
+			setup.sessions.destroyCurrentSession()
+			setup.sessions.lockedAccount.value.shouldBeNull()
 		}
 	}
 })

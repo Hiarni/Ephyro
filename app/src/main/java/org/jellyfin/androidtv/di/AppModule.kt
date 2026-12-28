@@ -251,7 +251,7 @@ val appModule = module {
 	single { VimuExternalPlayerApi() } bind ExternalPlayerApi::class
 	single { DefaultExternalPlayerApi() }
 
-	viewModel { StartupViewModel(get(), get(), get(), get(), onAccountGone = { LeanbackChannelWorker.update(get()) }) }
+	viewModel { StartupViewModel(get(), get(), get(), get(), get(), get(), onAccountGone = { LeanbackChannelWorker.update(get()) }) }
 	viewModel { UserLoginViewModel(get(), get(), get(), get(defaultDeviceInfo)) }
 	viewModel { NextUpViewModel(get(), get(), get()) }
 	viewModel { NextFilmPartViewModel(get(), get(), get(), get(), get()) }

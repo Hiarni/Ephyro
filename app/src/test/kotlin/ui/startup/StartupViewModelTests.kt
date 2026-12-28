@@ -44,7 +44,7 @@ class StartupViewModelTests : FunSpec({
 		every { this@mockk[AuthenticationPreferences.sortBy] } returns AuthenticationSortBy.ALPHABETICAL
 	}
 
-	fun viewModel(users: ServerUserRepository) = StartupViewModel(servers, users, mockk(relaxed = true), preferences)
+	fun viewModel(users: ServerUserRepository) = StartupViewModel(servers, users, mockk(relaxed = true), preferences, mockk(relaxed = true), mockk(relaxed = true))
 
 	test("the users of this device are there at once, the public ones follow without a second card") {
 		runTest(dispatcher) {

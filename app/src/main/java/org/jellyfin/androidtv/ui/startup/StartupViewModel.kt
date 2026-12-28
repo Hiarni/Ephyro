@@ -23,6 +23,8 @@ import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import java.util.UUID
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.repository.UserPins
 
 /** The users of a server. [users] is null as long as there are none, but the server was not asked for its public ones yet. */
 data class ServerUsers(val serverId: UUID, val users: List<User>?)
@@ -32,6 +34,8 @@ class StartupViewModel(
 	private val serverUserRepository: ServerUserRepository,
 	private val authenticationRepository: AuthenticationRepository,
 	private val authenticationPreferences: AuthenticationPreferences,
+	private val sessionRepository: SessionRepository,
+	private val pins: UserPins,
 	/** An account signed out or is gone, on the home screen of the device too. */
 	private val onAccountGone: () -> Unit = {},
 ) : ViewModel() {
@@ -97,6 +101,17 @@ class StartupViewModel(
 	fun authenticate(server: Server, user: User): Flow<LoginState> =
 		authenticationRepository.authenticate(server, AutomaticAuthenticateMethod(user))
 
+	/** Whether [user] has to enter their PIN first. Whoever always signs in with the password is asked for that one. */
+	fun asksPin(user: User) =
+		!authenticationPreferences[AuthenticationPreferences.alwaysAuthenticate] && pins.isAsked(user.serverId, user.id)
+
+	suspend fun isPin(user: User, pin: String) = pins.matches(user.serverId, user.id, pin)
+
+	/** The user to ask for their PIN without being chosen. */
+	val lockedAccount = sessionRepository.lockedAccount
+
+	fun forgetLockedAccount() = sessionRepository.forgetLockedAccount()
+
 	fun getUserImage(server: Server, user: User): String? =
 		authenticationRepository.getUserImageUrl(server, user)
 
@@ -139,7 +154,8 @@ class StartupViewModel(
 
 	suspend fun getLastServer(): Server? {
 		serverRepository.loadStoredServers()
-		return serverRepository.storedServers.value.maxByOrNull { it.dateLastAccessed }
+		return lockedAccount.value?.let { getServer(it.serverId) }
+			?: serverRepository.storedServers.value.maxByOrNull { it.dateLastAccessed }
 	}
 
 	/** Asks the server for its name, version and notice; what changed shows up in [storedServers]. */

@@ -49,10 +49,16 @@ interface SessionRepository {
 	val currentSession: StateFlow<Session?>
 	val state: StateFlow<SessionRepositoryState>
 
+	/** Who would be signed in, was it not for their PIN: it is asked for right away. */
+	val lockedAccount: StateFlow<Session?>
+
 	suspend fun restoreSession(destroyOnly: Boolean)
 	/** False when the session can not be used. Throws an [ApiClientException] when the server does not answer. */
 	suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean
 	fun destroyCurrentSession()
+
+	/** The PIN of [lockedAccount] was not entered, somebody else may want in. */
+	fun forgetLockedAccount()
 }
 
 class SessionRepositoryImpl(
@@ -72,6 +78,8 @@ class SessionRepositoryImpl(
 	override val currentSession = _currentSession.asStateFlow()
 	private val _state = MutableStateFlow(SessionRepositoryState.READY)
 	override val state = _state.asStateFlow()
+	private val _lockedAccount = MutableStateFlow<Session?>(null)
+	override val lockedAccount = _lockedAccount.asStateFlow()
 
 	override suspend fun restoreSession(destroyOnly: Boolean): Unit = withContext(NonCancellable) {
 		currentSessionMutex.withLock {
@@ -81,16 +89,19 @@ class SessionRepositoryImpl(
 
 			val alwaysAuthenticate = authenticationPreferences[AuthenticationPreferences.alwaysAuthenticate]
 			val autoLoginBehavior = authenticationPreferences[AuthenticationPreferences.autoLoginUserBehavior]
+			val current = currentSession.value
 
 			try {
 				when {
 					alwaysAuthenticate -> destroyCurrentSession()
 					autoLoginBehavior == DISABLED -> destroyCurrentSession()
-					autoLoginBehavior == LAST_USER && !destroyOnly -> setCurrentSession(createLastUserSession())
+					// The app is left: it asks again when it is opened the next time
+					destroyOnly && current != null && current.hasPin -> lock(current)
+					autoLoginBehavior == LAST_USER && !destroyOnly -> restore(createLastUserSession())
 					autoLoginBehavior == SPECIFIC_USER && !destroyOnly -> {
 						val serverId = authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()
 						val userId = authenticationPreferences[AuthenticationPreferences.autoLoginUserId].toUUIDOrNull()
-						if (serverId != null && userId != null) setCurrentSession(createUserSession(serverId, userId))
+						if (serverId != null && userId != null) restore(createUserSession(serverId, userId))
 					}
 				}
 			} catch (err: ApiClientException) {
@@ -99,6 +110,21 @@ class SessionRepositoryImpl(
 
 			_state.value = SessionRepositoryState.READY
 		}
+	}
+
+	private val Session.hasPin get() = authenticationStore.getUser(serverId, userId)?.pin != null
+
+	private suspend fun restore(session: Session?) {
+		if (session?.hasPin == true) lock(session) else setCurrentSession(session)
+	}
+
+	private fun lock(session: Session) {
+		destroyCurrentSession()
+		_lockedAccount.value = session
+	}
+
+	override fun forgetLockedAccount() {
+		_lockedAccount.value = null
 	}
 
 	override suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean {
@@ -135,6 +161,7 @@ class SessionRepositoryImpl(
 
 		userRepository.setCurrentUser(null)
 		serverRepository.setCurrentServer(null)
+		_lockedAccount.value = null
 		_currentSession.value = null
 		_state.value = SessionRepositoryState.READY
 	}
@@ -187,6 +214,7 @@ class SessionRepositoryImpl(
 		}
 		preferencesRepository.onSessionChanged()
 		onSessionChanged()
+		_lockedAccount.value = null
 		_currentSession.value = session
 
 		return true

@@ -35,6 +35,8 @@ data class PrivateUser(
 	override val accessToken: String?,
 	override val imageTag: String?,
 	val lastUsed: Long,
+	/** Whether a PIN is asked for before this device signs them in. */
+	val hasPin: Boolean = false,
 ) : User() {
 	override fun withToken(accessToken: String) = copy(accessToken = accessToken)
 }
