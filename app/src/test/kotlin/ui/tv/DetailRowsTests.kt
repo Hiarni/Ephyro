@@ -59,6 +59,14 @@ class DetailRowsTests : FunSpec({
 		DetailRows.of(movie, settings.copy(castSize = 170)).first().cards.height shouldBe 170
 	}
 
+	test("round people are as wide as their upright pictures, and only they are round") {
+		val movie = detailItem(BaseItemKind.MOVIE).copy(people = people, chapters = listOf(chapter(0)))
+		DetailRows.of(movie, settings).none { it.cards.round } shouldBe true
+		val rows = DetailRows.of(movie, settings.copy(castRound = true)).associateBy { it.key }
+		rows.getValue("cast").cards.height shouldBe 101
+		rows.filterValues { it.cards.round }.keys shouldBe setOf("cast")
+	}
+
 	test("the settings size the chapters and the similar titles, each on its own") {
 		val movie = detailItem(BaseItemKind.MOVIE).copy(chapters = listOf(chapter(0)))
 		val heights = DetailRows.of(movie, settings.copy(chapterSize = 155, similarSize = 230)).associate { it.key to it.cards.height }

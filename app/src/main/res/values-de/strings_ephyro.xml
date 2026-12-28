@@ -166,6 +166,8 @@
 	<string name="pref_chapter_size">Größe der Kapitelbilder</string>
 	<string name="pref_similar_size">Größe der Cover bei Ähnliches</string>
 	<string name="pref_size_default">Standard</string>
+	<string name="pref_cast_round">Runde Darstellerbilder</string>
+	<string name="pref_cast_round_description">Kreise statt hochkanter Bilder; die Namen stehen immer darunter</string>
 	<string name="pref_cast_size">Größe der Darstellerbilder</string>
 	<string name="pref_cast_size_small">Klein</string>
 	<string name="pref_cast_size_normal">Normal</string>

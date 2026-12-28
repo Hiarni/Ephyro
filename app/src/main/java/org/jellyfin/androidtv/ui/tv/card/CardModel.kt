@@ -27,6 +27,8 @@ data class CardModel(
 	val buttonText: String? = null,
 	/** Show the whole image (channel logos) instead of cropping it to the card. */
 	val fit: Boolean = false,
+	/** A circle instead of the shape of the covers (people). */
+	val round: Boolean = false,
 	/** Title and subtitle below the card (rows) instead of a title on the card (grids). */
 	val preview: Boolean = false,
 	/** The texts of [preview] stand there without the focus too. */

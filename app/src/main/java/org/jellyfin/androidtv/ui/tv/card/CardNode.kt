@@ -83,6 +83,7 @@ import org.jellyfin.androidtv.ui.decodeBlurHash
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchorItem
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchor
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
+import org.jellyfin.androidtv.util.coil.FaceCircleTransformation
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -383,7 +384,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		val density = requireDensity()
 		val width = (model.widthDp * density.density).roundToInt().coerceAtLeast(1)
 		val height = (model.heightDp * density.density).roundToInt().coerceAtLeast(1)
-		val radius = environment.coverShape.topStart.toPx(Size(width.toFloat(), height.toFloat()), density)
+		val radius = environment.shape(model).topStart.toPx(Size(width.toFloat(), height.toFloat()), density)
 		val fade = !environment.lightMode && environment.motion.transitions
 		request = loader.enqueue(
 			ImageRequest.Builder(context)
@@ -391,7 +392,10 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 				.size(width, height)
 				// Fill the card as the cover draws it (crop), so a different aspect ratio is not decoded too small
 				.scale(if (model.fit) Scale.FIT else Scale.FILL)
-				.apply { if (radius > 0f) transformations(RoundedCornersTransformation(radius)) }
+				.apply {
+					if (model.round) transformations(FaceCircleTransformation())
+					else if (radius > 0f) transformations(RoundedCornersTransformation(radius))
+				}
 				.listener(onSuccess = { _, result ->
 					if (imageUrl != url) return@listener
 					val bitmap = result.image.toBitmap().asImageBitmap()
@@ -440,7 +444,7 @@ internal class TvCardNode(element: TvCardElement) : DelegatingNode(), DrawModifi
 		// In whole pixels, as the image is decoded and drawn, so the frame lies exactly on the cover's edge
 		val coverSize = Size(model.widthDp.dp.roundToPx().toFloat(), model.heightDp.dp.roundToPx().toFloat())
 		val image = image
-		val radius = environment.coverShape.topStart.toPx(coverSize, this)
+		val radius = environment.shape(model).topStart.toPx(coverSize, this)
 
 		if (image == null || imageAlpha < 1f) placeholder?.let { drawPlaceholder(it, coverSize, radius) }
 		if (image != null) drawCover(image, coverSize)

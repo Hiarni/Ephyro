@@ -69,6 +69,7 @@ class ShippedDefaultsTests : FunSpec({
 		UserPreferences.clockLook.color.defaultValue shouldBe FocusFrameColor.GOLD
 		UserPreferences.clockLook.date.defaultValue shouldBe true
 		UserPreferences.castEnabled.defaultValue shouldBe false
+		UserPreferences.castRound.defaultValue shouldBe false
 		UserPreferences.chaptersEnabled.defaultValue shouldBe true
 		UserPreferences.focusFrameStyle.defaultValue shouldBe FocusFrameStyle.HALO
 		UserPreferences.cardZoom.defaultValue shouldBe CARD_ZOOM_DEFAULT

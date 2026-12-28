@@ -42,6 +42,8 @@ fun SettingsCustomizationDetailsScreen() {
 			)
 		}
 
+		item { SettingsSwitch(UserPreferences.castRound, R.string.pref_cast_round, R.string.pref_cast_round_description) }
+
 		item { SettingsSwitch(UserPreferences.episodeStarts, R.string.pref_episode_starts, R.string.pref_episode_starts_description) }
 
 		item { SettingsSwitch(UserPreferences.techDetailsEnabled, R.string.tech_details_enabled, R.string.tech_details_enabled_description) }

@@ -9,16 +9,20 @@ import org.jellyfin.androidtv.ui.tv.browse.BrowseCardStyle
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowQuery
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowTitle
+import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.sdk.buildChapterItems
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.PersonKind
+import kotlin.math.roundToInt
 
 /** Which rows the settings allow on a details page. */
 data class DetailRowSettings(
 	val cast: Boolean = true,
 	/** Height of the pictures of people. */
 	val castSize: Int = 130,
+	/** People as circles, as wide as their upright pictures would be. */
+	val castRound: Boolean = false,
 	val chapters: Boolean = true,
 	/** Heights of the cards of the other rows that can be sized. */
 	val chapterSize: Int = 120,
@@ -154,7 +158,9 @@ object DetailRows {
 	): BrowseRowSpec? {
 		val people = item.people.orEmpty().filter { kind == null || it.type == kind }
 		if (!settings.cast || people.isEmpty()) return null
-		return row(key, title, BrowseRowQuery.People(people), style(settings.castSize, static = true))
+		val cards = if (!settings.castRound) style(settings.castSize, static = true)
+		else style((settings.castSize * ImageHelper.ASPECT_RATIO_7_9).roundToInt(), static = true).copy(round = true)
+		return row(key, title, BrowseRowQuery.People(people), cards)
 	}
 
 	private fun chapters(item: BaseItemDto, settings: DetailRowSettings): BrowseRowSpec? {

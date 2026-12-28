@@ -40,6 +40,7 @@ class CardBrowseRowFactory(
 			staticHeight = style.height,
 			showInfo = style.showInfo,
 			recordings = style.recordings,
+			round = style.round,
 		)
 		return when (content) {
 			is BrowseContent.Item -> content.rowItem(style).let { row ->

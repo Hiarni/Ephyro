@@ -29,6 +29,9 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import kotlin.math.round
 
 private const val BLURHASH_RESOLUTION = 32
+
+// The server fits the picture into a box: a portrait 2:3 in one this much larger is as wide as its circle
+private const val ROUND_PICTURE_BOX = 1.5f
 private val NoBadges = CardBadgeData()
 
 // Two lines of text fit in, one word like "Fernsehaufnahmen" as well
@@ -58,6 +61,8 @@ data class CardListStyle(
 	/** Grids: when a card shows its title; below the card it takes [titleHeight] dp. */
 	val titles: CardTitles = CardTitles.AUTO,
 	val titleHeight: Int = 0,
+	/** Rows of people: circles of [staticHeight], their names always below them. */
+	val round: Boolean = false,
 )
 
 /** The settings every card of a screen is built with; other ones build the cards anew. */
@@ -101,13 +106,14 @@ class CardModelFactory(
 	 */
 	fun create(item: BaseRowItem, style: CardListStyle, key: String, decodePlaceholder: Boolean = true): CardModel {
 		val config = item.getDisplayConfig(style.imageType, style.uniformAspect).shaped(item, style.shape)
-		val aspectRatio = config.cardAspectRatio()
+		val aspectRatio = if (style.round) 1f else config.cardAspectRatio()
 		val size = item.cardSize(aspectRatio, style.staticHeight).let { size -> style.cellAspect?.let(size::fitCell) ?: size }
 		val image = if (settings.hideSpoilers) item.spoilerFree(config.image, aspectRatio) else config.image
+		val box = if (style.round) ROUND_PICTURE_BOX else 1f
 		val url = image?.getUrl(
 			api,
-			maxWidth = with(density) { size.width.roundToPx() },
-			maxHeight = with(density) { size.height.roundToPx() },
+			maxWidth = with(density) { (size.width * box).roundToPx() },
+			maxHeight = with(density) { (size.height * box).roundToPx() },
 		)
 		val blurHash = image?.blurHash?.takeIf { blurHashAllowed && aspectRatio > 0 }
 		if (blurHash != null && decodePlaceholder) blurHashSize(aspectRatio).let { (w, h) -> decodeBlurHash(blurHash, w, h) }
@@ -126,7 +132,9 @@ class CardModelFactory(
 			heightDp = size.height.value,
 			iconRes = config.iconRes,
 			fit = config.scaleType == ImageView.ScaleType.FIT_CENTER,
+			round = style.round,
 			preview = preview,
+			previewAlways = style.round,
 			overlayTitle = !preview && when (style.titles) {
 				CardTitles.AUTO -> item.showCardInfoOverlay
 				CardTitles.SELECTED -> true

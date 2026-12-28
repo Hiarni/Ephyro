@@ -183,6 +183,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			rows = DetailRowSettings(
 				cast = userPreferences[UserPreferences.castEnabled],
 				castSize = userPreferences[UserPreferences.castSize],
+				castRound = userPreferences[UserPreferences.castRound],
 				chapters = userPreferences[UserPreferences.chaptersEnabled],
 				chapterSize = userPreferences[UserPreferences.chapterSize],
 				similarSize = userPreferences[UserPreferences.similarSize],

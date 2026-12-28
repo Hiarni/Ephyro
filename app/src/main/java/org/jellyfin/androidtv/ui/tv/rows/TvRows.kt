@@ -69,6 +69,9 @@ import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 internal val RowAlignTop = 36.dp
 val RowPaddingStart = 56.dp
 
+/** More room between circles: the names below them always stand there. */
+private val RoundGap = 11.dp
+
 /** Room above and below the cards of a row; more around large cards, see [rowPadding]. */
 private const val ROW_PADDING = 8f
 /** What the title of a row leaves free below its letters, and a card with the title of the next row between their texts. */
@@ -364,7 +367,7 @@ private fun TvRowScope.CardRow(row: ItemRow, width: Dp, actions: TvRowActions) {
 			LazyRow(
 				state = rowState,
 				contentPadding = PaddingValues(start = RowPaddingStart, top = above.dp, end = RowPaddingStart, bottom = below.dp),
-				horizontalArrangement = Arrangement.spacedBy(gap.dp),
+				horizontalArrangement = Arrangement.spacedBy(gap.dp + if (row.entries.firstOrNull()?.model?.round == true) RoundGap else 0.dp),
 				// Coming into the row lands on the card it had the focus on
 				modifier = Modifier
 					.focusAnchor(rowKey)

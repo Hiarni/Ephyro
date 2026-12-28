@@ -166,6 +166,8 @@
 	<string name="pref_chapter_size">Size of chapter pictures</string>
 	<string name="pref_similar_size">Size of covers in More like this</string>
 	<string name="pref_size_default">Default</string>
+	<string name="pref_cast_round">Round cast pictures</string>
+	<string name="pref_cast_round_description">Circles instead of upright pictures; the names always stand below them</string>
 	<string name="pref_cast_size">Size of cast pictures</string>
 	<string name="pref_cast_size_small">Small</string>
 	<string name="pref_cast_size_normal">Normal</string>

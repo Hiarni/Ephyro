@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
@@ -40,6 +41,7 @@ import kotlin.math.ceil
 private const val TITLE_LINE_DP = 16f
 private const val TITLE_SPACE_DP = 8
 private val Space = Tokens.Space.spaceXs
+private val RoundTextExtra = 10.dp
 private val TitleStyle = TextStyle(color = Tokens.Color.colorGrey100, fontSize = 12.sp, textAlign = TextAlign.Center)
 private val SubtitleStyle = TextStyle(color = Tokens.Color.colorGrey300, fontSize = 10.sp, textAlign = TextAlign.Center)
 private val OverlayTitleStyle = TextStyle(color = Tokens.Color.colorWhite, textAlign = TextAlign.Center)
@@ -122,7 +124,7 @@ private fun CardFallbackImage(model: CardModel) {
 	Box(
 		modifier = Modifier
 			.fillMaxSize()
-			.background(JellyfinTheme.colorScheme.surface, LocalCardEnvironment.current.coverShape),
+			.background(JellyfinTheme.colorScheme.surface, LocalCardEnvironment.current.shape(model)),
 		contentAlignment = Alignment.Center,
 	) {
 		Image(
@@ -197,11 +199,14 @@ private fun CardPreviewText(model: CardModel, focused: MutableState<Boolean>) {
 		(if (model.title != null) lines.title else 0.dp) +
 		(if (model.subtitle != null) lines.subtitle + (if (model.title != null) Space else 0.dp) else 0.dp)
 
-	Box(modifier = Modifier.fillMaxWidth().height(height)) {
+	// Circles stand further apart: their names may go a little beyond them
+	val side = if (model.round) 0.dp else Space
+	val width = if (model.round) Modifier.requiredWidth(model.widthDp.dp + RoundTextExtra) else Modifier.fillMaxWidth()
+	Box(modifier = width.height(height)) {
 		val runs = focused.value
 		if (runs || model.previewAlways) {
 			Column(
-				modifier = Modifier.padding(start = Space, end = Space, top = Space * 2, bottom = Space),
+				modifier = Modifier.padding(start = side, end = side, top = Space * 2, bottom = Space),
 				verticalArrangement = Arrangement.spacedBy(Space),
 			) {
 				model.title?.let { if (runs) PreviewLine(it, TitleStyle) else StillLine(it, TitleStyle) }

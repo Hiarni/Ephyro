@@ -450,10 +450,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var techDetailsEnabled = booleanPreference("tech_details_enabled", true)
 
 		/**
-		 * Cast and crew row on details pages, and the height of its cards in dp
+		 * Cast and crew row on details pages, the height of its cards in dp, and circles instead of upright pictures
 		 */
 		var castEnabled = booleanPreference("details_cast_enabled", false)
 		var castSize = intPreference("details_cast_size_dp", 100)
+		var castRound = booleanPreference("details_cast_round", false)
 
 		/**
 		 * Chapters row on details pages, and the height of its cards in dp

@@ -205,6 +205,8 @@ data class BrowseCardStyle(
 	val recordings: Boolean = false,
 	/** Episodes among those of their season: number, name and length always stand below them. */
 	val episodes: Boolean = false,
+	/** People as circles, their names always below them. */
+	val round: Boolean = false,
 	/** What OK does on an item that is not opened anyway. */
 	val selectAction: BaseRowItemSelectAction = BaseRowItemSelectAction.ShowDetails,
 ) {

@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.tv.card
 
 import android.content.Context
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -73,7 +74,9 @@ class CardEnvironment(
 	val badges: State<CardBadgeLook> = DefaultBadges,
 	/** How far the focused card grows and whether it does so softly. */
 	val motion: Motion = Motion(),
-)
+) {
+	fun shape(model: CardModel): CornerBasedShape = if (model.round) CircleShape else coverShape
+}
 
 private val DefaultFocusFrame: State<FocusFrameLook> = mutableStateOf(FocusFrameLook.Default)
 private val DefaultBadges: State<CardBadgeLook> = mutableStateOf(CardBadgeLook.Default)
