@@ -114,10 +114,13 @@ class PlayerFocus {
 		if (!focus(last)) focus(PlayerTransport.PLAY)
 	}
 
+	fun toSkip() = focus(SKIP)
+
 	private fun focus(key: Any) = runCatching { requester(key).requestFocus() }.getOrDefault(false)
 
 	companion object {
 		const val TIMELINE = "timeline"
+		const val SKIP = "skip"
 	}
 }
 

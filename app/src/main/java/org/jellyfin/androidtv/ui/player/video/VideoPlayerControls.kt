@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -283,9 +285,23 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 				if (options.clock) HeaderClock(modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = EdgeX), shadow = true)
 			}
 
+			// Whatever part the video is in, also long after the offer went away
+			val skippable = rememberSkippable(session, barVisible && !seekOnly)
+			var barHeight by remember { mutableIntStateOf(0) }
+			if (skippable != null && !seekOnly) SkipButton(
+				type = skippable,
+				onClick = state::skip,
+				modifier = Modifier
+					.align(if (drawer) Alignment.BottomStart else Alignment.BottomEnd)
+					.padding(start = EdgeX, end = EdgeX, bottom = with(LocalDensity.current) { barHeight.toDp() } + 12.dp)
+					.focusRequester(focus.requester(PlayerFocus.SKIP))
+					.onFocusChanged { if (it.isFocused) focus.last = PlayerFocus.SKIP },
+			)
+
 			Column(
 				modifier = Modifier
 					.align(Alignment.BottomStart)
+					.onSizeChanged { barHeight = it.height }
 					.fillMaxWidth(if (drawer) DRAWER_BAR_WIDTH else 1f)
 					.padding(bottom = EdgeY),
 			) {
@@ -327,8 +343,14 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 						onFocused = if (seekOnly) null else ({ focus.last = PlayerFocus.TIMELINE }),
 						// Above it is the row of the page, or nothing: then it means away with the controls
 						onUp = {
-							if (!rowShown) state.hide()
-							!rowShown
+							when {
+								rowShown -> false
+								skippable != null -> focus.toSkip()
+								else -> {
+									state.hide()
+									true
+								}
+							}
 						},
 						preview = { seek ->
 							SeekPreview(seek, seekPicture(trickplay, item, source?.id, seek), hasPictures, chapterName(options, chapters, seek))

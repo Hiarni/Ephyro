@@ -31,6 +31,7 @@ import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
+import kotlin.time.Duration
 
 /**
  * Loads the media segments of the playing item and acts on them per segment type: skip, ask to skip (see [askToSkip]) or nothing.
@@ -84,6 +85,17 @@ class MediaSegmentService(
 			val playingItemId = manager.queue.entry.value?.baseItem?.id
 			if (!MediaSegmentAskTracker.belongsTo(segment, playingItemId)) return@launch
 			manager.state.skipTo(segment.endTicks.ticks)
+		}
+	}
+
+	/** The part of the playing item around [position] that can be skipped, also when it was not offered (any more). */
+	fun skippableAt(position: Duration): MediaSegmentDto? {
+		val entry = manager.queue.entry.value ?: return null
+		val segments = entry.mediaSegments?.takeIf { it.isNotEmpty() } ?: return null
+		val actions = segmentActions(entry)
+		return segments.firstOrNull { segment ->
+			position >= segment.startTicks.ticks && position < segment.endTicks.ticks &&
+				MediaSegmentDecision.decide(segment, actions) != MediaSegmentAction.NOTHING
 		}
 	}
 

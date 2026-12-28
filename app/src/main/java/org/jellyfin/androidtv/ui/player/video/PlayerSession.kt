@@ -149,8 +149,17 @@ class PlayerSession(
 	/** The part that is offered to be skipped. */
 	var offeredSegment: MediaSegmentDto? = null
 
+	/** The part the video is in, as long as skipping it is worth it. */
+	val skippable: MediaSegmentDto?
+		get() {
+			val position = position
+			if (live || !ready) return null
+			return playbackManager.getService<MediaSegmentService>()?.skippableAt(position)
+				?.takeIf { skipOfferTime(position, it.endTicks.ticks) > Duration.ZERO }
+		}
+
 	override fun skipSegment() {
-		val segment = offeredSegment ?: return
+		val segment = offeredSegment ?: skippable ?: return
 		offeredSegment = null
 		playbackManager.getService<MediaSegmentService>()?.skip(segment)
 	}

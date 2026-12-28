@@ -375,6 +375,15 @@ class PlayerControlState(
 		}
 	}
 
+	/** The button for it in the controls: the video goes on behind that part. */
+	fun skip() {
+		cancelSeek()
+		withdrawSkip()
+		target.skipSegment()
+		if (target.paused) target.play()
+		hide()
+	}
+
 	fun withdrawSkip() {
 		skipJob?.cancel()
 		skipOffered = false

@@ -1,6 +1,8 @@
 package org.jellyfin.androidtv.ui.player.video
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -8,6 +10,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -23,6 +28,12 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 import org.jellyfin.sdk.model.extensions.ticks
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import org.jellyfin.androidtv.ui.base.button.ButtonBase
+import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
+import org.jellyfin.androidtv.ui.base.focus.FocusFrameSettings
+import org.jellyfin.androidtv.ui.base.focus.focusFrame
+import org.koin.compose.koinInject
 
 /** An offer goes away by itself after this time. */
 private val OfferTime = 8.seconds
@@ -53,6 +64,60 @@ fun FollowSkipOffers(session: PlayerSession, state: PlayerControlState) = Launch
 	}
 }
 
+/** The kind of the part the video is in, null outside of one. Asks the player while [visible]. */
+@Composable
+fun rememberSkippable(session: PlayerSession, visible: Boolean): MediaSegmentType? {
+	val type by produceState<MediaSegmentType?>(null, session, visible) {
+		while (visible) {
+			value = session.skippable?.type
+			delay(SKIPPABLE_UPDATE_MS)
+		}
+	}
+	return type
+}
+
+private const val SKIPPABLE_UPDATE_MS = 500L
+
+private val MediaSegmentType?.skipText: Int
+	get() = when (this) {
+		MediaSegmentType.INTRO -> R.string.player_skip_intro
+		MediaSegmentType.RECAP -> R.string.player_skip_recap
+		MediaSegmentType.PREVIEW -> R.string.player_skip_preview
+		MediaSegmentType.OUTRO -> R.string.player_skip_outro
+		MediaSegmentType.COMMERCIAL -> R.string.player_skip_commercial
+		else -> R.string.segment_action_skip
+	}
+
+/** The button for the part the video is in, above the end of the controls. */
+@Composable
+fun SkipButton(type: MediaSegmentType, onClick: () -> Unit, modifier: Modifier = Modifier) {
+	val interactionSource = remember { MutableInteractionSource() }
+	val focused by interactionSource.collectIsFocusedAsState()
+	val look = koinInject<FocusFrameSettings>().look
+	ButtonBase(
+		onClick = onClick,
+		interactionSource = interactionSource,
+		shape = CircleShape,
+		colors = ButtonDefaults.colors(
+			containerColor = EphyroColors.Surface.copy(alpha = 0.92f),
+			contentColor = EphyroColors.Text,
+			focusedContainerColor = EphyroColors.Text,
+			focusedContentColor = EphyroColors.Background,
+		),
+		modifier = modifier.then(if (focused) Modifier.focusFrame(CircleShape, look) else Modifier),
+	) {
+		Row(
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+		) {
+			val color = if (focused) EphyroColors.Background else EphyroColors.Text
+			Icon(ImageVector.vectorResource(R.drawable.ic_next), contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
+			PlayerText(stringResource(type.skipText), 15, color = color)
+		}
+	}
+}
+
 /** "OK · Intro überspringen". */
 @Composable
 fun SkipOffer(type: MediaSegmentType?, modifier: Modifier = Modifier) = Row(
@@ -69,16 +134,7 @@ fun SkipOffer(type: MediaSegmentType?, modifier: Modifier = Modifier) = Row(
 		modifier = Modifier.size(20.dp),
 	)
 	PlayerText(
-		text = stringResource(
-			when (type) {
-				MediaSegmentType.INTRO -> R.string.player_skip_intro
-				MediaSegmentType.RECAP -> R.string.player_skip_recap
-				MediaSegmentType.PREVIEW -> R.string.player_skip_preview
-				MediaSegmentType.OUTRO -> R.string.player_skip_outro
-				MediaSegmentType.COMMERCIAL -> R.string.player_skip_commercial
-				else -> R.string.segment_action_skip
-			}
-		),
+		text = stringResource(type.skipText),
 		size = 16,
 	)
 }
