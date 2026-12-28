@@ -164,11 +164,8 @@ class ExoPlayerBackend(
 
 		val trackSelector = DefaultTrackSelector(context).apply {
 			setParameters(buildUponParameters().apply {
-				setAudioOffloadPreferences(
-					TrackSelectionParameters.AudioOffloadPreferences.DEFAULT.buildUpon().apply {
-						setAudioOffloadMode(TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED)
-					}.build()
-				)
+				// The first video of a playlist, not one after the other: switching makes the server start over
+				setForceHighestSupportedBitrate(true)
 				setAllowInvalidateSelectionsOnRendererCapabilitiesChange(true)
 				setTunnelingEnabled(options.tunneling)
 			})
@@ -459,6 +456,18 @@ class ExoPlayerBackend(
 				exoPlayer.setAudioAttributes(audioAttributes, true)
 			}
 		)
+
+		// The sound chip on its own saves power with music. With video some devices lose the sound or its timing
+		updateTrackSelection {
+			setAudioOffloadPreferences(
+				TrackSelectionParameters.AudioOffloadPreferences.Builder()
+					.setAudioOffloadMode(
+						if (item.mediaType == MediaType.Audio) TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+						else TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED
+					)
+					.build()
+			)
+		}
 
 		// Night mode only for video, music stays as it is
 		audioPipeline.setItem(currentOptions().audioNightMode, item.mediaType == MediaType.Video)

@@ -10,8 +10,10 @@ import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.TranscodePolicy
 import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
 import org.jellyfin.playback.jellyfin.track.TrackTrait
+import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.DlnaProfileType
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaProtocol
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -115,7 +117,7 @@ internal fun source(
 	hasSegments = false,
 )
 
-private val profile = mockk<DeviceProfile>()
+private val profile = buildDeviceProfile { }
 
 private fun request(item: BaseItemDto, options: StreamOptions?, mediaSourceId: String? = null) =
 	createPlaybackInfoDto(item, options, mediaSourceId, profile)
@@ -270,6 +272,26 @@ class PlaybackInfoRequestsTests : FunSpec({
 		transcodeReasonsFromUrl("/videos/1/master.m3u8?MediaSourceId=a").shouldBeEmpty()
 		transcodeReasonsFromUrl("/videos/1/stream").shouldBeEmpty()
 		transcodeReasonsFromUrl(null).shouldBeEmpty()
+	}
+
+	test("the last try is without sound that needs a receiver or a decoder of its own") {
+		val profile = buildDeviceProfile {
+			transcodingProfile {
+				type = DlnaProfileType.VIDEO
+				container = "ts"
+				audioCodec("aac", "ac3", "eac3", "mp3")
+			}
+			transcodingProfile {
+				type = DlnaProfileType.VIDEO
+				container = "mp4"
+				audioCodec("eac3", "dts")
+			}
+		}
+		fun codecs(options: StreamOptions) =
+			createPlaybackInfoDto(movie(), options, null, profile).deviceProfile?.transcodingProfiles?.map { it.audioCodec }
+
+		codecs(StreamOptions(allowStreamCopy = false)) shouldBe listOf("aac,mp3", "aac")
+		codecs(StreamOptions(enableDirectPlay = false)) shouldBe listOf("aac,ac3,eac3,mp3", "eac3,dts")
 	}
 
 	test("the preferred media source has the item's own id, otherwise it is the first; none for live TV") {

@@ -30,6 +30,7 @@ val BaseItemDto.isLiveTvChannel: Boolean
  * - The transcode policy turns off direct play and direct stream (ALWAYS) or transcoding (NEVER), never for live TV.
  * - Live TV without pref_live_direct is not played directly; it has no start position and no chosen media source.
  * - After player errors direct play and direct stream are left out one after the other, for live TV too.
+ * - The last try is without sound only a receiver or special decoder understands: it may be what failed, over Bluetooth for example.
  * - A negative audio index is left out, so the server picks its default.
  * - With options (an entry the app started as video) the server may open live streams for any source that needs it, like
  *   the legacy player did on every item; without options (music) only for TV channels.
@@ -46,7 +47,7 @@ fun createPlaybackInfoDto(
 	return PlaybackInfoDto(
 		mediaSourceId = mediaSourceId.takeUnless { live },
 		startTimeTicks = options?.startTicks?.takeIf { !live && it > 0 },
-		deviceProfile = deviceProfile,
+		deviceProfile = if (options?.allowStreamCopy == false) deviceProfile.withPlainSound() else deviceProfile,
 		maxStreamingBitrate = options?.maxStreamingBitrate,
 		enableDirectPlay = policy != TranscodePolicy.ALWAYS && options?.enableDirectPlay != false && !(live && options?.liveDirect == false),
 		enableDirectStream = policy != TranscodePolicy.ALWAYS && options?.enableDirectStream != false,
@@ -194,4 +195,15 @@ fun videoStreamOptions(
 	burnInSubtitles = burnInSubtitles,
 	transcodePolicy = transcodePolicy,
 	liveDirect = liveDirect,
+)
+
+/** Codecs that are handed on undecoded to a receiver, or need a decoder of their own. */
+private val specialAudioCodecs = setOf("ac3", "eac3", "dts", "dca", "truehd", "mlp")
+
+/** Like this profile, but a transcode never gets one of the [specialAudioCodecs]. */
+internal fun DeviceProfile.withPlainSound() = copy(
+	transcodingProfiles = transcodingProfiles.map { profile ->
+		val codecs = profile.audioCodec.split(',').filterNot { it.trim().lowercase() in specialAudioCodecs }
+		profile.copy(audioCodec = codecs.joinToString(",").ifBlank { "aac" })
+	}
 )
