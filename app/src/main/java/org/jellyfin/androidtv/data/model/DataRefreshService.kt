@@ -37,5 +37,8 @@ class DataRefreshService {
 	var lastTvPlayback: Instant? = null
 	var lastLibraryChange: Instant? = null
 	var lastFavoriteUpdate: Instant? = null
+
+	/** The server told of a changed played state or favorite, or may have while nobody listened. */
+	var lastUserDataUpdate: Instant? = null
 	var lastPlayedItem: BaseItemDto? = null
 }

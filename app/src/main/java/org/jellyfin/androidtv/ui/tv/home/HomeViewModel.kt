@@ -29,6 +29,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.data.model.AppNotification
 import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
@@ -406,7 +407,8 @@ class HomeViewModel(
 	private fun isOutdated(row: Row): Boolean {
 		val requestedAt = row.requestedAt ?: return false
 		if (row.def.query == HomeRowQuery.OnNow && row.hasEnded()) return true
-		return row.def.triggers.any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
+		if (row.def.triggers.isEmpty()) return false
+		return (row.def.triggers + ChangeTriggerType.UserDataUpdate).any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
 	}
 
 	/** A program of the row is over. The SDK tells its times in the local time of the device. */

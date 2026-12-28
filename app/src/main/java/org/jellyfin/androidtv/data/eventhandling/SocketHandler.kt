@@ -35,6 +35,7 @@ import org.jellyfin.sdk.model.api.LibraryUpdateInfo
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.PlayCommand
 import org.jellyfin.sdk.model.api.PlayMessage
+import org.jellyfin.sdk.model.api.UserDataChangedMessage
 import org.jellyfin.sdk.model.extensions.get
 import org.jellyfin.sdk.model.extensions.getValue
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
@@ -97,6 +98,12 @@ class SocketHandler(
 		// Library
 		subscribe<LibraryChangedMessage>()
 			.onEach { message -> message.data?.let(::onLibraryChanged) }
+			.launchIn(coroutineScope)
+
+		// Played states and favorites. In the background nobody listened
+		dataRefreshService.lastUserDataUpdate = Instant.now()
+		subscribe<UserDataChangedMessage>()
+			.onEach { dataRefreshService.lastUserDataUpdate = Instant.now() }
 			.launchIn(coroutineScope)
 
 		// Media playback

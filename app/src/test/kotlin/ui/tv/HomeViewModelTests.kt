@@ -450,6 +450,24 @@ class HomeViewModelTests : FunSpec({
 		}
 	}
 
+	test("what changed on another device while another screen was open shows on the way back, and nothing loads without a change") {
+		home(sections + HomeSectionType.ACTIVE_RECORDINGS) {
+			start()
+			model.onPaused()
+			requests.clear()
+			model.onResumed()
+			settle(ROW_RETURN_DELAY_MS * 2)
+			requests.shouldBeEmpty()
+			model.onPaused()
+			settle()
+			happened[ChangeTriggerType.UserDataUpdate] = now
+			model.onResumed()
+			settle(ROW_RETURN_DELAY_MS * 2)
+			// Recordings do not depend on it
+			requests shouldBe listOf(resume, nextUp)
+		}
+	}
+
 	test("the Live TV buttons only show with programs on air") {
 		home(listOf(HomeSectionType.LIVE_TV)) {
 			settings = settings.copy(liveTvAccess = true)

@@ -63,5 +63,6 @@ class DataRefreshRowSignals(private val service: DataRefreshService) : RowRefres
 		ChangeTriggerType.TvPlayback -> service.lastTvPlayback
 		ChangeTriggerType.MusicPlayback -> service.lastPlayback
 		ChangeTriggerType.FavoriteUpdate -> service.lastFavoriteUpdate
+		ChangeTriggerType.UserDataUpdate -> service.lastUserDataUpdate
 	}
 }
