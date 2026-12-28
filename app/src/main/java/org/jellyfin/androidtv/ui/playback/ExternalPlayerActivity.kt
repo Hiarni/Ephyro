@@ -244,9 +244,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 			return
 		}
 
-		if (!playResult.tellsAnything((SystemClock.elapsedRealtime() - item.startedAt).milliseconds)) return finish()
-
 		val runtime = item.runTimeTicks?.ticks
+		if (!playResult.tellsAnything(open = (SystemClock.elapsedRealtime() - item.startedAt).milliseconds, runtime)) return finish()
 
 		// Determine end position for reporting
 		val endPosition = when {

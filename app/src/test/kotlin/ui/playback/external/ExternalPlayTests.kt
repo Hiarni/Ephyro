@@ -6,6 +6,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
@@ -20,24 +21,28 @@ import kotlin.time.Duration.Companion.minutes
 
 class ExternalPlayTests : FunSpec({
 	test("a player that was only left does not make the server take the film for watched") {
-		ExternalPlayResult.Success(completed = false).tellsAnything(90.minutes) shouldBe false
-		ExternalPlayResult.Success(completed = false, position = 5.minutes).tellsAnything(5.minutes) shouldBe true
-		ExternalPlayResult.Success(position = 5.minutes).tellsAnything(5.seconds) shouldBe true
-		ExternalPlayResult.Success(completed = true).tellsAnything(5.seconds) shouldBe true
+		ExternalPlayResult.Success(completed = false).tellsAnything(90.minutes, 2.hours) shouldBe false
+		ExternalPlayResult.Success(completed = false, position = 5.minutes).tellsAnything(5.minutes, 2.hours) shouldBe true
+		ExternalPlayResult.Success(position = 5.minutes).tellsAnything(5.seconds, 2.hours) shouldBe true
+		ExternalPlayResult.Success(completed = true).tellsAnything(5.seconds, 2.hours) shouldBe true
 	}
 
 	test("VLC says the same at the end and when it was left before the first picture") {
 		val vlc = VlcExternalPlayerApi().parseResult(
 			ActivityResult(Activity.RESULT_OK, mockk { every { getLongExtra("extra_position", any()) } returns 0L })
 		) as ExternalPlayResult.Success
-		vlc.tellsAnything(5.seconds) shouldBe false
-		vlc.tellsAnything(90.minutes) shouldBe true
+		vlc.tellsAnything(5.seconds, 2.hours) shouldBe false
+		vlc.tellsAnything(90.minutes, 2.hours) shouldBe true
+		vlc.tellsAnything(90.minutes, null) shouldBe true
+		// A home video shorter than a minute
+		vlc.tellsAnything(40.seconds, 40.seconds) shouldBe true
+		vlc.tellsAnything(5.seconds, 40.seconds) shouldBe false
 	}
 
 	test("an unknown player without a result was only left, that is no error") {
 		val unknown = DefaultExternalPlayerApi()
 		unknown.parseResult(ActivityResult(Activity.RESULT_CANCELED, null)) shouldBe ExternalPlayResult.Success(completed = false)
-		(unknown.parseResult(ActivityResult(Activity.RESULT_OK, null)) as ExternalPlayResult.Success).tellsAnything(5.seconds) shouldBe false
+		(unknown.parseResult(ActivityResult(Activity.RESULT_OK, null)) as ExternalPlayResult.Success).tellsAnything(5.seconds, 2.hours) shouldBe false
 		unknown.parseResult(ActivityResult(7, null)) shouldBe ExternalPlayResult.Failed
 	}
 
