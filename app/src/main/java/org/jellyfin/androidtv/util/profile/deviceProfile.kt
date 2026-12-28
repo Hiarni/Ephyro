@@ -69,6 +69,17 @@ private val hlsFmp4AudioCodecs = arrayOf(
 	Codec.Audio.DTS,
 )
 
+private val doviRangeTypes = setOf(
+	VideoRangeType.DOVI,
+	VideoRangeType.DOVI_WITH_HDR10,
+	VideoRangeType.DOVI_WITH_HLG,
+	VideoRangeType.DOVI_WITH_SDR,
+	VideoRangeType.DOVI_WITH_EL,
+	VideoRangeType.DOVI_WITH_HDR10_PLUS,
+	VideoRangeType.DOVI_WITH_ELHDR10_PLUS,
+	VideoRangeType.DOVI_INVALID,
+)
+
 private fun UserPreferences.getMaxBitrate(): Int {
 	var maxBitrate = this[UserPreferences.maxBitrate].toFloatOrNull()
 
@@ -178,6 +189,9 @@ fun createDeviceProfile(
 	val supportsHevcHDR10 = mediaTest.supportsHevcHDR10()
 	val supportsHevcHDR10Plus = mediaTest.supportsHevcHDR10Plus()
 
+	val supportsHevcDovi = supportsHevc && VideoRangeType.DOVI !in forceDisabledHdr &&
+		(supportsHevcDolbyVision || supportsHevcDolbyVisionEL || VideoRangeType.DOVI in forceEnabledHdr)
+
 	name = "AndroidTV-Default"
 
 	/// Bitrate
@@ -214,6 +228,21 @@ fun createDeviceProfile(
 
 		videoCodec(*hlsVideoCodecs)
 		audioCodec(*hlsFmp4AudioCodecs.filter(allowedAudioCodecs::contains).toTypedArray())
+
+		copyTimestamps = false
+		enableSubtitlesInManifest = true
+	}
+
+	// For Dolby Vision only, see the codec profiles. With the same sound as MPEG-TS, so the server prefers that for everything else
+	if (supportsHevcDovi && !fmp4TranscodingEnabled) transcodingProfile {
+		type = DlnaProfileType.VIDEO
+		context = EncodingContext.STREAMING
+
+		container = Codec.Container.MP4
+		protocol = MediaStreamProtocol.HLS
+
+		videoCodec(Codec.Video.HEVC)
+		audioCodec(*hlsMpegTsAudioCodecs.filter(allowedAudioCodecs::contains).toTypedArray())
 
 		copyTimestamps = false
 		enableSubtitlesInManifest = true
@@ -471,19 +500,22 @@ fun createDeviceProfile(
 
 	/// HDR exclude list
 
+	// HDR10+ is HDR10 with more data, which a device without support for it passes over
+	val playsAV1HDR10Plus = supportsAV1HDR10Plus || supportsAV1HDR10
+	val playsHevcHDR10Plus = supportsHevcHDR10Plus || supportsHevcHDR10
+
 	val unsupportedRangeTypesAv1 = buildSet {
 		add(VideoRangeType.DOVI_INVALID)
 
 		if (!supportsAV1DolbyVision) {
 			add(VideoRangeType.DOVI)
 			if (!supportsAV1HDR10) add(VideoRangeType.DOVI_WITH_HDR10)
-			if (!supportsAV1HDR10Plus) add(VideoRangeType.DOVI_WITH_HDR10_PLUS)
+			if (!playsAV1HDR10Plus) add(VideoRangeType.DOVI_WITH_HDR10_PLUS)
 		}
 
-		if (!supportsAV1HDR10Plus) {
+		if (!playsAV1HDR10Plus) {
 			add(VideoRangeType.HDR10_PLUS)
-
-			if (!mediaTest.supportsAV1HDR10()) add(VideoRangeType.HDR10)
+			add(VideoRangeType.HDR10)
 		}
 	} - forceEnabledHdr + forceDisabledHdr
 
@@ -499,7 +531,7 @@ fun createDeviceProfile(
 			) {
 				add(VideoRangeType.DOVI_WITH_EL)
 
-				if (!supportsHevcHDR10Plus && !KnownDefects.hevcDoviHdr10PlusBug) {
+				if (!playsHevcHDR10Plus && !KnownDefects.hevcDoviHdr10PlusBug) {
 					add(VideoRangeType.DOVI_WITH_ELHDR10_PLUS)
 				}
 			}
@@ -507,13 +539,13 @@ fun createDeviceProfile(
 			if (!supportsHevcDolbyVision) {
 				add(VideoRangeType.DOVI)
 				if (!supportsHevcHDR10) add(VideoRangeType.DOVI_WITH_HDR10)
-				if (!supportsHevcHDR10Plus && !KnownDefects.hevcDoviHdr10PlusBug) add(VideoRangeType.DOVI_WITH_HDR10_PLUS)
+				if (!playsHevcHDR10Plus && !KnownDefects.hevcDoviHdr10PlusBug) add(VideoRangeType.DOVI_WITH_HDR10_PLUS)
 			}
 		}
 
-		if (!supportsHevcHDR10Plus) {
+		if (!playsHevcHDR10Plus) {
 			add(VideoRangeType.HDR10_PLUS)
-			if (!supportsHevcHDR10) add(VideoRangeType.HDR10)
+			add(VideoRangeType.HDR10)
 		}
 
 		if (KnownDefects.hevcDoviHdr10PlusBug) {
@@ -522,37 +554,23 @@ fun createDeviceProfile(
 		}
 	} - forceEnabledHdr + forceDisabledHdr
 
-	// Note: The codec profiles use a workaround to create correct behavior
-	// The notEquals condition will always fail the ConditionProcessor test in the server so we use applyConditions to only have the codec
-	// profile be active when the media in question uses one of the unsupported range types. The server will then use the value of the
-	// notEquals in the StreamBuilder to create a correct transcode pipeline
-
-	// Codecs
 	// AV1
-	if (unsupportedRangeTypesAv1.isNotEmpty()) codecProfile {
-		type = CodecType.VIDEO
-		codec = Codec.Video.AV1
-
-		conditions {
-			ProfileConditionValue.VIDEO_RANGE_TYPE notEquals unsupportedRangeTypesAv1.joinToString("|") { it.serialName }
-		}
-
-		applyConditions {
-			ProfileConditionValue.VIDEO_RANGE_TYPE inCollection unsupportedRangeTypesAv1.map { it.serialName }
-		}
-	}
+	rangeTypeProfiles(Codec.Video.AV1, unsupportedRangeTypesAv1, forceDisabledHdr)
 
 	// HEVC
-	if (unsupportedRangeTypesHevc.isNotEmpty()) codecProfile {
+	rangeTypeProfiles(Codec.Video.HEVC, unsupportedRangeTypesHevc, forceDisabledHdr)
+
+	// The player does not find Dolby Vision in MPEG-TS and plays what is below it. Without anything below the colors are wrong, so that
+	// kind always comes in fMP4, the others only when it is turned on
+	if (supportsHevcDovi) codecProfile {
 		type = CodecType.VIDEO
 		codec = Codec.Video.HEVC
+		container = Codec.Container.TS
 
 		conditions {
-			ProfileConditionValue.VIDEO_RANGE_TYPE notEquals unsupportedRangeTypesHevc.joinToString("|") { it.serialName }
-		}
-
-		applyConditions {
-			ProfileConditionValue.VIDEO_RANGE_TYPE inCollection unsupportedRangeTypesHevc.map { it.serialName }
+			val onlyInFmp4 = if (fmp4TranscodingEnabled) doviRangeTypes else setOf(VideoRangeType.DOVI)
+			ProfileConditionValue.VIDEO_RANGE_TYPE inCollection
+				(supportedRangeTypes(unsupportedRangeTypesHevc) - onlyInFmp4).map { it.serialName }
 		}
 	}
 
@@ -585,6 +603,38 @@ fun createDeviceProfile(
 	// ASS/SSA is supported via libass extension
 	subtitleProfile(Codec.Subtitle.ASS, encode = true, embedded = assDirectPlay, external = assDirectPlay)
 	subtitleProfile(Codec.Subtitle.SSA, encode = true, embedded = assDirectPlay, external = assDirectPlay)
+}
+
+private fun supportedRangeTypes(unsupported: Set<VideoRangeType>) = VideoRangeType.entries - VideoRangeType.UNKNOWN - unsupported
+
+/**
+ * Says which HDR formats of [codec] the device plays. The server only keeps Dolby Vision when it repacks a file if it is told that it is
+ * supported, not when it is merely not among the [unsupported] ones.
+ */
+private fun DeviceProfileBuilder.rangeTypeProfiles(codec: String, unsupported: Set<VideoRangeType>, disabled: Set<VideoRangeType>) {
+	codecProfile {
+		type = CodecType.VIDEO
+		this.codec = codec
+
+		conditions {
+			ProfileConditionValue.VIDEO_RANGE_TYPE inCollection supportedRangeTypes(unsupported).map { it.serialName }
+		}
+	}
+
+	// The server takes HDR10+ for HDR10, also when the user turned only HDR10+ off. This always fails its test and tells it what to
+	// convert to, so it must only be active for what is turned off
+	if (disabled.isNotEmpty()) codecProfile {
+		type = CodecType.VIDEO
+		this.codec = codec
+
+		conditions {
+			ProfileConditionValue.VIDEO_RANGE_TYPE notEquals unsupported.joinToString("|") { it.serialName }
+		}
+
+		applyConditions {
+			ProfileConditionValue.VIDEO_RANGE_TYPE inCollection disabled.map { it.serialName }
+		}
+	}
 }
 
 // Little helper function to more easily define subtitle profiles
