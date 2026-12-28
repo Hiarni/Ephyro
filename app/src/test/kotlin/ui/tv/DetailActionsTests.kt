@@ -22,6 +22,7 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.androidtv.data.repository.ExternalPlayer
+import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 
 private val now = LocalDateTime.of(2026, 12, 23, 20, 0)
@@ -103,6 +104,14 @@ class DetailActionsTests : FunSpec({
 		full.menuActions shouldContainExactly listOf(DetailAction.PLAY_WITH, DetailAction.PLAY_WITH, DetailAction.FAVORITE)
 		buttons(DetailState(series), rights).menuActions.contains(DetailAction.PLAY_WITH) shouldBe false
 		buttons(DetailState(program, program), rights).menuActions.contains(DetailAction.PLAY_WITH) shouldBe false
+	}
+
+	test("the tracks can be chosen for a video this app plays, if there is a choice") {
+		val audio = detailStream(MediaStreamType.AUDIO, 1)
+		val film = DetailState(movie.copy(mediaSources = listOf(detailSource("a", audio, detailStream(MediaStreamType.SUBTITLE, 2)))))
+		buttons(film).actions.contains(DetailAction.TRACKS) shouldBe true
+		buttons(film, nobody.copy(playsExternal = true)).run { actions + menuActions }.contains(DetailAction.TRACKS) shouldBe false
+		buttons(DetailState(movie.copy(mediaSources = listOf(detailSource("a", audio))))).actions.contains(DetailAction.TRACKS) shouldBe false
 	}
 
 	test("the menu keeps its own order and says what the favorite does") {

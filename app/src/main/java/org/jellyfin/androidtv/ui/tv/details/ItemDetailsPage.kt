@@ -173,6 +173,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		val buttons: DetailLayout,
 		val episodeStarts: Boolean,
 		val players: List<ExternalPlayer>,
+		val playsExternal: Boolean,
 	)
 
 	/** The tabs of a series; null on every other page and as long as its seasons are not known. */
@@ -208,6 +209,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			buttons = DetailLayout.buttons(userPreferences),
 			episodeStarts = userPreferences[UserPreferences.episodeStarts],
 			players = externalApps.getOtherPlayers(context),
+			playsExternal = externalApps.getCurrentExternalPlayerApp(context) != null,
 		)
 	}
 
@@ -591,6 +593,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				trailer = TrailerUtils.hasPlayableTrailers(context, item),
 				preroll = settings.preroll,
 				players = settings.players,
+				playsExternal = settings.playsExternal,
 			)
 		}
 		val summary = remember(item.overview) { item.overview?.let(markdown::toAnnotatedString) ?: AnnotatedString("") }

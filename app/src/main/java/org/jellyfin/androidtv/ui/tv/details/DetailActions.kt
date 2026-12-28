@@ -76,6 +76,8 @@ data class DetailRights(
 	val preroll: Duration = Duration.ZERO,
 	/** Other apps this video can be given to. */
 	val players: List<ExternalPlayer> = emptyList(),
+	/** Videos play in another app, which chooses the tracks itself. */
+	val playsExternal: Boolean = false,
 )
 
 object DetailActions {
@@ -128,7 +130,7 @@ object DetailActions {
 			return@buildList
 		}
 		if (state.versions.size > 1) add(DetailButton(DetailAction.VERSIONS))
-		if (state.isSingleVideo && state.mediaSource?.hasTrackChoice == true) add(DetailButton(DetailAction.TRACKS))
+		if (!rights.playsExternal && state.isSingleVideo && state.mediaSource?.hasTrackChoice == true) add(DetailButton(DetailAction.TRACKS))
 		if (rights.trailer) add(DetailButton(DetailAction.TRAILER))
 		if (rights.manageRecordings) recording(state, now)
 		userData(state)
