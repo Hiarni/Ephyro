@@ -140,6 +140,8 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import java.io.File
+import org.jellyfin.androidtv.ui.player.video.ApiSubtitleServer
+import org.jellyfin.androidtv.ui.player.video.SubtitleServer
 
 val defaultDeviceInfo = named("defaultDeviceInfo")
 
@@ -322,6 +324,7 @@ val appModule = module {
 			itemLoader = apiLibraryItemLoader(get()),
 		)
 	}
+	factory<SubtitleServer> { ApiSubtitleServer(get()) }
 	factory<DetailServer> {
 		ApiDetailServer(
 			api = get(),

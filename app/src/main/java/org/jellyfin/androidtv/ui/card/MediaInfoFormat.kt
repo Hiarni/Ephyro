@@ -229,6 +229,9 @@ object MediaInfoFormat {
 		}.toMap()
 	}
 
+	/** One code for each language, of the two some have. */
+	fun iso3(code: String): String = bibliographic[code] ?: code
+
 	fun language(context: Context, code: String?): String? {
 		if (code.isNullOrBlank() || code.equals("und", ignoreCase = true)) return null
 		val lower = code.lowercase()

@@ -40,6 +40,9 @@ data class PlaybackTracks(
 	val selectedSubtitle: Int = SUBTITLES_OFF,
 )
 
+/** A subtitle track a file did not have when its stream was made. */
+data class AddedSubtitle(val index: Int, val language: String?, val title: String?, val forced: Boolean)
+
 /**
  * Chooses the tracks of each video when it starts and switches them for the user, like the legacy player: in the player when the
  * stream has them, otherwise with a new stream at the current position (see [audioAction] and [subtitleAction]). A choice is kept for
@@ -140,6 +143,23 @@ class TrackSelectionService(
 		_tracks.value = _tracks.value.copy(selectedSubtitle = track?.index ?: SUBTITLES_OFF)
 		applySelection(stream, stream.queueEntry.streamOptions ?: return false)
 		return _tracks.value.selectedSubtitle == index
+	}
+
+	/**
+	 * The file got the subtitles [added], which can move the numbers of its other tracks: ask for the stream again and show them.
+	 * [audio] are the numbers of the audio tracks now, in the order of [tracks]. Returns false when [entry] is not playing anymore.
+	 */
+	fun showAdded(entry: QueueEntry, added: AddedSubtitle, audio: List<Int>): Boolean {
+		if (selectableStream()?.queueEntry !== entry) return false
+		languages.subtitleLanguage = added.language
+		languages.subtitleTrait = TrackTrait(added.title, added.forced)
+		val known = _tracks.value.audio
+		return streamRestartService.restart(entry) { options ->
+			options.copy(
+				audioStreamIndex = options.audioStreamIndex?.let { chosen -> audio.getOrNull(known.indexOfFirst { it.index == chosen }) },
+				subtitleStreamIndex = added.index,
+			)
+		}
 	}
 
 	/** The playing stream when it is still the one of the current entry, not one that is about to be left. */

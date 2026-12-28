@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.player.video
 
 import android.view.KeyEvent
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.snap
@@ -144,6 +145,13 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 	LaunchedEffect(liveProgram?.program?.id) { recording.follow(liveProgram?.program) }
 	val recordActions = if (live) recording.actions(Utils.canManageRecordings(user)) else emptyList()
 
+	val subtitleServer = koinInject<SubtitleServer>()
+	val search = remember(session) {
+		SubtitleSearch(subtitleServer, session.tracks, scope) { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+			.apply { language = preferredSubtitleLanguage(user) }
+	}
+	LaunchedEffect(search, user?.id) { search.checkAvailable(user.maySearchSubtitles()) }
+
 	// Loaded after the start of the first channel
 	val channels by liveTvRepository.channels.collectAsState()
 	val focus = remember { PlayerFocus() }
@@ -152,7 +160,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 		live = live,
 		hasNext = !live && remember(entry) { session.hasNext },
 		hasPrevious = !live && remember(entry) { session.hasPrevious },
-		subtitles = tracks.subtitles.isNotEmpty(),
+		subtitles = tracks.subtitles.isNotEmpty() || (search.available && !live),
 		audio = tracks.audio.size > 1,
 		chapters = chapters.isNotEmpty(),
 		previousChannel = live && remember(entry, channels) { liveTvRepository.indexOf(liveTvRepository.previousChannel) != -1 },
@@ -434,11 +442,13 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 		state.menu?.let { menu ->
 			PlayerMenuPanel(
 				menu = menu,
-				rows = playerMenuRows(menu, menuItems, session, state, zoom, chapters, recordRows, ::onButton),
+				rows = playerMenuRows(menu, menuItems, session, state, zoom, chapters, recordRows, search, ::onButton),
 				drawer = drawer,
 				onLeft = state::closeMenus,
+				about = if (menu == PlayerMenu.SUBTITLE_SEARCH) subtitleLanguageName(context, search.language) else "",
+				firstRow = if (menu == PlayerMenu.SUBTITLE_SEARCH && search.results is SubtitleResults.Found) 1 else 0,
 				modifier = if (drawer) Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(DRAWER_WIDTH)
-				else Modifier.align(Alignment.BottomEnd).padding(end = EdgeX, bottom = 92.dp).width(340.dp).heightIn(max = 380.dp),
+				else Modifier.align(Alignment.BottomEnd).padding(end = EdgeX, bottom = 92.dp).width(if (menu == PlayerMenu.SUBTITLE_SEARCH) 460.dp else 340.dp).heightIn(max = 380.dp),
 			)
 		}
 

@@ -443,4 +443,15 @@
 	<string name="player_subtitle_later">Subtitles %1$s s later</string>
 	<string name="player_subtitle_earlier">Subtitles %1$s s earlier</string>
 	<string name="player_subtitle_in_time">Subtitles as in the file</string>
+	<string name="player_subtitle_search">Search online</string>
+	<string name="player_subtitle_search_title">Search subtitles · %1$s</string>
+	<string name="player_subtitle_language">Other language</string>
+	<string name="player_subtitle_language_title">Language of the subtitles</string>
+	<string name="player_subtitle_searching">Searching…</string>
+	<string name="player_subtitle_search_failed">The search failed, OK tries again</string>
+	<string name="player_subtitle_nothing_found">Nothing found</string>
+	<string name="player_subtitle_impaired">%1$s (hearing impaired)</string>
+	<string name="player_subtitle_loading">The server is loading the subtitles</string>
+	<string name="player_subtitle_load_failed">The subtitles could not be loaded</string>
+	<string name="player_subtitle_not_read_in">The subtitles are on the server. They appear here once it has read them in</string>
 </resources>

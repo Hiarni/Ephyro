@@ -100,6 +100,7 @@ fun playerMenuRows(
 	zoom: PlayerZoomState,
 	chapters: List<ChapterItemInfo>,
 	record: List<PlayerMenuRow>,
+	search: SubtitleSearch,
 	onButton: (PlayerButton) -> Unit,
 ): List<PlayerMenuRow> {
 	val context = LocalContext.current
@@ -152,7 +153,16 @@ fun playerMenuRows(
 					state.open(PlayerLayer.SUBTITLE_SHIFT)
 				})
 			}
+			if (search.available && !session.live) {
+				add(PlayerMenuRow(stringResource(R.string.player_subtitle_search), icon = R.drawable.ic_search) {
+					session.entry?.let(search::start)
+					state.openMenu(PlayerMenu.SUBTITLE_SEARCH)
+				})
+			}
 		}
+
+		PlayerMenu.SUBTITLE_SEARCH -> subtitleSearchRows(search, session.entry, state)
+		PlayerMenu.SUBTITLE_LANGUAGE -> subtitleLanguageRows(search, tracks.audio.map { it.language }, session.entry, state)
 
 		PlayerMenu.AUDIO -> tracks.audio.map { track ->
 			choice(track.label(), track.index == tracks.selectedAudio) { session.tracks?.selectAudio(track.index) }
@@ -206,6 +216,8 @@ fun PlayerMenu.title(drawer: Boolean): Int = when (this) {
 	PlayerMenu.QUALITY -> R.string.player_quality
 	PlayerMenu.ZOOM -> R.string.lbl_zoom
 	PlayerMenu.RECORD -> R.string.lbl_record
+	PlayerMenu.SUBTITLE_SEARCH -> R.string.player_subtitle_search_title
+	PlayerMenu.SUBTITLE_LANGUAGE -> R.string.player_subtitle_language_title
 }
 
 /**
@@ -219,8 +231,12 @@ fun PlayerMenuPanel(
 	drawer: Boolean,
 	onLeft: () -> Unit,
 	modifier: Modifier = Modifier,
-) = key(menu) {
-	val initial = remember { rows.indexOfFirst { it.checked }.coerceAtLeast(0) }
+	/** Stands in the title. */
+	about: String = "",
+	/** The first one below what is always there. The menu begins anew when this changes: its lines were loaded. */
+	firstRow: Int = 0,
+) = key(menu, firstRow) {
+	val initial = remember { rows.indexOfFirst { it.checked }.takeIf { it >= 0 } ?: firstRow }
 	val initialFocus = remember { FocusRequester() }
 	val listState = rememberLazyListState(initialFirstVisibleItemIndex = (initial - 2).coerceAtLeast(0))
 	LaunchedEffect(Unit) {
@@ -244,7 +260,7 @@ fun PlayerMenuPanel(
 			.focusGroup(),
 	) {
 		Text(
-			text = stringResource(menu.title(drawer)).uppercase(),
+			text = stringResource(menu.title(drawer), about).uppercase(),
 			fontSize = 12.sp,
 			fontWeight = FontWeight.Medium,
 			letterSpacing = 1.sp,

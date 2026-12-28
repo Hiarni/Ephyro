@@ -283,6 +283,20 @@ class TrackSelectionServiceTests : FunSpec({
 		setup.selections.last().audio.shouldBeNull()
 	}
 
+	test("subtitles added to the file show with a new stream, the chosen audio keeps its place under its new number") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.service.selectAudio(2)
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3)) shouldBe true
+		entry.streamOptions?.audioStreamIndex shouldBe 3
+		entry.streamOptions?.subtitleStreamIndex shouldBe 0
+		setup.languages.subtitleLanguage shouldBe "ita"
+		setup.player.refreshes shouldHaveSize 1
+
+		setup.player.entry.value = videoEntry()
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3)) shouldBe false
+	}
+
 	test("music has no track choice") {
 		val setup = Setup().started()
 		setup.play(videoEntry(options = null))

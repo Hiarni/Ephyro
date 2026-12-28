@@ -28,6 +28,7 @@ import org.jellyfin.sdk.model.extensions.ticks
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.track.SUBTITLES_OFF
 
 /** The speed of videos, kept until the app ends. Music and live TV always play at 1. */
@@ -52,6 +53,7 @@ class PlayerSession(
 	/** Until the video runs for the first time the player counts as paused, but nobody paused it. */
 	private val started = MutableStateFlow(false)
 
+	val entry: QueueEntry? get() = queue.entry.value
 	val item: BaseItemDto? get() = queue.entry.value?.baseItem
 	override val live: Boolean get() = queue.entry.value?.isLiveChannel == true
 	override val paused: Boolean get() = isPaused(player.playState.value, player.buffering.value, started.value)
