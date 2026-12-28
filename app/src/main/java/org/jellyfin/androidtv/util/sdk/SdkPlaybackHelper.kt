@@ -15,6 +15,7 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
+import org.jellyfin.androidtv.ui.playback.VideoParts
 import org.jellyfin.androidtv.ui.tv.details.resumePosition
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.apiclient.Response
@@ -53,6 +54,7 @@ class SdkPlaybackHelper(
 	private val playbackLauncher: PlaybackLauncher,
 	private val openVideoPlayers: OpenVideoPlayers,
 	private val navigationRepository: NavigationRepository,
+	private val videoParts: VideoParts,
 ) : PlaybackHelper {
 	companion object {
 		const val ITEM_QUERY_LIMIT = 500
@@ -87,19 +89,25 @@ class SdkPlaybackHelper(
 		allowIntros: Boolean,
 		shuffle: Boolean,
 	): List<BaseItemDto> = withContext(Dispatchers.IO) {
+		getTitles(mainItem, allowIntros, shuffle).withParts(::getParts)
+	}
+
+	private suspend fun getTitles(mainItem: BaseItemDto, allowIntros: Boolean, shuffle: Boolean): List<BaseItemDto> =
 		when (mainItem.type) {
 			BaseItemKind.EPISODE -> {
 				val seriesId = mainItem.seriesId
 				if (userPreferences[UserPreferences.mediaQueuingEnabled] && seriesId != null) {
-					val response by api.tvShowsApi.getEpisodes(
-						seriesId = seriesId,
-						startItemId = mainItem.id,
-						isMissing = false,
-						limit = ITEM_QUERY_LIMIT,
-						fields = ItemRepository.itemFields
-					)
+					episodeQueue(mainItem) { start ->
+						val response by api.tvShowsApi.getEpisodes(
+							seriesId = seriesId,
+							startItemId = start,
+							isMissing = false,
+							limit = ITEM_QUERY_LIMIT,
+							fields = ItemRepository.itemFields
+						)
 
-					response.items
+						response.items
+					}
 				} else {
 					listOf(mainItem)
 				}
@@ -247,7 +255,6 @@ class SdkPlaybackHelper(
 			}
 
 			else -> {
-				val parts = getParts(mainItem)
 				val addIntros = allowIntros && userPreferences[UserPreferences.cinemaModeEnabled]
 
 				if (addIntros) {
@@ -256,22 +263,16 @@ class SdkPlaybackHelper(
 						// Force the type to be trailer as the legacy playback UI uses it to determine if it should show the next up screen
 						.map { it.copy(type = BaseItemKind.TRAILER) }
 
-					intros + parts
+					intros + mainItem
 				} else {
-					parts
+					listOf(mainItem)
 				}
 			}
 		}
-	}
 
-	private suspend fun getParts(item: BaseItemDto): List<BaseItemDto> = buildList {
-		add(item)
-
-		val partCount = item.partCount
-		if (partCount != null && partCount > 1) {
-			val response by api.videosApi.getAdditionalPart(item.id)
-			addAll(response.items)
-		}
+	private suspend fun getParts(item: BaseItemDto): List<BaseItemDto> {
+		val response by api.videosApi.getAdditionalPart(item.id)
+		return response.items.also(videoParts::add)
 	}
 
 	private val preroll get() = (userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0).seconds
@@ -297,7 +298,7 @@ class SdkPlaybackHelper(
 					ids = itemIds,
 					fields = ItemRepository.itemFields,
 				)
-				response.items
+				response.items.withParts(::getParts)
 			}
 
 			// A title deleted or hidden from the user is missing in the answer

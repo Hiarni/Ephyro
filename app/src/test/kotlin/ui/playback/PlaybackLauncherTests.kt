@@ -25,8 +25,9 @@ class PlaybackLauncherTests : FunSpec({
 	val context = mockk<Context>(relaxed = true)
 	val queue = VideoQueueManager()
 	val intent = mockk<Intent>(relaxed = true)
+	val parts = VideoParts()
 	fun launcher(external: Boolean) = PlaybackLauncher(
-		media, queue, navigation, mockk { every { getCurrentExternalPlayerApp(any()) } returns if (external) mockk() else null },
+		media, queue, navigation, mockk { every { getCurrentExternalPlayerApp(any()) } returns if (external) mockk() else null }, parts,
 	)
 
 	beforeTest {
@@ -53,5 +54,17 @@ class PlaybackLauncherTests : FunSpec({
 
 		launcher(external = false).launch(context, listOf(intro, film))
 		queue.getCurrentVideoQueue() shouldBe listOf(intro, film)
+	}
+
+	test("shuffled, the second file of an episode stays behind the first") {
+		val episodes = List(8) { item(BaseItemKind.EPISODE) }
+		val second = item(BaseItemKind.VIDEO)
+		parts.add(listOf(second))
+		repeat(20) {
+			launcher(external = false).launch(context, episodes.take(4) + second + episodes.drop(4), shuffle = true)
+			val order = queue.getCurrentVideoQueue()
+			order.size shouldBe 9
+			order[order.indexOf(second) - 1] shouldBe episodes[3]
+		}
 	}
 })

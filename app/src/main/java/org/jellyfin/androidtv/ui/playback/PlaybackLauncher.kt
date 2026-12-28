@@ -21,6 +21,7 @@ class PlaybackLauncher(
 	private val videoQueueManager: VideoQueueManager,
 	private val navigationRepository: NavigationRepository,
 	private val externalAppRepository: ExternalAppRepository,
+	private val videoParts: VideoParts,
 ) {
 	private val BaseItemDto.supportsExternalPlayer
 		get() = when (type) {
@@ -51,7 +52,7 @@ class PlaybackLauncher(
 			mediaManager.playNow(context, items, itemsPosition, shuffle, position?.milliseconds ?: Duration.ZERO)
 			navigationRepository.navigate(Destinations.nowPlaying)
 		} else {
-			val items = if (shuffle) items.shuffled() else items
+			val items = if (shuffle) videoParts.shuffled(items) else items
 
 			// Without the intros of the cinema mode (told by their type): most external players do not say how they ended,
 			// playback would stop before the film

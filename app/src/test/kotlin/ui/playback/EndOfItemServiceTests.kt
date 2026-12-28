@@ -94,6 +94,7 @@ class EndOfItemServiceTests : FunSpec({
 	class Setup(val current: QueueEntry, val next: QueueEntry?, var nextUpBehavior: NextUpBehavior = NextUpBehavior.EXTENDED) {
 		var stillWatchingDue = false
 		var stillWatchingDueAfter = false
+		var part: UUID? = null
 		val entries = MutableStateFlow<QueueEntry?>(current)
 		val queue = mockk<Queue> {
 			every { entry } returns this@Setup.entries
@@ -105,6 +106,7 @@ class EndOfItemServiceTests : FunSpec({
 			nextUpBehavior = { nextUpBehavior },
 			stillWatchingDue = { stillWatchingDue },
 			stillWatchingDueAfter = { stillWatchingDueAfter },
+			isPart = { it != null && it == part },
 		)
 		val events = mutableListOf<EndOfItemEvent>()
 
@@ -128,6 +130,18 @@ class EndOfItemServiceTests : FunSpec({
 		setup.stillWatchingDueAfter = true
 		setup.service.stopsAfter(setup.current) shouldBe true
 		setup.service.stopsAfter(entry(BaseItemKind.TRAILER)) shouldBe false
+	}
+
+	test("the second file of an episode follows without a question, and the sleep timer waits for it") {
+		val first = entry()
+		val second = entry()
+		Setup(first, second).collecting {
+			stillWatchingDue = true
+			part = second.baseItem!!.id
+			end() shouldBe EntryEndAction.NEXT_IN_QUEUE
+			verify(exactly = 0) { player.stop() }
+			events shouldBe emptyList()
+		}
 	}
 
 	test("next up stops the player and names the next item with its place in the queue") {

@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
+import org.jellyfin.androidtv.ui.playback.VideoParts
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
 import org.jellyfin.androidtv.ui.playback.rewrite.EndOfItemService
 import org.jellyfin.androidtv.ui.playback.rewrite.LiveTvPlayerService
@@ -55,7 +56,7 @@ val playbackModule = module {
 	single { VideoQueueManager() }
 	single<MediaManager> { RewriteMediaManager(get(), get()) }
 
-	single { PlaybackLauncher(get(), get(), get(), get()) }
+	single { PlaybackLauncher(get(), get(), get(), get(), get()) }
 
 	single<HttpDataSource.Factory> {
 		val okHttpFactory = get<OkHttpFactory>()
@@ -157,6 +158,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			nextUpBehavior = { userPreferences[UserPreferences.nextUpBehavior] },
 			stillWatchingDue = { get<InteractionTrackerViewModel>().getShowStillWatching() },
 			stillWatchingDueAfter = { duration -> get<InteractionTrackerViewModel>().getShowStillWatchingAfter(duration) },
+			isPart = get<VideoParts>()::contains,
 		))
 		provide(LiveTvPlayerService(get<ApiClient>(), get<LiveTvRepository>()))
 	})

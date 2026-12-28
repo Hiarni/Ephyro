@@ -57,6 +57,7 @@ import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.NavigationRepositoryImpl
 import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
+import org.jellyfin.androidtv.ui.playback.VideoParts
 import org.jellyfin.androidtv.ui.playback.external.DefaultExternalPlayerApi
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayerApi
 import org.jellyfin.androidtv.ui.playback.external.MpvExternalPlayerApi
@@ -208,6 +209,7 @@ val appModule = module {
 	// Non API related
 	single { DataRefreshService() }
 	single { OpenVideoPlayers() }
+	single { VideoParts() }
 	single { InteractionTrackerViewModel(get(), get()) }
 
 	single<UserRepository> { UserRepositoryImpl() }
@@ -370,5 +372,5 @@ val appModule = module {
 	single { ItemLauncher(get(), get(), get(), get(), get()) }
 	single { ItemActionHandler(get(), get(), get(), get(), get(), get()) }
 	single { KeyProcessor(get()) }
-	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get(), get()) }
+	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get(), get(), get()) }
 }

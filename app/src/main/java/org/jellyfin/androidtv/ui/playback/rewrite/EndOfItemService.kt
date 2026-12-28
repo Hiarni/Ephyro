@@ -42,6 +42,8 @@ enum class EndOfItemAction {
  * does nothing to play next, a trailer (cinema mode intros are queued as trailers) always moves on silently, "still watching" goes
  * before "next up".
  *
+ * [nextIsPart]: the title goes on in another file, so it has not ended yet and nothing is asked.
+ *
  * [sleepTimerEndsHere] consumes the timer, so it is asked at every end: after the last item it would stay on. [stillWatchingDue] is
  * false when the feature is off, or on but not due yet: then "next up" decides, else no screen would follow.
  */
@@ -51,7 +53,9 @@ fun endOfItemAction(
 	sleepTimerEndsHere: () -> Boolean,
 	stillWatchingDue: Boolean,
 	nextUpBehavior: NextUpBehavior,
+	nextIsPart: Boolean = false,
 ): EndOfItemAction = when {
+	nextIsPart -> EndOfItemAction.ADVANCE
 	sleepTimerEndsHere() -> EndOfItemAction.STOP
 	!hasNext -> EndOfItemAction.STOP
 	type == BaseItemKind.TRAILER -> EndOfItemAction.ADVANCE
@@ -92,6 +96,7 @@ class EndOfItemService(
 	/** The same before the end, for an item of this length that is not counted yet. */
 	private val stillWatchingDueAfter: (Duration) -> Boolean,
 	private val sleepTimerEndsAt: (UUID?) -> Boolean = SleepTimer::consumeAtEndOf,
+	private val isPart: (UUID?) -> Boolean = { false },
 ) : PlayerService(), EntryEndInterceptor {
 	private val _events = MutableSharedFlow<EndOfItemEvent>(extraBufferCapacity = 1)
 
@@ -129,6 +134,7 @@ class EndOfItemService(
 			sleepTimerEndsHere = { sleepTimerEndsAt(item?.id).also { asleep = it } },
 			stillWatchingDue = stillWatchingDue(),
 			nextUpBehavior = nextUpBehavior(),
+			nextIsPart = isPart(nextItem?.id),
 		)
 		Timber.i("Item ${item?.id} ended: $action")
 
