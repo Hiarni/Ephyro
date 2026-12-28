@@ -16,6 +16,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 
 class PlaybackLauncherTests : FunSpec({
 	fun item(type: BaseItemKind, mediaType: MediaType = MediaType.VIDEO) = BaseItemDto(id = UUID.randomUUID(), type = type, mediaType = mediaType)
@@ -32,7 +33,7 @@ class PlaybackLauncherTests : FunSpec({
 
 	beforeTest {
 		mockkObject(ActivityDestinations)
-		every { ActivityDestinations.externalPlayer(any(), any()) } returns intent
+		every { ActivityDestinations.externalPlayer(any(), any(), any()) } returns intent
 	}
 	afterTest { unmockkObject(ActivityDestinations) }
 
@@ -54,6 +55,12 @@ class PlaybackLauncherTests : FunSpec({
 
 		launcher(external = false).launch(context, listOf(intro, film))
 		queue.getCurrentVideoQueue() shouldBe listOf(intro, film)
+	}
+
+	test("one film goes to the player asked for although the settings play in the app") {
+		val film = item(BaseItemKind.MOVIE)
+		launcher(external = false).launch(context, listOf(film), position = 60_000, externalPlayer = ExternalPlayer("VLC", "a/b"))
+		verify { ActivityDestinations.externalPlayer(context, 1.minutes, "a/b") }
 	}
 
 	test("music in a list of videos is left out, and the other way round") {

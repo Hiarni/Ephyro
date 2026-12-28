@@ -62,6 +62,9 @@ import kotlin.time.Duration.Companion.milliseconds
 class ExternalPlayerActivity : ComponentActivity() {
 	companion object {
 		const val EXTRA_POSITION = "position"
+
+		/** The player for this start, also for what follows in the queue. Without it the one of the settings. */
+		const val EXTRA_PLAYER = "player"
 		private const val STATE_STARTED = "started"
 	}
 
@@ -159,9 +162,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 			}
 
 			// Set configured app to launch
-			externalAppRepository
-				.getCurrentExternalPlayerApp(this@ExternalPlayerActivity)
-				?.componentName
+			val chosen = this@ExternalPlayerActivity.intent.getStringExtra(EXTRA_PLAYER)?.let(ComponentName::unflattenFromString)
+			(chosen ?: externalAppRepository.getCurrentExternalPlayerApp(this@ExternalPlayerActivity)?.componentName)
 				?.let(::setComponent)
 
 			setDataAndTypeAndNormalize(videoUrl, mediaType)

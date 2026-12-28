@@ -10,6 +10,9 @@ import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayerApi
 import org.jellyfin.androidtv.util.componentName
 
+/** An installed player. [component] is its activity, flattened. */
+data class ExternalPlayer(val name: String, val component: String)
+
 class ExternalAppRepository(
 	private val userPreferences: UserPreferences,
 	private val externalPlayerApis: List<ExternalPlayerApi>,
@@ -51,6 +54,16 @@ class ExternalAppRepository(
 
 		// First compatible, or none
 		return externalApps.firstOrNull()?.activityInfo
+	}
+
+	/** The installed players a single video can be given to, without the one that plays all of them by the settings. */
+	fun getOtherPlayers(context: Context): List<ExternalPlayer> {
+		val current = getCurrentExternalPlayerApp(context)?.packageName
+		return getExternalPlayerApps(context)
+			.map { it.activityInfo }
+			.filter { it.packageName != current }
+			.distinctBy { it.packageName }
+			.map { ExternalPlayer(it.loadLabel(context.packageManager).toString(), it.componentName.flattenToString()) }
 	}
 
 	fun setExternalPlayerapp(activityInfo: ActivityInfo?) {

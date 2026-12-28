@@ -454,4 +454,5 @@
 	<string name="player_subtitle_loading">The server is loading the subtitles</string>
 	<string name="player_subtitle_load_failed">The subtitles could not be loaded</string>
 	<string name="player_subtitle_not_read_in">The subtitles are on the server. They appear here once it has read them in</string>
+	<string name="play_with">Play with %1$s</string>
 </resources>

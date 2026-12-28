@@ -8,10 +8,12 @@ import org.jellyfin.androidtv.util.createBundle
 import kotlin.time.Duration
 
 object ActivityDestinations {
-	fun externalPlayer(context: Context, position: Duration = Duration.ZERO) = Intent(context, ExternalPlayerActivity::class.java).apply {
+	/** [player] is the activity of the player to use instead of the one in the settings. */
+	fun externalPlayer(context: Context, position: Duration = Duration.ZERO, player: String? = null) = Intent(context, ExternalPlayerActivity::class.java).apply {
 		putExtras(
 			createBundle {
 				putLong(ExternalPlayerActivity.EXTRA_POSITION, position.inWholeMilliseconds)
+				if (player != null) putString(ExternalPlayerActivity.EXTRA_PLAYER, player)
 			}
 		)
 	}

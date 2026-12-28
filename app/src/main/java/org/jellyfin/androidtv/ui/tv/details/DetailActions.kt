@@ -12,6 +12,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import java.time.LocalDateTime
 import kotlin.time.Duration
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 
 /** The buttons of a details page, in the order they stand in. */
 enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, val iconPadding: Int = 0) {
@@ -34,6 +35,9 @@ enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, va
 	DELETE(R.string.lbl_delete, R.drawable.ic_delete),
 	CANCEL_SERIES(R.string.lbl_cancel_series, R.drawable.ic_trash),
 	MORE(R.string.lbl_other_options, R.drawable.ic_more),
+
+	/** Only in the menu of [MORE], once for each installed player. */
+	PLAY_WITH(R.string.play_with, R.drawable.ic_play),
 }
 
 /** What the wide button in front says. */
@@ -54,6 +58,8 @@ data class DetailButton(
 	@StringRes val text: Int = action.text,
 	/** Only on the resume button. */
 	val resume: ResumeLabel? = null,
+	/** Only with [DetailAction.PLAY_WITH]. */
+	val player: ExternalPlayer? = null,
 )
 
 /** The buttons in the row, and those that only the menu of "more" offers. */
@@ -66,6 +72,8 @@ data class DetailRights(
 	/** There is a trailer, on the server or in an app that is installed. */
 	val trailer: Boolean,
 	val preroll: Duration = Duration.ZERO,
+	/** Other apps this video can be given to. */
+	val players: List<ExternalPlayer> = emptyList(),
 )
 
 object DetailActions {
@@ -99,8 +107,13 @@ object DetailActions {
 		val all = all(state, rights, now)
 		// The page of a person has one button only: without any the focus had no place in the header
 		val wanted = all.filter { it.action in DetailLayout.fixedButtons || it.action.name !in layout.hidden }.ifEmpty { all }
-		return overflow(layout.ordered(wanted) { it.action.name }, custom = layout.order.isNotEmpty())
+		val players = if (state.isSingleVideo) rights.players.map { DetailButton(DetailAction.PLAY_WITH, player = it) } else emptyList()
+		return overflow(layout.ordered(wanted) { it.action.name }, custom = layout.order.isNotEmpty(), inMenu = players)
 	}
+
+	private val DetailState.isSingleVideo
+		get() = seriesTimer == null && program == null && item.type in singleVideos && item.canPlay()
+	private val singleVideos = setOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.RECORDING)
 
 	/** Every button the title has. */
 	fun all(state: DetailState, rights: DetailRights, now: LocalDateTime): List<DetailButton> = buildList {
@@ -188,9 +201,9 @@ object DetailActions {
 
 	/**
 	 * Moves the least important buttons into a menu until the rest and the button of the menu fit. In an order the user
-	 * made ([custom]) those at the end are the least important ones.
+	 * made ([custom]) those at the end are the least important ones. [inMenu] is only there, before the others.
 	 */
-	internal fun overflow(all: List<DetailButton>, custom: Boolean = false): DetailButtons {
+	internal fun overflow(all: List<DetailButton>, custom: Boolean = false, inMenu: List<DetailButton> = emptyList()): DetailButtons {
 		val started = all.any { it.action == DetailAction.RESUME }
 		val max = if (started) MAX_BUTTONS_RESUME else MAX_BUTTONS
 		val shown = all.toMutableList()
@@ -199,13 +212,13 @@ object DetailActions {
 			else if (started) collapsibleStarted else collapsible
 		for (action in candidates) {
 			// Once something moved, the button that opens the menu needs a place as well
-			val menu = if (hidden.isEmpty()) 0 else 1
+			val menu = if (hidden.isEmpty() && inMenu.isEmpty()) 0 else 1
 			if (shown.size + menu <= max) break
 			val button = shown.firstOrNull { it.action == action } ?: continue
 			shown.remove(button)
 			hidden.add(button)
 		}
-		if (hidden.isEmpty()) return DetailButtons(shown, emptyList())
+		if (hidden.isEmpty() && inMenu.isEmpty()) return DetailButtons(shown, emptyList())
 		val menu = hidden.sortedBy { if (custom) all.indexOf(it) else menuOrder.indexOf(it.action) }.map { button ->
 			// More room than below a button: the menu says it in full
 			when (button.action) {
@@ -215,6 +228,6 @@ object DetailActions {
 				else -> button
 			}
 		}
-		return DetailButtons(shown + DetailButton(DetailAction.MORE), menu)
+		return DetailButtons(shown + DetailButton(DetailAction.MORE), inMenu + menu)
 	}
 }

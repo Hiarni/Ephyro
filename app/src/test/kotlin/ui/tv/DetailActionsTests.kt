@@ -21,6 +21,7 @@ import java.time.LocalDateTime
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 
 private val now = LocalDateTime.of(2026, 12, 23, 20, 0)
@@ -88,6 +89,20 @@ class DetailActionsTests : FunSpec({
 			DetailAction.PLAY, DetailAction.SHUFFLE, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.DELETE,
 		)
 		buttons(state).menu.shouldBeEmpty()
+	}
+
+	test("each installed player is offered in the menu for a single video, not for a series or a broadcast") {
+		val rights = nobody.copy(players = listOf(ExternalPlayer("VLC", "a/b"), ExternalPlayer("mpv", "c/d")))
+		val film = buttons(DetailState(movie), rights)
+		film.actions shouldContainExactly
+			listOf(DetailAction.PLAY, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.MORE)
+		film.menu.map { it.player?.name } shouldContainExactly listOf("VLC", "mpv")
+		// Five buttons and the one of the menu are too many
+		val full = buttons(DetailState(movie.copy(canDelete = true)), rights)
+		full.actions.size shouldBe 5
+		full.menuActions shouldContainExactly listOf(DetailAction.PLAY_WITH, DetailAction.PLAY_WITH, DetailAction.FAVORITE)
+		buttons(DetailState(series), rights).menuActions.contains(DetailAction.PLAY_WITH) shouldBe false
+		buttons(DetailState(program, program), rights).menuActions.contains(DetailAction.PLAY_WITH) shouldBe false
 	}
 
 	test("the menu keeps its own order and says what the favorite does") {

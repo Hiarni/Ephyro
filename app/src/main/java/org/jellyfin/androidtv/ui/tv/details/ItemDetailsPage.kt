@@ -99,6 +99,8 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.androidtv.data.repository.ExternalAppRepository
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.androidtv.ui.itemhandling.canShuffleUnwatched
 
 private const val DIM_MS = 250
@@ -134,6 +136,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	private val playbackLauncher by inject<PlaybackLauncher>()
 	private val interactionTracker by inject<InteractionTrackerViewModel>()
 	private val userRepository by inject<UserRepository>()
+	private val externalApps by inject<ExternalAppRepository>()
 	private val imageHelper by inject<ImageHelper>()
 	private val markdown by inject<MarkdownRenderer>()
 
@@ -164,6 +167,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		val hideSpoilers: Boolean,
 		val buttons: DetailLayout,
 		val episodeStarts: Boolean,
+		val players: List<ExternalPlayer>,
 	)
 
 	/** The tabs of a series; null on every other page and as long as its seasons are not known. */
@@ -198,6 +202,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			hideSpoilers = userPreferences[UserPreferences.hideSpoilers],
 			buttons = DetailLayout.buttons(userPreferences),
 			episodeStarts = userPreferences[UserPreferences.episodeStarts],
+			players = externalApps.getOtherPlayers(context),
 		)
 	}
 
@@ -350,12 +355,18 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 
 	private val preroll get() = settings.value?.preroll ?: Duration.ZERO
 
-	private fun play(item: BaseItemDto, position: Duration = Duration.ZERO, shuffle: Boolean = false, unwatchedOnly: Boolean = false) {
+	private fun play(
+		item: BaseItemDto,
+		position: Duration = Duration.ZERO,
+		shuffle: Boolean = false,
+		unwatchedOnly: Boolean = false,
+		player: ExternalPlayer? = null,
+	) {
 		val context = context
 		val intros = position == Duration.ZERO && item.type == BaseItemKind.MOVIE
 		playbackHelper.getItemsToPlay(context, item, intros, shuffle, onItems { items ->
 			interactionTracker.notifyStartSession(item, items)
-			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle)
+			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle, player)
 		}, unwatchedOnly)
 	}
 
@@ -414,6 +425,12 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		}
 	}
 
+	/** Where the big button would start it, in another app. */
+	private fun playWith(player: ExternalPlayer) {
+		val item = model.state.value?.item ?: return
+		play(item, if (item.canResume) resumePosition(item, preroll) else Duration.ZERO, player = player)
+	}
+
 	@Suppress("CyclomaticComplexMethod")
 	private fun perform(action: DetailAction) {
 		val state = model.state.value ?: return
@@ -444,6 +461,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailAction.DELETE -> overlay = DetailOverlay.Delete(item)
 			DetailAction.CANCEL_SERIES -> overlay = DetailOverlay.CancelSeries
 			DetailAction.MORE -> overlay = DetailOverlay.More
+			DetailAction.PLAY_WITH -> Unit
 		}
 	}
 
@@ -566,6 +584,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				manageRecordings = Utils.canManageRecordings(userRepository.currentUser.value),
 				trailer = TrailerUtils.hasPlayableTrailers(context, item),
 				preroll = settings.preroll,
+				players = settings.players,
 			)
 		}
 		val summary = remember(item.overview) { item.overview?.let(markdown::toAnnotatedString) ?: AnnotatedString("") }
@@ -611,9 +630,13 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			)
 
 			DetailOverlay.More -> LibraryChoiceMenu(
-				entries = header.buttons.menu.map { LibraryChoice(stringResource(it.text), false) },
+				entries = header.buttons.menu.map { button ->
+					LibraryChoice(button.player?.let { stringResource(button.text, it.name) } ?: stringResource(button.text), false)
+				},
 				anchor = remember { anchors.of(DetailAction.MORE) },
-				onPick = { index -> header.buttons.menu.getOrNull(index)?.let { perform(it.action) } },
+				onPick = { index ->
+					header.buttons.menu.getOrNull(index)?.let { button -> button.player?.let(::playWith) ?: perform(button.action) }
+				},
 				// The entry may have opened the next one (versions, delete)
 				onClose = { if (overlay == DetailOverlay.More) onClose() },
 			)

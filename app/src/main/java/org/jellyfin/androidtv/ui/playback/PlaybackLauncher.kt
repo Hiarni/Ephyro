@@ -12,6 +12,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 
 /**
  * Utility class to launch the playback UI for an item.
@@ -38,7 +39,11 @@ class PlaybackLauncher(
 			else -> false
 		}
 
-	/** A list with music and videos plays only what the title at [itemsPosition] is: each has a player of its own. */
+	/**
+	 * A list with music and videos plays only what the title at [itemsPosition] is: each has a player of its own. Videos go to
+	 * [externalPlayer] when one is given, whatever the settings say.
+	 */
+	@Suppress("LongParameterList")
 	fun launch(
 		context: Context,
 		items: List<BaseItemDto>,
@@ -46,13 +51,15 @@ class PlaybackLauncher(
 		replace: Boolean = false,
 		itemsPosition: Int = 0,
 		shuffle: Boolean = false,
+		externalPlayer: ExternalPlayer? = null,
 	) {
 		val isAudio = items.getOrNull(itemsPosition)?.mediaType == MediaType.AUDIO
 		val alike = items.filter { (it.mediaType == MediaType.AUDIO) == isAudio }
 		val before = items.take(itemsPosition).count { (it.mediaType == MediaType.AUDIO) == isAudio }
-		launchAlike(context, alike, isAudio, position, replace, before, shuffle)
+		launchAlike(context, alike, isAudio, position, replace, before, shuffle, externalPlayer)
 	}
 
+	@Suppress("LongParameterList")
 	private fun launchAlike(
 		context: Context,
 		items: List<BaseItemDto>,
@@ -61,6 +68,7 @@ class PlaybackLauncher(
 		replace: Boolean,
 		itemsPosition: Int,
 		shuffle: Boolean,
+		externalPlayer: ExternalPlayer?,
 	) {
 		if (isAudio) {
 			mediaManager.playNow(context, items, itemsPosition, shuffle, position?.milliseconds ?: Duration.ZERO)
@@ -72,11 +80,11 @@ class PlaybackLauncher(
 			// playback would stop before the film
 			val external = items.filter { it.type != BaseItemKind.TRAILER }
 			// Also null when the chosen app is gone and there is no other: the settings show the own player then
-			val player = externalAppRepository.getCurrentExternalPlayerApp(context)
-			if (player != null && external.isNotEmpty() && external.all { it.supportsExternalPlayer }) {
+			val useExternal = externalPlayer != null || externalAppRepository.getCurrentExternalPlayerApp(context) != null
+			if (useExternal && external.isNotEmpty() && external.all { it.supportsExternalPlayer }) {
 				videoQueueManager.setCurrentVideoQueue(external)
 				videoQueueManager.setCurrentMediaPosition(items.take(itemsPosition).count { it.type != BaseItemKind.TRAILER })
-				val intent = ActivityDestinations.externalPlayer(context, position?.milliseconds ?: Duration.ZERO)
+				val intent = ActivityDestinations.externalPlayer(context, position?.milliseconds ?: Duration.ZERO, externalPlayer?.component)
 				// Started from a remote control there is no activity, which Android only allows with this flag
 				if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 				context.startActivity(intent)

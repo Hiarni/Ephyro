@@ -40,7 +40,7 @@ data class DetailLayout(val order: List<String> = emptyList(), val hidden: Set<S
 		val fixedButtons = setOf(DetailAction.RESUME, DetailAction.PLAY, DetailAction.SERIES_SETTINGS, DetailAction.CANCEL_SERIES)
 
 		/** The buttons in the list of the settings; "more" always comes last. */
-		val buttons: List<DetailAction> = DetailAction.entries - DetailAction.MORE
+		val buttons: List<DetailAction> = DetailAction.entries - DetailAction.MORE - DetailAction.PLAY_WITH
 
 		fun read(preferences: UserPreferences, order: Preference<String>, hidden: Preference<String>) = DetailLayout(
 			order = StoredOrder.parse(preferences[order]),
