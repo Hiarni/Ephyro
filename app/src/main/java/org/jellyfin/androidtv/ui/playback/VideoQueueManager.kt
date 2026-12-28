@@ -35,7 +35,17 @@ class VideoQueueManager {
 	/** The tracks chosen last, until the queue is cleared. */
 	val trackLanguages: TrackLanguageMemory = TrackLanguageMemory.InMemory()
 
+	/** What was chosen for one title of the queue before it was started. */
+	var trackChoice: TrackChoice? = null
+		private set
+
+	fun chooseTracks(choice: TrackChoice?) {
+		trackChoice = choice
+		choice?.rememberIn(trackLanguages)
+	}
+
 	fun clearVideoQueue() {
+		trackChoice = null
 		_currentVideoQueue = emptyList()
 		_currentMediaPosition = -1
 		with(trackLanguages) {

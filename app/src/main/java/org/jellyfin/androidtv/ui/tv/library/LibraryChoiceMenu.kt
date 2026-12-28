@@ -87,9 +87,12 @@ private const val MEASURED_LABELS = 8
 /** Entries above the active one that are in view when a menu opens with it further down. */
 private const val ENTRIES_ABOVE = 2
 
-/** One line of a single choice menu of the library chips: its label, whether it is the active choice and a small [detail] at its end. */
+/**
+ * One line of a single choice menu of the library chips: its label, whether it is the active choice and a small [detail] at its end.
+ * With a [title] another group of choices begins with it.
+ */
 @Immutable
-data class LibraryChoice(val label: String, val checked: Boolean, val detail: String? = null)
+data class LibraryChoice(val label: String, val checked: Boolean, val detail: String? = null, val title: String? = null)
 
 /**
  * The entries of the sort menu in the order of [choices], named by [label] and with their [direction]. The option sorting by [active] is
@@ -289,6 +292,8 @@ fun LibraryChoiceMenu(
 	onClose: () -> Unit,
 	/** A line below the entries. */
 	hint: String? = null,
+	/** Only back closes it: there is more than one thing to choose. */
+	staysOpen: Boolean = false,
 ) {
 	val bounds = remember(anchor) { anchor.measure() }
 	val close by rememberUpdatedState(onClose)
@@ -349,6 +354,12 @@ fun LibraryChoiceMenu(
 				.focusGroup(),
 		) {
 			itemsIndexed(entries, contentType = { _, _ -> 0 }) { index, entry ->
+				if (entry.title != null) Text(
+					text = entry.title,
+					fontSize = DetailFontSize,
+					color = JellyfinTheme.colorScheme.onButton.copy(alpha = DETAIL_ALPHA),
+					modifier = Modifier.padding(start = EntryPaddingH, top = if (index == 0) 0.dp else EntryPaddingV, bottom = MenuPadding / 2),
+				)
 				ChoiceRow(
 					entry = entry,
 					modifier = Modifier
@@ -356,7 +367,7 @@ fun LibraryChoiceMenu(
 						.then(if (index == initial) Modifier.focusRequester(initialFocus) else Modifier),
 					onClick = {
 						onPick(index)
-						onClose()
+						if (!staysOpen) onClose()
 					},
 				)
 			}

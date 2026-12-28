@@ -102,6 +102,7 @@ import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.androidtv.ui.itemhandling.canShuffleUnwatched
+import org.jellyfin.androidtv.ui.playback.TrackChoice
 
 private const val DIM_MS = 250
 private const val BAR_FADE_MS = 200
@@ -114,6 +115,7 @@ private const val POSTER_HEIGHT_PERSON = 300
 private sealed interface DetailOverlay {
 	data object Versions : DetailOverlay
 	data object More : DetailOverlay
+	data object Tracks : DetailOverlay
 	data object Shuffle : DetailOverlay
 	data object Summary : DetailOverlay
 	data class Delete(val item: BaseItemDto) : DetailOverlay
@@ -147,6 +149,9 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	/** Everything the settings decide on this page, read again when they close. */
 	private val settings = MutableStateFlow<Settings?>(null)
 	private var overlay by mutableStateOf<DetailOverlay?>(null)
+
+	/** For the title the page shows, until it is left. */
+	private var tracks by mutableStateOf<TrackChoice?>(null)
 	private val anchors = DetailAnchors()
 
 	/** Counts up when the button to go on with takes the focus. */
@@ -366,7 +371,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		val intros = position == Duration.ZERO && item.type == BaseItemKind.MOVIE
 		playbackHelper.getItemsToPlay(context, item, intros, shuffle, onItems { items ->
 			interactionTracker.notifyStartSession(item, items)
-			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle, player)
+			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle, player, tracks?.takeIf { it.item == item.id })
 		}, unwatchedOnly)
 	}
 
@@ -442,6 +447,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailAction.QUEUE -> addToQueue(item)
 			DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, item)
 			DetailAction.VERSIONS -> overlay = DetailOverlay.Versions
+			DetailAction.TRACKS -> overlay = DetailOverlay.Tracks
 			// Like the button: another version may not name them
 			DetailAction.TRAILER -> playTrailers(state.title)
 			DetailAction.RECORD -> model.toggleRecording()
@@ -640,6 +646,10 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				// The entry may have opened the next one (versions, delete)
 				onClose = { if (overlay == DetailOverlay.More) onClose() },
 			)
+
+			DetailOverlay.Tracks -> state.mediaSource?.let { source ->
+				TrackMenu(state.item.id, source, tracks, remember { anchors.of(DetailAction.TRACKS) }, onChoose = { tracks = it }, onClose = onClose)
+			}
 
 			DetailOverlay.Shuffle -> ShuffleMenu(
 				anchor = remember { anchors.of(DetailAction.SHUFFLE) },

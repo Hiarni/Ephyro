@@ -13,6 +13,7 @@ import org.jellyfin.sdk.model.api.MediaType
 import java.time.LocalDateTime
 import kotlin.time.Duration
 import org.jellyfin.androidtv.data.repository.ExternalPlayer
+import org.jellyfin.androidtv.ui.playback.hasTrackChoice
 
 /** The buttons of a details page, in the order they stand in. */
 enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, val iconPadding: Int = 0) {
@@ -22,6 +23,7 @@ enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, va
 	SHUFFLE(R.string.lbl_shuffle_all, R.drawable.ic_shuffle, 2),
 	INSTANT_MIX(R.string.lbl_instant_mix, R.drawable.ic_mix),
 	VERSIONS(R.string.select_version, R.drawable.ic_guide),
+	TRACKS(R.string.detail_tracks, R.drawable.ic_tune),
 	TRAILER(R.string.lbl_play_trailers, R.drawable.ic_trailer),
 	RECORD(R.string.lbl_record, R.drawable.ic_record, 4),
 	RECORD_SERIES(R.string.lbl_record_series, R.drawable.ic_record_series, 4),
@@ -90,11 +92,13 @@ object DetailActions {
 		DetailAction.TRAILER,
 		DetailAction.QUEUE,
 		DetailAction.WATCHLIST,
+		DetailAction.TRACKS,
 	)
 
 	/** Who started a title found it already: then the watchlist is the first to go. */
 	private val collapsibleStarted = listOf(DetailAction.WATCHLIST) + (collapsible - DetailAction.WATCHLIST)
 	private val menuOrder = listOf(
+		DetailAction.TRACKS,
 		DetailAction.QUEUE,
 		DetailAction.SHUFFLE,
 		DetailAction.TRAILER,
@@ -124,6 +128,7 @@ object DetailActions {
 			return@buildList
 		}
 		if (state.versions.size > 1) add(DetailButton(DetailAction.VERSIONS))
+		if (state.isSingleVideo && state.mediaSource?.hasTrackChoice == true) add(DetailButton(DetailAction.TRACKS))
 		if (rights.trailer) add(DetailButton(DetailAction.TRAILER))
 		if (rights.manageRecordings) recording(state, now)
 		userData(state)

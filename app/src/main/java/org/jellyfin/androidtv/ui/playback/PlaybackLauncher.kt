@@ -52,11 +52,12 @@ class PlaybackLauncher(
 		itemsPosition: Int = 0,
 		shuffle: Boolean = false,
 		externalPlayer: ExternalPlayer? = null,
+		tracks: TrackChoice? = null,
 	) {
 		val isAudio = items.getOrNull(itemsPosition)?.mediaType == MediaType.AUDIO
 		val alike = items.filter { (it.mediaType == MediaType.AUDIO) == isAudio }
 		val before = items.take(itemsPosition).count { (it.mediaType == MediaType.AUDIO) == isAudio }
-		launchAlike(context, alike, isAudio, position, replace, before, shuffle, externalPlayer)
+		launchAlike(context, alike, isAudio, position, replace, before, shuffle, externalPlayer, tracks)
 	}
 
 	@Suppress("LongParameterList")
@@ -69,6 +70,7 @@ class PlaybackLauncher(
 		itemsPosition: Int,
 		shuffle: Boolean,
 		externalPlayer: ExternalPlayer?,
+		tracks: TrackChoice?,
 	) {
 		if (isAudio) {
 			mediaManager.playNow(context, items, itemsPosition, shuffle, position?.milliseconds ?: Duration.ZERO)
@@ -90,6 +92,7 @@ class PlaybackLauncher(
 				context.startActivity(intent)
 			} else {
 				videoQueueManager.setCurrentVideoQueue(items.toList())
+				videoQueueManager.chooseTracks(tracks)
 				videoQueueManager.setCurrentMediaPosition(itemsPosition)
 				if (items.isEmpty()) return
 

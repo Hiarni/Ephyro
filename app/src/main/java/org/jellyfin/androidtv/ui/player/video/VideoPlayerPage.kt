@@ -91,9 +91,11 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 		// channels around it
 		val launched = videoQueueManager.toVideoQueueStart()
 		val start = liveTvQueueStart(launched, liveTvRepository.channels.value)
+		val tracks = videoQueueManager.trackChoice
 		val queueSupplier = VideoQueueSupplier(api, start.items) { index, item ->
 			// The start position goes into the request of the chosen item only, so a transcode starts there
 			createStreamOptions(item, startTicks = startPosition?.takeIf { index == start.startIndex }?.inWholeTicks)
+				.let { options -> tracks?.applyTo(options, item.id) ?: options }
 		}
 
 		ownSupplier = queueSupplier

@@ -455,4 +455,5 @@
 	<string name="player_subtitle_load_failed">Die Untertitel konnten nicht geladen werden</string>
 	<string name="player_subtitle_not_read_in">Die Untertitel sind auf dem Server. Sie erscheinen hier, sobald er sie eingelesen hat</string>
 	<string name="play_with">Mit %1$s abspielen</string>
+	<string name="detail_tracks">Ton und Untertitel</string>
 </resources>
