@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.HomeSectionType
@@ -17,6 +18,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import java.util.UUID
+import org.jellyfin.sdk.model.api.MediaType
 
 class HomeRowDefsTests : FunSpec({
 	fun library(type: CollectionType?, name: String = type.toString()) =
@@ -73,6 +75,13 @@ class HomeRowDefsTests : FunSpec({
 		listOf(HomeSectionType.LATEST_MEDIA).withWatchlist() shouldBe listOf(watchlist, HomeSectionType.LATEST_MEDIA)
 		listOf(HomeSectionType.LATEST_MEDIA, watchlist).withWatchlist() shouldBe listOf(HomeSectionType.LATEST_MEDIA, watchlist)
 		HomeRowDefs.of(HomeRowSettings(listOf(watchlist)), emptyList()).single().query shouldBe HomeRowQuery.Watchlist
+	}
+
+	test("the favorites only show where the user put them") {
+		val sections = listOf(HomeSectionType.FAVORITES, HomeSectionType.RESUME)
+		HomeRowDefs.of(HomeRowSettings(sections), emptyList()).map { it.query } shouldBe
+			listOf(HomeRowQuery.Favorites, HomeRowQuery.Resume(MediaType.VIDEO))
+		listOf(HomeSectionType.RESUME).withWatchlist() shouldNotContain HomeSectionType.FAVORITES
 	}
 
 	test("tiles only show when turned on, small and large the other way round than on the server") {

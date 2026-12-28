@@ -104,6 +104,7 @@ class CardHomeRowFactory(
 			context.getString(if (def.query == HomeRowQuery.OnNow) R.string.lbl_on_now else R.string.pref_live_tv_cat)
 
 		HomeSectionType.WATCHLIST -> context.getString(R.string.watchlist)
+		HomeSectionType.FAVORITES -> context.getString(R.string.lbl_favorites)
 
 		HomeSectionType.RESUME_BOOK,
 		HomeSectionType.NONE -> ""

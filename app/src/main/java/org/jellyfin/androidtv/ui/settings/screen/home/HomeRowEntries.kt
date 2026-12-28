@@ -47,7 +47,7 @@ fun rememberHomeRowEntries(): List<HomeRowEntry> {
 			HomeRowEntry(
 				key = HomeBackdrop.homeKey(section),
 				title = stringResource(section.nameRes),
-				shaped = section == HomeSectionType.RESUME || section == HomeSectionType.NEXT_UP || section == HomeSectionType.WATCHLIST,
+				shaped = section in shapedSections,
 			)
 		)
 	}
@@ -55,4 +55,6 @@ fun rememberHomeRowEntries(): List<HomeRowEntry> {
 
 // Books are not supported, their section shows nothing
 private val withoutRow = setOf(HomeSectionType.NONE, HomeSectionType.RESUME_BOOK)
+private val shapedSections =
+	setOf(HomeSectionType.RESUME, HomeSectionType.NEXT_UP, HomeSectionType.WATCHLIST, HomeSectionType.FAVORITES)
 private val unshapedLibraries = setOf(CollectionType.MUSIC, CollectionType.PHOTOS, CollectionType.HOMEVIDEOS, CollectionType.MUSICVIDEOS)

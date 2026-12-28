@@ -8,7 +8,7 @@ import org.jellyfin.preference.PreferenceEnum
  *
  * https://github.com/jellyfin/jellyfin-web/blob/master/src/components/homesections/homesections.js
  *
- * [WATCHLIST] is Ephyro's own; jellyfin-web shows nothing in its place.
+ * [WATCHLIST] and [FAVORITES] are Ephyro's own; jellyfin-web shows nothing in their place.
  */
 enum class HomeSectionType(
 	override val serializedName: String,
@@ -24,6 +24,7 @@ enum class HomeSectionType(
 	NEXT_UP("nextup", R.string.home_section_next_up),
 	LIVE_TV("livetv", R.string.home_section_livetv),
 	WATCHLIST("watchlist", R.string.watchlist),
+	FAVORITES("favorites", R.string.lbl_favorites),
 	NONE("none", R.string.home_section_none),
 }
 

@@ -38,6 +38,11 @@ sealed interface HomeRowQuery {
 		override val cacheName get() = "watchlist"
 	}
 
+	/** The films, series and collections with the heart. */
+	data object Favorites : HomeRowQuery {
+		override val cacheName get() = "favorites"
+	}
+
 	/** The libraries as tiles; they come from UserViewsRepository, which keeps them on disk itself. */
 	data object Views : HomeRowQuery {
 		override val cacheName get() = null
@@ -80,7 +85,7 @@ data class HomeRowDef(
 		HomeRowQuery.Views -> QueryType.Views
 		HomeRowQuery.Recordings -> QueryType.LiveTvRecording
 		HomeRowQuery.OnNow -> QueryType.LiveTvProgram
-		HomeRowQuery.Watchlist -> QueryType.Items
+		HomeRowQuery.Watchlist, HomeRowQuery.Favorites -> QueryType.Items
 		is HomeRowQuery.LiveTvButtons -> null
 	}
 
@@ -224,6 +229,13 @@ object HomeRowDefs {
 			HomeSectionType.WATCHLIST -> listOf(
 				row(
 					HomeRowQuery.Watchlist,
+					triggers = arrayOf(ChangeTriggerType.FavoriteUpdate, ChangeTriggerType.TvPlayback, ChangeTriggerType.MoviePlayback),
+				)
+			)
+
+			HomeSectionType.FAVORITES -> listOf(
+				row(
+					HomeRowQuery.Favorites,
 					triggers = arrayOf(ChangeTriggerType.FavoriteUpdate, ChangeTriggerType.TvPlayback, ChangeTriggerType.MoviePlayback),
 				)
 			)

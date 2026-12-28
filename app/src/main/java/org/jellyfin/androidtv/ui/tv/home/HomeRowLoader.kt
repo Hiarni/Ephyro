@@ -32,6 +32,7 @@ private const val LIMIT_RECORDINGS = 40
 private const val LIMIT_NEXT_UP = 50
 private const val LIMIT_ON_NOW = 20
 private const val LIMIT_WATCHLIST = 50
+private const val LIMIT_FAVORITES = 50
 
 /** What was seen stays marked on the server and is left out here, so more is asked for than shown. */
 private const val LIMIT_WATCHLIST_MARKED = 300
@@ -103,6 +104,21 @@ fun apiHomeRowLoader(api: ApiClient) = HomeRowLoader { query ->
 					limit = LIMIT_WATCHLIST_MARKED,
 				)
 			).content.items.filter { it.userData?.played != true }.take(LIMIT_WATCHLIST)
+
+			HomeRowQuery.Favorites -> api.itemsApi.getItems(
+				GetItemsRequest(
+					includeItemTypes = setOf(BaseItemKind.MOVIE, BaseItemKind.SERIES, BaseItemKind.BOX_SET),
+					recursive = true,
+					collapseBoxSetItems = false,
+					isFavorite = true,
+					sortBy = setOf(ItemSortBy.DATE_CREATED),
+					sortOrder = setOf(SortOrder.DESCENDING),
+					fields = ItemRepository.browseFields,
+					imageTypeLimit = 1,
+					enableTotalRecordCount = false,
+					limit = LIMIT_FAVORITES,
+				)
+			).content.items
 
 			HomeRowQuery.Views,
 			is HomeRowQuery.LiveTvButtons -> emptyList()

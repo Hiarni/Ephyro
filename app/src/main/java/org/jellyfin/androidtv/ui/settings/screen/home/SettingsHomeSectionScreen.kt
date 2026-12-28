@@ -47,6 +47,7 @@ fun SettingsHomeSectionScreen(index: Int) {
 				HomeSectionType.LIBRARY_BUTTONS -> R.string.home_section_library_hint.takeIf { !libraryTiles }
 
 				HomeSectionType.WATCHLIST -> R.string.home_section_watchlist_hint
+				HomeSectionType.FAVORITES -> R.string.home_section_favorites_hint
 				else -> null
 			}
 			ListButton(

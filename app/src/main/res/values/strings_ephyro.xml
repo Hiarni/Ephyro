@@ -435,4 +435,5 @@
 	<string name="shuffle_choice_all">Everything</string>
 	<string name="shuffle_choice_unwatched">Only unwatched</string>
 	<string name="shuffle_unwatched">Shuffle unwatched</string>
+	<string name="home_section_favorites_hint">The films, series and collections with the heart</string>
 </resources>
