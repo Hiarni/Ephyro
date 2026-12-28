@@ -30,6 +30,7 @@ import org.jellyfin.androidtv.auth.repository.SessionRepositoryState
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.data.eventhandling.SocketHandler
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.colorScheme
@@ -66,6 +67,7 @@ class StartupActivity : ComponentActivity() {
 	private val startView: StartView by inject()
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
+	private val userPreferences: UserPreferences by inject()
 
 	private val networkPermissionsRequester = registerForActivityResult(
 		ActivityResultContracts.RequestMultiplePermissions()
@@ -144,7 +146,7 @@ class StartupActivity : ComponentActivity() {
 				workManager.cancelAllWork().await()
 
 				// Recreate periodic workers
-				LeanbackChannelWorker.enqueue(workManager)
+				if (LeanbackChannelWorker.isWanted(this@StartupActivity, userPreferences)) LeanbackChannelWorker.enqueue(workManager)
 			}
 
 			// Update WebSockets

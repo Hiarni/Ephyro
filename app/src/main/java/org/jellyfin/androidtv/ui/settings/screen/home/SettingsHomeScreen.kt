@@ -117,7 +117,7 @@ fun SettingsHomeScreen() {
 				trailingContent = { Checkbox(checked = tvProviderEnabled) },
 				onClick = {
 					tvProviderEnabled = !tvProviderEnabled
-					LeanbackChannelWorker.update(workManager)
+					LeanbackChannelWorker.onSettingChanged(context, workManager, userPreferences)
 				},
 				modifier = Modifier.focusKey("leanback_channels_enabled")
 			)

@@ -21,6 +21,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
+import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.background.AppBackground
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -50,6 +51,7 @@ class MainActivity : ComponentActivity() {
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
 	private val workManager by inject<WorkManager>()
+	private val userPreferences by inject<UserPreferences>()
 	private val openVideoPlayers by inject<OpenVideoPlayers>()
 	private val settingsViewModel by viewModel<SettingsViewModel>()
 
@@ -138,7 +140,7 @@ class MainActivity : ComponentActivity() {
 	override fun onStop() {
 		super.onStop()
 
-		LeanbackChannelWorker.update(workManager)
+		if (LeanbackChannelWorker.isWanted(this, userPreferences)) LeanbackChannelWorker.update(workManager)
 		SpeedCompile.enqueueIfDue(this)
 
 		// Only made anew (another size or language): the user is still here

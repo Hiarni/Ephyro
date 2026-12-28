@@ -111,15 +111,30 @@ class LeanbackChannelWorker(
 			)
 		}
 
+		/** Whether there is something to keep up to date. Otherwise no work is planned, it would wake the server every hour. */
+		fun isWanted(context: Context, userPreferences: UserPreferences) =
+			userPreferences[UserPreferences.tvProviderEnabled] && isAvailable(context)
+
+		/** Follows the setting, which was just changed. */
+		fun onSettingChanged(context: Context, workManager: WorkManager, userPreferences: UserPreferences) {
+			if (isWanted(context, userPreferences)) enqueuePeriodic(workManager)
+			else workManager.cancelUniqueWork(PERIODIC_UPDATE_REQUEST_NAME)
+			// Also removes the channels when they are off now
+			update(workManager)
+		}
+
 		suspend fun enqueue(workManager: WorkManager) {
+			enqueuePeriodic(workManager).await()
+		}
+
+		private fun enqueuePeriodic(workManager: WorkManager) =
 			workManager.enqueueUniquePeriodicWork(
 				PERIODIC_UPDATE_REQUEST_NAME,
 				ExistingPeriodicWorkPolicy.UPDATE,
 				PeriodicWorkRequestBuilder<LeanbackChannelWorker>(1, TimeUnit.HOURS)
 					.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
 					.build()
-			).await()
-		}
+			)
 	}
 
 	private val api by inject<ApiClient>()
