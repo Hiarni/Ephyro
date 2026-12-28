@@ -374,6 +374,26 @@ class LibraryBrowseViewModelTests : FunSpec({
 		}
 	}
 
+	test("the sorting picked again turns around and is saved so, another one starts its own way") {
+		libraryTest {
+			val harness = open()
+			val viewModel = harness.viewModel
+
+			viewModel.setSort(harness.sort(ItemSortBy.PREMIERE_DATE))
+			runCurrent()
+			viewModel.setSort(harness.sort(ItemSortBy.PREMIERE_DATE))
+			runCurrent()
+			harness.settings.saves.map { it.sortOrder } shouldBe listOf(SortOrder.DESCENDING, SortOrder.ASCENDING)
+			harness.sources.queries.last().sort.order shouldBe SortOrder.ASCENDING
+
+			viewModel.setSort(harness.sort(ItemSortBy.PREMIERE_DATE))
+			viewModel.query.value.sort.order shouldBe SortOrder.DESCENDING
+			viewModel.setSort(harness.sort(ItemSortBy.SORT_NAME))
+			viewModel.query.value.sort.order shouldBe SortOrder.ASCENDING
+			harness.close()
+		}
+	}
+
 	test("genre and letter filter but are never saved") {
 		libraryTest {
 			val harness = open()
@@ -1504,7 +1524,7 @@ class LibraryBrowseViewModelTests : FunSpec({
 
 	test("a click launches with the loaded cards, the query type and the sort order of the grid") {
 		libraryTest {
-			val harness = open(Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED)))
+			val harness = open(Harness(LibrarySettings(sortBy = ItemSortBy.DATE_CREATED, sortOrder = SortOrder.DESCENDING)))
 
 			val context = harness.viewModel.launchContext(2).shouldNotBeNull()
 			context.index shouldBe 2

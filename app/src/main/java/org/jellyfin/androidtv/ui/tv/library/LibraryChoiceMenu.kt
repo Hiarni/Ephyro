@@ -28,6 +28,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -76,6 +77,9 @@ private val EntryPaddingV = 9.dp
 private val CheckSize = 20.dp
 private val CheckGap = 12.dp
 private val EntryFontSize = 15.sp
+private val DetailFontSize = 13.sp
+private val DetailGap = 28.dp
+private const val DETAIL_ALPHA = 0.7f
 
 /** Labels measured for the width of a chip menu: the longest ones by characters (letters differ in width). */
 private const val MEASURED_LABELS = 8
@@ -83,19 +87,26 @@ private const val MEASURED_LABELS = 8
 /** Entries above the active one that are in view when a menu opens with it further down. */
 private const val ENTRIES_ABOVE = 2
 
-/** One line of a single choice menu of the library chips: its label and whether it is the active choice. */
+/** One line of a single choice menu of the library chips: its label, whether it is the active choice and a small [detail] at its end. */
 @Immutable
-data class LibraryChoice(val label: String, val checked: Boolean)
+data class LibraryChoice(val label: String, val checked: Boolean, val detail: String? = null)
 
 /**
- * The entries of the sort menu in the order of [choices], named by [label]. The option sorting by [active] is checked; a
- * field the menu does not offer checks Name, which the grid sorts by then.
+ * The entries of the sort menu in the order of [choices], named by [label] and with their [direction]. The option sorting by [active] is
+ * checked and shows the direction it has now; a field the menu does not offer checks Name, which the grid sorts by then.
  */
-fun sortMenuEntries(choices: List<SortOption>, active: ItemSortBy?, label: (SortOption) -> String): List<LibraryChoice> {
-	val checked = choices.indexOfFirst { it.value == active }
+fun sortMenuEntries(
+	choices: List<SortOption>,
+	active: SortOption?,
+	label: (SortOption) -> String,
+	direction: (SortOption) -> String? = { null },
+): List<LibraryChoice> {
+	val checked = choices.indexOfFirst { it.value == active?.value }
 		.takeIf { it >= 0 }
 		?: choices.indexOfFirst { it.value == ItemSortBy.SORT_NAME }
-	return choices.mapIndexed { index, option -> LibraryChoice(label(option), index == checked) }
+	return choices.mapIndexed { index, option ->
+		LibraryChoice(label(option), index == checked, direction(if (option.value == active?.value) active else option))
+	}
 }
 
 /**
@@ -276,6 +287,8 @@ fun LibraryChoiceMenu(
 	anchor: TvMenuAnchorSource,
 	onPick: (Int) -> Unit,
 	onClose: () -> Unit,
+	/** A line below the entries. */
+	hint: String? = null,
 ) {
 	val bounds = remember(anchor) { anchor.measure() }
 	val close by rememberUpdatedState(onClose)
@@ -301,7 +314,11 @@ fun LibraryChoiceMenu(
 		val label = widestChoiceCandidates(entries).maxOfOrNull { text ->
 			textMeasurer.measure(text, labelStyle, maxLines = 1, softWrap = false).size.width
 		} ?: 0
-		val rest = (MenuPadding + EntryPaddingH) * 2 + CheckSize + CheckGap
+		val detail = entries.mapNotNull { it.detail }.maxOfOrNull { text ->
+			textMeasurer.measure(text, labelStyle.copy(fontSize = DetailFontSize), maxLines = 1, softWrap = false).size.width
+		}
+		val rest = (MenuPadding + EntryPaddingH) * 2 + CheckSize + CheckGap +
+			(detail?.let { with(density) { it.toDp() } + DetailGap } ?: 0.dp)
 		(with(density) { label.toDp() } + rest).coerceIn(MenuMinWidth, MenuMaxWidth)
 	}
 
@@ -341,6 +358,14 @@ fun LibraryChoiceMenu(
 						onPick(index)
 						onClose()
 					},
+				)
+			}
+			if (hint != null) item {
+				Text(
+					text = hint,
+					fontSize = DetailFontSize,
+					color = JellyfinTheme.colorScheme.onButton.copy(alpha = DETAIL_ALPHA),
+					modifier = Modifier.padding(horizontal = EntryPaddingH, vertical = EntryPaddingV),
 				)
 			}
 		}
@@ -416,6 +441,13 @@ private fun ChoiceRow(entry: LibraryChoice, modifier: Modifier, onClick: () -> U
 				fontSize = EntryFontSize,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
+				modifier = if (entry.detail == null) Modifier else Modifier.weight(1f),
+			)
+			if (entry.detail != null) Text(
+				text = entry.detail,
+				fontSize = DetailFontSize,
+				maxLines = 1,
+				modifier = Modifier.alpha(DETAIL_ALPHA),
 			)
 		}
 	}

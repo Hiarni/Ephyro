@@ -309,7 +309,9 @@ class LibraryBrowseViewModel(
 		if (started) pager.rebuild() else startIfReady()
 	}
 
+	/** Sorts by the field of [option]; the one that sorts already turns around. */
 	fun setSort(option: SortOption) = changeQuery(save = true) { query ->
+		if (option.value == query.sort.value) return@changeQuery query.copy(sort = query.sort.reversed())
 		// The letter filter only goes with sorting by name
 		query.copy(sort = option, letter = query.letter.takeIf { option.value == ItemSortBy.SORT_NAME })
 	}

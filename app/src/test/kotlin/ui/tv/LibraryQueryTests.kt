@@ -168,7 +168,8 @@ class LibraryQueryTests : FunSpec({
 	}
 
 	test("the stored sort field picks its option, an unknown one falls back to the name") {
-		LibrarySettings(sortBy = ItemSortBy.DATE_CREATED).sortOption(choices) shouldBe byDateAdded
+		LibrarySettings(sortBy = ItemSortBy.DATE_CREATED, sortOrder = SortOrder.DESCENDING).sortOption(choices) shouldBe byDateAdded
+		LibrarySettings(sortBy = ItemSortBy.DATE_CREATED).sortOption(choices) shouldBe byDateAdded.reversed()
 		LibrarySettings(sortBy = null).sortOption(choices) shouldBe byName
 		LibrarySettings(sortBy = ItemSortBy.ALBUM).sortOption(choices) shouldBe byName
 	}

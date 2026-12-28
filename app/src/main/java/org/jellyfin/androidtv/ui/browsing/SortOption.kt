@@ -7,14 +7,33 @@ import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
 
 /**
- * One entry of the library sort menu: its name, the sort field and the direction that goes with it. The grid sorts by
- * name second.
+ * One entry of the library sort menu: its name, the sort field and the direction, at first the one that goes with it. The
+ * grid sorts by name second.
  */
 data class SortOption(
 	@JvmField @StringRes val nameRes: Int,
 	@JvmField val value: ItemSortBy,
 	@JvmField val order: SortOrder,
 ) {
+	/** The same field the other way round. */
+	fun reversed(): SortOption =
+		copy(order = if (order == SortOrder.DESCENDING) SortOrder.ASCENDING else SortOrder.DESCENDING)
+
+	/** What comes first and last, "A → Z". */
+	val directionRes: Int
+		@StringRes get() {
+			val descending = order == SortOrder.DESCENDING
+			return when (value) {
+				ItemSortBy.SORT_NAME -> if (descending) R.string.sort_name_descending else R.string.sort_name_ascending
+				ItemSortBy.RUNTIME -> if (descending) R.string.sort_length_descending else R.string.sort_length_ascending
+				ItemSortBy.COMMUNITY_RATING, ItemSortBy.CRITIC_RATING ->
+					if (descending) R.string.sort_rating_descending else R.string.sort_rating_ascending
+
+				ItemSortBy.OFFICIAL_RATING -> if (descending) R.string.sort_age_descending else R.string.sort_age_ascending
+				else -> if (descending) R.string.sort_date_descending else R.string.sort_date_ascending
+			}
+		}
+
 	companion object {
 		/** The sort options of a library in menu order; the index is the menu item id. */
 		@JvmStatic

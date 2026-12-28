@@ -421,4 +421,15 @@
 	<string name="pref_watched_badge_link_description">Only what is shown: on or off, shape and color</string>
 	<string name="pref_player_pause_rewind">Go back after a pause</string>
 	<string name="pref_player_pause_none">Nothing, only the picture</string>
+	<string name="sort_name_ascending">A → Z</string>
+	<string name="sort_name_descending">Z → A</string>
+	<string name="sort_date_descending">new → old</string>
+	<string name="sort_date_ascending">old → new</string>
+	<string name="sort_rating_descending">good → bad</string>
+	<string name="sort_rating_ascending">bad → good</string>
+	<string name="sort_length_ascending">short → long</string>
+	<string name="sort_length_descending">long → short</string>
+	<string name="sort_age_ascending">low → high</string>
+	<string name="sort_age_descending">high → low</string>
+	<string name="sort_reverse_hint">OK once more turns the direction around.</string>
 </resources>

@@ -25,9 +25,9 @@ data class LibrarySettings(
 	val gridDirection: GridDirection = GridDirection.HORIZONTAL,
 	val titles: CardTitles = CardTitles.AUTO,
 ) {
-	/** The sort option of [choices] for [sortBy]; an unknown or missing field falls back to the name. */
+	/** The sort option of [choices] for [sortBy] in the stored direction; an unknown or missing field falls back to the name. */
 	fun sortOption(choices: List<SortOption>): SortOption =
-		choices.firstOrNull { it.value == sortBy }
+		choices.firstOrNull { it.value == sortBy }?.copy(order = sortOrder)
 			?: choices.firstOrNull { it.value == ItemSortBy.SORT_NAME }
 			?: choices.first()
 }

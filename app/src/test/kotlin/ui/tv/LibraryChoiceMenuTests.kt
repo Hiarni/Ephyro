@@ -30,21 +30,30 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
 import org.jellyfin.sdk.model.api.ItemSortBy
 import java.util.UUID
+import org.jellyfin.sdk.model.api.SortOrder
 
 class LibraryChoiceMenuTests : FunSpec({
 	val movieSort = SortOption.forCollectionType(CollectionType.MOVIES)
 	val sortName: (SortOption) -> String = { it.value.serialName }
+	val sortBy = { field: ItemSortBy -> SortOption(R.string.lbl_name, field, SortOrder.ASCENDING) }
 	val down = KeyEvent.ACTION_DOWN
 	val up = KeyEvent.ACTION_UP
 
 	test("the sort menu lists the options in menu order with the active one checked") {
-		val entries = sortMenuEntries(movieSort, ItemSortBy.PREMIERE_DATE, sortName)
+		val entries = sortMenuEntries(movieSort, sortBy(ItemSortBy.PREMIERE_DATE), sortName)
 		entries.map { it.label } shouldBe movieSort.map { it.value.serialName }
 		entries.filter { it.checked }.map { it.label } shouldBe listOf(ItemSortBy.PREMIERE_DATE.serialName)
 	}
 
+	test("the active option shows its present direction, the others the one they start with") {
+		val entries = sortMenuEntries(movieSort, movieSort.first().reversed(), sortName) { it.order.name }
+		entries.first() shouldBe LibraryChoice(ItemSortBy.SORT_NAME.serialName, true, SortOrder.DESCENDING.name)
+		entries[1].detail shouldBe SortOrder.DESCENDING.name
+		entries.last().detail shouldBe SortOrder.ASCENDING.name
+	}
+
 	test("a sort field the menu does not offer checks Name") {
-		sortMenuEntries(movieSort, ItemSortBy.ALBUM, sortName).single { it.checked }.label shouldBe ItemSortBy.SORT_NAME.serialName
+		sortMenuEntries(movieSort, sortBy(ItemSortBy.ALBUM), sortName).single { it.checked }.label shouldBe ItemSortBy.SORT_NAME.serialName
 		sortMenuEntries(movieSort, null, sortName).single { it.checked }.label shouldBe ItemSortBy.SORT_NAME.serialName
 	}
 
@@ -71,7 +80,7 @@ class LibraryChoiceMenuTests : FunSpec({
 	}
 
 	test("the menu opens with the focus on the checked entry, else on the first") {
-		initialChoiceIndex(sortMenuEntries(movieSort, ItemSortBy.DATE_PLAYED, sortName)) shouldBe
+		initialChoiceIndex(sortMenuEntries(movieSort, sortBy(ItemSortBy.DATE_PLAYED), sortName)) shouldBe
 			movieSort.indexOfFirst { it.value == ItemSortBy.DATE_PLAYED }
 		initialChoiceIndex(genreMenuEntries(listOf("Action", "Drama"), "Drama", "All")) shouldBe 2
 		initialChoiceIndex(genreMenuEntries(listOf("Action"), "Western", "All")) shouldBe 0

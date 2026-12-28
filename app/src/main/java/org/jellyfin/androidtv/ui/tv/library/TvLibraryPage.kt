@@ -66,6 +66,7 @@ import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
+import org.jellyfin.sdk.model.api.SortOrder
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 import timber.log.Timber
@@ -290,6 +291,7 @@ class TvLibraryPage(
 			header = { header.value },
 			chips = LibraryChips(
 				sortLabel = getString(chips.sort.nameRes),
+				sortDescending = chips.sort.order == SortOrder.DESCENDING,
 				unwatched = chips.unwatched,
 				favorites = chips.favorites,
 				genre = chips.genre,
@@ -313,11 +315,12 @@ class TvLibraryPage(
 			LibraryOverlay.Sort -> {
 				val choices = viewModel.sortChoices
 				LibraryChoiceMenu(
-					entries = sortMenuEntries(choices, chips.sort.value) { getString(it.nameRes) },
+					entries = sortMenuEntries(choices, chips.sort, { getString(it.nameRes) }) { getString(it.directionRes) },
 					// Below the chip that opened it, as the genre choice
 					anchor = anchors.sortChip,
 					onPick = { index -> changeQuery { viewModel.setSort(choices[index]) } },
 					onClose = { closeOverlay(LibraryChipId.SORT) },
+					hint = getString(R.string.sort_reverse_hint),
 				)
 			}
 

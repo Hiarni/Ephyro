@@ -191,6 +191,7 @@ class LibraryHeader(
 
 data class LibraryChips(
 	val sortLabel: String,
+	val sortDescending: Boolean,
 	/** Null hides the chip (artist grids, which have no played state). */
 	val unwatched: Boolean?,
 	val favorites: Boolean,
@@ -553,7 +554,10 @@ private fun LibraryChipRow(
 			.focusGroup(),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		LibraryChip(R.drawable.ic_sort, chips.sortLabel, active = false, chipModifier(LibraryChipId.SORT), onClick = actions.onSort)
+		LibraryChip(
+			icon = if (chips.sortDescending) R.drawable.ic_sort_descending else R.drawable.ic_sort_ascending,
+			chips.sortLabel, active = false, chipModifier(LibraryChipId.SORT), onClick = actions.onSort,
+		)
 		chips.unwatched?.let {
 			LibraryChip(
 				R.drawable.ic_unwatch,
