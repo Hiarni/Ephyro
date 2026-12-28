@@ -436,7 +436,9 @@ class HomeViewModelTests : FunSpec({
 			answers[latest] = { listOf(film("A")) }
 			libraries.value = listOf(library)
 			start()
-			listOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback, ChangeTriggerType.FavoriteUpdate).forEach { trigger ->
+			listOf(
+				ChangeTriggerType.MoviePlayback, ChangeTriggerType.TvPlayback, ChangeTriggerType.MusicPlayback, ChangeTriggerType.FavoriteUpdate,
+			).forEach { trigger ->
 				model.onPaused()
 				requests.clear()
 				happened.clear()

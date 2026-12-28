@@ -160,6 +160,8 @@ object HomeRowDefs {
 						ChangeTriggerType.LibraryUpdated,
 						ChangeTriggerType.TvPlayback,
 						ChangeTriggerType.MoviePlayback,
+						// Any other video, e.g. a home video
+						ChangeTriggerType.MusicPlayback,
 						ChangeTriggerType.FavoriteUpdate,
 					),
 				)
@@ -176,7 +178,12 @@ object HomeRowDefs {
 			HomeSectionType.RESUME -> listOf(
 				row(
 					HomeRowQuery.Resume(MediaType.VIDEO),
-					triggers = arrayOf(ChangeTriggerType.TvPlayback, ChangeTriggerType.MoviePlayback),
+					triggers = arrayOf(
+						ChangeTriggerType.TvPlayback,
+						ChangeTriggerType.MoviePlayback,
+						ChangeTriggerType.MusicPlayback,
+						ChangeTriggerType.FavoriteUpdate,
+					),
 				)
 			)
 
@@ -192,7 +199,7 @@ object HomeRowDefs {
 				row(
 					HomeRowQuery.NextUp(settings.nextUpMaxDays.coerceAtLeast(0)),
 					preferParentThumb = settings.seriesThumbnails,
-					triggers = arrayOf(ChangeTriggerType.TvPlayback),
+					triggers = arrayOf(ChangeTriggerType.TvPlayback, ChangeTriggerType.FavoriteUpdate),
 				)
 			)
 

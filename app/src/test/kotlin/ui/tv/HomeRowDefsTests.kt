@@ -34,6 +34,7 @@ class HomeRowDefsTests : FunSpec({
 			ChangeTriggerType.LibraryUpdated,
 			ChangeTriggerType.TvPlayback,
 			ChangeTriggerType.MoviePlayback,
+			ChangeTriggerType.MusicPlayback,
 			ChangeTriggerType.FavoriteUpdate,
 		)
 	}
