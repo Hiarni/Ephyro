@@ -89,6 +89,7 @@ class ExoPlayerBackend(
 	private var subtitleContainer: PlayerSubtitleView? = null
 	private var subtitleView: SubtitleView? = null
 	private var cues: List<Cue> = emptyList()
+	private val subtitleShift = SubtitleShift()
 	private var subtitleBottom = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 	private val audioPipeline = ExoPlayerAudioPipeline()
 	private var audioAttributeState = AudioAttributeState()
@@ -153,7 +154,7 @@ class ExoPlayerBackend(
 		}.let { renderersFactory ->
 			if (assHandler != null) AssRenderersFactory(assHandler, renderersFactory)
 			else renderersFactory
-		}
+		}.let { shiftedRenderersFactory(it, subtitleShift) }
 
 		val loadControl = DefaultLoadControl.Builder()
 			.setBufferDurationsMs(
@@ -345,6 +346,8 @@ class ExoPlayerBackend(
 		player.setVideoSurfaceView(surfaceView?.surface)
 	}
 
+	override var subtitleDelay: Duration by subtitleShift::delay
+
 	override fun setSubtitleView(surfaceView: PlayerSubtitleView?) {
 		if (surfaceView != null) {
 			val instance = instance ?: buildInstance(currentOptions())
@@ -433,6 +436,8 @@ class ExoPlayerBackend(
 		if (previousStream == stream) return
 
 		if (previousStream != null) listener?.onMediaStreamReplaced(previousStream, exoPlayer.currentPosition.milliseconds)
+		// Another stream of the same file keeps it
+		if (previousStream?.queueEntry !== item) subtitleShift.delay = Duration.ZERO
 		currentStream = stream
 		endedStream = null
 		resetTracks()

@@ -147,6 +147,11 @@ fun playerMenuRows(
 			for (track in tracks.subtitles) {
 				add(choice(track.label(), track.index == tracks.selectedSubtitle) { session.tracks?.selectSubtitle(track.index) })
 			}
+			if (session.canShiftSubtitles) {
+				add(PlayerMenuRow(stringResource(R.string.player_subtitle_shift), subtitleDelayLabel(session.subtitleDelay), icon = R.drawable.ic_time) {
+					state.open(PlayerLayer.SUBTITLE_SHIFT)
+				})
+			}
 		}
 
 		PlayerMenu.AUDIO -> tracks.audio.map { track ->

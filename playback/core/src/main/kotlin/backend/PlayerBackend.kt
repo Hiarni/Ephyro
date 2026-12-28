@@ -62,6 +62,9 @@ interface PlayerBackend {
 		onResult: (TrackSelectionResult) -> Unit,
 	)
 
+	/** By how much subtitles come later than the file says, earlier when negative. Zero again for every other item. */
+	var subtitleDelay: Duration
+
 	/** The options of the player were changed while it plays: take over what needs no new player. */
 	fun applyOptions()
 

@@ -14,6 +14,9 @@ enum class PlayerLayer {
 	CHAPTERS,
 	CHANNELS,
 	GUIDE,
+
+	/** The slim bar that moves the subtitles in time, while the video goes on. */
+	SUBTITLE_SHIFT,
 }
 
 /** What a key does in the player. */
@@ -46,6 +49,8 @@ enum class PlayerCommand {
 	AUDIO,
 	MORE,
 	INFO,
+	SUBTITLES_EARLIER,
+	SUBTITLES_LATER,
 }
 
 /** The state of the player a key is judged by. */
@@ -129,6 +134,13 @@ private fun directionCommand(keyCode: Int, context: PlayerKeyContext): PlayerCom
 		else -> PlayerCommand.PASS
 	}
 
+	context.layer == PlayerLayer.SUBTITLE_SHIFT -> when (keyCode) {
+		KeyEvent.KEYCODE_DPAD_LEFT -> PlayerCommand.SUBTITLES_EARLIER
+		KeyEvent.KEYCODE_DPAD_RIGHT -> PlayerCommand.SUBTITLES_LATER
+		in okKeys -> PlayerCommand.HIDE
+		else -> PlayerCommand.IGNORE
+	}
+
 	// The rows of chapters and channels
 	keyCode == KeyEvent.KEYCODE_DPAD_UP || keyCode == KeyEvent.KEYCODE_DPAD_DOWN -> PlayerCommand.HIDE
 	else -> PlayerCommand.PASS
@@ -154,6 +166,15 @@ private fun withoutControls(keyCode: Int, context: PlayerKeyContext): PlayerComm
 private const val SEEK_REPEAT_STRIDE = 3
 private const val SEEK_FAST_AFTER_REPEATS = 60
 private const val SEEK_FAST_STEPS = 3
+private const val SHIFT_FAST_AFTER_REPEATS = 24
+private const val SHIFT_FAST_STEPS = 5
+
+/** How many tenths of a second a press of left or right moves the subtitles; a held key gets faster. */
+fun subtitleShiftSteps(repeat: Int): Int = when {
+	repeat % SEEK_REPEAT_STRIDE != 0 -> 0
+	repeat >= SHIFT_FAST_AFTER_REPEATS -> SHIFT_FAST_STEPS
+	else -> 1
+}
 
 /** How many steps a press of left or right jumps: a held key about six a second, after three seconds three at once. */
 fun seekSteps(repeat: Int): Int = when {

@@ -28,6 +28,7 @@ import org.jellyfin.androidtv.ui.player.video.storedPlayerButtons
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.androidtv.ui.player.video.subtitleShiftSteps
 
 private const val OK = KeyEvent.KEYCODE_DPAD_CENTER
 private const val LEFT = KeyEvent.KEYCODE_DPAD_LEFT
@@ -53,6 +54,7 @@ private class FakeTarget(override var live: Boolean = false) : PlayerControlTarg
 	override fun previous() { calls += "previous" }
 	override fun changeChannel(up: Boolean) { calls += if (up) "up" else "down" }
 	override fun skipSegment() { calls += "skip" }
+	override fun shiftSubtitles(by: Duration) { calls += "shift $by" }
 }
 
 private fun TestScope.state(target: FakeTarget, options: PlayerControlOptions = PlayerControlOptions()) =
@@ -311,6 +313,31 @@ class PlayerControlTests : FunSpec({
 			target.calls shouldBe emptyList()
 			state.back()
 			target.calls shouldContainExactly listOf("close")
+		}
+	}
+
+	test("left and right move the subtitles until OK or back, the video goes on") {
+		runTest {
+			val target = FakeTarget()
+			val state = state(target)
+			state.open(PlayerLayer.SUBTITLE_SHIFT)
+			state.press(RIGHT)
+			state.press(LEFT)
+			state.press(UP) shouldBe true
+			pass(60.seconds)
+			state.layer shouldBe PlayerLayer.SUBTITLE_SHIFT
+			state.press(OK)
+			state.layer shouldBe PlayerLayer.NONE
+			target.calls shouldContainExactly listOf("shift 100ms", "shift -100ms")
+
+			state.open(PlayerLayer.SUBTITLE_SHIFT)
+			state.back()
+			state.layer shouldBe PlayerLayer.NONE
+			state.open(PlayerLayer.SUBTITLE_SHIFT)
+			state.onItemChanged()
+			state.layer shouldBe PlayerLayer.NONE
+			(0..5).map(::subtitleShiftSteps) shouldBe listOf(1, 0, 0, 1, 0, 0)
+			subtitleShiftSteps(24) shouldBe 5
 		}
 	}
 

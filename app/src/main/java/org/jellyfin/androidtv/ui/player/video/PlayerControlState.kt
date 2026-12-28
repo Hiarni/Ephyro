@@ -39,6 +39,9 @@ interface PlayerControlTarget {
 
 	/** Skip what was offered. */
 	fun skipSegment()
+
+	/** Subtitles come later by [by], or earlier. */
+	fun shiftSubtitles(by: Duration)
 }
 
 /** The menus of the player. [MORE] leads to the others. */
@@ -76,6 +79,8 @@ class PlayerControlState(
 
 		/** Not right at the end, that would end the video. */
 		private val END_MARGIN = 1.seconds
+
+		private val SUBTITLE_STEP = 100.milliseconds
 	}
 
 	var layer by mutableStateOf(PlayerLayer.NONE)
@@ -162,6 +167,11 @@ class PlayerControlState(
 			command == PlayerCommand.SEEK_BACK || command == PlayerCommand.SEEK_FORWARD ->
 				step(forward = command == PlayerCommand.SEEK_FORWARD, steps = seekSteps(repeat))
 
+			command == PlayerCommand.SUBTITLES_EARLIER || command == PlayerCommand.SUBTITLES_LATER -> {
+				val by = SUBTITLE_STEP * subtitleShiftSteps(repeat)
+				if (by > Duration.ZERO) target.shiftSubtitles(if (command == PlayerCommand.SUBTITLES_LATER) by else -by)
+			}
+
 			repeat == 0 -> run(command)
 		}
 		touch()
@@ -197,7 +207,8 @@ class PlayerControlState(
 		PlayerCommand.AUDIO -> openMenu(PlayerMenu.AUDIO)
 		PlayerCommand.MORE -> openMenu(PlayerMenu.MORE)
 		PlayerCommand.INFO -> toggleInfo()
-		PlayerCommand.PASS, PlayerCommand.IGNORE, PlayerCommand.SEEK_BACK, PlayerCommand.SEEK_FORWARD -> Unit
+		PlayerCommand.PASS, PlayerCommand.IGNORE, PlayerCommand.SEEK_BACK, PlayerCommand.SEEK_FORWARD,
+		PlayerCommand.SUBTITLES_EARLIER, PlayerCommand.SUBTITLES_LATER -> Unit
 	}
 
 	// Playing
@@ -261,7 +272,7 @@ class PlayerControlState(
 	fun onItemChanged() {
 		seekJob?.cancel()
 		seek = null
-		if (layer == PlayerLayer.SEEK || layer == PlayerLayer.CHAPTERS) layer = PlayerLayer.NONE
+		if (layer == PlayerLayer.SEEK || layer == PlayerLayer.CHAPTERS || layer == PlayerLayer.SUBTITLE_SHIFT) layer = PlayerLayer.NONE
 		// The jump kept the bar from hiding
 		touch()
 	}

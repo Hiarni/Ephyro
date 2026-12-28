@@ -1,6 +1,9 @@
 package org.jellyfin.androidtv.ui.player.video
 
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +28,7 @@ import org.jellyfin.sdk.model.extensions.ticks
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.playback.jellyfin.track.SUBTITLES_OFF
 
 /** The speed of videos, kept until the app ends. Music and live TV always play at 1. */
 object VideoSpeed {
@@ -168,6 +172,27 @@ class PlayerSession(
 
 	val tracks get() = playbackManager.getService<TrackSelectionService>()
 
+	/** By how much the subtitles of this video come later. */
+	var subtitleDelay by mutableStateOf(Duration.ZERO)
+		private set
+
+	/** The player has to draw them itself: those that are part of the picture come with it. */
+	val canShiftSubtitles: Boolean
+		get() {
+			val stream = playbackManager.getService<MediaStreamService>()?.currentStream?.value ?: return false
+			return ready && stream.burnedInSubtitleIndex == null && tracks?.tracks?.value?.selectedSubtitle != SUBTITLES_OFF
+		}
+
+	override fun shiftSubtitles(by: Duration) {
+		playbackManager.backend.subtitleDelay = (playbackManager.backend.subtitleDelay + by).coerceIn(-MAX_SUBTITLE_DELAY, MAX_SUBTITLE_DELAY)
+		readSubtitleDelay()
+	}
+
+	/** Another video starts without a delay. */
+	fun readSubtitleDelay() {
+		subtitleDelay = playbackManager.backend.subtitleDelay
+	}
+
 	fun setSpeed(speed: Float) {
 		VideoSpeed.selected = speed
 		player.setSpeed(speed)
@@ -189,5 +214,6 @@ class PlayerSession(
 	private companion object {
 		const val MAX_FOLLOWING = 24
 		val SAME_POSITION = 1.seconds
+		val MAX_SUBTITLE_DELAY = 60.seconds
 	}
 }

@@ -164,6 +164,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 
 	LaunchedEffect(entry) {
 		trickplay.clear()
+		session.readSubtitleDelay()
 		state.onItemChanged()
 	}
 	FollowSkipOffers(session, state)
@@ -175,7 +176,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 	LaunchedEffect(state.layer, menuOpen, page) {
 		if (menuOpen) return@LaunchedEffect
 		when (state.layer) {
-			PlayerLayer.NONE, PlayerLayer.SEEK -> {
+			PlayerLayer.NONE, PlayerLayer.SEEK, PlayerLayer.SUBTITLE_SHIFT -> {
 				focus.last = PlayerTransport.PLAY
 				runCatching { root.requestFocus() }
 			}
@@ -405,6 +406,10 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 				},
 				modifier = Modifier.align(Alignment.BottomStart).then(cover.modifier()).padding(bottom = EdgeY),
 			)
+		}
+
+		Fading(visible = state.layer == PlayerLayer.SUBTITLE_SHIFT, transitions = motion.transitions) {
+			SubtitleShiftBar(session.subtitleDelay, Modifier.align(Alignment.BottomCenter).then(cover.modifier()).padding(bottom = EdgeY))
 		}
 
 		if (state.infoVisible) PlaybackInfoOverlay(

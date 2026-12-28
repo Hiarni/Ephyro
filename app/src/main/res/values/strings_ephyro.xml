@@ -438,4 +438,9 @@
 	<string name="home_section_favorites_hint">The films, series and collections with the heart</string>
 	<string name="list_continue_title">Continue · title %1$d of %2$d</string>
 	<string name="list_watched">%1$d watched</string>
+	<string name="player_subtitle_shift">Shift in time</string>
+	<string name="player_subtitle_seconds">%1$s s</string>
+	<string name="player_subtitle_later">Subtitles %1$s s later</string>
+	<string name="player_subtitle_earlier">Subtitles %1$s s earlier</string>
+	<string name="player_subtitle_in_time">Subtitles as in the file</string>
 </resources>
