@@ -27,7 +27,7 @@ import kotlin.time.Duration
 
 /** The speed of videos, kept until the app ends. Music and live TV always play at 1. */
 object VideoSpeed {
-	val choices = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+	val choices = listOf(0.25f, 0.5f, 0.75f, 0.9f, 1f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.75f, 2f)
 	var selected = 1f
 }
 
