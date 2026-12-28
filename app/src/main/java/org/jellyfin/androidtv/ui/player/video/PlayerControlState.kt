@@ -45,6 +45,8 @@ interface PlayerControlTarget {
 }
 
 /** The menus of the player. [MORE] leads to the others. */
+private val subtitleSearchMenus get() = setOf(PlayerMenu.SUBTITLE_SEARCH, PlayerMenu.SUBTITLE_LANGUAGE)
+
 enum class PlayerMenu { MORE, SUBTITLES, AUDIO, SLEEP_TIMER, SPEED, QUALITY, ZOOM, RECORD, SUBTITLE_SEARCH, SUBTITLE_LANGUAGE }
 
 /** A jump the user is choosing or has just chosen: from [origin] to [target]. */
@@ -273,6 +275,8 @@ class PlayerControlState(
 		seekJob?.cancel()
 		seek = null
 		if (layer == PlayerLayer.SEEK || layer == PlayerLayer.CHAPTERS || layer == PlayerLayer.SUBTITLE_SHIFT) layer = PlayerLayer.NONE
+		// What was found is for the video before
+		if (menus.any { it in subtitleSearchMenus }) menus = emptyList()
 		// The jump kept the bar from hiding
 		touch()
 	}
@@ -289,7 +293,8 @@ class PlayerControlState(
 	fun openMenu(menu: PlayerMenu) {
 		if (layer != PlayerLayer.BAR) open(PlayerLayer.BAR)
 		confirmSeek()
-		menus = if (menus.lastOrNull() == PlayerMenu.MORE && menu != PlayerMenu.MORE) menus + menu else listOf(menu)
+		val opensAnother = menus.lastOrNull() == PlayerMenu.MORE && menu != PlayerMenu.MORE
+		menus = if (opensAnother || menu in subtitleSearchMenus) menus + menu else listOf(menu)
 		touch()
 	}
 

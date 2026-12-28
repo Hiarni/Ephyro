@@ -94,6 +94,26 @@ class PlayerControlTests : FunSpec({
 		}
 	}
 
+	test("the search for subtitles leads back step by step and does not outlive its video") {
+		runTest {
+			val state = state(FakeTarget())
+			state.openMenu(PlayerMenu.SUBTITLES)
+			state.openMenu(PlayerMenu.SUBTITLE_SEARCH)
+			state.openMenu(PlayerMenu.SUBTITLE_LANGUAGE)
+			state.closeMenu()
+			state.menu shouldBe PlayerMenu.SUBTITLE_SEARCH
+			state.closeMenu()
+			state.menu shouldBe PlayerMenu.SUBTITLES
+			state.onItemChanged()
+			state.menu shouldBe PlayerMenu.SUBTITLES
+
+			state.openMenu(PlayerMenu.SUBTITLE_SEARCH)
+			state.onItemChanged()
+			state.menu shouldBe null
+			state.hide()
+		}
+	}
+
 	test("back takes one thing away at a time and closes the player last") {
 		runTest {
 			val target = FakeTarget()

@@ -1,7 +1,6 @@
 package org.jellyfin.androidtv.ui.player.video
 
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -152,7 +151,6 @@ class SubtitleSearch(
 	}
 
 	/** What to say about it, null when the subtitles show. */
-	@StringRes
 	private suspend fun load(entry: QueueEntry, video: UUID, id: String): Int? {
 		val before = attempt { server.streams(video) } ?: return R.string.player_subtitle_load_failed
 		attempt { server.download(video, id) } ?: return R.string.player_subtitle_load_failed
