@@ -23,6 +23,7 @@ import org.jellyfin.androidtv.ui.tv.library.libraryLetterRange
 import org.jellyfin.androidtv.ui.tv.library.libraryMediaDetailsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryNames
 import org.jellyfin.androidtv.ui.tv.library.libraryPart
+import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.CollectionType
@@ -44,6 +45,14 @@ class LibraryQueryTests : FunSpec({
 		LibraryQueryKind.fromIncludeType("Artist") shouldBe LibraryQueryKind.ARTISTS
 		LibraryQueryKind.fromIncludeType("AlbumArtist") shouldBe LibraryQueryKind.ALBUM_ARTISTS
 		LibraryQueryKind.fromIncludeType("Something") shouldBe LibraryQueryKind.ITEMS
+	}
+
+	test("the collections are asked for by their type, which servers from version 12 on need") {
+		val folder = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.COLLECTION_FOLDER, collectionType = CollectionType.BOXSETS)
+		val request = BrowsingUtils.createBrowseGridItemsRequest(folder)
+		request.includeItemTypes shouldBe setOf(BaseItemKind.BOX_SET)
+		request.recursive shouldBe true
+		request.parentId shouldBe folder.id
 	}
 
 	test("only a music library lists artists, as in the old grid") {

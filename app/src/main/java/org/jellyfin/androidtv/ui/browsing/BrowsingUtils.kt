@@ -266,6 +266,12 @@ object BrowsingUtils {
 					recursive = true,
 				)
 
+				// Without the type servers from version 12 on answer with nothing
+				CollectionType.BOXSETS -> baseRequest.copy(
+					includeItemTypes = setOf(BaseItemKind.BOX_SET),
+					recursive = true,
+				)
+
 				else -> baseRequest
 			}
 		}
