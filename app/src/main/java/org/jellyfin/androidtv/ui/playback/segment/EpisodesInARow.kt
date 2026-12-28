@@ -8,6 +8,7 @@ import org.jellyfin.androidtv.ui.playback.rewrite.eventStream
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -44,10 +45,10 @@ class EpisodesInARow(private val now: () -> Duration) {
 		last?.takeIf { it.id == id && it.since == null }?.since = now()
 	}
 
-	/** The player paused or left [id]: the time until it goes on, or in the menus after it, is none it was watched. */
+	/** The player paused or left [id], or whatever it had without one: the time until it goes on, or in the menus after it, is none it was watched. */
 	@Synchronized
-	fun stopped(id: UUID) {
-		val item = last?.takeIf { it.id == id } ?: return
+	fun stopped(id: UUID? = null) {
+		val item = last?.takeIf { id == null || it.id == id } ?: return
 		item.played += now() - (item.since ?: return)
 		item.since = null
 	}
@@ -82,6 +83,8 @@ class EpisodesInARowService(private val episodes: EpisodesInARow) : PlayerServic
 	override suspend fun onInitialize() {
 		// Immediate: an episode is known to be over before the next one starts
 		state.backendEvents.onEach(::onEvent).launchIn(coroutineScope + Dispatchers.Main.immediate)
+		// Left while it still loaded: the player never had it and tells nothing
+		manager.queue.entry.onEach { if (it == null) episodes.stopped() }.launchIn(coroutineScope + Dispatchers.Main.immediate)
 	}
 
 	internal fun onEvent(event: PlayerBackendEvent) {

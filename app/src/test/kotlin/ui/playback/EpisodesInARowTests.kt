@@ -82,6 +82,15 @@ class EpisodesInARowTests : FunSpec({
 		}
 	}
 
+	test("an episode left while it still loaded was not watched") {
+		Clock().run {
+			after(Duration.ZERO, episode()) shouldBe false
+			time += 5.seconds
+			row.stopped()
+			after(3.minutes, episode()) shouldBe false
+		}
+	}
+
 	test("the time in the menus after the wrong episode is not watching either") {
 		Clock().run {
 			val wrong = episode()
