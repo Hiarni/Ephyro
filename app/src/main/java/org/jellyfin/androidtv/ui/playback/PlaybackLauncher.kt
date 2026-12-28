@@ -38,6 +38,7 @@ class PlaybackLauncher(
 			else -> false
 		}
 
+	/** A list with music and videos plays only what the title at [itemsPosition] is: each has a player of its own. */
 	fun launch(
 		context: Context,
 		items: List<BaseItemDto>,
@@ -46,8 +47,21 @@ class PlaybackLauncher(
 		itemsPosition: Int = 0,
 		shuffle: Boolean = false,
 	) {
-		val isAudio = items.any { it.mediaType == MediaType.AUDIO }
+		val isAudio = items.getOrNull(itemsPosition)?.mediaType == MediaType.AUDIO
+		val alike = items.filter { (it.mediaType == MediaType.AUDIO) == isAudio }
+		val before = items.take(itemsPosition).count { (it.mediaType == MediaType.AUDIO) == isAudio }
+		launchAlike(context, alike, isAudio, position, replace, before, shuffle)
+	}
 
+	private fun launchAlike(
+		context: Context,
+		items: List<BaseItemDto>,
+		isAudio: Boolean,
+		position: Int?,
+		replace: Boolean,
+		itemsPosition: Int,
+		shuffle: Boolean,
+	) {
 		if (isAudio) {
 			mediaManager.playNow(context, items, itemsPosition, shuffle, position?.milliseconds ?: Duration.ZERO)
 			navigationRepository.navigate(Destinations.nowPlaying)

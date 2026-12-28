@@ -56,6 +56,19 @@ class PlaybackLauncherTests : FunSpec({
 		queue.getCurrentVideoQueue() shouldBe listOf(intro, film)
 	}
 
+	test("music in a list of videos is left out, and the other way round") {
+		val (song, other) = List(2) { item(BaseItemKind.AUDIO, MediaType.AUDIO) }
+		val (film, second) = List(2) { item(BaseItemKind.MOVIE) }
+		launcher(external = false).launch(context, listOf(film, song, second))
+		queue.getCurrentVideoQueue() shouldBe listOf(film, second)
+
+		launcher(external = false).launch(context, listOf(film, song, second), itemsPosition = 2)
+		queue.getCurrentMediaPosition() shouldBe 1
+
+		launcher(external = false).launch(context, listOf(song, film, other), itemsPosition = 2)
+		verify { media.playNow(context, listOf(song, other), 1, false, any()) }
+	}
+
 	test("shuffled, the second file of an episode stays behind the first") {
 		val episodes = List(8) { item(BaseItemKind.EPISODE) }
 		val second = item(BaseItemKind.VIDEO)
