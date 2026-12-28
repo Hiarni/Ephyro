@@ -11,6 +11,7 @@ import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.plugin.SeekKind
 import org.jellyfin.playback.jellyfin.TestPlayer
 import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
 import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.playback.jellyfin.testStream
 import org.jellyfin.playback.jellyfin.videoEntry
@@ -41,7 +42,7 @@ class SeekServiceTests : FunSpec({
 		val player = TestPlayer(job)
 		every { player.backend.isSeekable() } returns seekable
 		val restarts = player.start(StreamRestartService(Dispatchers.Unconfined))
-		return player to player.start(SeekService(restarts))
+		return player to player.start(SeekService(restarts, Dispatchers.Unconfined))
 	}
 
 	test("the player seeks when it can, or does not know yet") {
@@ -50,10 +51,17 @@ class SeekServiceTests : FunSpec({
 		decide(-10.seconds) shouldBe SeekDecision.Seek(Duration.ZERO)
 	}
 
-	test("a transcode that is not seekable is requested again from the target on, a file is not") {
+	test("what is not seekable is requested again from the target on") {
 		decide(10.minutes, seekable = false) shouldBe SeekDecision.ReResolve(10.minutes)
 		decide(10.minutes, seekable = false, method = MediaConversionMethod.Remux) shouldBe SeekDecision.ReResolve(10.minutes)
-		decide(10.minutes, seekable = false, method = MediaConversionMethod.None) shouldBe SeekDecision.Seek(10.minutes)
+		decide(10.minutes, seekable = false, method = MediaConversionMethod.None) shouldBe SeekDecision.ReResolve(10.minutes)
+		decide(Duration.ZERO, seekable = false, method = MediaConversionMethod.None) shouldBe SeekDecision.Seek(Duration.ZERO)
+	}
+
+	test("a file without an index that may not be converted plays on instead of starting over") {
+		fun file(target: Duration) = decideSeek(target, SeekKind.ABSOLUTE, duration, false, MediaConversionMethod.None, mayConvert = false)
+		file(10.minutes) shouldBe SeekDecision.Stay
+		file(Duration.ZERO) shouldBe SeekDecision.Seek(Duration.ZERO)
 	}
 
 	test("only a skip goes on with the next item, from 100 ms before the end") {
@@ -81,6 +89,31 @@ class SeekServiceTests : FunSpec({
 		entry.streamOptions?.startTicks shouldBe 30.minutes.inWholeTicks
 		player.refreshes.single().seekTo() shouldBe 30.minutes
 		verify(exactly = 0) { player.backend.seekTo(any()) }
+	}
+
+	test("a file without an index is repacked by the server from the target on") {
+		val (player, seeks) = setup(seekable = false)
+		val entry = videoEntry()
+		player.play(testStream(entry))
+
+		seeks.onSeek(30.minutes, SeekKind.ABSOLUTE) shouldBe true
+
+		entry.streamOptions shouldBe StreamOptions(startTicks = 30.minutes.inWholeTicks, enableDirectPlay = false)
+		player.refreshes.single().seekTo() shouldBe 30.minutes
+		verify(exactly = 0) { player.backend.seekTo(any()) }
+	}
+
+	test("resuming a file without an index works too, once the player knows that it can't seek") {
+		val (player, _) = setup(seekable = false)
+		player.awaitStreamCollector()
+		val entry = videoEntry(options = StreamOptions(startTicks = 20.minutes.inWholeTicks))
+		player.play(testStream(entry))
+		player.refreshes.single().seekTo() shouldBe 20.minutes
+		entry.streamOptions?.enableDirectPlay shouldBe false
+
+		// From the beginning there is nothing to make up for
+		player.play(testStream(videoEntry(), identifier = "other"))
+		player.refreshes.size shouldBe 1
 	}
 
 	test("the end of a skipped part at the end of the item ends the item") {
