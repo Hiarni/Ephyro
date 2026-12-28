@@ -39,6 +39,7 @@ fun VideoPlayerScreen(onClose: () -> Unit) {
 	val session = remember { PlayerSession(playbackManager, userPreferences, scope, onClose) { playbackHelper.retrieveAndPlay(it, false, context) } }
 	val controls = remember { PlayerControlState(session, PlayerControlOptions.of(userPreferences), scope) }
 	val zoom = rememberPlayerZoomState()
+	val cover = remember { PictureCover() }
 
 	val playState by playbackManager.state.playState.collectAsState()
 	val buffering by playbackManager.state.buffering.collectAsState()
@@ -51,7 +52,7 @@ fun VideoPlayerScreen(onClose: () -> Unit) {
 			.size(GuideVideoWidth, GuideVideoHeight)
 		PlayerSurface(playbackManager = playbackManager, zoomMode = zoom.mode, modifier = picture)
 		// Below the controls: what they say must stay readable
-		PlayerSubtitles(playbackManager = playbackManager, zoomMode = zoom.mode, modifier = picture)
-		VideoPlayerControls(session = session, state = controls, zoom = zoom)
+		PlayerSubtitles(playbackManager = playbackManager, zoomMode = zoom.mode, freeUntil = cover.top, modifier = picture)
+		VideoPlayerControls(session = session, state = controls, zoom = zoom, cover = cover)
 	}
 }

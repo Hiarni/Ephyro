@@ -17,6 +17,15 @@ class PlayerSubtitleView @JvmOverloads constructor(
 ) : FrameLayout(context, attrs, defStyleAttr, defStyleRes) {
 	lateinit var playbackManager: PlaybackManager
 
+	/** How much of the height is free for subtitles, from the top. Below that something else lies on the picture. */
+	var freeHeight: Float = 1f
+		set(value) {
+			if (field == value) return
+			field = value
+			onFreeHeightChange?.invoke()
+		}
+	var onFreeHeightChange: (() -> Unit)? = null
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 

@@ -16,6 +16,8 @@ import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.QueueService
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.androidtv.preference.UserPreferences
 
 class PlayerSessionTests : FunSpec({
 	test("until the stream of the next episode is there the controls neither show nor use the position of the old one") {
@@ -52,5 +54,56 @@ class PlayerSessionTests : FunSpec({
 		session.position shouldBe 40.minutes
 		session.seekTo(43.minutes)
 		verify(exactly = 1) { player.seek(43.minutes) }
+	}
+
+	test("after a pause the video goes back a little, unless another position was chosen or there is no index") {
+		val current = QueueEntry()
+		var position = 10.minutes
+		var seekable: Boolean? = true
+		var seconds = 5
+		val playing = MutableStateFlow(PlayState.PLAYING)
+		val player = mockk<PlayerState>(relaxed = true) {
+			every { playState } returns playing
+			every { buffering } returns MutableStateFlow(false)
+			every { positionInfo } answers { PositionInfo.EMPTY.copy(active = position, duration = 45.minutes) }
+			every { pause() } answers { playing.value = PlayState.PAUSED }
+			every { unpause() } answers { playing.value = PlayState.PLAYING }
+		}
+		val stream = mockk<PlayableMediaStream> { every { queueEntry } returns current }
+		val manager = mockk<PlaybackManager> {
+			every { state } returns player
+			every { backend.isSeekable() } answers { seekable }
+			every { getService(QueueService::class) } returns mockk<QueueService> { every { entry } returns MutableStateFlow(current) }
+			every { getService(MediaStreamService::class) } returns mockk<MediaStreamService> { every { currentStream } returns MutableStateFlow(stream) }
+		}
+		val preferences = mockk<UserPreferences>(relaxed = true) { every { get(UserPreferences.playerPauseRewind) } answers { seconds } }
+		val session = PlayerSession(manager, preferences, mockk(relaxed = true), onClose = {}, onLaunch = {})
+
+		session.pause()
+		session.play()
+		verify(exactly = 1) { player.seek(any()) }
+		verify(exactly = 1) { player.seek(9.minutes + 55.seconds) }
+
+		// Moved while paused
+		session.pause()
+		position = 20.minutes
+		session.play()
+		// No index
+		seekable = false
+		session.pause()
+		session.play()
+		// Off
+		seekable = true
+		seconds = 0
+		session.pause()
+		session.play()
+		verify(exactly = 1) { player.seek(any()) }
+
+		// Not before the beginning
+		seconds = 5
+		position = 2.seconds
+		session.pause()
+		session.play()
+		verify(exactly = 1) { player.seek(Duration.ZERO) }
 	}
 })

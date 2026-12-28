@@ -1,6 +1,7 @@
 package org.jellyfin.playback.jellyfin.mediasegment
 
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
@@ -83,5 +84,17 @@ class MediaSegmentServiceTests : FunSpec({
 		setup.answer(entry)
 
 		verify(exactly = 1) { setup.player.state.skipTo(1.minutes) }
+	}
+
+	test("a part can be skipped all the time it runs, not outside of it nor in another item") {
+		val setup = Setup()
+		val entry = videoEntry()
+		setup.play(entry, 300.milliseconds)
+		setup.answer(entry)
+
+		setup.service.skippableAt(30_000.milliseconds)?.type shouldBe MediaSegmentType.RECAP
+		setup.service.skippableAt(1.minutes) shouldBe null
+		setup.play(videoEntry(), 300.milliseconds)
+		setup.service.skippableAt(30_000.milliseconds) shouldBe null
 	}
 })

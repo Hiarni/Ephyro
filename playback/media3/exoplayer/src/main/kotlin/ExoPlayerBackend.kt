@@ -5,6 +5,7 @@ import android.content.Context
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.core.content.getSystemService
+import androidx.core.view.children
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
@@ -14,6 +15,7 @@ import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.Tracks
 import androidx.media3.common.VideoSize
+import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultDataSource
@@ -86,6 +88,8 @@ class ExoPlayerBackend(
 	private var surfaceView: PlayerSurfaceView? = null
 	private var subtitleContainer: PlayerSubtitleView? = null
 	private var subtitleView: SubtitleView? = null
+	private var cues: List<Cue> = emptyList()
+	private var subtitleBottom = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 	private val audioPipeline = ExoPlayerAudioPipeline()
 	private var audioAttributeState = AudioAttributeState()
 	private var timedEventState = TimedEventState()
@@ -291,7 +295,8 @@ class ExoPlayerBackend(
 		}
 
 		override fun onCues(cueGroup: CueGroup) {
-			subtitleView?.setCues(cueGroup.cues)
+			cues = cueGroup.cues
+			showCues()
 		}
 
 		override fun onPlaybackStateChanged(playbackState: Int) {
@@ -355,15 +360,30 @@ class ExoPlayerBackend(
 		if (subtitleView == null) {
 			subtitleView = SubtitleView(container.context).apply {
 				// Not that of the running session: the user may have changed it since
-				runCatching(optionsProvider).getOrNull()?.subtitleLook?.let { apply(it, container.context) }
+				val look = runCatching(optionsProvider).getOrNull()?.subtitleLook
+				look?.let { apply(it, container.context) }
+				subtitleBottom = look?.bottom ?: SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 				instance.assHandler?.let { assHandler -> addView(AssSubtitleView(container.context, assHandler)) }
 			}
 		}
 
 		container.addView(subtitleView)
+		container.onFreeHeightChange = ::showCues
+		showCues()
+	}
+
+	/** The subtitles, above what lies on the lower part of the picture. */
+	private fun showCues() {
+		val view = subtitleView ?: return
+		val free = subtitleContainer?.freeHeight ?: 1f
+		view.setBottomPaddingFraction(maxOf(subtitleBottom, 1f - free))
+		view.setCues(cues.above(free))
+		// The view of the styled ones places them by itself
+		for (child in view.children) if (child is AssSubtitleView) child.translationY = (free - 1f) * view.height
 	}
 
 	private fun detachSubtitleView() {
+		subtitleContainer?.onFreeHeightChange = null
 		(subtitleView?.parent as? ViewGroup)?.removeView(subtitleView)
 		subtitleView = null
 	}

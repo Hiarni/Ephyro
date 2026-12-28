@@ -314,6 +314,31 @@ class PlayerControlTests : FunSpec({
 		}
 	}
 
+	test("the button to skip goes on behind the part and closes the controls, also in a pause") {
+		runTest {
+			val target = FakeTarget()
+			val state = state(target)
+			state.press(OK)
+			state.skip()
+			target.calls shouldContainExactly listOf("pause", "skip", "play")
+			state.layer shouldBe PlayerLayer.NONE
+		}
+	}
+
+	test("a pause without anything on the picture still opens the controls with up and down") {
+		runTest {
+			val target = FakeTarget()
+			val state = state(target, PlayerControlOptions(pauseView = PlayerPauseView.NONE))
+			state.press(OK)
+			state.layer shouldBe PlayerLayer.NONE
+			state.onPausedChanged(true)
+			state.layer shouldBe PlayerLayer.NONE
+			state.press(UP)
+			state.layer shouldBe PlayerLayer.BAR
+			target.paused shouldBe true
+		}
+	}
+
 	test("a paused video goes on with OK, also while a skip is offered") {
 		playerCommand(OK, PlayerKeyContext(skipOffered = true)) shouldBe PlayerCommand.SKIP_SEGMENT
 		playerCommand(OK, PlayerKeyContext(skipOffered = true, paused = true)) shouldBe PlayerCommand.TOGGLE_PLAY

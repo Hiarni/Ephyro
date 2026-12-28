@@ -107,7 +107,7 @@ private const val BOTTOM_SHADE = 0.52f
 /** Everything that lies over the picture of the video player, and the keys of the remote. */
 @Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod")
-fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom: PlayerZoomState) {
+fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom: PlayerZoomState, cover: PictureCover) {
 	val context = LocalContext.current
 	val api = koinInject<ApiClient>()
 	val imageHelper = koinInject<ImageHelper>()
@@ -301,6 +301,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 			Column(
 				modifier = Modifier
 					.align(Alignment.BottomStart)
+					.then(cover.modifier())
 					.onSizeChanged { barHeight = it.height }
 					.fillMaxWidth(if (drawer) DRAWER_BAR_WIDTH else 1f)
 					.padding(bottom = EdgeY),
@@ -372,7 +373,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 			PlayerSlimPause(
 				session = session,
 				title = texts?.run { subtitle?.let { "$title · $it" } ?: title }.orEmpty(),
-				modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = EdgeX, vertical = EdgeY),
+				modifier = Modifier.align(Alignment.BottomCenter).then(cover.modifier()).fillMaxWidth().padding(horizontal = EdgeX, vertical = EdgeY),
 			)
 		}
 
@@ -384,7 +385,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 				cards = chapterCards(chapters, api, hidden, session.position) { state.playFrom(it) },
 				initial = current,
 				focusOnOpen = true,
-				modifier = Modifier.align(Alignment.BottomStart).padding(bottom = EdgeY),
+				modifier = Modifier.align(Alignment.BottomStart).then(cover.modifier()).padding(bottom = EdgeY),
 			)
 		}
 
@@ -402,7 +403,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 					session.tune(channel)
 					state.hide()
 				},
-				modifier = Modifier.align(Alignment.BottomStart).padding(bottom = EdgeY),
+				modifier = Modifier.align(Alignment.BottomStart).then(cover.modifier()).padding(bottom = EdgeY),
 			)
 		}
 
