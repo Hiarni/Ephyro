@@ -318,7 +318,7 @@ fun PlayerSlimPause(session: PlayerSession, title: String, modifier: Modifier = 
 				modifier = Modifier
 					.fillMaxWidth(fraction(position.active, position.duration))
 					.height(3.dp)
-					.background(PlayerProgressColor, RoundedCornerShape(2.dp)),
+					.background(playerProgressBrush(), RoundedCornerShape(2.dp)),
 			)
 		}
 	}

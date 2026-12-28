@@ -35,6 +35,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.key.onKeyEvent
@@ -63,6 +64,10 @@ private const val POSITION_UPDATE_MS = 500L
 
 /** The played part of the bar, brighter than the accent of the menus: it lies on a moving picture. */
 val PlayerProgressColor get() = EphyroColors.AccentLight
+
+/** The bar of what is played: from the accent to the second colour of the app, which is always at the position [width]. */
+fun playerProgressBrush(width: Float = Float.POSITIVE_INFINITY) =
+	Brush.horizontalGradient(listOf(EphyroColors.Accent, EphyroColors.Second), startX = 0f, endX = width)
 private val TrackColor = Color.White.copy(alpha = 0.24f)
 private val BufferColor = Color.White.copy(alpha = 0.22f)
 private val NotchColor get() = EphyroColors.Background
@@ -174,7 +179,8 @@ fun PlayerTimeline(
 					bar(TrackColor, 1f)
 					bar(BufferColor, fraction(position.value.buffered, duration))
 					val played = fraction(shown.value, duration)
-					bar(PlayerProgressColor, played)
+					val playedWidth = size.width * played
+					if (playedWidth > 0f) drawRoundRect(playerProgressBrush(playedWidth), Offset(0f, top), Size(playedWidth, barHeight), radius)
 					if (state.options.chapterMarks != PlayerChapterMarks.OFF) for (start in notches) {
 						if (start <= Duration.ZERO || start >= duration) continue
 						val x = size.width * fraction(start, duration)

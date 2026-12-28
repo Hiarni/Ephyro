@@ -104,7 +104,10 @@ fun LiveTimeline(service: LiveTvPlayerService?, program: LiveTvProgram?) {
 					drawRoundRect(color, Offset(0f, (size.height - height) / 2), Size(size.width * fraction, height), CornerRadius(height / 2))
 				bar(Color.White.copy(alpha = 0.24f), 1f)
 				bar(Color.White.copy(alpha = 0.3f), progress?.liveFraction ?: 0f)
-				bar(PlayerProgressColor, progress?.playbackFraction ?: 0f)
+				val played = size.width * (progress?.playbackFraction ?: 0f)
+				if (played > 0f) drawRoundRect(
+					playerProgressBrush(played), Offset(0f, (size.height - height) / 2), Size(played, height), CornerRadius(height / 2),
+				)
 			},
 		)
 	}
