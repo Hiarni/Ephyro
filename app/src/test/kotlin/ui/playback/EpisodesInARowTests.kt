@@ -34,7 +34,7 @@ class EpisodesInARowTests : FunSpec({
 
 		fun after(wait: Duration, item: BaseItemDto?): Boolean {
 			time += wait
-			return row.started(item)
+			return row.started(item).also { if (item != null) row.playing(item.id) }
 		}
 	}
 
@@ -82,12 +82,20 @@ class EpisodesInARowTests : FunSpec({
 		}
 	}
 
-	test("an episode left while it still loaded was not watched") {
+	test("an episode the player never got was not watched: left while it loaded, or missing on the server") {
 		Clock().run {
-			after(Duration.ZERO, episode()) shouldBe false
-			time += 5.seconds
-			row.stopped()
+			row.started(episode()) shouldBe false
 			after(3.minutes, episode()) shouldBe false
+		}
+	}
+
+	test("the player may play before the episode was asked for") {
+		Clock().run {
+			val first = episode()
+			row.playing(first.id)
+			row.started(first) shouldBe false
+			time += 45.minutes
+			row.started(episode()) shouldBe true
 		}
 	}
 
