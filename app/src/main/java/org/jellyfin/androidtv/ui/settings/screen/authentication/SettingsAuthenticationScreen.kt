@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
@@ -21,6 +22,7 @@ import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.dialog.PinDialog
 import org.jellyfin.androidtv.ui.base.form.Checkbox
@@ -111,8 +113,17 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		if (session != null) item {
 			ListButton(
 				headingContent = { Text(stringResource(R.string.pref_pin)) },
-				captionContent = { Text(stringResource(R.string.pref_pin_description)) },
-				trailingContent = { Text(stringResource(if (hasPin) R.string.pin_set else R.string.pin_not_set)) },
+				captionContent = {
+					// "Forgotten?" lets everybody in then
+					Text(stringResource(if (user?.hasPassword == false) R.string.pref_pin_no_password else R.string.pref_pin_description))
+				},
+				trailingContent = {
+					Text(
+						text = stringResource(if (hasPin) R.string.pin_set else R.string.pin_not_set),
+						fontSize = 13.sp,
+						color = JellyfinTheme.colorScheme.listCaption,
+					)
+				},
 				onClick = { settingPin = true },
 				modifier = Modifier.focusKey("pin")
 			)

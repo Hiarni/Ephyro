@@ -469,4 +469,5 @@
 	<string name="pin_forgotten">Forgotten? Use the password</string>
 	<string name="pin_delete_digit">Delete the last digit</string>
 	<string name="pin_asked">Asks for a PIN</string>
+	<string name="pref_pin_no_password">This account has no password on the server: without one, the PIN is easy to get around</string>
 </resources>

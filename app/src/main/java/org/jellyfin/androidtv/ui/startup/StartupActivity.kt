@@ -40,6 +40,7 @@ import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.MediaManager
+import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -68,6 +69,7 @@ class StartupActivity : ComponentActivity() {
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
 	private val userPreferences: UserPreferences by inject()
+	private val openVideoPlayers: OpenVideoPlayers by inject()
 
 	private val networkPermissionsRequester = registerForActivityResult(
 		ActivityResultContracts.RequestMultiplePermissions()
@@ -101,7 +103,15 @@ class StartupActivity : ComponentActivity() {
 		networkPermissionsRequester.launch(arrayOf(Manifest.permission.INTERNET, Manifest.permission.ACCESS_NETWORK_STATE))
 	}
 
-	private fun onPermissionsGranted() = sessionRepository.state
+	private fun onPermissionsGranted() {
+		lifecycleScope.launch {
+			// Left while an external player was open, which kept the session for the way back: this is another start of the app
+			if (openVideoPlayers.external) sessionRepository.restoreSession(destroyOnly = true)
+			followSession()
+		}
+	}
+
+	private fun followSession() = sessionRepository.state
 		.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
 		.filter { it == SessionRepositoryState.READY }
 		.map { sessionRepository.currentSession.value }
@@ -147,6 +157,8 @@ class StartupActivity : ComponentActivity() {
 
 				// Recreate periodic workers
 				if (LeanbackChannelWorker.isWanted(this@StartupActivity, userPreferences)) LeanbackChannelWorker.enqueue(workManager)
+				// Turned off by a restored backup: the channels go
+				else LeanbackChannelWorker.update(workManager)
 			}
 
 			// Update WebSockets

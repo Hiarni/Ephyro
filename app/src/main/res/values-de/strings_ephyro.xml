@@ -469,4 +469,5 @@
 	<string name="pin_forgotten">Vergessen? Mit Passwort anmelden</string>
 	<string name="pin_delete_digit">Letzte Ziffer löschen</string>
 	<string name="pin_asked">Fragt nach einer PIN</string>
+	<string name="pref_pin_no_password">Dieses Konto hat am Server kein Passwort: Ohne Passwort lässt sich die PIN leicht umgehen</string>
 </resources>
