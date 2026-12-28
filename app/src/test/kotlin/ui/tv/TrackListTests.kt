@@ -66,6 +66,14 @@ class TrackListTests : FunSpec({
 		buttons.last().active shouldBe true
 	}
 
+	test("only a playlist with films and episodes of both kinds offers to shuffle the unwatched ones") {
+		val playlist = detailItem(BaseItemKind.PLAYLIST).copy(isFolder = true, childCount = 2)
+		val film = detailItem(BaseItemKind.MOVIE).copy(mediaType = MediaType.VIDEO)
+		TrackListActions.canShuffleUnwatched(TrackListState(playlist, tracks = tracksOf(listOf(episode, film)))) shouldBe true
+		TrackListActions.canShuffleUnwatched(TrackListState(playlist, tracks = tracksOf(listOf(episode, song)))) shouldBe false
+		TrackListActions.canShuffleUnwatched(TrackListState(playlist, tracks = tracksOf(listOf(film, song)))) shouldBe false
+	}
+
 	test("the favorite songs can only be played") {
 		actions(TrackListState(detailItem(BaseItemKind.FOLDER, userData = null), isFavorites = true), hasQueue = true)
 			.shouldContainExactly(DetailAction.PLAY, DetailAction.SHUFFLE)

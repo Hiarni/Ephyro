@@ -80,6 +80,13 @@ object TrackListActions {
 		if (!item.albumArtists.isNullOrEmpty()) add(DetailButton(DetailAction.OPEN_ARTIST))
 	}
 
+	private val Track.isVideo get() = item.mediaType == MediaType.VIDEO
+	private val Track.isWatched get() = isVideo && item.userData?.played == true
+
+	/** Whether only some of the films and episodes of a playlist were watched. */
+	fun canShuffleUnwatched(state: TrackListState): Boolean =
+		state.item.type == BaseItemKind.PLAYLIST && state.tracks.any { it.isWatched } && state.tracks.any { it.isVideo && !it.isWatched }
+
 	/** The menu of a line. */
 	fun menu(item: BaseItemDto): List<ItemMenuEntry> = buildList {
 		val isSong = item.type == BaseItemKind.AUDIO

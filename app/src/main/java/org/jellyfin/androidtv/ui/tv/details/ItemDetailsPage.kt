@@ -99,6 +99,7 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.androidtv.ui.itemhandling.canShuffleUnwatched
 
 private const val DIM_MS = 250
 private const val BAR_FADE_MS = 200
@@ -111,6 +112,7 @@ private const val POSTER_HEIGHT_PERSON = 300
 private sealed interface DetailOverlay {
 	data object Versions : DetailOverlay
 	data object More : DetailOverlay
+	data object Shuffle : DetailOverlay
 	data object Summary : DetailOverlay
 	data class Delete(val item: BaseItemDto) : DetailOverlay
 
@@ -348,13 +350,13 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 
 	private val preroll get() = settings.value?.preroll ?: Duration.ZERO
 
-	private fun play(item: BaseItemDto, position: Duration = Duration.ZERO, shuffle: Boolean = false) {
+	private fun play(item: BaseItemDto, position: Duration = Duration.ZERO, shuffle: Boolean = false, unwatchedOnly: Boolean = false) {
 		val context = context
 		val intros = position == Duration.ZERO && item.type == BaseItemKind.MOVIE
 		playbackHelper.getItemsToPlay(context, item, intros, shuffle, onItems { items ->
 			interactionTracker.notifyStartSession(item, items)
 			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle)
-		})
+		}, unwatchedOnly)
 	}
 
 	@Suppress("DEPRECATION")
@@ -419,7 +421,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		when (action) {
 			DetailAction.RESUME -> model.resume()
 			DetailAction.PLAY -> play(item)
-			DetailAction.SHUFFLE -> play(item, shuffle = true)
+			DetailAction.SHUFFLE -> if (item.canShuffleUnwatched()) overlay = DetailOverlay.Shuffle else play(item, shuffle = true)
 			DetailAction.QUEUE -> addToQueue(item)
 			DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, item)
 			DetailAction.VERSIONS -> overlay = DetailOverlay.Versions
@@ -614,6 +616,12 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				onPick = { index -> header.buttons.menu.getOrNull(index)?.let { perform(it.action) } },
 				// The entry may have opened the next one (versions, delete)
 				onClose = { if (overlay == DetailOverlay.More) onClose() },
+			)
+
+			DetailOverlay.Shuffle -> ShuffleMenu(
+				anchor = remember { anchors.of(DetailAction.SHUFFLE) },
+				onPick = { unwatched -> play(state.item, shuffle = true, unwatchedOnly = unwatched) },
+				onClose = onClose,
 			)
 
 			DetailOverlay.Summary -> SummaryDialog(header.summary, onClose)

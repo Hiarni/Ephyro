@@ -114,6 +114,7 @@ class ItemActionHandler(
 			ItemMenuAction.Play -> playbackHelper.retrieveAndPlay(item.id, false, activity)
 			ItemMenuAction.PlayFromBeginning -> playbackHelper.retrieveAndPlay(item.id, false, activity, fromBeginning = true)
 			ItemMenuAction.PlayShuffle -> playbackHelper.retrieveAndPlay(item.id, true, activity)
+			ItemMenuAction.PlayShuffleUnwatched -> playbackHelper.retrieveAndPlay(item.id, true, activity, unwatchedOnly = true)
 			ItemMenuAction.AddToQueue -> addToQueue(item, activity)
 			ItemMenuAction.InstantMix -> playbackHelper.playInstantMix(activity, item)
 			ItemMenuAction.PlayFirstUnwatched -> playFirstUnwatched(item.id, activity)

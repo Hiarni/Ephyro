@@ -22,6 +22,7 @@ enum class ItemMenuAction {
 	UnmarkPlayed,
 	Play,
 	PlayShuffle,
+	PlayShuffleUnwatched,
 
 	/** Not from the saved position. */
 	PlayFromBeginning,
@@ -37,6 +38,16 @@ enum class ItemMenuAction {
 	/** Only in track lists, on titles with a page of their own. */
 	Open,
 }
+
+/** Whether only a part of this series, season, collection or list was watched, so the rest can be shuffled alone. */
+fun BaseItemDto.canShuffleUnwatched(userData: UserItemDataDto? = this.userData): Boolean =
+	isFolder == true && !isMusic && (userData?.unplayedItemCount ?: 0) > 0 && (userData?.playedPercentage ?: 0.0) > 0.0
+
+private val BaseItemDto.isMusic
+	get() = type == BaseItemKind.MUSIC_ALBUM ||
+		type == BaseItemKind.MUSIC_ARTIST ||
+		type == BaseItemKind.AUDIO ||
+		(type == BaseItemKind.PLAYLIST && mediaType == MediaType.AUDIO)
 
 /** One entry of a card menu, in the order the menu shows it. */
 data class ItemMenuEntry(
@@ -76,6 +87,7 @@ object ItemMenuModel {
 			addEntry(ItemMenuAction.Play, if (isFolder) R.string.lbl_play_all else R.string.lbl_play)
 			if (!isFolder && item.canResume) addEntry(ItemMenuAction.PlayFromBeginning, R.string.lbl_from_beginning)
 			if (isFolder) addEntry(ItemMenuAction.PlayShuffle, R.string.lbl_shuffle_all)
+			if (item.canShuffleUnwatched(userData)) addEntry(ItemMenuAction.PlayShuffleUnwatched, R.string.shuffle_unwatched)
 		}
 
 		if (item.isMusic) {
@@ -98,6 +110,7 @@ object ItemMenuModel {
 		if (!isMusic && item.type != BaseItemKind.PLAYLIST) addEntry(ItemMenuAction.PlayFirstUnwatched, R.string.lbl_play_first_unwatched)
 		addEntry(ItemMenuAction.Play, R.string.lbl_play_all)
 		addEntry(ItemMenuAction.PlayShuffle, R.string.lbl_shuffle_all)
+		if (!isMusic && item.canShuffleUnwatched()) addEntry(ItemMenuAction.PlayShuffleUnwatched, R.string.shuffle_unwatched)
 		if (isMusic) addEntry(ItemMenuAction.AddToQueue, R.string.lbl_add_to_queue)
 	}
 
@@ -110,12 +123,6 @@ object ItemMenuModel {
 		addEntry(ItemMenuAction.RemoveFromQueue, R.string.lbl_remove_from_queue)
 		if (audio.hasQueueItems) addEntry(ItemMenuAction.ClearQueue, R.string.lbl_clear_queue)
 	}
-
-	private val BaseItemDto.isMusic
-		get() = type == BaseItemKind.MUSIC_ALBUM ||
-			type == BaseItemKind.MUSIC_ARTIST ||
-			type == BaseItemKind.AUDIO ||
-			(type == BaseItemKind.PLAYLIST && mediaType == MediaType.AUDIO)
 
 	private fun MutableList<ItemMenuEntry>.addFavorite(userData: UserItemDataDto?) {
 		if (userData == null) return

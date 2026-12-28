@@ -432,4 +432,7 @@
 	<string name="sort_age_ascending">low → high</string>
 	<string name="sort_age_descending">high → low</string>
 	<string name="sort_reverse_hint">OK once more turns the direction around.</string>
+	<string name="shuffle_choice_all">Everything</string>
+	<string name="shuffle_choice_unwatched">Only unwatched</string>
+	<string name="shuffle_unwatched">Shuffle unwatched</string>
 </resources>

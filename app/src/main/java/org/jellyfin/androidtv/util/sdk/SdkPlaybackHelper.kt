@@ -65,11 +65,12 @@ class SdkPlaybackHelper(
 		mainItem: BaseItemDto,
 		allowIntros: Boolean,
 		shuffle: Boolean,
-		outerResponse: Response<List<BaseItemDto>>
+		outerResponse: Response<List<BaseItemDto>>,
+		unwatchedOnly: Boolean,
 	) {
 		getScope(context).launch {
 			runCatching {
-				val items = getItems(mainItem, allowIntros, shuffle)
+				val items = getItems(mainItem, allowIntros, shuffle, unwatchedOnly)
 				if (items.isEmpty() && !mainItem.mediaSources.isNullOrEmpty()) listOf(mainItem)
 				else items
 			}.fold(
@@ -88,9 +89,24 @@ class SdkPlaybackHelper(
 		mainItem: BaseItemDto,
 		allowIntros: Boolean,
 		shuffle: Boolean,
+		unwatchedOnly: Boolean,
 	): List<BaseItemDto> = withContext(Dispatchers.IO) {
-		getTitles(mainItem, allowIntros, shuffle).withParts(::getParts)
+		val titles = if (unwatchedOnly) getUnwatched(mainItem, shuffle) else getTitles(mainItem, allowIntros, shuffle)
+		titles.withParts(::getParts)
 	}
+
+	/** What is left to watch of a series, a season, a collection, a list or a folder. */
+	private suspend fun getUnwatched(mainItem: BaseItemDto, shuffle: Boolean): List<BaseItemDto> =
+		api.itemsApi.getItems(
+			parentId = mainItem.id,
+			isMissing = false,
+			includeItemTypes = listOf(BaseItemKind.EPISODE, BaseItemKind.MOVIE, BaseItemKind.VIDEO),
+			filters = listOf(ItemFilter.IS_UNPLAYED, ItemFilter.IS_NOT_FOLDER),
+			sortBy = if (shuffle) listOf(ItemSortBy.RANDOM) else null,
+			recursive = true,
+			limit = ITEM_QUERY_LIMIT,
+			fields = ItemRepository.itemFields,
+		).content.items.filter { it.userData?.played != true }
 
 	private suspend fun getTitles(mainItem: BaseItemDto, allowIntros: Boolean, shuffle: Boolean): List<BaseItemDto> =
 		when (mainItem.type) {
@@ -279,7 +295,7 @@ class SdkPlaybackHelper(
 
 	private val preroll get() = (userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0).seconds
 
-	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context, fromBeginning: Boolean) {
+	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context, fromBeginning: Boolean, unwatchedOnly: Boolean) {
 		launchPlayback(context) {
 			val item = withContext(Dispatchers.IO) {
 				val response by api.userLibraryApi.getItem(itemId)
@@ -287,7 +303,11 @@ class SdkPlaybackHelper(
 			}
 
 			val pos = if (fromBeginning) Duration.ZERO else resumePosition(item, preroll)
-			val items = getItems(item, if (fromBeginning) item.type == BaseItemKind.MOVIE else introsBefore(item, preroll), shuffle)
+			val items = getItems(item, if (fromBeginning) item.type == BaseItemKind.MOVIE else introsBefore(item, preroll), shuffle, unwatchedOnly)
+			if (items.isEmpty()) {
+				Toast.makeText(context, R.string.msg_no_playable_items, Toast.LENGTH_LONG).show()
+				return@launchPlayback null
+			}
 
 			return@launchPlayback { playbackLauncher.launch(context, items, pos.inWholeMilliseconds.toInt(), openVideoPlayers.any, 0, shuffle) }
 		}

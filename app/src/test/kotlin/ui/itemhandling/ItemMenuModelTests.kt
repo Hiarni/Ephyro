@@ -17,6 +17,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.Play
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayFirstUnwatched
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayFromHere
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayShuffle
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayShuffleUnwatched
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromQueue
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.ShuffleQueue
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromWatchlist
@@ -86,6 +87,12 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(MarkFavorite, R.string.lbl_add_favorite),
 			ItemMenuEntry(AddToWatchlist, R.string.watchlist_add),
 		)
+	}
+
+	test("a series that was started offers to shuffle only what is left") {
+		val started = folder(BaseItemKind.SERIES, userData = userData(unplayed = 4).copy(playedPercentage = 60.0))
+		actions(started).take(4) shouldBe listOf(PlayFirstUnwatched, Play, PlayShuffle, PlayShuffleUnwatched)
+		ItemMenuModel.playMenu(started, isMusic = false).last().action shouldBe PlayShuffleUnwatched
 	}
 
 	test("first unwatched needs an unplayed count above zero") {

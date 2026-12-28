@@ -84,6 +84,7 @@ import org.jellyfin.sdk.model.extensions.ticks
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
+import org.jellyfin.androidtv.ui.tv.details.ShuffleMenu
 
 private const val BAR_FADE_MS = 200
 private const val POSTER_HEIGHT = 200
@@ -114,6 +115,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 	private val playing = PlayingTrack()
 	private var hasQueue by mutableStateOf(false)
 	private var showSummary by mutableStateOf(false)
+	private var showShuffle by mutableStateOf(false)
 
 	private val audioListener = object : AudioEventListener {
 		override fun onPlaybackStateChange(newState: PlaybackState, currentItem: BaseItemDto?) = updatePlaying()
@@ -195,7 +197,8 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 				DetailAction.QUEUE -> model.queue()
 				// The server also has the titles beyond the end of a very long list
 				DetailAction.SHUFFLE ->
-					if (state.isFavorites || (state.loaded && state.tracks.isEmpty())) model.play(shuffle = true)
+					if (TrackListActions.canShuffleUnwatched(state)) showShuffle = true
+					else if (state.isFavorites || (state.loaded && state.tracks.isEmpty())) model.play(shuffle = true)
 					else playbackHelper.retrieveAndPlay(state.item.id, true, context)
 
 				DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, state.item)
@@ -305,6 +308,14 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 			showSummary = false
 			scope.launch { headerFocus.restoreFocus(keys) }
 		}
+		if (showShuffle) ShuffleMenu(
+			anchor = remember { anchors.of(DetailAction.SHUFFLE) },
+			onPick = { unwatched -> playbackHelper.retrieveAndPlay(state.item.id, true, context, unwatchedOnly = unwatched) },
+			onClose = {
+				showShuffle = false
+				scope.launch { headerFocus.restoreFocus(keys) }
+			},
+		)
 	}
 
 	@Composable
