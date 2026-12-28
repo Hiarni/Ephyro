@@ -24,6 +24,7 @@ import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Dispatchers
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StartDelayServiceTests : FunSpec({
@@ -39,7 +40,7 @@ class StartDelayServiceTests : FunSpec({
 		val service = StartDelayService({ delay }, UnconfinedTestDispatcher(scope.testScheduler)).also { service ->
 			// Internal to the core module, called like the playback manager does
 			PlayerService::class.java.methods.single { it.name.startsWith("initialize") }
-				.invoke(service, manager, mockk<PlayerState>(), job)
+				.invoke(service, manager, mockk<PlayerState>(), job + Dispatchers.Unconfined)
 		}
 
 		suspend fun started() = apply { stream.subscriptionCount.first { it > 0 } }
