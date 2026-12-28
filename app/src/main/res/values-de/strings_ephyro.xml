@@ -405,4 +405,18 @@
 	<string name="pref_picture_and_sound">Bild und Ton</string>
 	<string name="pref_fmp4_transcoding">fMP4 beim Umwandeln verwenden</string>
 	<string name="pref_fmp4_transcoding_description">Manche Videos lassen sich damit eventuell nicht abspielen.</string>
+	<string name="pref_latest_count">Anzahl der Titel</string>
+	<string name="pref_latest_count_description">Gilt für „Kürzlich hinzugefügt“ auf der Startseite und in den Bibliotheken. Unter „Reihen anpassen“ kann jede Reihe eine eigene Anzahl haben.</string>
+	<string name="pref_latest_count_value">%1$d Titel</string>
+	<string name="pref_latest_count_general">Wie überall (%1$d Titel)</string>
+	<string name="pref_latest_watched">Gesehenes weiter anzeigen</string>
+	<string name="pref_latest_watched_description">Filme und Serien bleiben in diesen Reihen, auch nachdem du sie gesehen hast. Gilt für dein Jellyfin-Konto, also auch in anderen Apps.</string>
+	<string name="pref_latest_watched_failed">Der Server hat die Änderung nicht angenommen</string>
+	<string name="settings_player_watched">Nach dem Ansehen</string>
+	<string name="pref_mark_films_watched">Filme als gesehen markieren</string>
+	<string name="pref_mark_films_watched_description">Ausgeschaltet bleibt ein zu Ende gesehener Film ungesehen</string>
+	<string name="pref_mark_episodes_watched">Folgen als gesehen markieren</string>
+	<string name="pref_mark_episodes_watched_description">Ausgeschaltet rückt „Als Nächstes“ nicht mehr zur nächsten Folge vor</string>
+	<string name="pref_watched_badge_link">Gesehen-Haken auf den Covern</string>
+	<string name="pref_watched_badge_link_description">Nur die Anzeige: ein- und ausblenden, Form und Farbe</string>
 </resources>

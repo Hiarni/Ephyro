@@ -22,12 +22,15 @@ import org.jellyfin.androidtv.auth.store.AuthenticationStore
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
 import org.jellyfin.androidtv.di.defaultDeviceInfo
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.preference.marksWatched
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayData
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayItem
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayResult
 import org.jellyfin.androidtv.ui.playback.external.apiOfAccount
 import org.jellyfin.androidtv.util.componentName
 import org.jellyfin.androidtv.util.sdk.getDisplayName
+import org.jellyfin.playback.jellyfin.playsession.withdrawWatchedMark
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
@@ -71,6 +74,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 	private val jellyfin by inject<Jellyfin>()
 	private val deviceInfo by inject<DeviceInfo>(defaultDeviceInfo)
 	private val openVideoPlayers by inject<OpenVideoPlayers>()
+	private val userPreferences by inject<UserPreferences>()
 
 	private val playVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		Timber.i("Playback finished with result code ${result.resultCode}")
@@ -221,6 +225,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 				userId = userId,
 				startedAt = SystemClock.elapsedRealtime(),
 				startTicks = position.inWholeTicks,
+				played = item.userData?.played == true,
 			)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
@@ -270,7 +275,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 		runCatching {
 			withContext(Dispatchers.IO) {
 				val account = item.apiOfAccount(api, sessionRepository.currentSession.value, authenticationStore, jellyfin, deviceInfo)
-				checkNotNull(account) { "The account that started this is gone" }.playStateApi.reportPlaybackStopped(
+				checkNotNull(account) { "The account that started this is gone" }
+				account.playStateApi.reportPlaybackStopped(
 					PlaybackStopInfo(
 						itemId = item.id.toUUID(),
 						mediaSourceId = item.mediaSourceId,
@@ -278,6 +284,10 @@ class ExternalPlayerActivity : ComponentActivity() {
 						failed = false,
 					)
 				)
+				if (!item.played && !userPreferences.marksWatched(item.type)) {
+					runCatching { account.withdrawWatchedMark(item.id.toUUID()) }
+						.onFailure { error -> Timber.w(error, "Failed to withdraw the watched mark") }
+				}
 			}
 		}.onFailure { error ->
 			Timber.w(error, "Failed to report playback stop event")

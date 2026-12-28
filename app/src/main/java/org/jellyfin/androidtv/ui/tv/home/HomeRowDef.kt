@@ -24,8 +24,13 @@ sealed interface HomeRowQuery {
 		override val cacheName get() = "nextup-$maxDays"
 	}
 
-	data class Latest(val libraryId: UUID) : HomeRowQuery {
+	/** [watched] is a setting of the user on the server and not part of the request, but another answer. */
+	data class Latest(val libraryId: UUID, val count: Int = DEFAULT_COUNT, val watched: Boolean = false) : HomeRowQuery {
 		override val cacheName get() = "latest-$libraryId"
+
+		companion object {
+			const val DEFAULT_COUNT = 50
+		}
 	}
 
 	/** The films and series the user wants to watch, without those they saw by now. */
@@ -99,6 +104,10 @@ data class HomeRowSettings(
 	val manageRecordings: Boolean = false,
 	/** Libraries the user excluded from "Latest" on the server. */
 	val latestExcludes: Collection<UUID> = emptyList(),
+	/** How many titles the "Latest" rows show, unless the look of a row says otherwise. */
+	val latestCount: Int = HomeRowQuery.Latest.DEFAULT_COUNT,
+	/** The "Latest" rows keep what was watched, set on the server. */
+	val latestWatched: Boolean = false,
 )
 
 object HomeRowDefs {
@@ -151,7 +160,11 @@ object HomeRowDefs {
 				HomeRowDef(
 					key = HomeBackdrop.latestKey(library.id),
 					section = section,
-					query = HomeRowQuery.Latest(library.id),
+					query = HomeRowQuery.Latest(
+						libraryId = library.id,
+						count = settings.looks[HomeBackdrop.latestKey(library.id)]?.count ?: settings.latestCount,
+						watched = settings.latestWatched,
+					),
 					libraryName = library.name.orEmpty(),
 					backdropKey = HomeBackdrop.latestKey(library.id),
 					preferParentThumb = settings.seriesThumbnails,

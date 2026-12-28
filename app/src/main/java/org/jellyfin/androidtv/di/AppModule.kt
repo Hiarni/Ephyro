@@ -29,9 +29,11 @@ import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemMutationRepositoryImpl
 import org.jellyfin.androidtv.data.repository.NotificationsRepository
 import org.jellyfin.androidtv.data.repository.NotificationsRepositoryImpl
+import org.jellyfin.androidtv.data.repository.UserConfigurationRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepository
 import org.jellyfin.androidtv.data.repository.UserViewsRepositoryImpl
 import org.jellyfin.androidtv.data.repository.apiUserViewsLoader
+import org.jellyfin.androidtv.data.repository.latestWatched
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.integration.dream.DreamViewModel
@@ -90,6 +92,7 @@ import org.jellyfin.androidtv.ui.tv.details.DetailServer
 import org.jellyfin.androidtv.ui.tv.details.ItemDetailsViewModel
 import org.jellyfin.androidtv.ui.tv.guide.GuideOptions
 import org.jellyfin.androidtv.ui.tv.guide.LiveTvGuideViewModel
+import org.jellyfin.androidtv.ui.tv.home.HomeRowLooks
 import org.jellyfin.androidtv.ui.tv.home.HomeViewModel
 import org.jellyfin.androidtv.ui.tv.home.apiHomeRowLoader
 import org.jellyfin.androidtv.ui.tv.home.homeRowSettings
@@ -227,6 +230,7 @@ val appModule = module {
 	}
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }
+	single { UserConfigurationRepository(get(), get(), get()) }
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
 	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.home) }
 	single { StartView(get(), get(), ItemLauncherHelper::getUserViewDestination) }
@@ -296,6 +300,9 @@ val appModule = module {
 				manage = Utils.canManageRecordings(get<UserRepository>().currentUser.value),
 				letters = arguments.letters,
 				musicSizes = arguments.folder?.let { MusicRow.sizes(get<UserPreferences>(), it.id) }.orEmpty(),
+				latestCount = arguments.folder?.let { HomeRowLooks.latestCount(get<UserPreferences>(), it.id) }
+					?: get<UserPreferences>()[UserPreferences.latestCount],
+				latestWatched = get<UserRepository>().currentUser.value.latestWatched,
 			),
 			loader = apiBrowseRowLoader(get()),
 			signals = DataRefreshRowSignals(get()),

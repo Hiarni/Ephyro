@@ -26,6 +26,14 @@ class HomeRowLookTests : FunSpec({
 		HomeRowLooks.parse(HomeRowLooks.serialize(looks + ("nextup" to HomeRowLook()))) shouldBe looks
 	}
 
+	test("a row can have a number of titles of its own, looks from before have none") {
+		val looks = mapOf(latest to HomeRowLook(count = 20))
+		HomeRowLooks.serialize(looks) shouldBe "$latest=100/AUTO/20"
+		HomeRowLooks.parse(HomeRowLooks.serialize(looks)) shouldBe looks
+		HomeRowLooks.parse("$latest=100/POSTER")[latest] shouldBe HomeRowLook(shape = CardShape.POSTER)
+		HomeRowLooks.parse("$latest=100/AUTO/9999")[latest]?.count shouldBe 100
+	}
+
 	test("broken values fall back instead of failing") {
 		HomeRowLooks.parse("") shouldBe emptyMap()
 		HomeRowLooks.parse("nonsense,=5/AUTO,a=x/AUTO,resume=900/ROUND") shouldBe mapOf("resume" to HomeRowLook(150))

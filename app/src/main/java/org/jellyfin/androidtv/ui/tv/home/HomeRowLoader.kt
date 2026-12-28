@@ -27,7 +27,6 @@ fun interface HomeRowLoader {
 	suspend fun load(query: HomeRowQuery): List<BaseItemDto>
 }
 
-private const val LIMIT_LATEST = 50
 private const val LIMIT_RESUME = 50
 private const val LIMIT_RECORDINGS = 40
 private const val LIMIT_NEXT_UP = 50
@@ -67,7 +66,7 @@ fun apiHomeRowLoader(api: ApiClient) = HomeRowLoader { query ->
 					imageTypeLimit = 1,
 					parentId = query.libraryId,
 					groupItems = true,
-					limit = LIMIT_LATEST,
+					limit = query.count,
 				)
 			).content
 

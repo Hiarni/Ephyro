@@ -27,6 +27,7 @@ import org.jellyfin.playback.jellyfin.track.PlaybackTracks
 import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.playStateApi
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.PlayMethod
 import org.jellyfin.sdk.model.api.PlaybackOrder
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
@@ -50,6 +51,8 @@ class PlaySessionService(
 	private val api: ApiClient,
 	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 	private val reportDispatcher: CoroutineDispatcher = Dispatchers.Default,
+	/** Whether an item watched to the end may be marked as watched. */
+	private val marksWatched: (BaseItemDto) -> Boolean = { true },
 ) : MediaStreamStopReporter() {
 	/** One report at a time: a progress that arrives after the stop would start the session on the server again. */
 	private val reports = Mutex()
@@ -261,5 +264,10 @@ class PlaySessionService(
 				)
 			)
 		}.onFailure { error -> Timber.w(error, "Failed to send playback stop event") }
+
+		if (item.userData?.played != true && !marksWatched(item)) {
+			runCatching { api.withdrawWatchedMark(item.id) }
+				.onFailure { error -> Timber.w(error, "Failed to withdraw the watched mark") }
+		}
 	}
 }

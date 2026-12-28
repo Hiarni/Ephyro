@@ -13,6 +13,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.constant.LiveTvOption
+import org.jellyfin.androidtv.data.repository.latestWatched
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.ui.GridButton
@@ -54,6 +55,8 @@ fun homeRowSettings(
 		liveTvAccess = user.policy?.enableLiveTvAccess == true,
 		manageRecordings = Utils.canManageRecordings(user),
 		latestExcludes = user.configuration?.latestItemsExcludes.orEmpty(),
+		latestCount = userPreferences[UserPreferences.latestCount],
+		latestWatched = user.latestWatched,
 	)
 }
 

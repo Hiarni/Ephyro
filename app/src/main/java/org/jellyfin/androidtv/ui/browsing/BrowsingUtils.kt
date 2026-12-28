@@ -45,11 +45,12 @@ object BrowsingUtils {
 	fun createLatestMediaRequest(
 		parentId: UUID,
 		itemType: BaseItemKind? = null,
-		groupItems: Boolean? = null
+		groupItems: Boolean? = null,
+		count: Int = 50,
 	) = GetLatestMediaRequest(
 		fields = ItemRepository.itemFields,
 		parentId = parentId,
-		limit = 50,
+		limit = count,
 		imageTypeLimit = 1,
 		includeItemTypes = itemType?.let(::setOf),
 		groupItems = groupItems,

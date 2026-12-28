@@ -405,4 +405,18 @@
 	<string name="pref_picture_and_sound">Picture and sound</string>
 	<string name="pref_fmp4_transcoding">Use fMP4 when transcoding</string>
 	<string name="pref_fmp4_transcoding_description">Some videos may not play with it.</string>
+	<string name="pref_latest_count">Number of titles</string>
+	<string name="pref_latest_count_description">For \"Recently added\" on the home screen and in the libraries. Under \"Adjust rows\" each row can have a number of its own.</string>
+	<string name="pref_latest_count_value">%1$d titles</string>
+	<string name="pref_latest_count_general">As everywhere (%1$d titles)</string>
+	<string name="pref_latest_watched">Keep showing what you watched</string>
+	<string name="pref_latest_watched_description">Films and series stay in these rows after you watched them. Set for your Jellyfin account, so other apps show them too.</string>
+	<string name="pref_latest_watched_failed">The server did not accept the change</string>
+	<string name="settings_player_watched">After watching</string>
+	<string name="pref_mark_films_watched">Mark films as watched</string>
+	<string name="pref_mark_films_watched_description">When off, a film you watched to the end stays unwatched</string>
+	<string name="pref_mark_episodes_watched">Mark episodes as watched</string>
+	<string name="pref_mark_episodes_watched_description">When off, \"Next up\" no longer moves on to the next episode</string>
+	<string name="pref_watched_badge_link">Watched mark on the covers</string>
+	<string name="pref_watched_badge_link_description">Only what is shown: on or off, shape and color</string>
 </resources>

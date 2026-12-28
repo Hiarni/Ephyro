@@ -151,5 +151,18 @@ fun SettingsPlaybackScreen() {
 		}
 
 		item { SettingsSwitch(UserPreferences.cinemaModeEnabled, R.string.pref_prerolls_enabled, R.string.pref_prerolls_enabled_description) }
+
+		group(R.string.settings_player_watched)
+
+		item { SettingsSwitch(UserPreferences.markFilmsWatched, R.string.pref_mark_films_watched, R.string.pref_mark_films_watched_description) }
+		item { SettingsSwitch(UserPreferences.markEpisodesWatched, R.string.pref_mark_episodes_watched, R.string.pref_mark_episodes_watched_description) }
+
+		item {
+			SettingsLink(
+				title = R.string.pref_watched_badge_link,
+				route = Routes.CUSTOMIZATION_BADGES,
+				caption = stringResource(R.string.pref_watched_badge_link_description),
+			)
+		}
 	}
 }

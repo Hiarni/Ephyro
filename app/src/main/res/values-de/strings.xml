@@ -600,7 +600,7 @@
     <string name="pref_card_titles_never">Nie</string>
     <string name="pref_card_titles_apply_all_description">Diese Wahl für alle Bibliotheken übernehmen</string>
     <string name="pref_home_rows">Reihen anpassen</string>
-    <string name="pref_home_rows_description">Größe und Format der Cover, für jede Reihe einzeln</string>
+    <string name="pref_home_rows_description">Größe und Format der Cover, bei „Kürzlich hinzugefügt“ auch die Anzahl, für jede Reihe einzeln</string>
     <string name="pref_card_shape">Format der Cover</string>
     <string name="pref_card_shape_auto">Automatisch</string>
     <string name="pref_card_shape_poster">Hochformat (Poster)</string>

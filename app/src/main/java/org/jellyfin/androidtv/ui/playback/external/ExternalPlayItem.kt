@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.playback.external
 
-import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.serialization.Serializable
 import org.jellyfin.androidtv.auth.repository.Session
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
@@ -11,6 +10,7 @@ import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.extensions.ticks
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 /** What an external player was started with: kept with the activity, as the system may end the app while a film plays elsewhere. */
 @Serializable
@@ -28,6 +28,8 @@ data class ExternalPlayItem(
 	val startedAt: Long,
 	/** Where it was started. */
 	val startTicks: Long,
+	/** It was watched before. */
+	val played: Boolean = false,
 ) {
 	/** Whether [result] is worth a report when it comes at [now], see [ExternalPlayResult.Success.tellsAnything]. */
 	fun isTold(result: ExternalPlayResult.Success, now: Long): Boolean =

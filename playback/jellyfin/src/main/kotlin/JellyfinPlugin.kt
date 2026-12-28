@@ -15,12 +15,13 @@ import org.jellyfin.playback.jellyfin.seek.SeekService
 import org.jellyfin.playback.jellyfin.track.TrackLanguageMemory
 import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.DeviceProfile
 import org.jellyfin.sdk.model.api.MediaSegmentType
 
 /**
  * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each entry when it starts.
- * [languages] keeps the audio and subtitle language chosen last.
+ * [languages] keeps the audio and subtitle language chosen last. [marksWatched] tells whether an item watched to the end is marked so.
  */
 fun jellyfinPlugin(
 	api: ApiClient,
@@ -28,10 +29,11 @@ fun jellyfinPlugin(
 	segmentActions: (QueueEntry) -> Map<MediaSegmentType, MediaSegmentAction>,
 	lifecycle: Lifecycle? = null,
 	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
+	marksWatched: (BaseItemDto) -> Boolean = { true },
 ) = playbackPlugin {
 	provide(JellyfinMediaStreamResolver(api, deviceProfileBuilder, languages))
 
-	val playSessionService = PlaySessionService(api)
+	val playSessionService = PlaySessionService(api, marksWatched = marksWatched)
 	provide(playSessionService)
 	provide(PlaySessionSocketService(api, playSessionService, lifecycle))
 

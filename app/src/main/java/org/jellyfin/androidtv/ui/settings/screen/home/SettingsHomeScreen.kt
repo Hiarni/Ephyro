@@ -1,15 +1,15 @@
 package org.jellyfin.androidtv.ui.settings.screen.home
 
-import androidx.compose.runtime.remember
-import org.jellyfin.androidtv.integration.LeanbackChannelWorker
-import androidx.work.WorkManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.work.WorkManager
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.integration.LeanbackChannelWorker
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
 import org.jellyfin.androidtv.ui.base.Text
@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.ui.settings.composable.SettingsLink
 import org.koin.compose.koinInject
 
 @Composable
@@ -67,6 +68,18 @@ fun SettingsHomeScreen() {
 				modifier = Modifier.focusKey("home_resume_starts")
 			)
 		}
+
+		group(R.string.lbl_latest)
+
+		item {
+			SettingsLink(
+				title = R.string.pref_latest_count,
+				route = Routes.HOME_LATEST_COUNT,
+				caption = stringResource(R.string.pref_latest_count_value, userPreferences[UserPreferences.latestCount]),
+			)
+		}
+
+		item { LatestWatchedSwitch() }
 
 		group(R.string.settings_home_order)
 

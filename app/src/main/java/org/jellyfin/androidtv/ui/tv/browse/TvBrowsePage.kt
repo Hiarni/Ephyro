@@ -20,6 +20,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.data.repository.latestWatched
 import org.jellyfin.androidtv.ui.GridButton
 import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
@@ -30,6 +32,7 @@ import org.jellyfin.androidtv.ui.navigation.page.PageHost
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
+import org.jellyfin.androidtv.ui.tv.home.HomeRowLooks
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.RowsMessage
 import org.jellyfin.androidtv.ui.tv.rows.ToolbarFocus
@@ -64,6 +67,7 @@ class TvBrowsePage(
 	private val api by inject<ApiClient>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val mediaManager by inject<MediaManager>()
+	private val userRepository by inject<UserRepository>()
 
 	private val viewModel: BrowseRowsViewModel by viewModel {
 		parametersOf(BrowseArguments(page, folder, includeType, getString(R.string.byletter_letters)))
@@ -91,10 +95,22 @@ class TvBrowsePage(
 
 	override fun onSettingsClosed() {
 		val folder = folder ?: return
-		// Unchanged rows stay as they are
-		if (page == BrowsePage.OVERVIEW && folder.collectionType == CollectionType.MUSIC) {
-			viewModel.setRows(BrowsePages.music(folder).withSizes(MusicRow.sizes(userPreferences, folder.id)))
+		val latestCount = HomeRowLooks.latestCount(userPreferences, folder.id)
+		val rows = when (page) {
+			BrowsePage.FOLDER -> BrowsePages.folder(folder, latestCount, userRepository.currentUser.value.latestWatched)
+			BrowsePage.OVERVIEW -> when (folder.collectionType) {
+				CollectionType.MOVIES -> BrowsePages.movies(folder, latestCount)
+				CollectionType.TVSHOWS -> BrowsePages.shows(folder, latestCount)
+				CollectionType.MUSIC -> BrowsePages.music(folder, latestCount).withSizes(MusicRow.sizes(userPreferences, folder.id))
+				else -> return
+			}
+
+			else -> return
 		}
+		// Unchanged rows stay as they are
+		viewModel.setRows(rows)
+		// Whether "Recently added" keeps what was watched is no part of the rows
+		viewModel.reloadOutdated()
 	}
 
 	override fun onItemChanged(id: UUID) = viewModel.onItemChanged(id)

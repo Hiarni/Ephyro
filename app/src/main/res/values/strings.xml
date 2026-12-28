@@ -600,7 +600,7 @@
     <string name="pref_card_titles_never">Never</string>
     <string name="pref_card_titles_apply_all_description">Use this choice for all libraries</string>
     <string name="pref_home_rows">Adjust rows</string>
-    <string name="pref_home_rows_description">Size and shape of the covers, for each row on its own</string>
+    <string name="pref_home_rows_description">Size and shape of the covers and the number of recently added titles, for each row on its own</string>
     <string name="pref_card_shape">Shape of the covers</string>
     <string name="pref_card_shape_auto">Automatic</string>
     <string name="pref_card_shape_poster">Portrait (poster)</string>

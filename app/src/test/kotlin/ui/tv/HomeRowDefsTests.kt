@@ -6,8 +6,10 @@ import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.constant.withWatchlist
+import org.jellyfin.androidtv.ui.home.HomeBackdrop
 import org.jellyfin.androidtv.ui.tv.home.HomeRowDef
 import org.jellyfin.androidtv.ui.tv.home.HomeRowDefs
+import org.jellyfin.androidtv.ui.tv.home.HomeRowLook
 import org.jellyfin.androidtv.ui.tv.home.HomeRowQuery
 import org.jellyfin.androidtv.ui.tv.home.HomeRowSettings
 import org.jellyfin.androidtv.ui.tv.rows.RowPrefetcher
@@ -39,6 +41,21 @@ class HomeRowDefsTests : FunSpec({
 		)
 		rows[0].triggers shouldBe rows[1].triggers - ChangeTriggerType.LibraryUpdated
 		rows[3].triggers shouldBe setOf(ChangeTriggerType.TvPlayback, ChangeTriggerType.FavoriteUpdate)
+	}
+
+	test("latest shows as many titles as set, a row with a number of its own that many") {
+		val movies = library(CollectionType.MOVIES)
+		val shows = library(CollectionType.TVSHOWS)
+		HomeRowDefs.of(
+			HomeRowSettings(
+				listOf(HomeSectionType.LATEST_MEDIA),
+				looks = mapOf(HomeBackdrop.latestKey(shows.id) to HomeRowLook(count = 5)),
+				latestCount = 20,
+				latestWatched = true,
+			),
+			listOf(movies, shows),
+		).map { it.query } shouldBe
+			listOf(HomeRowQuery.Latest(movies.id, 20, watched = true), HomeRowQuery.Latest(shows.id, 5, watched = true))
 	}
 
 	test("latest leaves out unsupported libraries and those excluded on the server") {

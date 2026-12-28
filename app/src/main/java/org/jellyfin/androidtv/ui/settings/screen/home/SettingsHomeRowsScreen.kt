@@ -41,7 +41,13 @@ fun SettingsHomeRowsScreen() {
 			ListButton(
 				headingContent = { Text(row.title) },
 				captionContent = {
-					Text(if (row.shaped) "${look.size} % · ${stringResource(look.shape.nameRes)}" else "${look.size} %")
+					Text(
+						listOfNotNull(
+							"${look.size} %",
+							if (row.shaped) stringResource(look.shape.nameRes) else null,
+							look.count?.let { stringResource(R.string.pref_latest_count_value, it) },
+						).joinToString(" · ")
+					)
 				},
 				onClick = { router.push(Routes.HOME_ROW, mapOf("key" to row.key)) },
 				modifier = Modifier.focusKey("home_row_${row.key}"),
@@ -50,9 +56,10 @@ fun SettingsHomeRowsScreen() {
 	}
 }
 
-/** Size and shape of the covers of the home row [key]. */
+/** Size and shape of the covers of the home row [key], and how many there are in "Recently added". */
 @Composable
 fun SettingsHomeRowScreen(key: String) {
+	val router = LocalRouter.current
 	val userPreferences = koinInject<UserPreferences>()
 	var stored by rememberPreference(userPreferences, UserPreferences.homeRowLooks)
 	val row = rememberHomeRowEntries().firstOrNull { it.key == key } ?: return
@@ -74,6 +81,15 @@ fun SettingsHomeRowScreen(key: String) {
 				onChange = { change(look.copy(size = it)) },
 				headingContent = { Text(stringResource(R.string.lbl_image_size)) },
 				modifier = Modifier.focusKey("home_row_size", initialFocus = true),
+			)
+		}
+
+		if (row.latest) item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.pref_latest_count)) },
+				captionContent = { Text(latestCountLabel(look.count, userPreferences[UserPreferences.latestCount])) },
+				onClick = { router.push(Routes.HOME_ROW_COUNT, mapOf("key" to key)) },
+				modifier = Modifier.focusKey("home_row_count"),
 			)
 		}
 

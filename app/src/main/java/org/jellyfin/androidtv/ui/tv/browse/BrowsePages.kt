@@ -61,6 +61,7 @@ object BrowsePages {
 	private const val PAGE_CHANNELS = 40
 	private const val PAGE_RECORDINGS = 50
 	private const val LIMIT_FOLDER = 50
+	private const val LIMIT_LATEST = 50
 	private const val LIMIT_RECENT_RECORDINGS = 40
 	private const val SUGGESTION_ROWS = 8
 	private const val SUGGESTION_ITEMS = 7
@@ -88,7 +89,8 @@ object BrowsePages {
 
 	private fun title(id: Int, argument: String? = null) = BrowseRowTitle.Resource(id, argument)
 
-	fun movies(folder: BaseItemDto): List<BrowseRowSpec> = listOf(
+	/** [latestCount]: how many titles "Recently added" shows, here and on the pages of the other libraries. */
+	fun movies(folder: BaseItemDto, latestCount: Int = LIMIT_LATEST): List<BrowseRowSpec> = listOf(
 		BrowseRowSpec(
 			key = "resume",
 			title = title(R.string.lbl_continue_watching),
@@ -98,7 +100,7 @@ object BrowsePages {
 		BrowseRowSpec(
 			key = "latest",
 			title = title(R.string.lbl_latest),
-			query = BrowseRowQuery.Latest(BrowsingUtils.createLatestMediaRequest(folder.id)),
+			query = BrowseRowQuery.Latest(BrowsingUtils.createLatestMediaRequest(folder.id, count = latestCount)),
 			cards = latest,
 			triggers = setOf(ChangeTriggerType.MoviePlayback, ChangeTriggerType.LibraryUpdated),
 		),
@@ -113,7 +115,7 @@ object BrowsePages {
 		views(BrowseButton.SUGGESTED, BrowseButton.GRID, BrowseButton.BY_LETTER, BrowseButton.GENRES, BrowseButton.RANDOM),
 	)
 
-	fun shows(folder: BaseItemDto): List<BrowseRowSpec> = listOf(
+	fun shows(folder: BaseItemDto, latestCount: Int = LIMIT_LATEST): List<BrowseRowSpec> = listOf(
 		BrowseRowSpec(
 			key = "resume",
 			title = title(R.string.lbl_continue_watching),
@@ -130,7 +132,7 @@ object BrowsePages {
 		BrowseRowSpec(
 			key = "latest",
 			title = title(R.string.lbl_latest),
-			query = BrowseRowQuery.Latest(BrowsingUtils.createLatestMediaRequest(folder.id, BaseItemKind.EPISODE, true)),
+			query = BrowseRowQuery.Latest(BrowsingUtils.createLatestMediaRequest(folder.id, BaseItemKind.EPISODE, true, latestCount)),
 			cards = latest,
 			triggers = setOf(ChangeTriggerType.LibraryUpdated),
 		),
@@ -138,11 +140,11 @@ object BrowsePages {
 		views(BrowseButton.GRID, BrowseButton.BY_LETTER, BrowseButton.GENRES, BrowseButton.RANDOM),
 	)
 
-	fun music(folder: BaseItemDto): List<BrowseRowSpec> = listOf(
+	fun music(folder: BaseItemDto, latestCount: Int = LIMIT_LATEST): List<BrowseRowSpec> = listOf(
 		BrowseRowSpec(
 			key = "latest",
 			title = title(R.string.lbl_latest),
-			query = BrowseRowQuery.Latest(BrowsingUtils.createLatestMediaRequest(folder.id, BaseItemKind.AUDIO, true)),
+			query = BrowseRowQuery.Latest(BrowsingUtils.createLatestMediaRequest(folder.id, BaseItemKind.AUDIO, true, latestCount)),
 			cards = latest,
 			triggers = setOf(ChangeTriggerType.LibraryUpdated),
 		),
@@ -305,7 +307,8 @@ object BrowsePages {
 		)
 	}
 
-	fun folder(folder: BaseItemDto): List<BrowseRowSpec> {
+	/** [latestWatched]: "Recently added" keeps what was watched. */
+	fun folder(folder: BaseItemDto, latestCount: Int = LIMIT_LATEST, latestWatched: Boolean = false): List<BrowseRowSpec> {
 		if ((folder.childCount ?: 0) == 0 && folder.type !in uncountedTypes) return emptyList()
 		val items = GetItemsRequest(fields = ItemRepository.itemFields, parentId = folder.id)
 		return buildList {
@@ -326,7 +329,11 @@ object BrowsePages {
 						key = "latest",
 						title = title(R.string.lbl_latest),
 						query = BrowseRowQuery.Items(
-							newest.copy(filters = setOf(ItemFilter.IS_UNPLAYED), sortBy = setOf(ItemSortBy.DATE_CREATED))
+							newest.copy(
+								limit = latestCount,
+								filters = if (latestWatched) null else setOf(ItemFilter.IS_UNPLAYED),
+								sortBy = setOf(ItemSortBy.DATE_CREATED),
+							)
 						),
 						triggers = videoPlayback,
 					)
@@ -433,11 +440,13 @@ object BrowsePages {
 		manage: Boolean,
 		letters: String,
 		musicSizes: Map<String, Int> = emptyMap(),
+		latestCount: Int = LIMIT_LATEST,
+		latestWatched: Boolean = false,
 	): BrowseRowsSource = when (page) {
 		BrowsePage.OVERVIEW -> when (folder?.collectionType) {
-			CollectionType.MOVIES -> BrowseRowsSource(movies(folder))
-			CollectionType.TVSHOWS -> BrowseRowsSource(shows(folder))
-			CollectionType.MUSIC -> BrowseRowsSource(music(folder).withSizes(musicSizes))
+			CollectionType.MOVIES -> BrowseRowsSource(movies(folder, latestCount))
+			CollectionType.TVSHOWS -> BrowseRowsSource(shows(folder, latestCount))
+			CollectionType.MUSIC -> BrowseRowsSource(music(folder, latestCount).withSizes(musicSizes))
 			CollectionType.LIVETV -> liveTv(manage).let { rows ->
 				BrowseRowsSource(rows, changing = true) {
 					coroutineScope {
@@ -456,7 +465,7 @@ object BrowsePages {
 		}
 
 		BrowsePage.COLLECTION -> BrowseRowsSource(folder?.let(::collection).orEmpty())
-		BrowsePage.FOLDER -> BrowseRowsSource(folder?.let(::folder).orEmpty())
+		BrowsePage.FOLDER -> BrowseRowsSource(folder?.let { folder(it, latestCount, latestWatched) }.orEmpty())
 		BrowsePage.LETTERS -> BrowseRowsSource(folder?.let { letters(it, includeType, letters) }.orEmpty())
 		BrowsePage.SERIES_RECORDINGS -> BrowseRowsSource(seriesRecordings(manage))
 

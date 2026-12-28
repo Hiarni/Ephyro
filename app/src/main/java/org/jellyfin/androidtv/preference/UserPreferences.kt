@@ -48,6 +48,7 @@ import org.jellyfin.preference.intPreference
 import org.jellyfin.preference.longPreference
 import org.jellyfin.preference.store.SharedPreferenceStore
 import org.jellyfin.preference.stringPreference
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaSegmentType
 import kotlin.time.Duration.Companion.minutes
 
@@ -106,6 +107,12 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 
 		/** After a film that belongs to a series: show its next part. */
 		var nextFilmPart = booleanPreference("next_film_part", true)
+
+		/**
+		 * Films (and other videos) and episodes watched to the end are marked as watched, see marksWatched
+		 */
+		var markFilmsWatched = booleanPreference("mark_films_watched", true)
+		var markEpisodesWatched = booleanPreference("mark_episodes_watched", true)
 
 		/**
 		 * Next up timeout before playing next item
@@ -522,7 +529,12 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var homeBackdropOff = stringPreference("home_backdrop_off", "")
 
 		/**
-		 * Size and shape of the covers of single home rows, see HomeRowLooks
+		 * How many titles the "Recently added" rows show, unless a row has a number of its own in [homeRowLooks]
+		 */
+		var latestCount = intPreference("latest_count", 50)
+
+		/**
+		 * Size, shape and number of the covers of single home rows, see HomeRowLooks
 		 */
 		var homeRowLooks = stringPreference("home_row_looks", "resume=85/AUTO,nextup=75/AUTO")
 
@@ -602,6 +614,13 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 			}
 		}
 	}
+}
+
+/** Whether a title of this [kind] is marked as watched when it was played to the end. */
+fun UserPreferences.marksWatched(kind: BaseItemKind): Boolean = when (kind) {
+	BaseItemKind.MOVIE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO -> this[UserPreferences.markFilmsWatched]
+	BaseItemKind.EPISODE -> this[UserPreferences.markEpisodesWatched]
+	else -> true
 }
 
 private const val LEGACY_WATCHED_INDICATOR = "pref_watched_indicator_behavior"

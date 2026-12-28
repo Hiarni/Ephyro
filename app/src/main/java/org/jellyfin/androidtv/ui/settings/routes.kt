@@ -46,7 +46,9 @@ import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.Settings
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitlesBackgroundColorScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitlesScreen
 import org.jellyfin.androidtv.ui.settings.screen.customization.subtitle.SettingsSubtitlesTextColorScreen
+import org.jellyfin.androidtv.ui.settings.screen.home.SettingsHomeLatestCountScreen
 import org.jellyfin.androidtv.ui.settings.screen.home.SettingsHomeNextUpCutoffScreen
+import org.jellyfin.androidtv.ui.settings.screen.home.SettingsHomeRowCountScreen
 import org.jellyfin.androidtv.ui.settings.screen.home.SettingsHomeRowScreen
 import org.jellyfin.androidtv.ui.settings.screen.home.SettingsHomeRowsScreen
 import org.jellyfin.androidtv.ui.settings.screen.home.SettingsHomeScreen
@@ -153,6 +155,8 @@ object Routes {
 	const val HOME_SECTION = "/home/section/{index}"
 	const val HOME_ROWS = "/home/rows"
 	const val HOME_ROW = "/home/rows/{key}"
+	const val HOME_ROW_COUNT = "/home/rows/{key}/count"
+	const val HOME_LATEST_COUNT = "/home/latest-count"
 	const val HOME_NEXT_UP_CUTOFF = "/home/next-up-cutoff"
 	const val LIVETV_GUIDE_FILTERS = "/livetv/guide/filters"
 	const val LIVETV_GUIDE_OPTIONS = "/livetv/guide/options"
@@ -361,6 +365,12 @@ val routes = mapOf<String, RouteComposable>(
 	},
 	Routes.HOME_ROW to { context ->
 		SettingsHomeRowScreen(context.parameters["key"]!!)
+	},
+	Routes.HOME_ROW_COUNT to { context ->
+		SettingsHomeRowCountScreen(context.parameters["key"]!!)
+	},
+	Routes.HOME_LATEST_COUNT to {
+		SettingsHomeLatestCountScreen()
 	},
 	Routes.HOME_NEXT_UP_CUTOFF to {
 		SettingsHomeNextUpCutoffScreen()

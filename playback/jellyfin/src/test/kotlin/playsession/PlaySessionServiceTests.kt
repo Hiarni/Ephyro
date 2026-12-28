@@ -28,16 +28,24 @@ import org.jellyfin.playback.jellyfin.videoEntry
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.Response
 import org.jellyfin.sdk.api.operations.PlayStateApi
+import org.jellyfin.sdk.api.operations.UserLibraryApi
+import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.PlaybackProgressInfo
 import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
+import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.extensions.ticks
+import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaySessionServiceTests : FunSpec({
+	fun userData(played: Boolean) =
+		UserItemDataDto(played = played, playbackPositionTicks = 0, playCount = 0, isFavorite = false, key = "", itemId = UUID.randomUUID())
+
 	class Setup(val scope: TestScope, job: Job) {
 		val reports = mutableListOf<String>()
 
@@ -46,7 +54,21 @@ class PlaySessionServiceTests : FunSpec({
 		val playState = MutableStateFlow(PlayState.STOPPED)
 		val player = TestPlayer(job)
 		private val answer = Response(Unit, 204, emptyMap())
+		var marksWatched = true
+
+		/** What the server knows of the item after the stop. */
+		var played = true
+		private val userLibraryApi = mockk<UserLibraryApi> {
+			coEvery { getItem(any(), any()) } answers {
+				reports += "look"
+				Response(BaseItemDto(id = firstArg(), type = BaseItemKind.MOVIE, userData = userData(played)), 200, emptyMap())
+			}
+		}
 		private val playStateApi = mockk<PlayStateApi> {
+			coEvery { markUnplayedItem(any(), any()) } answers {
+				reports += "unmark"
+				Response(userData(false), 200, emptyMap())
+			}
 			coEvery { reportPlaybackStart(any()) } answers {
 				reports += "start ${firstArg<PlaybackStartInfo>().positionTicks?.ticks}"
 				answer
@@ -64,6 +86,7 @@ class PlaySessionServiceTests : FunSpec({
 		}
 		private val api = mockk<ApiClient> {
 			every { getOrCreateApi(PlayStateApi::class, any()) } returns playStateApi
+			every { getOrCreateApi(UserLibraryApi::class, any()) } returns userLibraryApi
 		}
 		val service: PlaySessionService
 
@@ -75,7 +98,7 @@ class PlaySessionServiceTests : FunSpec({
 			every { player.manager.getService(TrackSelectionService::class) } returns null
 			coEvery { player.queue.peekNext(any<Int>()) } returns emptyList()
 			val dispatcher = StandardTestDispatcher(scope.testScheduler)
-			service = player.start(PlaySessionService(api, dispatcher, dispatcher))
+			service = player.start(PlaySessionService(api, dispatcher, dispatcher, marksWatched = { marksWatched }))
 		}
 
 		fun at(position: Duration) {
@@ -169,6 +192,30 @@ class PlaySessionServiceTests : FunSpec({
 
 			reports shouldContainExactly listOf("start 0s")
 		}
+	}
+
+	fun watch(marksWatched: Boolean, played: Boolean, before: Boolean = false): List<String> {
+		val reports = mutableListOf<String>()
+		session {
+			this.marksWatched = marksWatched
+			this.played = played
+			val stream = testStream(videoEntry(userData = userData(before)))
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			change(PlayState.STOPPED, stream, 89.minutes)
+			reports += this.reports
+		}
+		return reports
+	}
+
+	test("what was watched to the end stays marked, unless that is turned off") {
+		watch(marksWatched = true, played = true) shouldContainExactly listOf("start 0s", "stop 1h 29m")
+		watch(marksWatched = false, played = true) shouldContainExactly listOf("start 0s", "stop 1h 29m", "look", "unmark")
+	}
+
+	test("a film left halfway keeps its position, one watched before keeps its mark") {
+		watch(marksWatched = false, played = false) shouldContainExactly listOf("start 0s", "stop 1h 29m", "look")
+		watch(marksWatched = false, played = true, before = true) shouldContainExactly listOf("start 0s", "stop 1h 29m")
 	}
 
 	test("a stop waits for the progress before it") {

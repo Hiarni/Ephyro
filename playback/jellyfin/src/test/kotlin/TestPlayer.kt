@@ -33,6 +33,7 @@ import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.api.UserItemDataDto
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -115,8 +116,10 @@ internal fun videoEntry(
 	type: BaseItemKind = BaseItemKind.MOVIE,
 	options: StreamOptions? = StreamOptions(),
 	mediaType: MediaType = MediaType.VIDEO,
+	id: UUID = UUID.randomUUID(),
+	userData: UserItemDataDto? = null,
 ) = QueueEntry().also {
-	it.baseItem = BaseItemDto(id = UUID.randomUUID(), type = type, mediaType = mediaType)
+	it.baseItem = BaseItemDto(id = id, type = type, mediaType = mediaType, userData = userData)
 	if (options != null) it.streamOptions = options
 }
 

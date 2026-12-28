@@ -20,6 +20,7 @@ import org.jellyfin.androidtv.ui.tv.browse.withSizes
 import org.jellyfin.androidtv.ui.tv.home.HomeRowLooks
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.KeepUntil
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.TimerInfoDto
@@ -57,6 +58,20 @@ private fun BrowseRowSpec.names() = query.shouldBeInstanceOf<BrowseRowQuery.Fixe
 
 class BrowsePagesTests : FunSpec({
 	val now = LocalDateTime.of(2026, 5, 4, 20, 0)
+
+	test("recently added shows as many titles as set, folders also what was watched") {
+		listOf(BrowsePages.movies(folder(), 10), BrowsePages.shows(folder(), 10), BrowsePages.music(folder(), 10)).forEach { rows ->
+			rows.first { it.key == "latest" }.query.shouldBeInstanceOf<BrowseRowQuery.Latest>().request.limit shouldBe 10
+		}
+		BrowsePages.folder(folder()).first { it.key == "latest" }.items().filters shouldBe setOf(ItemFilter.IS_UNPLAYED)
+		val all = BrowsePages.folder(folder(), 10, latestWatched = true)
+		all.first { it.key == "latest" }.items().run {
+			limit shouldBe 10
+			filters shouldBe null
+		}
+		// Only this row
+		all.first { it.key == "resume" }.items().limit shouldBe 50
+	}
 
 	test("movies: rows, buttons and what makes them load again") {
 		val rows = BrowsePages.movies(folder())

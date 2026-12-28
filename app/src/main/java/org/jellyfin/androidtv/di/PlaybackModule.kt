@@ -13,7 +13,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
-import org.jellyfin.androidtv.preference.constant.BufferLength
+import org.jellyfin.androidtv.preference.marksWatched
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.browsing.MainActivity
 import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
@@ -31,9 +31,9 @@ import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARowService
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
 import org.jellyfin.androidtv.util.AndroidVersion
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
+import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.playbackManager
 import org.jellyfin.playback.core.plugin.playbackPlugin
-import org.jellyfin.playback.core.mediastream.StartDelayService
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
 import org.jellyfin.playback.jellyfin.queue.baseItem
@@ -135,7 +135,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 		mediaSegmentRepository.getPlayerSegmentActions(musicPath, inARow = !musicPath && episodesInARow.started(entry.baseItem))
 	}
 	val languages = get<VideoQueueManager>().trackLanguages
-	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle, languages))
+	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle, languages) { item -> userPreferences.marksWatched(item.type) })
 
 	// Delay before a video starts, read again for each stream
 	val startDelay = { entry: QueueEntry ->
