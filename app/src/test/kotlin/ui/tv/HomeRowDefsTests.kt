@@ -37,6 +37,8 @@ class HomeRowDefsTests : FunSpec({
 			ChangeTriggerType.MusicPlayback,
 			ChangeTriggerType.FavoriteUpdate,
 		)
+		rows[0].triggers shouldBe rows[1].triggers - ChangeTriggerType.LibraryUpdated
+		rows[3].triggers shouldBe setOf(ChangeTriggerType.TvPlayback, ChangeTriggerType.FavoriteUpdate)
 	}
 
 	test("latest leaves out unsupported libraries and those excluded on the server") {
