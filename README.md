@@ -64,8 +64,10 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert |
 | **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
 | **Spoiler-Schutz** | Auf Wunsch bleiben Bild und Beschreibung ungesehener Folgen verborgen |
+| **Serien ohne Umwege** | Staffeln als Reiter, die Folgen gleich darunter, ein Knopf macht bei der nächsten ungesehenen weiter; Intro und Rückblick auf Wunsch erst ab der zweiten Folge am Stück überspringen |
+| **Merkliste und „Überrasch mich“** | Filme und Serien für später merken, auf jedem Gerät gleich; „Überrasch mich“ schlägt einen ungesehenen Film vor, und nach einem Film erscheint der nächste Teil der Reihe |
 | **Programmführer** | Lädt Sendungen in Portionen und bleibt auch mit über hundert Sendern flüssig; Zeitzone selbst wählbar |
-| **Favoriten und Filter** | Eigener Reiter für alle Favoriten; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z |
+| **Favoriten und Filter** | Herz und Lesezeichen oben führen direkt zu Favoriten und Merkliste; in der Bibliothek Chips für Sortierung, Ungesehen, Favoriten, Genre und A–Z |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer |
 | **Großer Puffer** | Nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 | **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |

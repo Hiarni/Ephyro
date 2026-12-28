@@ -10,6 +10,147 @@
 
 </div>
 
+## 1.1.0
+
+- Serien ohne Umwege: Die Staffeln sind jetzt Reiter, die Folgen stehen gleich darunter, und ein Knopf macht genau dort weiter, wo du aufgehört hast
+- OK bei „Weiterschauen“ spielt sofort weiter; die Details und „Von Anfang an spielen“ stehen im Menü der Karte (abschaltbar)
+- Merkliste: Filme und Serien für später merken, mit eigener Seite und eigener Reihe auf der Startseite, auf jedem Gerät gleich. Oben führen Herz und Lesezeichen zu Favoriten und Merkliste
+- Filmreihen: Endet ein Film, erscheint der nächste Teil, gestartet wird er erst mit OK (abschaltbar)
+- „Überrasch mich“ schlägt in Filmbibliotheken einen zufälligen Film vor, den du noch nicht gesehen hast
+- Intro und Rückblick lassen sich auf Wunsch erst ab der zweiten Folge am Stück überspringen
+- Einstellungen neu sortiert: Jeder Eintrag zeigt seinen aktuellen Wert, und am Rand siehst du immer, wo du bist und wie viel noch kommt
+- Vorschaubilder beim Spulen dürfen jede Größe haben, auch 720p
+- Weiche Übergänge sind ab Werk aus, das hält auch einfache Geräte flüssig; einschalten unter Einstellungen › Design und Größe
+- Mehr Sicherheit bei der Anmeldung: Abmelden gilt auch auf dem Server, und nach einem Wechsel der Serveradresse meldest du dich einmal neu an
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-118.svg" alt="118 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Hörbücher gehen mit „Fortsetzen“ dort weiter, wo man war, statt von vorn zu beginnen |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | „Abspielen“ vom Handy oder Browser aus beendet die App nicht mehr, wenn ein externer Player eingestellt ist |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Mit Kino-Intros startet der externe Player auch dann, wenn der Film von vorn beginnt |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Pause wirkt auch, während noch geladen wird |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Verlässt man eine Seite, bevor der Server geantwortet hat, öffnet sich kein Player mehr |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Weiter und Zurück über Medientasten oder Sprachbefehl setzen das laufende Video nicht mehr auf den Anfang |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Qualität wählen, während der nächste Titel lädt, startet ihn nicht mehr an der Stelle des vorigen |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Tonspur wechseln während der Startverzögerung hält das Video nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Intros und Rückblicke, die bei 0:00 beginnen, werden auch bei direkt anschließenden Folgen übersprungen |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Der Schlaftimer „am Ende“ bleibt nach dem letzten Titel nicht mehr aktiv |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | „Erste ungesehene abspielen“ startet bei Serien wirklich die erste offene Folge, nicht wieder Folge 1 |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Externer Player: Die gesehene Stelle bleibt auch erhalten, wenn das System Ephyro inzwischen beendet hat |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Externer Player: Der Film startet nach dem Verlassen nicht noch einmal |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | „Als Nächstes“ bleibt nicht mehr als leere Seite stehen, wenn der Server nicht antwortet |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | War der Fernseher während „Als Nächstes“ aus, startet die Folge danach nicht mehr von selbst |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Externer Player: Die gesehene Stelle landet immer beim richtigen Benutzer, auch mit „Immer anmelden“ |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Ist der gewählte externe Player deinstalliert, starten Videos wieder im eigenen Player |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Externer Player: Nach dem Film bist du in Ephyro noch angemeldet, auch wenn die automatische Anmeldung aus ist |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Wechselst du in der Pause die Qualität, bleibt die Wiedergabe auf dem Server sichtbar |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Nach ZURÜCK auf „Als Nächstes“ startet die nächste Folge nicht doch noch |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Externer Player: Ein nur kurz geöffneter Film gilt nicht mehr als gesehen, und normales Verlassen zeigt keinen Fehler mehr |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Vorschaubilder beim Spulen (Trickplay) dürfen jede Größe haben. Mit 720p-Bildern ist die App abgestürzt |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Verlässt man die Zeitleiste direkt nach dem Spulen, bleibt die Wiedergabe nicht mehr stumm stehen |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Bei unbekannter Länge zeichnet die Zeitleiste nicht mehr über den Rand |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Der Schlaftimer „am Ende“ wird nur noch bei der Folge angezeigt, für die er gilt |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Die technischen Details zeigen die gewählte Tonspur statt immer der ersten |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Spulen kurz nach „Nächste Folge“ versetzt die neue Folge nicht mehr an die Stelle der alten |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Die Leiste bleibt nach einem Sprung ans Ende nicht mehr über der nächsten Folge stehen |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Die Bildwiederholrate des vorigen Videos bleibt nicht mehr stehen, wenn das nächste keine nennt |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | In Aufnahmen mit Videotext stimmen Untertitel und Tonspur wieder |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Videos, an denen das Gerät scheitert, laufen eher doch noch: Der Server wandelt sie beim letzten Versuch wirklich um |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Lässt sich ein Lied nicht abspielen, geht es mit dem nächsten weiter, und nach einem Fehler funktioniert Play wieder |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Was man nach dem Ende einer Liste hinzufügt, spielt sofort, nicht noch einmal das alte Album |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Das laufende Lied aus der Warteschlange zu entfernen wirkt auch beim letzten, Zufall und „Zurück“ bleiben richtig |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | „Zurück“ geht nach wiederholten Liedern sofort zum Lied davor |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Lieder ohne eigenen Interpreten zeigen den Albuminterpreten |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Ist der Server kurz weg, läuft nicht mehr die ganze Warteschlange durch, und „Play“ geht danach wieder |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Pause über Kopfhörer oder System wirkt auch beim Nachladen |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Liedtext und Fortschritt springen beim Spulen mit, auch in der Pause |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Ist ein Lied doppelt in der Warteschlange, bleibt die Auswahl beim Liedwechsel darauf |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | PLAY auf einer Titelzeile setzt pausierte Musik fort |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Ist ein Lied zweimal in der Liste, ist nur die Zeile markiert, die gerade spielt |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Ist ein Lied zweimal in der Warteschlange, spielt OK auf dem zweiten auch wirklich ab dort |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Musik läuft hinter anderen Apps zuverlässig weiter, das System beendet Ephyro dabei nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Fotos-14B8A6?style=flat-square" alt="Fotos"></picture> | Große Fotoordner öffnen schneller und brauchen weniger Speicher |
+| <picture><img src="https://img.shields.io/badge/Fotos-14B8A6?style=flat-square" alt="Fotos"></picture> | Die Diashow läuft nicht mehr weiter, während Ephyro im Hintergrund ist |
+| <picture><img src="https://img.shields.io/badge/Fernsteuerung-6366F1?style=flat-square" alt="Fernsteuerung"></picture> | „Zur Warteschlange“ vom Handy oder Browser aus ergänzt die laufende Musik, statt sie zu ersetzen |
+| <picture><img src="https://img.shields.io/badge/Fernsteuerung-6366F1?style=flat-square" alt="Fernsteuerung"></picture> | Läuft Musik hinter einer anderen App, reagiert Ephyro weiter auf die Fernsteuerung vom Handy |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Der Programmführer stimmt auch in den Nächten der Zeitumstellung |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Geplante Aufnahmen lassen sich auch öffnen und abbrechen, wenn der Programmführer die Sendung nicht mehr kennt |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Der Aufnahme-Knopf gehört nach dem Umschalten immer zur laufenden Sendung |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | „Vorheriger Kanal“ fehlt beim ersten Kanal nach dem Start nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Der Programmführer lädt nach einem Netzaussetzer von selbst nach |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Im Player geplante Aufnahmen und die Reihenfolge „Zuletzt gesehen“ stimmen im Programmführer sofort |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | „Vorherige Stunden“ springt im Programmführer nicht mehr vorwärts |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | „Läuft gerade“ zeigt in der Live-TV-Übersicht keine beendeten Sendungen mehr |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Serienaufnahmen an einzelnen Wochentagen zeigen kein „null“ mehr |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Bleibt der Programmführer offen, zeigt er immer, was gerade läuft |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | „Läuft gerade“ zeigt keine Sendungen mehr, die schon zu Ende sind |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Mit einer gelöschten Serie verschwinden auch ihre Folgen aus Weiterschauen und Suche |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Im Menü einer Karte als gesehen markiert, stimmen „Als Nächstes“ und „Weiterschauen“ danach wieder |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Gelöschte Titel verschwinden überall, auch auf der Startseite |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | „Kürzlich hinzugefügt“ ist nach dem Ansehen oder Markieren sofort aktuell |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | „Weiterschauen“ und „Als Nächstes“ zeigen neue Herzen sofort, auch Heimvideos aktualisieren die Reihen |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Was am Handy gesehen oder markiert wurde, zeigt die Startseite beim Zurückkommen sofort |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Über der gewählten Reihe schaut kein Rand der Hinweiskarte mehr hervor |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Nach einem kurzen Aussetzer des Servers bleibt die Markierung auf dem gewählten Filter |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | „Zufällig“ und „Alle mischen“ melden, wenn der Server nicht antwortet |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | In sehr großen Bibliotheken mit Filter fehlt nach dem Ansehen kein Titel mehr |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Die größten Cover passen immer ganz ins Bild, und die Buchstabenleiste zeigt auch lange Alphabete vollständig |
+| <picture><img src="https://img.shields.io/badge/Cover-A855F7?style=flat-square" alt="Cover"></picture> | Ein Cover, das wegen eines Aussetzers fehlt, wird von selbst nachgeladen |
+| <picture><img src="https://img.shields.io/badge/Cover-A855F7?style=flat-square" alt="Cover"></picture> | Querformatbilder von Serien haben wieder ihre unscharfe Vorschau beim Laden |
+| <picture><img src="https://img.shields.io/badge/Cover-A855F7?style=flat-square" alt="Cover"></picture> | Menü und PLAY-Taste wirken auch bei Musikvideos und Hörbüchern |
+| <picture><img src="https://img.shields.io/badge/Serien-10B981?style=flat-square" alt="Serien"></picture> | Nach mehreren Folgen hintereinander sind auf der Staffelseite alle als gesehen markiert, nicht nur die letzte |
+| <picture><img src="https://img.shields.io/badge/Serien-10B981?style=flat-square" alt="Serien"></picture> | „Nächste Folge abspielen“ erscheint nur noch, wenn es eine nächste gibt |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Der Trailer-Knopf geht auch, wenn eine andere Version gewählt ist |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Android 6: Technische Details beenden die App nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Favoriten-E11D48?style=flat-square" alt="Favoriten"></picture> | Staffeln mit Herz erscheinen in den Favoriten |
+| <picture><img src="https://img.shields.io/badge/Favoriten-E11D48?style=flat-square" alt="Favoriten"></picture> | Es erscheinen alle Favoriten, nicht mehr nur die ersten 100 je Reihe |
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Die Systemsuche findet auch dann etwas, wenn Ephyro noch nicht läuft, und beachtet den Spoiler-Schutz |
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Kommen neue Treffer, während man schon in den alten steht, geht die Auswahl nicht mehr verloren |
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Die Sprachsuche ist auch ab Android 11 da |
+| <picture><img src="https://img.shields.io/badge/Hintergrund-475569?style=flat-square" alt="Hintergrund"></picture> | Hintergrundbilder verschwinden gleich nach dem Abschalten |
+| <picture><img src="https://img.shields.io/badge/Uhr-CA8A04?style=flat-square" alt="Uhr"></picture> | „Uhr anzeigen“ wirkt jetzt überall, auch in der oberen Leiste und bei Fotos |
+| <picture><img src="https://img.shields.io/badge/Bildschirmschoner-7C3AED?style=flat-square" alt="Bildschirmschoner"></picture> | Bilder laden in Bildschirmgröße und brauchen deutlich weniger Speicher |
+| <picture><img src="https://img.shields.io/badge/Bildschirmschoner-7C3AED?style=flat-square" alt="Bildschirmschoner"></picture> | Lässt sich kein Bild laden, wird erst nach einer Pause wieder gefragt |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Automatische Anmeldung zeigt nicht mehr dauerhaft „Wird geladen“, wenn das Konto entfernt wurde |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Änderungen an Bibliotheken und Startseite von anderen Geräten werden nicht mehr überschrieben |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Zweimal schnell OK gedrückt führt nicht mehr ins Leere |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Für alle Bibliotheken übernehmen“ ändert wirklich alle, auch wenn man die Seite gleich verlässt, und auch die Musiklisten |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Den Bild-Cache zu leeren hält die Oberfläche nicht mehr an |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Öffnest du Ephyro neu, liegen die Einstellungen von vorher nicht mehr darüber |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Die Startseite bietet nur noch Reihen an, die auch etwas zeigen |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | „Uhr im Player“ sagt, wenn „Uhr anzeigen“ sie ausgeschaltet hat |
+| <picture><img src="https://img.shields.io/badge/Einstellungen-64748B?style=flat-square" alt="Einstellungen"></picture> | Schieberegler: Schnelle Tastendrücke zählen alle, auch auf langsamen Geräten |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Wer die Anmeldung abbricht, bleibt nicht mehr im Startbild hängen |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Ein nicht erreichbarer Server wird als solcher gemeldet, nicht als falsche Anmeldung |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Wer die Anmeldeseite verlässt, wird nicht nachträglich doch noch angemeldet |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Quick Connect übersteht kurze Aussetzer und holt nach Ablauf einen neuen Code |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Zuletzt gewählte Ton- und Untertitelsprachen wandern nicht mehr ins nächste Konto |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Ist das WLAN nach dem Aufwecken noch nicht da, kommen die Benutzer nach, statt zu verschwinden |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-0891B2?style=flat-square" alt="Anmeldung"></picture> | Fährt der Server gerade hoch, fragt Ephyro nicht mehr nach dem Passwort, und der Quick-Connect-Code bleibt stehen |
+| <picture><img src="https://img.shields.io/badge/Server-0D9488?style=flat-square" alt="Server"></picture> | Neuer Name, Version und Hinweis eines Servers erscheinen sofort |
+| <picture><img src="https://img.shields.io/badge/Server-0D9488?style=flat-square" alt="Server"></picture> | Eine Abmeldung während der Server-Auffrischung bleibt bestehen |
+| <picture><img src="https://img.shields.io/badge/Server-0D9488?style=flat-square" alt="Server"></picture> | Eine ungültige Antwort im Netzwerk beendet die Serversuche nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Nach dem Abmelden verschwinden die Titel des Kontos vom Startbildschirm und aus der Systemsuche |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Aus „Weiterschauen“ entfernte Titel kommen nicht nach einer Stunde wieder |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Karten erscheinen nicht mehr doppelt, und Live-TV öffnet Live-TV |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Bilder werden in Kartengröße geladen, das spart viel Speicher |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-DC2626?style=flat-square" alt="Sicherheit"></picture> | Zugangsdaten in Adressen von IPTV- und .strm-Quellen landen nicht mehr im Protokoll |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-DC2626?style=flat-square" alt="Sicherheit"></picture> | Gibt sich im Netzwerk ein anderes Gerät als dein Server aus, bekommt es die gespeicherten Anmeldungen nicht mehr. Nach einem Wechsel der Serveradresse meldest du dich einmal neu an |
+| <picture><img src="https://img.shields.io/badge/Sicherheit-DC2626?style=flat-square" alt="Sicherheit"></picture> | Abmelden und Konto entfernen beenden die Anmeldung auch auf dem Server |
+| <picture><img src="https://img.shields.io/badge/Sicherung-65A30D?style=flat-square" alt="Sicherung"></picture> | Eine Sicherung aus einer neueren Version wird als solche angezeigt statt als „keine“ |
+| <picture><img src="https://img.shields.io/badge/Leistung-16A34A?style=flat-square" alt="Leistung"></picture> | Der Player wird erst geladen, wenn etwas läuft, nicht schon beim Start der App |
+| <picture><img src="https://img.shields.io/badge/Leistung-16A34A?style=flat-square" alt="Leistung"></picture> | Läuft Musik, zeichnet die Oberfläche nicht mehr 60-mal je Sekunde neu |
+| <picture><img src="https://img.shields.io/badge/Leistung-16A34A?style=flat-square" alt="Leistung"></picture> | Nach einem Netzaussetzer erscheinen auch Albumcover und Senderlogos von selbst |
+| <picture><img src="https://img.shields.io/badge/Bedienung-64748B?style=flat-square" alt="Bedienung"></picture> | Nach dem Schließen eines Dialogs reagiert die Fernbedienung sofort |
+| <picture><img src="https://img.shields.io/badge/Updates-3B82F6?style=flat-square" alt="Updates"></picture> | Ein zweiter Versuch meldet nicht mehr fälschlich „abgebrochen“ |
+
+</details>
+
 ## 1.0.3
 
 - Fire TV Stick und andere Geräte mit Android 7: Die Cover in den Bibliotheken liegen nicht mehr übereinander, egal wie groß Oberfläche und Bilder eingestellt sind

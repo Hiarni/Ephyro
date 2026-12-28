@@ -64,8 +64,10 @@ Even before you start, the technical details show whether a movie plays directly
 | **Resume, even after a power cut** | The position is saved on the server all along |
 | **Sleep timer and night mode** | Pause after 15 to 90 minutes or at the end of the episode; night mode evens out loud and quiet parts |
 | **Spoiler protection** | If you like, picture and description of unwatched episodes stay hidden |
+| **Series without detours** | Seasons as tabs with the episodes right below, one button goes on with the next unwatched one; if you like, intro and recap are only skipped from the second episode in a row |
+| **Watchlist and “Surprise me”** | Mark films and series for later, the same on every device; “Surprise me” suggests an unwatched film, and after a film the next part of its series shows up |
 | **TV guide** | Loads programs in batches and stays smooth even with more than a hundred channels; time zone of your choice |
-| **Favorites and filters** | Own tab for all favorites; in the library chips for sorting, unwatched, favorites, genre and A–Z |
+| **Favorites and filters** | A heart and a bookmark at the top lead straight to favorites and watchlist; in the library chips for sorting, unwatched, favorites, genre and A–Z |
 | **Transcoding under control** | Automatic, Never or Always |
 | **Large buffer** | Uses the device's memory instead of stopping after a few seconds of 4K |
 | **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |
