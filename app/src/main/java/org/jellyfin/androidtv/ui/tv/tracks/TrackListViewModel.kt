@@ -145,6 +145,11 @@ class TrackListViewModel(
 	/** Plays the list from the line [index] on. */
 	fun play(index: Int = 0, shuffle: Boolean = false) = withTracks { TrackListEvent.Play(it, index.coerceIn(it.indices), shuffle) }
 
+	/** Goes on with a playlist where the user stopped, everything else plays from the beginning. */
+	fun resume() = withTracks { items ->
+		TrackListEvent.Play(items, _state.value?.let(TrackListActions::resumeIndex)?.coerceIn(items.indices) ?: 0, false)
+	}
+
 	/** Adds the whole list to the music queue. */
 	fun queue() = withTracks { TrackListEvent.Queue(it) }
 

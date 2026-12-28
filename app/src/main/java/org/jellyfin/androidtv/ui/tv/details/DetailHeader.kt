@@ -123,6 +123,8 @@ data class DetailHeaderRow(
 	val showEnd: Boolean,
 	/** The summary could spoil the episode: a hint stands in its place, OK shows the text. */
 	val summaryHidden: Boolean = false,
+	/** Of a playlist. */
+	val watched: Int? = null,
 ) : TvColumnRow {
 	override val key get() = DETAIL_HEADER
 }
@@ -341,6 +343,7 @@ private fun facts(row: DetailHeaderRow): String {
 	}
 	val state = row.state
 	return listOfNotNull(
+		row.watched?.let { stringResource(R.string.list_watched, it) },
 		state.seasons?.let { context.resources.getQuantityString(R.plurals.season_count, it, it) },
 		state.director?.let { "${stringResource(R.string.lbl_directed_by)} $it" },
 		end,
@@ -462,6 +465,7 @@ private fun resumeText(label: ResumeLabel): String = when (label) {
 		if (label.minutesLeft == null) stringResource(R.string.series_continue_episode, label.season, label.episode)
 		else stringResource(R.string.series_continue_minutes_left, label.season, label.episode, label.minutesLeft)
 
+	is ResumeLabel.Title -> stringResource(R.string.list_continue_title, label.number, label.total)
 	ResumeLabel.NextUp -> stringResource(R.string.lbl_play_next_up)
 	is ResumeLabel.Position -> stringResource(R.string.lbl_resume_from, TimeUtils.formatMillis(label.position.inWholeMilliseconds))
 }

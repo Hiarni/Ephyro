@@ -179,7 +179,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 		// With a queue, also a paused one, PLAY goes on with the music
 		override val takesPlay get() = !mediaManager.hasAudioQueueItems() && model.state.value != null
 
-		override fun onPlay() = model.play()
+		override fun onPlay() = model.resume()
 		override fun onSummary() {
 			showSummary = true
 		}
@@ -193,6 +193,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 		override fun onButton(action: DetailAction) {
 			val state = model.state.value ?: return
 			when (action) {
+				DetailAction.RESUME -> model.resume()
 				DetailAction.PLAY -> model.play()
 				DetailAction.QUEUE -> model.queue()
 				// The server also has the titles beyond the end of a very long list
@@ -303,6 +304,18 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 				.focusGroup(),
 		)
 
+		// The titles come after the buttons: what goes on with the list takes the focus from "play", unless the user moved
+		val offersResume = header.buttons.shown.any { it.action == DetailAction.RESUME }
+		var offeredResume by remember { mutableStateOf(offersResume) }
+		LaunchedEffect(offersResume) {
+			val headerMemory = focusMemory.rows[DETAIL_HEADER]
+			if (offersResume && !offeredResume && focus.index.intValue == 0 && headerMemory.anchor?.key.let { it == null || it == DetailAction.PLAY }) {
+				headerMemory.anchor = null
+				headerFocus.restoreFocus(keys, force = true)
+			}
+			offeredResume = offersResume
+		}
+
 		val scope = rememberCoroutineScope()
 		if (showSummary) SummaryDialog(header.summary) {
 			showSummary = false
@@ -324,7 +337,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 		val summary = remember(item.overview) { item.overview?.let(markdown::toAnnotatedString) ?: AnnotatedString("") }
 		val density = LocalDensity.current
 		val poster = remember(item.id, item.imageTags, density) { poster(state, density) }
-		return remember(state.item, state.isFavorites, hasQueue, summary, poster) {
+		return remember(state.item, state.isFavorites, state.tracks, hasQueue, summary, poster) {
 			DetailHeaderRow(
 				state = DetailState(item),
 				buttons = DetailButtons(TrackListActions.buttons(state, hasQueue), emptyList()),
@@ -332,6 +345,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 				logo = null,
 				poster = poster,
 				showEnd = false,
+				watched = TrackListActions.watchedCount(state),
 			)
 		}
 	}

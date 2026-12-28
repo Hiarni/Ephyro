@@ -122,6 +122,22 @@ class TrackListViewModelTests : FunSpec({
 		}
 	}
 
+	test("a playlist goes on where the user stopped, an album starts at the beginning") {
+		val seen = videos.first().copy(userData = detailUserData(played = true))
+		page(tracks = listOf(seen, videos.last()), list = detailItem(BaseItemKind.PLAYLIST)) {
+			settle()
+			model.resume()
+			settle()
+			events.last() shouldBe TrackListEvent.Play(listOf(seen, videos.last()), 1, false)
+		}
+		page {
+			settle()
+			model.resume()
+			settle()
+			events.last() shouldBe TrackListEvent.Play(songs, 0, false)
+		}
+	}
+
 	test("a list that cannot be loaded says so and leads back") {
 		page(prepare = { failItem = true }) {
 			model.state.value.shouldBeNull()

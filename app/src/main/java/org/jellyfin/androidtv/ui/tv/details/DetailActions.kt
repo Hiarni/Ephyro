@@ -42,6 +42,9 @@ sealed interface ResumeLabel {
 	data class Episode(val season: Int, val episode: Int, val minutesLeft: Int? = null) : ResumeLabel
 	data object NextUp : ResumeLabel
 	data class Position(val position: Duration) : ResumeLabel
+
+	/** In a playlist. */
+	data class Title(val number: Int, val total: Int) : ResumeLabel
 }
 
 data class DetailButton(

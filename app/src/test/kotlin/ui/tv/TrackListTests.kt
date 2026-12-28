@@ -17,6 +17,8 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.api.NameGuidPair
 import java.util.UUID
+import org.jellyfin.androidtv.ui.tv.details.ResumeLabel
+import org.jellyfin.sdk.model.api.BaseItemDto
 
 class TrackListTests : FunSpec({
 	val song = detailItem(BaseItemKind.AUDIO, "Lied").copy(mediaType = MediaType.AUDIO)
@@ -64,6 +66,24 @@ class TrackListTests : FunSpec({
 		buttons.map { it.action }.shouldContainExactly(DetailAction.PLAY, DetailAction.FAVORITE)
 		buttons.first().text shouldBe R.string.lbl_play
 		buttons.last().active shouldBe true
+	}
+
+	test("a playlist goes on with its first title that was not watched") {
+		val playlist = detailItem(BaseItemKind.PLAYLIST).copy(isFolder = true, childCount = 60)
+		val film = detailItem(BaseItemKind.MOVIE).copy(mediaType = MediaType.VIDEO)
+		fun state(vararg items: BaseItemDto, list: BaseItemDto = playlist) = TrackListState(list, tracks = tracksOf(items.toList()))
+		TrackListActions.resumeIndex(state(episode, song, film)) shouldBe 2
+		TrackListActions.buttons(state(episode, film), false).first().resume shouldBe ResumeLabel.Title(2, 60)
+		TrackListActions.watchedCount(state(episode, film)) shouldBe 1
+
+		// Nothing seen yet, everything seen, only music, an album
+		TrackListActions.resumeIndex(state(film, film)) shouldBe null
+		TrackListActions.resumeIndex(state(episode, episode)) shouldBe null
+		TrackListActions.resumeIndex(state(song)) shouldBe null
+		TrackListActions.resumeIndex(state(episode, film, list = album)) shouldBe null
+		TrackListActions.watchedCount(state(film)) shouldBe null
+		// Started in the first one
+		TrackListActions.resumeIndex(state(film.copy(userData = detailUserData(minutes = 5)), film)) shouldBe 0
 	}
 
 	test("only a playlist with films and episodes of both kinds offers to shuffle the unwatched ones") {

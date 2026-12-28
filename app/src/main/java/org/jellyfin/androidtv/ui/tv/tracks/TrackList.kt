@@ -11,6 +11,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import java.util.UUID
+import org.jellyfin.androidtv.ui.tv.details.ResumeLabel
 
 /** One line of a track list. A playlist can hold the same title twice, so [key] also counts how often it came before. */
 @Immutable
@@ -70,6 +71,10 @@ object TrackListActions {
 		val isAlbum = item.type == BaseItemKind.MUSIC_ALBUM
 		val isList = state.isFavorites || item.isFolder == true
 		if (state.isFavorites || item.canPlay()) {
+			resumeIndex(state)?.let { index ->
+				val total = maxOf(state.tracks.size, item.childCount ?: 0)
+				add(DetailButton(DetailAction.RESUME, resume = ResumeLabel.Title(index + 1, total)))
+			}
 			if (isAlbum && hasQueue) add(DetailButton(DetailAction.QUEUE))
 			add(DetailButton(DetailAction.PLAY, text = if (isList) R.string.lbl_play_all else R.string.lbl_play))
 			if (isList) add(DetailButton(DetailAction.SHUFFLE))
@@ -82,6 +87,22 @@ object TrackListActions {
 
 	private val Track.isVideo get() = item.mediaType == MediaType.VIDEO
 	private val Track.isWatched get() = isVideo && item.userData?.played == true
+
+	/**
+	 * The line a playlist goes on with: its first film or episode that was not watched. Null while none was started and
+	 * when all were seen, then it only plays from the beginning.
+	 */
+	fun resumeIndex(state: TrackListState): Int? {
+		if (state.item.type != BaseItemKind.PLAYLIST) return null
+		val index = state.tracks.indexOfFirst { it.isVideo && !it.isWatched }
+		if (index < 0) return null
+		val started = (state.tracks[index].item.userData?.playbackPositionTicks ?: 0) > 0
+		return index.takeIf { started || state.tracks.any { it.isWatched } }
+	}
+
+	/** How many films and episodes of a playlist were watched, null without any. */
+	fun watchedCount(state: TrackListState): Int? =
+		if (state.item.type != BaseItemKind.PLAYLIST) null else state.tracks.count { it.isWatched }.takeIf { it > 0 }
 
 	/** Whether only some of the films and episodes of a playlist were watched. */
 	fun canShuffleUnwatched(state: TrackListState): Boolean =
