@@ -215,7 +215,7 @@ class PlayerControlState(
 		if (target.live) return touch()
 		if (layer == PlayerLayer.NONE || layer == PlayerLayer.SEEK) {
 			endSeek()
-			if (options.pauseLook != PauseLook.SLIM) show()
+			if (options.pauseLook.opensControls) show()
 		}
 	}
 
@@ -269,7 +269,7 @@ class PlayerControlState(
 	/** Playback went on or stopped by itself or from outside, for example with the phone. */
 	fun onPausedChanged(paused: Boolean) {
 		if (target.live) return
-		if (paused && layer == PlayerLayer.NONE && options.pauseLook != PauseLook.SLIM) show()
+		if (paused && layer == PlayerLayer.NONE && options.pauseLook.opensControls) show()
 		else touch()
 	}
 

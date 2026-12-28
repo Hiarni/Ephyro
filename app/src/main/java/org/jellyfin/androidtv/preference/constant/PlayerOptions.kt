@@ -22,6 +22,7 @@ enum class PlayerPauseView(override val nameRes: Int) : PreferenceEnum {
 	SLIM(R.string.pref_player_pause_slim),
 	BAR(R.string.pref_player_pause_bar),
 	INFO(R.string.pref_player_pause_info),
+	NONE(R.string.pref_player_pause_none),
 }
 
 /** When the controls hide after the last key. */

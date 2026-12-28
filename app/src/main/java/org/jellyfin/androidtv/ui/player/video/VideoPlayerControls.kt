@@ -342,7 +342,10 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 			}
 		}
 
-		Fading(visible = paused && !live && state.layer == PlayerLayer.NONE, transitions = motion.transitions) {
+		Fading(
+			visible = paused && !live && state.layer == PlayerLayer.NONE && options.pauseLook != PauseLook.NONE,
+			transitions = motion.transitions,
+		) {
 			Shade(strength * 0.7f, whole = false, top = false)
 			PlayerSlimPause(
 				session = session,

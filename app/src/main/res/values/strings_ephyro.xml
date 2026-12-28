@@ -420,4 +420,5 @@
 	<string name="pref_watched_badge_link">Watched mark on the covers</string>
 	<string name="pref_watched_badge_link_description">Only what is shown: on or off, shape and color</string>
 	<string name="pref_player_pause_rewind">Go back after a pause</string>
+	<string name="pref_player_pause_none">Nothing, only the picture</string>
 </resources>

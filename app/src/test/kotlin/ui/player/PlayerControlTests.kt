@@ -77,7 +77,7 @@ class PlayerControlTests : FunSpec({
 			state.press(OK) shouldBe true
 			target.paused shouldBe true
 
-			if (state.options.pauseLook == PauseLook.SLIM) {
+			if (state.options.pauseLook in setOf(PauseLook.SLIM, PauseLook.NONE)) {
 				state.layer shouldBe PlayerLayer.NONE
 				state.press(OK)
 			} else {

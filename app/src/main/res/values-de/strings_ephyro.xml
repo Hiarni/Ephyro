@@ -420,4 +420,5 @@
 	<string name="pref_watched_badge_link">Gesehen-Haken auf den Covern</string>
 	<string name="pref_watched_badge_link_description">Nur die Anzeige: ein- und ausblenden, Form und Farbe</string>
 	<string name="pref_player_pause_rewind">Nach einer Pause zurückspringen</string>
+	<string name="pref_player_pause_none">Nichts, nur das Bild</string>
 </resources>

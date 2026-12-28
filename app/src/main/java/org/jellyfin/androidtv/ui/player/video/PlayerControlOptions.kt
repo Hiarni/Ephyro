@@ -58,7 +58,16 @@ enum class PlayerButton(@DrawableRes override val icon: Int, @StringRes override
 }
 
 /** What a paused video shows, with [PlayerPauseView.STYLE] resolved. */
-enum class PauseLook { SLIM, BAR, INFO }
+enum class PauseLook {
+	NONE,
+	SLIM,
+	BAR,
+	INFO,
+	;
+
+	/** The controls open by themselves with the pause. */
+	val opensControls get() = this == BAR || this == INFO
+}
 
 /** The settings of the controls, read once when the player opens. */
 @Immutable
@@ -83,6 +92,7 @@ data class PlayerControlOptions(
 		PlayerPauseView.SLIM -> PauseLook.SLIM
 		PlayerPauseView.BAR -> PauseLook.BAR
 		PlayerPauseView.INFO -> PauseLook.INFO
+		PlayerPauseView.NONE -> PauseLook.NONE
 	}
 
 	companion object {
