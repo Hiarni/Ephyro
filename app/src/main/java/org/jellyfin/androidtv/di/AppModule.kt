@@ -118,6 +118,7 @@ import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
+import org.jellyfin.androidtv.util.HardwareBitmapFallback
 import org.jellyfin.androidtv.util.coil.CoilTimberLogger
 import org.jellyfin.androidtv.util.coil.createCoilConnectivityChecker
 import org.jellyfin.androidtv.util.coil.imageDiskCache
@@ -198,6 +199,7 @@ val appModule = module {
 
 			components {
 				add(get<NetworkFetcher.Factory>())
+				add(HardwareBitmapFallback())
 
 				if (AndroidVersion.isAtLeastP) add(AnimatedImageDecoder.Factory())
 				else add(GifDecoder.Factory())
