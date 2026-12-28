@@ -66,7 +66,7 @@ import org.jellyfin.androidtv.ui.tv.menu.itemMenuKeyGuard
 
 
 /** The selected row's header sits this far below the top of the rows area, as in the leanback home screen. */
-private val RowAlignTop = 36.dp
+internal val RowAlignTop = 36.dp
 val RowPaddingStart = 56.dp
 
 /** Room above and below the cards of a row; more around large cards, see [rowPadding]. */

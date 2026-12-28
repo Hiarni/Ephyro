@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.ui.tv.focus.focusAnchor
 import org.jellyfin.androidtv.ui.tv.focus.focusAnchorHost
 import org.jellyfin.androidtv.ui.tv.focus.rememberFocusAnchorHost
 import org.jellyfin.androidtv.ui.tv.list.CenterBringIntoViewSpec
+import org.jellyfin.androidtv.ui.tv.rows.RowAlignTop
 import org.jellyfin.androidtv.ui.tv.rows.RowPaddingStart
 import org.jellyfin.androidtv.ui.tv.rows.TvRowScope
 
@@ -45,8 +46,9 @@ fun TvRowScope.HomeNotificationCards(
 	CompositionLocalProvider(LocalBringIntoViewSpec provides CenterBringIntoViewSpec) {
 		LazyRow(
 			state = rowState,
-			// Below: the focused card grows, and must not cover the title of the next row
-			contentPadding = PaddingValues(start = RowPaddingStart, top = 8.dp, end = RowPaddingStart, bottom = 20.dp),
+			// Below: the focused card grows, and must not cover the title of the next row. With the focus there nothing of this row
+			// may show above its title
+			contentPadding = PaddingValues(start = RowPaddingStart, top = 8.dp, end = RowPaddingStart, bottom = RowAlignTop),
 			horizontalArrangement = Arrangement.spacedBy(gap.dp),
 			modifier = Modifier
 				.focusAnchor(rowKey)
