@@ -3,9 +3,12 @@ package org.jellyfin.androidtv.preference
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.constant.withWatchlist
 import org.jellyfin.androidtv.preference.store.DisplayPreferencesStore
+import org.jellyfin.preference.Preference
 import org.jellyfin.preference.enumPreference
 import org.jellyfin.preference.intPreference
 import org.jellyfin.sdk.api.client.ApiClient
+
+private const val OWN_ROW = "ephyro_"
 
 class UserSettingPreferences(
 	api: ApiClient,
@@ -42,6 +45,26 @@ class UserSettingPreferences(
 		homesection8,
 		homesection9,
 	)
+
+	/**
+	 * The server only keeps the rows it knows and puts its own default in place of any other. Ephyro's own rows are "none"
+	 * to it, and their name goes into a value of its own, which the server keeps as it is.
+	 */
+	override fun <T : Enum<T>> getEnum(preference: Preference<T>): T {
+		val value = super.getEnum(preference)
+		if (value != HomeSectionType.NONE) return value
+		val own = getString(OWN_ROW + preference.key, "")
+		return preference.type.java.enumConstants?.find { it is HomeSectionType && it.isOwn && it.serializedName == own } ?: value
+	}
+
+	override fun <V : Enum<V>> setEnum(preference: Preference<*>, value: Enum<V>) {
+		if (value is HomeSectionType) {
+			setString(OWN_ROW + preference.key, value.serializedName.takeIf { value.isOwn }.orEmpty())
+			super.setEnum(preference, if (value.isOwn) HomeSectionType.NONE else value)
+		} else {
+			super.setEnum(preference, value)
+		}
+	}
 
 	val activeHomesections
 		get() = homesections
