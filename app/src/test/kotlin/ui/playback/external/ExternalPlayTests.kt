@@ -6,6 +6,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.Json
@@ -18,6 +19,19 @@ import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
+import org.jellyfin.sdk.model.extensions.inWholeTicks
+
+private fun started(runtime: Duration?, position: Duration = Duration.ZERO, at: Long = 0, server: UUID? = null, user: UUID? = null) = ExternalPlayItem(
+	id = UUID.randomUUID().toString(),
+	mediaSourceId = null,
+	type = BaseItemKind.MOVIE,
+	runTimeTicks = runtime?.inWholeTicks,
+	component = "org.videolan.vlc/.Player",
+	serverId = server?.toString(),
+	userId = user?.toString(),
+	startedAt = at,
+	startTicks = position.inWholeTicks,
+)
 
 class ExternalPlayTests : FunSpec({
 	test("a player that was only left does not make the server take the film for watched") {
@@ -39,6 +53,16 @@ class ExternalPlayTests : FunSpec({
 		vlc.tellsAnything(5.seconds, 40.seconds) shouldBe false
 	}
 
+	test("a film gone on with near its end is over when the rest was played, not after its whole length") {
+		val end = ExternalPlayResult.Success()
+		val booted = 3.hours.inWholeMilliseconds
+		val item = started(2.hours, position = 2.hours - 30.seconds, at = booted)
+		item.isTold(end, now = booted + 30_000) shouldBe true
+		item.isTold(end, now = booted + 5_000) shouldBe false
+		started(2.hours, at = booted).isTold(end, now = booted + 30_000) shouldBe false
+		started(null, at = booted).isTold(end, now = booted + 90_000) shouldBe true
+	}
+
 	test("an unknown player without a result was only left, that is no error") {
 		val unknown = DefaultExternalPlayerApi()
 		unknown.parseResult(ActivityResult(Activity.RESULT_CANCELED, null)) shouldBe ExternalPlayResult.Success(completed = false)
@@ -48,7 +72,7 @@ class ExternalPlayTests : FunSpec({
 
 	test("the position goes to the account that started the film, whoever is signed in now") {
 		val (server, starter, other) = List(3) { UUID.randomUUID() }
-		val item = ExternalPlayItem("", null, BaseItemKind.MOVIE, 5, "", server.toString(), starter.toString())
+		val item = started(5.minutes, server = server, user = starter)
 		val api = mockk<ApiClient>()
 		val own = mockk<ApiClient>()
 		val jellyfin = mockk<Jellyfin> {
@@ -69,7 +93,7 @@ class ExternalPlayTests : FunSpec({
 	}
 
 	test("what was started survives the end of the app") {
-		val item = ExternalPlayItem(UUID.randomUUID().toString(), null, BaseItemKind.EPISODE, 5, "org.videolan.vlc/.Player")
+		val item = started(5.minutes, position = 1.minutes, at = 7)
 		Json.decodeFromString<ExternalPlayItem>(Json.encodeToString(item)) shouldBe item
 	}
 })

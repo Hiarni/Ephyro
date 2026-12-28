@@ -2,6 +2,16 @@ package org.jellyfin.androidtv.ui.playback
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.spyk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARow
 import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARowService
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
@@ -21,6 +31,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class EpisodesInARowTests : FunSpec({
 	val series = UUID.randomUUID()
 
@@ -124,7 +135,15 @@ class EpisodesInARowTests : FunSpec({
 
 	test("only what the player plays counts, not a pause, the search after it or another stream") {
 		Clock().run {
-			val service = EpisodesInARowService(row)
+			// As the player starts it
+			val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = 10)
+			val scope = CoroutineScope(Dispatchers.Unconfined)
+			val service = spyk(EpisodesInARowService(row))
+			every { service.state } returns mockk { every { backendEvents } returns events }
+			every { service.coroutineScope } returns scope
+			Dispatchers.setMain(Dispatchers.Unconfined)
+			service.onInitialize()
+
 			fun stream(item: BaseItemDto) = PlayableMediaStream(
 				identifier = "stream",
 				conversionMethod = MediaConversionMethod.None,
@@ -134,10 +153,10 @@ class EpisodesInARowTests : FunSpec({
 				url = "https://example.invalid/stream",
 			)
 			fun state(item: BaseItemDto, state: PlayState) =
-				service.onEvent(PlayerBackendEvent.PlayStateChanged(state, stream(item), Duration.ZERO))
+				events.tryEmit(PlayerBackendEvent.PlayStateChanged(state, stream(item), Duration.ZERO))
 
 			val wrong = episode()
-			after(Duration.ZERO, wrong) shouldBe false
+			row.started(wrong) shouldBe false
 			state(wrong, PlayState.PLAYING)
 			time += 20.seconds
 			state(wrong, PlayState.PAUSED)
@@ -147,17 +166,20 @@ class EpisodesInARowTests : FunSpec({
 			state(wrong, PlayState.STOPPED)
 
 			val first = episode()
-			after(10.minutes, first) shouldBe false
+			time += 10.minutes
+			row.started(first) shouldBe false
 			state(wrong, PlayState.STOPPED)
 			state(first, PlayState.PAUSED)
 			state(first, PlayState.PLAYING)
 			time += 1.minutes
 			// Another quality: the old stream goes, the new one starts
-			service.onEvent(PlayerBackendEvent.MediaStreamReplaced(stream(first), 1.minutes))
+			events.tryEmit(PlayerBackendEvent.MediaStreamReplaced(stream(first), 1.minutes))
 			state(first, PlayState.PLAYING)
 			time += 44.minutes
-			service.onEvent(PlayerBackendEvent.MediaStreamEnded(stream(first), 45.minutes))
+			events.tryEmit(PlayerBackendEvent.MediaStreamEnded(stream(first), 45.minutes))
 			after(5.minutes, episode()) shouldBe true
+			scope.cancel()
+			Dispatchers.resetMain()
 		}
 	}
 
