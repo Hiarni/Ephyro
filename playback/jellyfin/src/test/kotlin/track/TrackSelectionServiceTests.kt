@@ -244,7 +244,7 @@ class TrackSelectionServiceTests : FunSpec({
 			val setup = Setup().started()
 			val entry = setup.play(method = method).queueEntry
 			// The new file comes first, all others move on by one
-			setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), listOf(4, 5, 6)) shouldBe true
+			setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), mapOf(3 to 4, 4 to 5, 5 to 6)) shouldBe true
 			setup.service.selectAudio(2)
 			setup.player.refreshes shouldHaveSize 2
 			entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (3 to 0)
@@ -260,7 +260,7 @@ class TrackSelectionServiceTests : FunSpec({
 	test("subtitles chosen while the stream with added ones is on its way come instead, under their new number") {
 		val setup = Setup().started()
 		val entry = setup.play().queueEntry
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), listOf(4, 5, 6)) shouldBe true
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), mapOf(3 to 4, 4 to 5, 5 to 6)) shouldBe true
 		setup.service.selectSubtitle(4)
 		entry.streamOptions?.subtitleStreamIndex shouldBe 5
 		setup.service.selectAudio(2)
@@ -377,7 +377,7 @@ class TrackSelectionServiceTests : FunSpec({
 		val setup = Setup().started()
 		val entry = setup.play(subtitle = 3, tracks = allTracks + external).queueEntry
 		setup.answer()
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3, 8), listOf(4, 5, 6))
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3, 8), mapOf(3 to 4, 4 to 5, 5 to 6))
 		setup.service.selectAudio(7)
 		setup.player.refreshes.toList().forEach { it.done.complete(false) }
 		entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (2 to 0)
@@ -393,10 +393,74 @@ class TrackSelectionServiceTests : FunSpec({
 		entry.streamOptions?.audioStreamIndex shouldBe 3
 	}
 
+	/** Added subtitles did not come, together with audio the server can't deliver. The file has new numbers: 2 and 4 for 1 and 3. */
+	fun Setup.keptWithNewNumbers(): PlayableMediaStream {
+		val stream = play(subtitle = 3, tracks = allTracks + external)
+		answer()
+		service.showAdded(stream.queueEntry, AddedSubtitle(0, "ita", null, false), listOf(2, 3, 8), mapOf(3 to 4, 4 to 5, 5 to 6))
+		service.selectAudio(7)
+		player.refreshes.toList().forEach { it.done.complete(false) }
+		player.refreshes.last().done.complete(false)
+		return stream
+	}
+
+	test("subtitles added after others that did not come count on from the numbers of the file") {
+		val setup = Setup().started()
+		val entry = setup.keptWithNewNumbers().queueEntry
+		val now = mapOf(0 to 1, 4 to 5, 5 to 6, 6 to 7)
+		setup.service.showAdded(entry, AddedSubtitle(0, "spa", null, false), listOf(3, 4, 9), now)
+		entry.streamOptions?.audioStreamIndex shouldBe 3
+		setup.service.selectSubtitle(4)
+		entry.streamOptions?.subtitleStreamIndex shouldBe 6
+	}
+
+	test("a kept stream plays with its own numbers when the user comes back to it") {
+		val setup = Setup().started()
+		val stream = setup.keptWithNewNumbers()
+		setup.play(identifier = "next")
+		setup.player.play(stream)
+		setup.selected shouldBe (1 to 3)
+	}
+
+	test("each audio track is tried once, the player keeps its own choice when it can play none") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "eng"
+		every { setup.player.backend.selectTracks(any(), any(), any()) } answers {
+			thirdArg<(TrackSelectionResult) -> Unit>()(TrackSelectionResult(audioSelected = firstArg<Any?>() == null, subtitleSelected = true))
+		}
+		setup.play()
+		setup.player.refreshes.single().done.complete(false)
+		setup.selected.first.shouldBeNull()
+		setup.player.refreshes shouldHaveSize 1
+	}
+
+	test("the only audio track the player can play is found") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "eng"
+		every { setup.player.backend.selectTracks(any(), any(), any()) } answers {
+			val plays = firstArg<MediaStreamAudioTrack?>()?.index == 6
+			thirdArg<(TrackSelectionResult) -> Unit>()(TrackSelectionResult(audioSelected = plays, subtitleSelected = true))
+		}
+		setup.play(tracks = allTracks + audioTrack(6, "spa"))
+		setup.player.refreshes.single().done.complete(false)
+		setup.selected.first shouldBe 6
+	}
+
+	test("the language of the playing track chosen once more stays when another one does not come") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "ita"
+		setup.play(tracks = allTracks + external)
+		setup.answer()
+		setup.service.selectAudio(1)
+		setup.service.selectAudio(7)
+		setup.player.refreshes.last().done.complete(false)
+		setup.languages.audioLanguage shouldBe "eng"
+	}
+
 	test("subtitles the file does not have anymore are asked for by language") {
 		val setup = Setup().started()
 		val entry = setup.play().queueEntry
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), listOf(4, 5))
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), mapOf(3 to 4, 4 to 5))
 		setup.service.selectSubtitle(5)
 		entry.streamOptions?.subtitleStreamIndex.shouldBeNull()
 	}
@@ -488,14 +552,14 @@ class TrackSelectionServiceTests : FunSpec({
 		val setup = Setup().started()
 		val entry = setup.play().queueEntry
 		setup.service.selectAudio(2)
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3), listOf(4, 5, 6)) shouldBe true
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3), mapOf(3 to 4, 4 to 5, 5 to 6)) shouldBe true
 		entry.streamOptions?.audioStreamIndex shouldBe 3
 		entry.streamOptions?.subtitleStreamIndex shouldBe 0
 		setup.languages.subtitleLanguage shouldBe "ita"
 		setup.player.refreshes shouldHaveSize 1
 
 		setup.player.entry.value = videoEntry()
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3), listOf(4, 5, 6)) shouldBe false
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3), mapOf(3 to 4, 4 to 5, 5 to 6)) shouldBe false
 	}
 
 	test("music has no track choice") {

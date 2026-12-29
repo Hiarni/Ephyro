@@ -169,10 +169,12 @@ class SubtitleSearch(
 			added = AddedSubtitle(added.index, added.language, added.displayTitle, added.isForced),
 			// Like the tracks of the stream: audio without a codec is none
 			audio = now.filter { it.type == MediaStreamType.AUDIO && it.codec != null }.map { it.index },
-			subtitles = now.filter { it.type == MediaStreamType.SUBTITLE && it.index != added.index }.map { it.index },
+			subtitles = before.subtitleNumbers().zip(now.subtitleNumbers() - added.index).toMap(),
 		)
 		return null
 	}
+
+	private fun List<MediaStream>.subtitleNumbers() = filter { it.type == MediaStreamType.SUBTITLE }.map { it.index }
 
 	private val QueueEntry.video get() = mediaSourceId?.toUUIDOrNull() ?: baseItem?.id
 

@@ -67,7 +67,7 @@ class SubtitleSearchTests : FunSpec({
 			// A second press changes nothing
 			search.download(entry, RemoteSubtitleInfo(id = "b"))
 			advanceTimeBy(5.seconds)
-			verify(exactly = 1) { tracks.showAdded(entry, AddedSubtitle(0, "ger", "ger", false), listOf(2), listOf(3)) }
+			verify(exactly = 1) { tracks.showAdded(entry, AddedSubtitle(0, "ger", "ger", false), listOf(2), mapOf(2 to 3)) }
 			told shouldContainExactly listOf(R.string.player_subtitle_loading)
 		}
 	}

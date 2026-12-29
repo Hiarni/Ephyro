@@ -70,16 +70,19 @@ class TrackSelectionService(
 	 * [tracks].
 	 */
 	private class Arriving(val entry: QueueEntry, val subtitle: Int?, val audio: Map<Int, Int?>, val subtitles: Map<Int, Int?>) {
+		/** That stream did not come, the one with the numbers in [tracks] plays on and can be played again. */
+		var kept = false
+
 		fun subtitleNumber(index: Int): Int? = if (index == SUBTITLES_OFF) SUBTITLES_OFF else subtitles[index]
-		fun showing(index: Int) = Arriving(entry, subtitleNumber(index), audio, subtitles)
+		fun showing(index: Int) = Arriving(entry, subtitleNumber(index), audio, subtitles).also { it.kept = kept }
 	}
 
 	/** The tracks of the current entry the player last took, to go back to when the server has no stream with others. */
 	private var takenAudio: Taken? = null
 	private var takenSubtitle: Taken? = null
 
-	/** The audio track of the current entry the player can't play from the file. */
-	private var refusedAudio: Int? = null
+	/** The audio tracks of the current entry the player can't play from the file. */
+	private var refusedAudio: Set<Int> = emptySet()
 
 	/** [index] is null before the player took any. [language] and [trait] are what [languages] had then. */
 	private class Taken(val index: Int?, val language: String?, val trait: TrackTrait?)
@@ -93,6 +96,7 @@ class TrackSelectionService(
 	private fun onStreamChanged(stream: PlayableMediaStream?) {
 		currentStream = stream
 		updateTaken(stream?.queueEntry)
+		arriving?.takeIf { it.kept && it.entry !== stream?.queueEntry }?.entry?.useNumbersOfTracks()
 		arriving = null
 		if (stream != null) forgetStartOfLastEntry(stream.queueEntry)
 		val options = stream?.queueEntry?.streamOptions
@@ -125,12 +129,18 @@ class TrackSelectionService(
 		if (entry == null || entry !== lastEntry || takenAudio == null) {
 			takenAudio = Taken(null, languages.audioLanguage, languages.audioTrait).takeIf { entry != null }
 			takenSubtitle = Taken(null, languages.subtitleLanguage, languages.subtitleTrait).takeIf { entry != null }
-			refusedAudio = null
+			refusedAudio = emptySet()
 		} else if (coming?.entry === entry) {
 			takenAudio = takenAudio?.run { Taken(index?.let(coming.audio::get), language, trait) }
 			takenSubtitle = takenSubtitle?.run { Taken(index?.let(coming::subtitleNumber), language, trait) }
-			refusedAudio = refusedAudio?.let(coming.audio::get)
+			refusedAudio = refusedAudio.mapNotNull(coming.audio::get).toSet()
 		}
+	}
+
+	/** The entry is left with the stream [tracks] are from: that one plays when it comes back. */
+	private fun QueueEntry.useNumbersOfTracks() {
+		val left = _tracks.value.takeIf { it.entry === this } ?: return
+		streamOptions = streamOptions?.copy(audioStreamIndex = left.selectedAudio, subtitleStreamIndex = left.selectedSubtitle)
 	}
 
 	/** The start position counts once: going back to an entry plays it from its beginning, also when it needs a new stream. */
@@ -155,7 +165,10 @@ class TrackSelectionService(
 		languages.audioLanguage = track.language
 		languages.audioTrait = TrackTrait(track.title)
 		stream.queueEntry.streamOptions = options.copy(audioStreamIndex = audioNumber(stream.queueEntry, index))
-		if (_tracks.value.selectedAudio == index) return true
+		if (_tracks.value.selectedAudio == index) {
+			if (takenAudio?.index == index) takenAudio = Taken(index, languages.audioLanguage, languages.audioTrait)
+			return true
+		}
 
 		Timber.i("Switching audio from ${_tracks.value.selectedAudio} to $index")
 		_tracks.value = _tracks.value.copy(selectedAudio = index)
@@ -188,19 +201,23 @@ class TrackSelectionService(
 
 	/**
 	 * The file got the subtitles [added], which can move the numbers of its other tracks: ask for the stream again and show them.
-	 * [audio] and [subtitles] are the numbers of the tracks there were before, in the order of [tracks]. Returns false when [entry]
-	 * is not playing anymore.
+	 * [audio] are the numbers of the audio tracks now, in the order of [tracks]; [subtitles] the new number of each one there was
+	 * right before, by the old one. Returns false when [entry] is not playing anymore.
 	 */
-	fun showAdded(entry: QueueEntry, added: AddedSubtitle, audio: List<Int>, subtitles: List<Int>): Boolean {
+	fun showAdded(entry: QueueEntry, added: AddedSubtitle, audio: List<Int>, subtitles: Map<Int, Int>): Boolean {
 		if (selectableStream()?.queueEntry !== entry) return false
 		languages.subtitleLanguage = added.language
 		languages.subtitleTrait = TrackTrait(added.title, added.forced)
 		val numbers = _tracks.value.audio.mapIndexed { place, track -> track.index to audio.getOrNull(place) }.toMap()
-		val subtitleNumbers = _tracks.value.subtitles.mapIndexed { place, track -> track.index to subtitles.getOrNull(place) }.toMap()
+		// The stream can be from before other added ones
+		val subtitleNumbers = _tracks.value.subtitles.associate { it.index to subtitleNumber(entry, it.index)?.let(subtitles::get) }
 		// Before the restart, its stream can be there at once
 		arriving = Arriving(entry, added.index, numbers, subtitleNumbers)
 		return streamRestartService.restart(entry) { options ->
-			options.copy(audioStreamIndex = options.audioStreamIndex?.let(numbers::get), subtitleStreamIndex = added.index)
+			options.copy(
+				audioStreamIndex = _tracks.value.selectedAudio?.takeIf { options.audioStreamIndex != null }?.let(numbers::get),
+				subtitleStreamIndex = added.index,
+			)
 		}
 	}
 
@@ -294,10 +311,10 @@ class TrackSelectionService(
 		manager.backend.selectTracks(audio, subtitle) { result ->
 			if (selectableStream() === stream) {
 				if (!result.audioSelected) {
-					refusedAudio = audioIndex
+					refusedAudio += setOfNotNull(audioIndex)
 				} else if (audioIndex != null) {
 					takenAudio = asAudio
-					if (refusedAudio == audioIndex) refusedAudio = null
+					refusedAudio -= audioIndex
 				}
 				takenSubtitle = asSubtitle.takeIf { result.subtitleSelected } ?: Taken(SUBTITLES_OFF, asSubtitle.language, asSubtitle.trait)
 			}
@@ -351,7 +368,7 @@ class TrackSelectionService(
 	}
 
 	private fun restart(stream: PlayableMediaStream, position: Duration? = null, change: (StreamOptions) -> StreamOptions) {
-		val coming = arriving?.takeIf { it.entry === stream.queueEntry }
+		val coming = arriving?.takeIf { it.entry === stream.queueEntry }?.also { it.kept = false }
 		val subtitle = if (coming != null) coming.subtitle else _tracks.value.selectedSubtitle
 		// The server may have nothing but the file, when the user may not have it converted: better that with other tracks than none
 		val file = stream.conversionMethod == MediaConversionMethod.None && stream.liveStreamId == null
@@ -366,7 +383,9 @@ class TrackSelectionService(
 		val entry = stream.queueEntry
 		val options = entry.streamOptions ?: return
 		val current = _tracks.value
-		val playable = current.audio.filter { it.index != refusedAudio && audioAction(it, stream, options.canTranscode) == TrackAction.IN_PLACE }
+		val playable = current.audio.filter {
+			it.index !in refusedAudio && audioAction(it, stream, options.canTranscode) == TrackAction.IN_PLACE
+		}
 		val showable = current.subtitles.filter {
 			subtitleAction(it, stream, options.burnInSubtitles, options.canTranscode) == TrackAction.IN_PLACE
 		}
@@ -379,7 +398,8 @@ class TrackSelectionService(
 
 		// The added subtitles may only have failed together with the audio
 		val coming = arriving?.takeIf { it.entry === entry }
-		if (coming != null && audio != null && audio.index != current.selectedAudio) {
+		val waiting = coming != null && coming.subtitle != coming.subtitleNumber(current.selectedSubtitle)
+		if (coming != null && waiting && audio != null && audio.index != current.selectedAudio) {
 			_tracks.value = current.copy(selectedAudio = audio.index)
 			restart(stream) { it.copy(audioStreamIndex = coming.audio[audio.index]) }
 			return
@@ -395,7 +415,7 @@ class TrackSelectionService(
 
 		Timber.w("No stream with the chosen tracks, going on with ${audio?.index} and $subtitle")
 		// The file stays the changed one: the next request still needs the new numbers
-		arriving = coming?.showing(subtitle)
+		arriving = coming?.showing(subtitle)?.also { it.kept = true }
 		_tracks.value = current.copy(selectedAudio = audio?.index, selectedSubtitle = subtitle)
 		entry.streamOptions = options.copy(
 			audioStreamIndex = audio?.let { audioNumber(entry, it.index) },
@@ -409,8 +429,8 @@ class TrackSelectionService(
 		) { result ->
 			if (selectableStream() === stream) {
 				if (!result.subtitleSelected) turnOffSubtitles()
-				// Chosen while the new stream was on its way, the player did not see it before. Each one is refused once at most
-				if (!result.audioSelected && audio?.index != takenAudio?.index) goBackToPlaying(stream)
+				// The player may not have seen this one before. It does not get it again, so this ends
+				if (!result.audioSelected) goBackToPlaying(stream)
 			}
 		}
 	}
