@@ -13,6 +13,7 @@ import org.jellyfin.sdk.model.extensions.inWholeTicks
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 
 class SdkPlaybackHelperTests : FunSpec({
 	val (first, second, third) = List(3) { UUID.randomUUID() }
@@ -96,6 +97,13 @@ class SdkPlaybackHelperTests : FunSpec({
 		idsToPlay(ids, 3, 4) shouldBe ids.subList(3, 7)
 		idsToPlay(ids, 9, 4) shouldBe ids.takeLast(4)
 		idsToPlay(ids, 99, 4) shouldBe ids.takeLast(4)
+	}
+
+	test("a title whose further files can not be asked for keeps none of the others from starting") {
+		val part = episode(UUID.randomUUID())
+		val list = listOf(episode(first, parts = 2), episode(second, parts = 2), episode(third))
+		list.withParts { if (it.id == second) throw InvalidStatusException(404) else listOf(part) }
+			.map { it.id } shouldBe listOf(first, part.id, second, third)
 	}
 
 	test("every file of an episode is queued behind it") {

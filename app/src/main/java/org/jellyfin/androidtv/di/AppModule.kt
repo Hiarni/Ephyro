@@ -214,7 +214,7 @@ val appModule = module {
 	single { DataRefreshService() }
 	single { OpenVideoPlayers() }
 	single { VideoParts() }
-	single { InteractionTrackerViewModel(get(), get()) }
+	single { InteractionTrackerViewModel(get(), get(), get<VideoParts>()::contains) }
 
 	single<UserRepository> { UserRepositoryImpl() }
 	// Lists of the home rows and the libraries on disk, for the next start and without the server

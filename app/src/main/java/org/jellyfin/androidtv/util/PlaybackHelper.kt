@@ -21,5 +21,8 @@ interface PlaybackHelper {
 
 	fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context)
 
+	/** These videos, each followed by its further files: whoever hands titles to the player itself asks here before. */
+	suspend fun withParts(items: List<BaseItemDto>): List<BaseItemDto>
+
 	fun playInstantMix(context: Context, item: BaseItemDto)
 }

@@ -225,7 +225,8 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 			// Two uninterrupted episodes or one hour
 			every { it[UserPreferences.stillWatchingBehavior] } returns StillWatchingBehavior.SHORT
 		}
-		val tracker = InteractionTrackerViewModel(preferences, manager)
+		val parts = mutableSetOf<UUID?>()
+		val tracker = InteractionTrackerViewModel(preferences, manager, parts::contains)
 
 		fun entry(type: BaseItemKind, mediaType: MediaType, fromMusicPath: Boolean = mediaType == MediaType.AUDIO) =
 			queueEntry(type, mediaType, fromMusicPath)
@@ -289,6 +290,17 @@ class InteractionTrackerNewPlayerTests : FunSpec({
 
 		setup.watch(setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO))
 		setup.tracker.getShowStillWatching() shouldBe true
+	}
+
+	test("an episode in two files counts once") {
+		val setup = Setup()
+		val (first, second) = List(2) { setup.entry(BaseItemKind.EPISODE, MediaType.VIDEO) }
+		setup.parts += second.baseItem?.id
+		setup.watch(first)
+		setup.tracker.getShowStillWatchingAfter(20.minutes, second.baseItem?.id) shouldBe false
+		setup.watch(second)
+		setup.tracker.getShowStillWatching() shouldBe false
+		setup.tracker.getShowStillWatchingAfter(1.minutes) shouldBe true
 	}
 
 	test("still watching is known ahead while the item that makes it due plays") {

@@ -19,6 +19,8 @@ import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import java.util.UUID
 import kotlin.time.Duration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * What follows a video that ended on its own.
@@ -94,7 +96,7 @@ class EndOfItemService(
 	private val nextUpBehavior: () -> NextUpBehavior,
 	private val stillWatchingDue: () -> Boolean,
 	/** The same before the end, for an item of this length that is not counted yet. */
-	private val stillWatchingDueAfter: (Duration) -> Boolean,
+	private val stillWatchingDueAfter: (Duration, UUID?) -> Boolean,
 	private val sleepTimerEndsAt: (UUID?) -> Boolean = SleepTimer::consumeAtEndOf,
 	private val isPart: (UUID?) -> Boolean = { false },
 ) : PlayerService(), EntryEndInterceptor {
@@ -102,6 +104,22 @@ class EndOfItemService(
 
 	/** Nothing is replayed: only the player screen that is open when the item ends acts on it. */
 	val events: SharedFlow<EndOfItemEvent> = _events.asSharedFlow()
+
+	/** Place and title of the entry before. */
+	private var before: Pair<Int, UUID?>? = null
+
+	override suspend fun onInitialize() {
+		coroutineScope.launch(Dispatchers.Main) {
+			manager.queue.entry.collect { entry -> onEntry(manager.queue.entryIndex.value, entry?.baseItem?.id) }
+		}
+	}
+
+	/** Skipped on to the next file of the title: "at the end" of it is not over. */
+	internal fun onEntry(index: Int, item: UUID?) {
+		val last = before
+		before = index to item
+		if (last != null && item != null && index == last.first + 1 && isPart(item)) SleepTimer.moveEnd(last.second, item)
+	}
 
 	override suspend fun onEntryEnd(entry: QueueEntry): EntryEndAction = onEntryEnd(entry, manager.queue, state)
 
@@ -116,7 +134,7 @@ class EndOfItemService(
 			type = entry.baseItem?.type,
 			hasNext = true,
 			sleepTimerEndsHere = { false },
-			stillWatchingDue = stillWatchingDueAfter(entry.baseItem?.runTimeTicks?.ticks ?: Duration.ZERO),
+			stillWatchingDue = stillWatchingDueAfter(entry.baseItem?.runTimeTicks?.ticks ?: Duration.ZERO, entry.baseItem?.id),
 			nextUpBehavior = nextUpBehavior(),
 			nextIsPart = isPart(queue.peekNext(usePlaybackOrder = false, useRepeatMode = false)?.baseItem?.id),
 		) != EndOfItemAction.ADVANCE

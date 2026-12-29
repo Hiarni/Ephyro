@@ -47,6 +47,7 @@ import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.koin.core.component.inject
 import timber.log.Timber
 import kotlin.time.Duration
+import org.jellyfin.androidtv.ui.playback.VideoParts
 
 private val NEXT_FILM_PART_DELAY = 10.seconds
 
@@ -57,6 +58,7 @@ class VideoPlayerMemory : ViewModel() {
 
 class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Page(host) {
 	private val videoQueueManager by inject<VideoQueueManager>()
+	private val videoParts by inject<VideoParts>()
 	private val playbackManager by inject<PlaybackManager>()
 	private val api by inject<ApiClient>()
 	private val userPreferences by inject<UserPreferences>()
@@ -153,7 +155,7 @@ class VideoPlayerPage(host: PageHost, private val startPosition: Duration?) : Pa
 			playbackManager.getService<EndOfItemService>()?.events?.collect { event -> onEndOfItem(event, launched.items) }
 		}
 
-		launched.items.lastOrNull()?.takeIf { it.type == BaseItemKind.MOVIE && userPreferences[UserPreferences.nextFilmPart] }?.let { film ->
+		launched.items.lastOrNull { it.id !in videoParts }?.takeIf { it.type == BaseItemKind.MOVIE && userPreferences[UserPreferences.nextFilmPart] }?.let { film ->
 			lifecycleScope.launch {
 				// The start of the film goes first
 				delay(NEXT_FILM_PART_DELAY)

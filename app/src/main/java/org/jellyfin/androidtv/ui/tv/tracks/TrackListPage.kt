@@ -80,11 +80,15 @@ import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.newMessages
 import org.jellyfin.sdk.model.api.BaseItemDto
-import org.jellyfin.sdk.model.extensions.ticks
 import org.koin.core.component.inject
 import org.koin.core.parameter.parametersOf
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.Job
+import org.jellyfin.androidtv.preference.UserPreferences
+import org.jellyfin.androidtv.ui.itemhandling.loadWhileStarted
 import org.jellyfin.androidtv.ui.tv.details.ShuffleMenu
+import org.jellyfin.androidtv.ui.tv.details.resumePosition
 
 private const val BAR_FADE_MS = 200
 private const val POSTER_HEIGHT = 200
@@ -106,6 +110,11 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 	private val keyProcessor by inject<KeyProcessor>()
 	private val imageHelper by inject<ImageHelper>()
 	private val markdown by inject<MarkdownRenderer>()
+	private val userPreferences by inject<UserPreferences>()
+	private var starting: Job? = null
+
+	/** Whether a button of the header, or the summary, ever had the focus. */
+	private var headerFocused = false
 
 	private val model: TrackListViewModel by viewModel { parametersOf(arguments) }
 	private val focusMemory by memory<TvFocusViewModel>()
@@ -171,8 +180,15 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 	}
 
 	private fun play(items: List<BaseItemDto>, index: Int = 0, shuffle: Boolean = false) {
-		val position = items[index].userData?.playbackPositionTicks?.ticks?.inWholeMilliseconds ?: 0
-		playbackLauncher.launch(context, items, position.toInt(), false, index, shuffle)
+		val item = items[index]
+		val preroll = (userPreferences[UserPreferences.resumeSubtractDuration].toIntOrNull() ?: 0).seconds
+		starting?.cancel()
+		starting = lifecycleScope.launch {
+			// The further files of a title push the ones after it back. The same title may be in a playlist twice
+			val queue = loadWhileStarted(lifecycle) { playbackHelper.withParts(items) } ?: return@launch
+			val start = queue.indexOfFirst { it === item }
+			playbackLauncher.launch(context, queue, resumePosition(item, preroll).inWholeMilliseconds.toInt(), false, start, shuffle)
+		}
 	}
 
 	private val headerActions = object : DetailHeaderActions {
@@ -186,6 +202,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 
 		override fun onFocused(action: DetailAction?, index: Int) {
 			if (action != null) focusMemory.rows[DETAIL_HEADER].anchor = FocusAnchor(action, index)
+			headerFocused = true
 			focusMemory.list.anchor = FocusAnchor(DETAIL_HEADER, 0)
 			focus.index.intValue = 0
 		}
@@ -309,7 +326,9 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 		var offeredResume by remember { mutableStateOf(offersResume) }
 		LaunchedEffect(offersResume) {
 			val headerMemory = focusMemory.rows[DETAIL_HEADER]
-			if (offersResume && !offeredResume && focus.index.intValue == 0 && headerMemory.anchor?.key.let { it == null || it == DetailAction.PLAY }) {
+			// It may also have gone up to the bar, or to the summary
+			val onPlay = headerFocus.hasFocus && headerMemory.anchor?.key == DetailAction.PLAY
+			if (offersResume && !offeredResume && focus.index.intValue == 0 && (onPlay || !headerFocused)) {
 				headerMemory.anchor = null
 				headerFocus.restoreFocus(keys, force = true)
 			}

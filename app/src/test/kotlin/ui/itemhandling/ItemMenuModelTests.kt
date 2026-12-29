@@ -78,7 +78,7 @@ class ItemMenuModelTests : FunSpec({
 	}
 
 	test("a series with unplayed episodes starts with first unwatched and offers shuffle") {
-		val series = folder(BaseItemKind.SERIES, userData = userData(unplayed = 4))
+		val series = folder(BaseItemKind.SERIES, userData = userData(unplayed = 4).copy(playedPercentage = 0.0))
 		ItemMenuModel.itemMenu(series, series.userData) shouldBe listOf(
 			ItemMenuEntry(PlayFirstUnwatched, R.string.lbl_play_first_unwatched),
 			ItemMenuEntry(Play, R.string.lbl_play_all),
@@ -93,6 +93,8 @@ class ItemMenuModelTests : FunSpec({
 		val started = folder(BaseItemKind.SERIES, userData = userData(unplayed = 4).copy(playedPercentage = 60.0))
 		actions(started).take(4) shouldBe listOf(PlayFirstUnwatched, Play, PlayShuffle, PlayShuffleUnwatched)
 		ItemMenuModel.playMenu(started, isMusic = false).last().action shouldBe PlayShuffleUnwatched
+		// Older servers do not say in lists how much was watched
+		actions(folder(BaseItemKind.SERIES, userData = userData(unplayed = 4))) shouldContain PlayShuffleUnwatched
 	}
 
 	test("first unwatched needs an unplayed count above zero") {
@@ -116,7 +118,7 @@ class ItemMenuModelTests : FunSpec({
 	test("a music playlist has no instant mix, a video playlist is no music") {
 		actions(folder(BaseItemKind.PLAYLIST, MediaType.AUDIO, userData(unplayed = 2))) shouldBe
 			listOf(Play, PlayShuffle, AddToQueue, MarkFavorite)
-		actions(folder(BaseItemKind.PLAYLIST, MediaType.VIDEO, userData(unplayed = 2))) shouldBe
+		actions(folder(BaseItemKind.PLAYLIST, MediaType.VIDEO, userData(unplayed = 2).copy(playedPercentage = 0.0))) shouldBe
 			listOf(Play, PlayShuffle, MarkPlayed, MarkFavorite)
 	}
 

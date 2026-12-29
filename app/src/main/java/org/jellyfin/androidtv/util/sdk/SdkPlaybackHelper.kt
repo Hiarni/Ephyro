@@ -100,7 +100,7 @@ class SdkPlaybackHelper(
 		api.itemsApi.getItems(
 			parentId = mainItem.id,
 			isMissing = false,
-			includeItemTypes = listOf(BaseItemKind.EPISODE, BaseItemKind.MOVIE, BaseItemKind.VIDEO),
+			includeItemTypes = listOf(BaseItemKind.EPISODE, BaseItemKind.MOVIE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO),
 			filters = listOf(ItemFilter.IS_UNPLAYED, ItemFilter.IS_NOT_FOLDER),
 			sortBy = if (shuffle) listOf(ItemSortBy.RANDOM) else null,
 			recursive = true,
@@ -287,6 +287,9 @@ class SdkPlaybackHelper(
 				}
 			}
 		}
+
+	override suspend fun withParts(items: List<BaseItemDto>): List<BaseItemDto> =
+		if (items.none { it.hasParts }) items else withContext(Dispatchers.IO) { items.withParts(::getParts) }
 
 	private suspend fun getParts(item: BaseItemDto): List<BaseItemDto> {
 		val response by api.videosApi.getAdditionalPart(item.id)

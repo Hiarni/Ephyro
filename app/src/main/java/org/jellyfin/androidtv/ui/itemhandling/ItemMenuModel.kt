@@ -41,7 +41,8 @@ enum class ItemMenuAction {
 
 /** Whether only a part of this series, season, collection or list was watched, so the rest can be shuffled alone. */
 fun BaseItemDto.canShuffleUnwatched(userData: UserItemDataDto? = this.userData): Boolean =
-	isFolder == true && !isMusic && (userData?.unplayedItemCount ?: 0) > 0 && (userData?.playedPercentage ?: 0.0) > 0.0
+	// In lists older servers leave the percentage out: then it is unknown, not nothing
+	isFolder == true && !isMusic && (userData?.unplayedItemCount ?: 0) > 0 && userData?.playedPercentage != 0.0
 
 private val BaseItemDto.isMusic
 	get() = type == BaseItemKind.MUSIC_ALBUM ||

@@ -105,7 +105,7 @@ class EndOfItemServiceTests : FunSpec({
 		val service = EndOfItemService(
 			nextUpBehavior = { nextUpBehavior },
 			stillWatchingDue = { stillWatchingDue },
-			stillWatchingDueAfter = { stillWatchingDueAfter },
+			stillWatchingDueAfter = { _, _ -> stillWatchingDueAfter },
 			isPart = { it != null && it == part },
 		)
 		val events = mutableListOf<EndOfItemEvent>()
@@ -150,6 +150,24 @@ class EndOfItemServiceTests : FunSpec({
 			events shouldBe emptyList()
 			SleepTimer.endOfItemId shouldBe second.baseItem!!.id
 		}
+	}
+
+	test("the sleep timer goes along when the user skips to the second file, not to another title") {
+		val setup = Setup(entry(), entry())
+		val (first, second, other) = List(3) { UUID.randomUUID() }
+		setup.part = second
+		SleepTimer.stopAtEndOf(first)
+
+		setup.service.onEntry(0, first)
+		setup.service.onEntry(1, second)
+		SleepTimer.endOfItemId shouldBe second
+		setup.service.onEntry(2, other)
+		SleepTimer.endOfItemId shouldBe second
+
+		// From another place in the queue it is another title
+		SleepTimer.stopAtEndOf(other)
+		setup.service.onEntry(1, second)
+		SleepTimer.endOfItemId shouldBe other
 	}
 
 	test("next up stops the player and names the next item with its place in the queue") {

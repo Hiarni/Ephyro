@@ -4,6 +4,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -34,6 +35,8 @@ import kotlin.time.Duration.Companion.milliseconds
 class InteractionTrackerViewModel(
 	private val userPreferences: UserPreferences,
 	playbackManager: PlaybackManager?,
+	/** Whether a video is a further file of the one before: together they are one episode. */
+	private val isPart: (UUID?) -> Boolean = { false },
 ) : ViewModel() {
 	// This view model is a singleton that activities also put in their store, so finishing one clears its viewModelScope while the
 	// tracker lives on: everything here runs in a scope that lives as long as the tracker
@@ -78,9 +81,9 @@ class InteractionTrackerViewModel(
 
 	fun getShowStillWatching(): Boolean = isStillWatchingDue(episodeCount, watchTime.milliseconds)
 
-	/** What [getShowStillWatching] is going to say once the item that plays now, [duration] long, ended on its own. */
-	fun getShowStillWatchingAfter(duration: Duration): Boolean =
-		isStillWatchingDue(if (episodeWasInterrupted) episodeCount else episodeCount + 1, watchTime.milliseconds + duration)
+	/** What [getShowStillWatching] is going to say once [item], which plays now and is [duration] long, ended on its own. */
+	fun getShowStillWatchingAfter(duration: Duration, item: UUID? = null): Boolean =
+		isStillWatchingDue(if (episodeWasInterrupted || isPart(item)) episodeCount else episodeCount + 1, watchTime.milliseconds + duration)
 
 	private fun isStillWatchingDue(episodeCount: Int, watchTime: Duration): Boolean {
 		if (!stillWatchingBehavior.enabled) return false
@@ -103,8 +106,8 @@ class InteractionTrackerViewModel(
 		resetSession()
 	}
 
-	private fun countWatched(durationMs: Long) {
-		if (!episodeWasInterrupted) episodeCount++
+	private fun countWatched(durationMs: Long, item: UUID?) {
+		if (!episodeWasInterrupted && !isPart(item)) episodeCount++
 		watchTime += durationMs
 		episodeWasInterrupted = false
 	}
@@ -133,7 +136,7 @@ class InteractionTrackerViewModel(
 						if (entry.baseItem?.mediaType != MediaType.VIDEO || isMusicPath(entry)) return@onEach
 
 						// The stream ended on its own, so its end position is its duration; the player may already be on the next item
-						countWatched(event.position.inWholeMilliseconds)
+						countWatched(event.position.inWholeMilliseconds, entry.baseItem?.id)
 					}
 
 					else -> Unit

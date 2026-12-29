@@ -80,9 +80,9 @@ class ItemLauncher(
 
 			is ItemLaunchAction.PlayChapter -> loadThen(
 				screen,
-				{ loadItem(action.itemId) },
+				{ loadItem(action.itemId)?.let { playbackHelper.withParts(listOf(it)) } },
 				cannotPlay,
-				{ item -> playbackLauncher.launch(context, listOf(item), action.positionMs) },
+				{ items -> playbackLauncher.launch(context, items, action.positionMs) },
 			)
 
 			is ItemLaunchAction.ChannelDetails ->
