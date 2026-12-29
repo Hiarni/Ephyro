@@ -25,7 +25,7 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 
 <img src=".github/screenshots/tempo-en.webp" width="100%" alt="Movies: longest freeze 620 ms before, 98 ms now. Movies: dropped frames per second 19.7 before, 7.8 now. Home screen: dropped frames per second 24.8 before, 9.3 now.">
 
-<sub>Measured on a Google TV set with about 700 movies, Ephyro 0.7.0 against the rebuilt pages, while browsing.</sub>
+<sub>Measured on a Fire TV set with about 700 movies, Ephyro 0.7.0 against the rebuilt pages, while browsing.</sub>
 
 - **Libraries finish loading in the background**, after that the letter rail jumps to its target at once
 - **Home screen right away:** Continue watching, Next up and new titles come from the cache before the server answers
@@ -60,16 +60,20 @@ Even before you start, the technical details show whether a movie plays directly
 
 | | |
 |:--|:--|
-| **One player, three styles** | Info pause, cinema bar or bar with side drawer; pausing shows the description, formats and chapters or the next episodes |
+| **One player, three styles** | Info pause, cinema bar or bar with side drawer; pausing shows the description, formats and chapters or the next episodes, or just the picture if you like |
 | **Skipping with the remote** | Left/right skips directly, with a preview image of the target if the server has them; holding the key gets faster |
+| **Subtitles under control** | Search online if the server has a provider, shift in time in steps of 0.1 seconds, and they move up while the controls are open |
+| **Audio and subtitles up front** | Choose them on the film page already, and play a single film with another player if you like |
 | **Resume, even after a power cut** | The position is saved on the server all along |
 | **Mark as watched, or not** | Can be turned off separately for films and episodes |
 | **Sleep timer and night mode** | Pause after 15 to 90 minutes or at the end of the episode; night mode evens out loud and quiet parts |
 | **Spoiler protection** | If you like, picture and description of unwatched episodes stay hidden |
 | **Series without detours** | Seasons as tabs with the episodes right below, one button goes on with the next unwatched one; if you like, intro and recap are only skipped from the second episode in a row |
 | **Watchlist and “Surprise me”** | Mark films and series for later, the same on every device; “Surprise me” suggests an unwatched film, and after a film the next part of its series shows up |
+| **PIN per user** | If you like, asked when the app opens and when switching, only on this device; protects accounts that have a password |
+| **Shuffle and playlists** | Shuffle everything or only the unwatched; playlists go on at the first unwatched title |
 | **TV guide** | Loads programs in batches and stays smooth even with more than a hundred channels; time zone of your choice |
-| **Favorites and filters** | A heart and a bookmark at the top lead straight to favorites and watchlist; in the library chips for sorting, unwatched, favorites, genre and A–Z |
+| **Favorites and filters** | A heart and a bookmark at the top lead straight to favorites and watchlist; favorites can also be a row on the home page; in the library chips for sorting (reversible), unwatched, favorites, genre and A–Z |
 | **Transcoding under control** | Automatic, Never or Always |
 | **Large buffer** | Uses the device's memory instead of stopping after a few seconds of 4K |
 | **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |

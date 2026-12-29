@@ -10,6 +10,53 @@
 
 </div>
 
+## 1.3.0
+
+- PIN per user: if you like, Ephyro asks for a PIN when the app opens and when switching, only on this device. It protects accounts that have a password; if you forget it, the password helps
+- Search subtitles online: in the player under subtitles, if your server has a provider and your account may. OK loads them onto the server and turns them on
+- Shift subtitles in time, in steps of 0.1 seconds with left and right. While the controls are open they move up
+- Choose audio and subtitles before starting: a button on the film page, or under “Other options” when space is short
+- Play a single film with another installed player (“Other options”) without changing the setting
+- Favorites as a row of their own on the home page (Settings › Home)
+- Shuffle only what is unwatched: for series, seasons, collections and lists, “Shuffle all” asks whether to play everything or only the unwatched
+- Playlists go on at the first unwatched title and show how many are watched already
+- Reverse the sorting: in the library, press OK again on the chosen one
+- The button to skip intro, recap and credits is also in the controls while that part runs
+- Optionally jump back 2 to 15 seconds after a pause, plus a pause without any overlay (Settings › Player and controls › Player controls)
+- Finer speeds: 0.9×, 1.1×, 1.2× and 1.3×
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-22.svg" alt="22 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Episodes made of two files play completely, also in the queue and when shuffled |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | The chosen version of an episode plays, and the episodes after it are no longer missing |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | The next episode keeps the same audio track and subtitles, not just the same language |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Seeking and resuming in files without an index no longer jumps to the beginning |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Dolby Vision is no longer lost when the server repacks a file, and HDR10+ plays without conversion on devices with HDR10 |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | A film made of two files also plays completely from a chosen chapter and from a playlist, and the next part of the film series is suggested afterwards |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | If the server can't deliver the chosen audio or subtitles, the film goes on with the previous ones instead of ending |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | If a film can only start from the beginning, the remembered position is kept |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | A song in a mixed list no longer sends the videos to the music player |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Very long lists sent from the phone start again |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | "Still watching?" counts an episode made of two files only once |
+| <picture><img src="https://img.shields.io/badge/Sound-CA8A04?style=flat-square" alt="Sound"></picture> | If a device can't output Dolby or DTS sound (over Bluetooth for example), it comes as AAC after two tries instead of not at all |
+| <picture><img src="https://img.shields.io/badge/Sound-CA8A04?style=flat-square" alt="Sound"></picture> | The power saving sound output is only used for music, with videos it caused trouble on some devices |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | The watchlist keeps the place you give it on the home page |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | A row like favourites or watchlist no longer comes back after its place was used and emptied in another app |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Collections also show with Jellyfin server 12 |
+| <picture><img src="https://img.shields.io/badge/Playlists-10B981?style=flat-square" alt="Playlists"></picture> | Starting from a playlist respects the rewind set for resuming |
+| <picture><img src="https://img.shields.io/badge/Music-EC4899?style=flat-square" alt="Music"></picture> | Audio books and albums of the same name no longer end up in an album |
+| <picture><img src="https://img.shields.io/badge/Details_page-0EA5E9?style=flat-square" alt="Details page"></picture> | 576p is no longer called 480p |
+| <picture><img src="https://img.shields.io/badge/Pictures-14B8A6?style=flat-square" alt="Pictures"></picture> | Pictures show again on some cheap projectors |
+| <picture><img src="https://img.shields.io/badge/TV_home_screen-9333EA?style=flat-square" alt="TV home screen"></picture> | Without the rows on the home screen of the TV, Ephyro no longer wakes the server every hour |
+| <picture><img src="https://img.shields.io/badge/Screensaver-7C3AED?style=flat-square" alt="Screensaver"></picture> | The screensaver no longer keeps loading pictures after pressing Home |
+
+</details>
+
 ## 1.2.0
 
 - “Recently added” shows as many titles as you like: 5, 10, 20, 30, 50 or 100, for all rows or for each one on its own (Settings › Home)

@@ -10,6 +10,53 @@
 
 </div>
 
+## 1.3.0
+
+- PIN je Benutzer: Beim Öffnen der App und beim Wechseln fragt Ephyro auf Wunsch nach einer PIN, nur auf diesem Gerät. Sie schützt Konten, die ein Passwort haben; vergessen hilft das Passwort
+- Untertitel online suchen: im Player unter Untertitel, wenn dein Server einen Anbieter hat und dein Konto es darf. OK lädt sie auf den Server und schaltet sie ein
+- Untertitel zeitlich verschieben, in Schritten von 0,1 Sekunden mit links und rechts. Solange die Steuerung offen ist, rutschen sie nach oben
+- Ton und Untertitel schon vor dem Start wählen: auf der Filmseite als Knopf, bei wenig Platz unter „Weitere Optionen“
+- Einen Film ausnahmsweise mit einem anderen installierten Player abspielen („Weitere Optionen“), ohne die Einstellung zu ändern
+- Favoriten als eigene Reihe auf der Startseite (Einstellungen › Startseite)
+- Nur Ungesehenes mischen: bei Serien, Staffeln, Sammlungen und Listen fragt „Zufällige Wiedergabe“, ob alles oder nur Ungesehenes laufen soll
+- Wiedergabelisten machen beim ersten nicht gesehenen Titel weiter und zeigen, wie viele schon gesehen sind
+- Sortierung umkehren: in der Bibliothek nochmal OK auf der gewählten Sortierung
+- Der Knopf zum Überspringen von Intro, Rückblick und Abspann steht auch in der Steuerung, solange der Abschnitt läuft
+- Nach einer Pause auf Wunsch 2 bis 15 Sekunden zurückspringen, dazu eine Pause ganz ohne Einblendung (Einstellungen › Player und Steuerung › Steuerung im Player)
+- Feinere Geschwindigkeiten: 0,9×, 1,1×, 1,2× und 1,3×
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-22.svg" alt="22 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Folgen, die aus zwei Dateien bestehen, laufen ganz durch, auch in der Warteschlange und beim Mischen |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Die gewählte andere Version einer Folge wird gespielt, und die Folgen danach fehlen nicht mehr |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Die nächste Folge läuft mit derselben Tonspur und denselben Untertiteln weiter, nicht nur in derselben Sprache |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | In Dateien ohne Suchindex springt das Spulen und Fortsetzen nicht mehr an den Anfang |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Dolby Vision geht nicht mehr verloren, wenn der Server eine Datei umpackt, und HDR10+ läuft auf Geräten mit HDR10 ohne Umwandeln |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Ein Film aus zwei Dateien läuft auch ab einem gewählten Kapitel und aus einer Wiedergabeliste ganz durch, und danach wird der nächste Teil der Filmreihe vorgeschlagen |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Kann der Server eine gewählte Ton- oder Untertitelspur nicht liefern, läuft der Film mit den bisherigen Spuren weiter, statt abzubrechen |
+| <picture><img src="https://img.shields.io/badge/Player-F97316?style=flat-square" alt="Player"></picture> | Kann ein Film nur von vorn starten, bleibt die gemerkte Stelle trotzdem erhalten |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Ein Musiktitel in einer gemischten Liste schickt die Videos nicht mehr in den Musikplayer |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Sehr lange Listen vom Handy starten wieder |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | „Noch da?“ zählt eine Folge aus zwei Dateien nur einmal |
+| <picture><img src="https://img.shields.io/badge/Ton-CA8A04?style=flat-square" alt="Ton"></picture> | Kann ein Gerät Dolby- oder DTS-Ton nicht ausgeben (etwa über Bluetooth), kommt er nach zwei Versuchen als AAC statt gar nicht |
+| <picture><img src="https://img.shields.io/badge/Ton-CA8A04?style=flat-square" alt="Ton"></picture> | Die stromsparende Tonausgabe läuft nur noch bei Musik, bei Videos störte sie auf manchen Geräten |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Die Merkliste behält den Platz, den man ihr auf der Startseite gibt |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Eine Reihe wie Favoriten oder Merkliste taucht nicht wieder auf, wenn ihr Platz in einer anderen App belegt und wieder geleert wurde |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Sammlungen erscheinen auch mit Jellyfin-Server 12 |
+| <picture><img src="https://img.shields.io/badge/Wiedergabelisten-10B981?style=flat-square" alt="Wiedergabelisten"></picture> | Beim Start aus einer Wiedergabeliste gilt der eingestellte Rücksprung vor dem Weiterschauen |
+| <picture><img src="https://img.shields.io/badge/Musik-EC4899?style=flat-square" alt="Musik"></picture> | Hörbücher und gleichnamige Alben rutschen nicht mehr in ein Album |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | 576p heißt nicht mehr 480p |
+| <picture><img src="https://img.shields.io/badge/Bilder-14B8A6?style=flat-square" alt="Bilder"></picture> | Auf manchen günstigen Projektoren erscheinen wieder Bilder |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Ohne die Reihen auf dem Startbildschirm weckt Ephyro den Server nicht mehr jede Stunde |
+| <picture><img src="https://img.shields.io/badge/Bildschirmschoner-7C3AED?style=flat-square" alt="Bildschirmschoner"></picture> | Nach der Home-Taste lädt der Bildschirmschoner keine Bilder mehr weiter |
+
+</details>
+
 ## 1.2.0
 
 - „Kürzlich hinzugefügt“ zeigt so viele Titel, wie du willst: 5, 10, 20, 30, 50 oder 100, für alle Reihen oder für jede einzeln (Einstellungen › Startseite)
