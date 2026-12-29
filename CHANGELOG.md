@@ -10,6 +10,24 @@
 
 </div>
 
+## 1.3.1
+
+- Schneller startklar: Die Reihen der Startseite erscheinen früher, und bis alles fertig geladen ist, vergeht im Schnitt fast eine halbe Sekunde weniger (gemessen auf einem Fire-TV-Fernseher)
+- Nach einem Update schneller auf vollem Tempo, auch wenn du Ephyro gleich öffnest
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-3.svg" alt="3 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Leistung-16A34A?style=flat-square" alt="Leistung"></picture> | Wer Ephyro gleich nach einem Update öffnet, bricht die einmalige Übersetzung im Hintergrund nicht mehr ab (Android 7 bis 11, Fire OS 6 bis 8). Bisher blieb die App dadurch länger langsam |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Die zuletzt bekannten Reihen und die Bibliotheken in der Leiste oben stehen beim Start früher da |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Die Kanäle auf der Startseite von Android TV werden beim Verlassen und stündlich erneuert statt beim Öffnen, wo sie Ephyro ausgebremst haben |
+
+</details>
+
 ## 1.3.0
 
 - PIN je Benutzer: Beim Öffnen der App und beim Wechseln fragt Ephyro auf Wunsch nach einer PIN, nur auf diesem Gerät. Sie schützt Konten, die ein Passwort haben; vergessen hilft das Passwort

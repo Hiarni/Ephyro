@@ -10,6 +10,24 @@
 
 </div>
 
+## 1.3.1
+
+- Ready sooner: the rows of the home screen appear earlier, and it takes almost half a second less on average until everything has loaded (measured on a Fire TV television)
+- Full speed sooner after an update, even if you open Ephyro right away
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-3.svg" alt="3 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Performance-16A34A?style=flat-square" alt="Performance"></picture> | Opening Ephyro right after an update no longer stops the one-time compilation in the background (Android 7 to 11, Fire OS 6 to 8). Until now this kept the app slow for longer |
+| <picture><img src="https://img.shields.io/badge/Home-8B5CF6?style=flat-square" alt="Home"></picture> | The last known rows and the libraries in the top bar are there sooner at the start |
+| <picture><img src="https://img.shields.io/badge/TV_home_screen-9333EA?style=flat-square" alt="TV home screen"></picture> | The channels on the Android TV home screen are updated when you leave the app and hourly instead of when you open it, where they slowed Ephyro down |
+
+</details>
+
 ## 1.3.0
 
 - PIN per user: if you like, Ephyro asks for a PIN when the app opens and when switching, only on this device. It protects accounts that have a password; if you forget it, the password helps
