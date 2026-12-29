@@ -85,7 +85,7 @@ class StreamRestartService(
 						manager.getService<StartDelayService>()?.isWaiting != true
 					if (live) null else restart.position ?: if (plays) state.positionInfo.active else null
 				}
-				if (!restarted && restart.kept != null && this@StreamRestartService.restart === restart) entry.streamOptions = restart.kept
+				if (!restarted && restart.kept != null && this@StreamRestartService.restart === restart) entry.goBackTo(restart.kept)
 				// The backend plays what it gets, in the step after this one: a paused video stays paused
 				if (restarted && paused) {
 					yield()
@@ -96,6 +96,15 @@ class StreamRestartService(
 			}
 		}
 		return true
+	}
+
+	/** Allow again what the old stream was made with. The tracks stay, they may have been chosen while the new one was on its way. */
+	private fun QueueEntry.goBackTo(kept: StreamOptions) {
+		streamOptions = streamOptions?.copy(
+			// An entry that was left starts at its beginning
+			startTicks = kept.startTicks.takeIf { manager.queue.entry.value === this },
+			enableDirectPlay = kept.enableDirectPlay,
+		)
 	}
 
 	private fun MediaStreamService.plays(entry: QueueEntry) = currentStream.value?.queueEntry === entry

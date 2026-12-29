@@ -211,6 +211,9 @@ class TrackSelectionService(
 			audio = audio.takeUnless { oneAudioTrack || audioAction != TrackAction.IN_PLACE },
 			subtitle = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE || it?.index == stream.burnedInSubtitleIndex },
 		) { result -> onSelectionResult(stream, audio, subtitle, result) }
+
+		// A new stream is on its way for another reason, it was asked for without this choice
+		if (!starts && streamRestartService.isRestarting(stream.queueEntry)) restart(stream) { it }
 	}
 
 	/** The player does not have a track that should be in the stream, or can't decode it: ask the server once, then give up. */

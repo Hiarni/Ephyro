@@ -207,6 +207,21 @@ class TrackSelectionServiceTests : FunSpec({
 		setup.player.refreshes shouldHaveSize 2
 	}
 
+	test("a track chosen while a new stream is on its way is asked for too, and stays when there is none") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.restarts.restart(entry, 30.minutes, keepOld = true) { it.copy(enableDirectPlay = false) }
+
+		setup.service.selectAudio(2)
+		setup.selections.last().audio shouldBe 2
+		setup.player.refreshes shouldHaveSize 2
+		setup.player.refreshes.last().let { it.keepOld to it.seekTo() } shouldBe (true to 30.minutes)
+		entry.streamOptions?.let { it.audioStreamIndex to it.enableDirectPlay } shouldBe (2 to false)
+
+		setup.player.refreshes.forEach { it.done.complete(false) }
+		entry.streamOptions?.let { it.audioStreamIndex to it.enableDirectPlay } shouldBe (2 to true)
+	}
+
 	test("the server's default audio the player can't find is no reason to convert the video") {
 		val setup = Setup().started()
 		setup.play()
