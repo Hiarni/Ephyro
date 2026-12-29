@@ -23,9 +23,9 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 
 ### Smooth, and measured
 
-<img src=".github/screenshots/tempo-en.webp" width="100%" alt="Movies: longest freeze 620 ms before, 98 ms now. Movies: dropped frames per second 19.7 before, 7.8 now. Home screen: dropped frames per second 24.8 before, 9.3 now.">
+<img src=".github/screenshots/tempo-en.webp" width="100%" alt="Browsing, Jellyfin for Android TV 0.20.2 against Ephyro 1.3. Movies, slowest frame: 402 ms against 41 ms. Movies, dropped frames per second: 39.8 against 0.9. Home screen, dropped frames per second: 27.2 against 1.1.">
 
-<sub>Measured on a Fire TV set with about 700 movies, Ephyro 0.7.0 against the rebuilt pages, while browsing.</sub>
+<sub>Measured on a Fire TV television with around 700 movies, factory settings, key held down, median of at least five runs.</sub>
 
 - **Libraries finish loading in the background**, after that the letter rail jumps to its target at once
 - **Home screen right away:** Continue watching, Next up and new titles come from the cache before the server answers

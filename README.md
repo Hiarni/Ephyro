@@ -23,9 +23,9 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 
 ### Flüssig, und zwar gemessen
 
-<img src=".github/screenshots/tempo.webp" width="100%" alt="Filme: längster Hänger 620 ms bisher, 98 ms neu. Filme: verpasste Bilder je Sekunde 19,7 bisher, 7,8 neu. Startseite: verpasste Bilder je Sekunde 24,8 bisher, 9,3 neu.">
+<img src=".github/screenshots/tempo.webp" width="100%" alt="Beim Blättern, Jellyfin für Android TV 0.20.2 gegen Ephyro 1.3. Filme, langsamstes Bild: 402 ms gegen 41 ms. Filme, ausgefallene Bilder je Sekunde: 39,8 gegen 0,9. Startseite, ausgefallene Bilder je Sekunde: 27,2 gegen 1,1.">
 
-<sub>Gemessen auf einem Fire-TV-Fernseher mit rund 700 Filmen, Ephyro 0.7.0 gegen die neu gebauten Seiten, beim Blättern.</sub>
+<sub>Gemessen auf einem Fire-TV-Fernseher mit rund 700 Filmen, Werkseinstellungen, Taste gedrückt gehalten, mittlerer Wert aus mindestens fünf Durchgängen.</sub>
 
 - **Bibliotheken laden im Hintergrund ganz nach**, danach springt die Buchstabenleiste sofort zum Ziel
 - **Startseite sofort da:** Weiterschauen, Als Nächstes und neue Titel kommen aus dem Zwischenspeicher, noch bevor der Server antwortet
