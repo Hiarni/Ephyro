@@ -526,6 +526,7 @@ class ExoPlayerBackend(
 		currentStream = null
 		endedStream = null
 		pendingTracks = null
+		subtitleShift.delay = Duration.ZERO
 		audioPipeline.stop()
 		// The next item reads the options again
 		sessionActive = false

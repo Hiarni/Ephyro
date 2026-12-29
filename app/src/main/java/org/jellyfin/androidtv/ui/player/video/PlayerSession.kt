@@ -28,6 +28,7 @@ import org.jellyfin.sdk.model.extensions.ticks
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.flow.emptyFlow
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.track.SUBTITLES_OFF
 
@@ -189,6 +190,9 @@ class PlayerSession(
 		playbackManager.backend.subtitleDelay = (playbackManager.backend.subtitleDelay + by).coerceIn(-MAX_SUBTITLE_DELAY, MAX_SUBTITLE_DELAY)
 		readSubtitleDelay()
 	}
+
+	/** Another stream took over, or none is left. Later than [entry]: until then the backend still plays the one before. */
+	val streamChanges: Flow<*> get() = playbackManager.getService<MediaStreamService>()?.currentStream ?: emptyFlow<Unit>()
 
 	/** Another video starts without a delay. */
 	fun readSubtitleDelay() {

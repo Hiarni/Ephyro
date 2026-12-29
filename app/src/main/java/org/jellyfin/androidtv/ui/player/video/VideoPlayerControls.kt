@@ -172,9 +172,9 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 
 	LaunchedEffect(entry) {
 		trickplay.clear()
-		session.readSubtitleDelay()
 		state.onItemChanged()
 	}
+	LaunchedEffect(session) { session.streamChanges.collect { session.readSubtitleDelay() } }
 	FollowSkipOffers(session, state)
 	MatchFrameRate(source.takeIf { !live }, live, userPreferences[UserPreferences.refreshRateSwitchingBehavior])
 	LaunchedEffect(session) { session.pausedChanges.collect(state::onPausedChanged) }
