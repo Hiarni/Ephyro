@@ -37,6 +37,18 @@ private val spentMediaStreamKey = ElementKey<PlayableMediaStream>("SpentMediaStr
  */
 private var QueueEntry.spentStream by element(spentMediaStreamKey)
 
+/** What came of [MediaStreamService.refreshStream]. */
+enum class StreamRefresh {
+	/** The new stream was handed to the backend. */
+	REPLACED,
+
+	/** There is no new stream, the old one plays on. */
+	KEPT,
+
+	/** There is no new stream and the old one is over, or another entry or request came in between. */
+	NONE,
+}
+
 /**
  * Resolves the stream of the current queue entry and hands it to the backend, and preloads the next one.
  *
@@ -123,16 +135,16 @@ class MediaStreamService internal constructor(
 	 * Resolve the stream of [entry] again, for example to play other tracks while transcoding, and play it when [entry] is still
 	 * the current entry. The old stream is released first (a running transcode is stopped, best effort). [seekTo] is asked right
 	 * before the new stream is handed over, while the backend still knows the old position; the new stream continues there, null
-	 * leaves it at its start. Returns true when the new stream was handed to the backend. A failure goes to the
+	 * leaves it at its start. A failure goes to the
 	 * [MediaStreamFailureHandler]; without one, or with [keepOld] while the old stream, a file, plays, the backend goes on with that.
 	 */
 	suspend fun refreshStream(
 		entry: QueueEntry,
 		keepOld: Boolean = false,
 		seekTo: () -> Duration? = { null },
-	): Boolean = withContext(mainDispatcher) {
+	): StreamRefresh = withContext(mainDispatcher) {
 		// Too late: raising the counter now would drop the request of the entry that is current
-		if (currentEntry !== entry) return@withContext false
+		if (currentEntry !== entry) return@withContext StreamRefresh.NONE
 
 		val request = ++requestCounter
 
@@ -145,21 +157,21 @@ class MediaStreamService internal constructor(
 			if (oldStream.liveStreamId != null && hasStopped) awaitStopReported(oldStream)
 		}
 
-		val (stream, error) = resolveCurrent(entry, request) ?: return@withContext false
+		val (stream, error) = resolveCurrent(entry, request) ?: return@withContext StreamRefresh.NONE
 		if (stream == null) {
 			// Only a file is still there after the release, a transcode or a channel was ended
 			val file = oldStream?.takeIf { it.conversionMethod == MediaConversionMethod.None && it.liveStreamId == null }
 			if (keepOld && file != null && _currentStream.value === file && !hasStopped) {
 				Timber.i("No other stream for $entry, the old one plays on")
 				entry.spentStream = null
-			} else {
-				handleFailure(entry, error)
+				return@withContext StreamRefresh.KEPT
 			}
-			return@withContext false
+			handleFailure(entry, error)
+			return@withContext StreamRefresh.NONE
 		}
 
 		entry.handOver(stream, seekTo())
-		true
+		StreamRefresh.REPLACED
 	}
 
 	/** The player goes on to stopped right after an error. */

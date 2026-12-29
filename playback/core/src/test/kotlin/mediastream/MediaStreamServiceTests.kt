@@ -397,7 +397,7 @@ class MediaStreamServiceTests : FunSpec({
 		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a) }
 		player.resolver.answer(a, null)
 
-		refresh.await() shouldBe false
+		refresh.await() shouldBe StreamRefresh.NONE
 		handler.failures shouldBe listOf(a to null)
 		player.service.currentStream.value.shouldBeNull()
 	}
@@ -414,7 +414,7 @@ class MediaStreamServiceTests : FunSpec({
 		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a, keepOld = true) }
 		player.resolver.answer(a, null)
 
-		refresh.await() shouldBe false
+		refresh.await() shouldBe StreamRefresh.KEPT
 		handler.failures.shouldBeEmpty()
 		// Only for the empty queue at the start
 		verify(exactly = 1) { player.backend.stop() }
@@ -433,7 +433,7 @@ class MediaStreamServiceTests : FunSpec({
 		player.playState.value = PlayState.ERROR
 		player.resolver.answer(a, null)
 
-		refresh.await() shouldBe false
+		refresh.await() shouldBe StreamRefresh.NONE
 		handler.failures.size shouldBe 1
 	}
 
@@ -448,7 +448,7 @@ class MediaStreamServiceTests : FunSpec({
 		position = 20.seconds
 		player.resolver.answer(a, stream(a, method = MediaConversionMethod.Transcode))
 
-		refresh.await() shouldBe true
+		refresh.await() shouldBe StreamRefresh.REPLACED
 		verifyOrder {
 			player.backend.playItem(a)
 			player.backend.seekTo(20.seconds)
@@ -466,12 +466,12 @@ class MediaStreamServiceTests : FunSpec({
 		val first = scope.async { player.service.refreshStream(a) }
 		val second = scope.async { player.service.refreshStream(a) }
 		player.resolver.answer(a, stream(a, method = MediaConversionMethod.Remux))
-		first.await() shouldBe false
+		first.await() shouldBe StreamRefresh.NONE
 		a.mediaStream shouldBeSameInstanceAs old
 
 		val newest = stream(a, method = MediaConversionMethod.Transcode)
 		player.resolver.answer(a, newest)
-		second.await() shouldBe true
+		second.await() shouldBe StreamRefresh.REPLACED
 		a.mediaStream shouldBeSameInstanceAs newest
 		player.service.currentStream.value shouldBeSameInstanceAs newest
 	}
@@ -484,7 +484,7 @@ class MediaStreamServiceTests : FunSpec({
 		player.entries.value = a
 		player.entries.value = b
 
-		player.service.refreshStream(a) shouldBe false
+		player.service.refreshStream(a) shouldBe StreamRefresh.NONE
 		player.resolver.answer(b, stream(b))
 
 		verify(exactly = 1) { player.backend.playItem(b) }
@@ -505,7 +505,7 @@ class MediaStreamServiceTests : FunSpec({
 		val new = stream(a, method = MediaConversionMethod.Transcode)
 		player.resolver.answer(a, new)
 
-		refresh.await() shouldBe true
+		refresh.await() shouldBe StreamRefresh.REPLACED
 		a.mediaStream shouldBeSameInstanceAs new
 		verify(exactly = 2) { player.backend.playItem(a) }
 	}
@@ -522,7 +522,7 @@ class MediaStreamServiceTests : FunSpec({
 		player.entries.value = b
 		player.resolver.answer(a, stream(a))
 
-		refresh.await() shouldBe false
+		refresh.await() shouldBe StreamRefresh.NONE
 		verify(exactly = 1) { player.backend.playItem(a) }
 		verify(exactly = 1) { player.backend.playItem(b) }
 	}
@@ -540,7 +540,7 @@ class MediaStreamServiceTests : FunSpec({
 
 		// A late live answer is closed, the old stream stays for the stop report
 		player.resolver.answer(a, stream(a, liveStreamId = "live-late"))
-		refresh.await() shouldBe false
+		refresh.await() shouldBe StreamRefresh.NONE
 		a.mediaStream shouldBeSameInstanceAs old
 
 		player.entries.value = a
@@ -686,7 +686,7 @@ class MediaStreamServiceTests : FunSpec({
 			reporter.reported.complete(Unit)
 			player.resolver.requested shouldBe listOf(channel, channel)
 			player.resolver.answer(channel, stream(channel, liveStreamId = "live-2"))
-			refreshed.await() shouldBe true
+			refreshed.await() shouldBe StreamRefresh.REPLACED
 		}
 	}
 

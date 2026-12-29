@@ -287,6 +287,120 @@ class TrackSelectionServiceTests : FunSpec({
 		setup.selections.last().let { it.audio to it.subtitle } shouldBe (1 to 3)
 	}
 
+	fun Setup.answer(audio: Boolean = true, subtitle: Boolean = true) =
+		selections.last().onResult(TrackSelectionResult(audioSelected = audio, subtitleSelected = subtitle))
+	val external = audioTrack(7, "fre", containerIndex = null)
+
+	test("going back also after the server first sent the file again") {
+		val setup = Setup().started()
+		val entry = setup.play(subtitle = 3, tracks = allTracks + external).queueEntry
+		setup.answer()
+		setup.service.selectAudio(7)
+		setup.languages.audioLanguage shouldBe "fre"
+		setup.player.refreshes.single().done.complete(true)
+		setup.play(entry, subtitle = 3, audio = 7, tracks = allTracks + external, identifier = "same file")
+		setup.player.refreshes shouldHaveSize 2
+		setup.player.refreshes.last().done.complete(false)
+
+		setup.selected shouldBe (1 to 3)
+		setup.selections.last().let { it.audio to it.subtitle } shouldBe (1 to 3)
+		// Nor does the next item start with it
+		setup.languages.audioLanguage.shouldBeNull()
+		setup.languages.audioTrait.shouldBeNull()
+	}
+
+	test("audio the player can't play and the server does not convert goes back to the one before") {
+		val setup = Setup().started()
+		val entry = setup.play(subtitle = 3).queueEntry
+		setup.answer()
+		setup.service.selectAudio(2)
+		setup.answer(audio = false)
+		setup.player.refreshes.last().done.complete(false)
+
+		setup.selected shouldBe (1 to 3)
+		entry.streamOptions?.audioStreamIndex shouldBe 1
+		setup.selections.last().audio shouldBe 1
+		setup.languages.audioLanguage.shouldBeNull()
+	}
+
+	test("remembered audio nobody can play: another track plays, with the subtitles") {
+		val setup = Setup().started()
+		setup.languages.audioLanguage = "fre"
+		val entry = setup.play(subtitle = 3, tracks = allTracks + external).queueEntry
+		setup.player.refreshes.single().done.complete(false)
+
+		setup.selected shouldBe (1 to 3)
+		entry.streamOptions?.audioStreamIndex shouldBe 1
+		setup.selections.last().let { it.audio to it.subtitle } shouldBe (1 to 3)
+	}
+
+	test("what the file has of the choice stays, also when the player refuses it") {
+		val setup = Setup().started()
+		setup.play(subtitle = 3)
+		setup.answer()
+		setup.service.selectSubtitle(5)
+		setup.service.selectAudio(2)
+		setup.player.refreshes.toList().forEach { it.done.complete(false) }
+		setup.selected shouldBe (2 to 3)
+		setup.languages.audioLanguage shouldBe "ger"
+		setup.languages.subtitleLanguage.shouldBeNull()
+
+		setup.answer(audio = false)
+		setup.selected shouldBe (1 to 3)
+		setup.languages.audioLanguage.shouldBeNull()
+	}
+
+	test("a request that was overtaken does not undo the choice") {
+		val setup = Setup().started()
+		val entry = setup.play(tracks = allTracks + external).queueEntry
+		setup.answer()
+		setup.service.selectAudio(7)
+		setup.player.refreshes.single().run {
+			overtaken = true
+			done.complete(false)
+		}
+		entry.streamOptions?.audioStreamIndex shouldBe 7
+	}
+
+	test("subtitles that were off already do not come back") {
+		val setup = Setup().started()
+		setup.play(subtitle = 3, tracks = allTracks + external)
+		setup.answer()
+		setup.service.selectSubtitle(4)
+		setup.answer(subtitle = false)
+		setup.service.selectAudio(7)
+		setup.player.refreshes.last().done.complete(false)
+		setup.selected shouldBe (1 to SUBTITLES_OFF)
+	}
+
+	test("going back while added subtitles are on their way asks for them once more, then keeps the new numbers") {
+		val setup = Setup().started()
+		val entry = setup.play(subtitle = 3, tracks = allTracks + external).queueEntry
+		setup.answer()
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3, 8), listOf(4, 5, 6))
+		setup.service.selectAudio(7)
+		setup.player.refreshes.toList().forEach { it.done.complete(false) }
+		entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (2 to 0)
+		setup.languages.subtitleLanguage shouldBe "ita"
+
+		setup.player.refreshes shouldHaveSize 3
+		setup.player.refreshes.last().done.complete(false)
+		setup.player.refreshes shouldHaveSize 3
+		setup.selected shouldBe (1 to 3)
+		entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (2 to 4)
+		setup.languages.subtitleLanguage.shouldBeNull()
+		setup.service.selectAudio(2)
+		entry.streamOptions?.audioStreamIndex shouldBe 3
+	}
+
+	test("subtitles the file does not have anymore are asked for by language") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), listOf(4, 5))
+		setup.service.selectSubtitle(5)
+		entry.streamOptions?.subtitleStreamIndex.shouldBeNull()
+	}
+
 	test("a stream the server converted is not kept, it was ended") {
 		val setup = Setup().started()
 		setup.play(method = MediaConversionMethod.Transcode)

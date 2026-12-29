@@ -69,13 +69,20 @@ class TrackSelectionService(
 	 * The [subtitle] to show, null for the one in the language chosen last. [audio] and [subtitles] have the new numbers by those in
 	 * [tracks].
 	 */
-	private class Arriving(val entry: QueueEntry, val subtitle: Int?, val audio: Map<Int, Int?>, val subtitles: Map<Int, Int?>)
+	private class Arriving(val entry: QueueEntry, val subtitle: Int?, val audio: Map<Int, Int?>, val subtitles: Map<Int, Int?>) {
+		fun subtitleNumber(index: Int): Int? = if (index == SUBTITLES_OFF) SUBTITLES_OFF else subtitles[index]
+		fun showing(index: Int) = Arriving(entry, subtitleNumber(index), audio, subtitles)
+	}
 
-	/** What the player took of the stream that plays, null when not known. */
-	private var playingAudio: MediaStreamAudioTrack? = null
-	private var playingSubtitle: PlayingSubtitle? = null
+	/** The tracks of the current entry the player last took, to go back to when the server has no stream with others. */
+	private var takenAudio: Taken? = null
+	private var takenSubtitle: Taken? = null
 
-	private class PlayingSubtitle(val track: MediaStreamSubtitleTrack?)
+	/** The audio track of the current entry the player can't play from the file. */
+	private var refusedAudio: Int? = null
+
+	/** [index] is null before the player took any. [language] and [trait] are what [languages] had then. */
+	private class Taken(val index: Int?, val language: String?, val trait: TrackTrait?)
 
 	override suspend fun onInitialize() {
 		manager.getService<MediaStreamService>()?.currentStream
@@ -85,9 +92,8 @@ class TrackSelectionService(
 
 	private fun onStreamChanged(stream: PlayableMediaStream?) {
 		currentStream = stream
+		updateTaken(stream?.queueEntry)
 		arriving = null
-		playingAudio = null
-		playingSubtitle = null
 		if (stream != null) forgetStartOfLastEntry(stream.queueEntry)
 		val options = stream?.queueEntry?.streamOptions
 		if (stream == null || options == null || !stream.queueEntry.isVideoPlayback) {
@@ -111,6 +117,20 @@ class TrackSelectionService(
 		// The stream starts only now: a resume position may not have reached the player yet
 		val startPosition = state.positionInfo.active.takeIf { it > Duration.ZERO } ?: options.startTicks?.ticks
 		applySelection(stream, options, startPosition, starts = true)
+	}
+
+	/** What was taken counts for the other streams of [entry] too, under the new numbers when its file changed. */
+	private fun updateTaken(entry: QueueEntry?) {
+		val coming = arriving
+		if (entry == null || entry !== lastEntry || takenAudio == null) {
+			takenAudio = Taken(null, languages.audioLanguage, languages.audioTrait).takeIf { entry != null }
+			takenSubtitle = Taken(null, languages.subtitleLanguage, languages.subtitleTrait).takeIf { entry != null }
+			refusedAudio = null
+		} else if (coming?.entry === entry) {
+			takenAudio = takenAudio?.run { Taken(index?.let(coming.audio::get), language, trait) }
+			takenSubtitle = takenSubtitle?.run { Taken(index?.let(coming::subtitleNumber), language, trait) }
+			refusedAudio = refusedAudio?.let(coming.audio::get)
+		}
 	}
 
 	/** The start position counts once: going back to an entry plays it from its beginning, also when it needs a new stream. */
@@ -157,14 +177,11 @@ class TrackSelectionService(
 		languages.subtitleTrait = track?.let { TrackTrait(it.title, it.isForced) }
 
 		Timber.i("Switching subtitles from ${_tracks.value.selectedSubtitle} to ${track?.index}")
+		val chosen = track?.index ?: SUBTITLES_OFF
 		// Instead of the ones just added
-		val number = arriving?.takeIf { it.entry === stream.queueEntry }?.let { coming ->
-			val number = if (track == null) SUBTITLES_OFF else coming.subtitles[track.index]
-			arriving = Arriving(coming.entry, number, coming.audio, coming.subtitles)
-			number
-		} ?: track?.index ?: SUBTITLES_OFF
-		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = number)
-		_tracks.value = _tracks.value.copy(selectedSubtitle = track?.index ?: SUBTITLES_OFF)
+		arriving = arriving?.takeIf { it.entry === stream.queueEntry }?.showing(chosen)
+		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = subtitleNumber(stream.queueEntry, chosen))
+		_tracks.value = _tracks.value.copy(selectedSubtitle = chosen)
 		applySelection(stream, stream.queueEntry.streamOptions ?: return false)
 		return _tracks.value.selectedSubtitle == index
 	}
@@ -191,6 +208,12 @@ class TrackSelectionService(
 	private fun audioNumber(entry: QueueEntry, index: Int): Int? {
 		val coming = arriving?.takeIf { it.entry === entry } ?: return index
 		return coming.audio[index]
+	}
+
+	/** The same for the subtitles [index]. Null when they are gone, those in the language chosen last show then. */
+	private fun subtitleNumber(entry: QueueEntry, index: Int): Int? {
+		val coming = arriving?.takeIf { it.entry === entry } ?: return index
+		return coming.subtitleNumber(index)
 	}
 
 	/** The playing stream when it is still the one of the current entry, not one that is about to be left. */
@@ -240,19 +263,46 @@ class TrackSelectionService(
 		val oneAudioTrack = stream.conversionMethod != MediaConversionMethod.None || selection.audio.size == 1
 		// The player may answer at once, and that may ask for a new stream too
 		val restarting = !starts && streamRestartService.isRestarting(stream.queueEntry)
-		manager.backend.selectTracks(
-			audio = audio.takeUnless { oneAudioTrack || audioAction != TrackAction.IN_PLACE },
-			subtitle = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE || it?.index == stream.burnedInSubtitleIndex },
-		) { result ->
-			if (selectableStream() === stream) {
-				if (result.audioSelected && audioAction == TrackAction.IN_PLACE) playingAudio = audio
-				if (result.subtitleSelected) playingSubtitle = PlayingSubtitle(subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE })
-			}
-			onSelectionResult(stream, audio, subtitle, result)
-		}
+		val audioInPlace = audio?.takeIf { audioAction == TrackAction.IN_PLACE }
+		val shown = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE }
+		selectInPlayer(
+			stream = stream,
+			audio = audioInPlace.takeUnless { oneAudioTrack },
+			subtitle = shown.takeUnless { it?.index == stream.burnedInSubtitleIndex },
+			takes = audioInPlace?.index to (shown?.index ?: SUBTITLES_OFF),
+		) { result -> onSelectionResult(stream, audio, subtitle, result) }
 
 		// A new stream was on its way for another reason, it was asked for without this choice. The options have it already
 		if (restarting) streamRestartService.restart(stream.queueEntry) { it }
+	}
+
+	/**
+	 * Tell the player to play [audio], null for its own choice, and to show [subtitle]. [takes] are the audio track (null when it is
+	 * not known) and the subtitles that play once it did.
+	 */
+	private fun selectInPlayer(
+		stream: PlayableMediaStream,
+		audio: MediaStreamAudioTrack?,
+		subtitle: MediaStreamSubtitleTrack?,
+		takes: Pair<Int?, Int>,
+		onResult: (TrackSelectionResult) -> Unit,
+	) {
+		// As they are now: the player may answer after the next choice
+		val (audioIndex, subtitleIndex) = takes
+		val asAudio = Taken(audioIndex, languages.audioLanguage, languages.audioTrait)
+		val asSubtitle = Taken(subtitleIndex, languages.subtitleLanguage, languages.subtitleTrait)
+		manager.backend.selectTracks(audio, subtitle) { result ->
+			if (selectableStream() === stream) {
+				if (!result.audioSelected) {
+					refusedAudio = audioIndex
+				} else if (audioIndex != null) {
+					takenAudio = asAudio
+					if (refusedAudio == audioIndex) refusedAudio = null
+				}
+				takenSubtitle = asSubtitle.takeIf { result.subtitleSelected } ?: Taken(SUBTITLES_OFF, asSubtitle.language, asSubtitle.trait)
+			}
+			onResult(result)
+		}
 	}
 
 	/** The player does not have a track that should be in the stream, or can't decode it: ask the server once, then give up. */
@@ -310,22 +360,59 @@ class TrackSelectionService(
 		}
 	}
 
-	/** There is no stream with the chosen tracks and [stream] plays on: with the tracks it had before. */
+	/** There is no stream with the chosen tracks, the file [stream] plays on: with those of them it has, else with what it had before. */
 	private fun goBackToPlaying(stream: PlayableMediaStream) {
 		if (selectableStream() !== stream) return
-		val audio = playingAudio
-		val subtitle = playingSubtitle?.track
-		Timber.w("No stream with the chosen tracks, going back to ${audio?.index} and ${subtitle?.index}")
-		arriving = null
-		_tracks.value = _tracks.value.run {
-			copy(selectedAudio = audio?.index ?: selectedAudio, selectedSubtitle = subtitle?.index ?: SUBTITLES_OFF)
-		}
 		val entry = stream.queueEntry
-		entry.streamOptions = entry.streamOptions?.copy(
-			audioStreamIndex = _tracks.value.selectedAudio,
-			subtitleStreamIndex = _tracks.value.selectedSubtitle,
+		val options = entry.streamOptions ?: return
+		val current = _tracks.value
+		val playable = current.audio.filter { it.index != refusedAudio && audioAction(it, stream, options.canTranscode) == TrackAction.IN_PLACE }
+		val showable = current.subtitles.filter {
+			subtitleAction(it, stream, options.burnInSubtitles, options.canTranscode) == TrackAction.IN_PLACE
+		}
+		val audio = listOf(current.selectedAudio, takenAudio?.index, stream.audioIndex)
+			.firstNotNullOfOrNull { index -> playable.firstOrNull { it.index == index } } ?: playable.firstOrNull()
+		if (audio?.index != current.selectedAudio) {
+			languages.audioLanguage = takenAudio?.language
+			languages.audioTrait = takenAudio?.trait
+		}
+
+		// The added subtitles may only have failed together with the audio
+		val coming = arriving?.takeIf { it.entry === entry }
+		if (coming != null && audio != null && audio.index != current.selectedAudio) {
+			_tracks.value = current.copy(selectedAudio = audio.index)
+			restart(stream) { it.copy(audioStreamIndex = coming.audio[audio.index]) }
+			return
+		}
+
+		val subtitle = listOf(current.selectedSubtitle, takenSubtitle?.index)
+			.firstNotNullOfOrNull { index -> if (index == SUBTITLES_OFF) index else showable.firstOrNull { it.index == index }?.index }
+			?: SUBTITLES_OFF
+		if (subtitle != current.selectedSubtitle || (coming != null && coming.subtitle != coming.subtitleNumber(subtitle))) {
+			languages.subtitleLanguage = takenSubtitle?.language
+			languages.subtitleTrait = takenSubtitle?.trait
+		}
+
+		Timber.w("No stream with the chosen tracks, going on with ${audio?.index} and $subtitle")
+		// The file stays the changed one: the next request still needs the new numbers
+		arriving = coming?.showing(subtitle)
+		_tracks.value = current.copy(selectedAudio = audio?.index, selectedSubtitle = subtitle)
+		entry.streamOptions = options.copy(
+			audioStreamIndex = audio?.let { audioNumber(entry, it.index) },
+			subtitleStreamIndex = subtitleNumber(entry, subtitle),
 		)
-		manager.backend.selectTracks(audio.takeIf { _tracks.value.audio.size > 1 }, subtitle) {}
+		selectInPlayer(
+			stream = stream,
+			audio = audio.takeIf { current.audio.size > 1 },
+			subtitle = showable.firstOrNull { it.index == subtitle },
+			takes = audio?.index to subtitle,
+		) { result ->
+			if (selectableStream() === stream) {
+				if (!result.subtitleSelected) turnOffSubtitles()
+				// Chosen while the new stream was on its way, the player did not see it before. Each one is refused once at most
+				if (!result.audioSelected && audio?.index != takenAudio?.index) goBackToPlaying(stream)
+			}
+		}
 	}
 
 	// Live TV ignores the transcode setting

@@ -21,6 +21,7 @@ import org.jellyfin.playback.core.mediastream.MediaStreamContainer
 import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.mediastream.StartDelayService
+import org.jellyfin.playback.core.mediastream.StreamRefresh
 import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PositionInfo
@@ -56,8 +57,18 @@ internal class TestPlayer(private val job: Job) {
 		val entry: QueueEntry,
 		val keepOld: Boolean,
 		val seekTo: () -> Duration?,
+		/** Whether the new stream came. */
 		val done: CompletableDeferred<Boolean> = CompletableDeferred(),
-	)
+	) {
+		/** Another entry or request came in between. */
+		var overtaken = false
+		val result get() = when {
+			overtaken -> StreamRefresh.NONE
+			done.getCompleted() -> StreamRefresh.REPLACED
+			keepOld -> StreamRefresh.KEPT
+			else -> StreamRefresh.NONE
+		}
+	}
 
 	val refreshes = mutableListOf<Refresh>()
 
@@ -75,7 +86,10 @@ internal class TestPlayer(private val job: Job) {
 	val mediaStreamService = mockk<MediaStreamService> {
 		every { currentStream } returns collectedStream
 		coEvery { refreshStream(any(), any(), any()) } coAnswers {
-			Refresh(firstArg(), secondArg(), thirdArg()).also(refreshes::add).done.await()
+			Refresh(firstArg(), secondArg(), thirdArg()).also(refreshes::add).run {
+				done.await()
+				result
+			}
 		}
 	}
 	val queue = mockk<QueueService> {

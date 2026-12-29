@@ -7,6 +7,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.yield
 import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.mediastream.StartDelayService
+import org.jellyfin.playback.core.mediastream.StreamRefresh
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
 import org.jellyfin.playback.core.queue.QueueEntry
@@ -32,7 +33,7 @@ class StreamRestartService(
 		var position: Duration?,
 		/** The options of the stream that plays on when there is no new one, null when it has to be replaced. */
 		val kept: StreamOptions?,
-		val onKept: List<() -> Unit>,
+		val onKept: (() -> Unit)?,
 	)
 
 	private var restart: Restart? = null
@@ -48,8 +49,8 @@ class StreamRestartService(
 	/**
 	 * Request the stream of [entry] again with its options changed by [change]. Playback goes on at [position], or without one
 	 * where the old stream is when the new one takes over. Live TV has no position. Returns false when [entry] is not current or
-	 * has no options (music). With [keepOld] the old stream plays on, with its options, when the server has no other one; [onKept]
-	 * is called then.
+	 * has no options (music). With [keepOld] the old stream plays on, with its options, when the server has no other one; the
+	 * newest [onKept] is called then.
 	 */
 	fun restart(
 		entry: QueueEntry,
@@ -80,25 +81,25 @@ class StreamRestartService(
 			entry = entry,
 			position = target.takeUnless { live },
 			kept = unfinished?.kept ?: options.takeIf { keepOld },
-			onKept = unfinished?.onKept.orEmpty() + listOfNotNull(onKept),
+			onKept = onKept ?: unfinished?.onKept,
 		)
 		this.restart = restart
 		coroutineScope.launch(mainDispatcher) {
 			try {
 				var paused = false
-				val restarted = mediaStreamService.refreshStream(entry, keepOld = restart.kept != null) {
+				val result = mediaStreamService.refreshStream(entry, keepOld = restart.kept != null) {
 					val plays = mediaStreamService.plays(entry)
 					// Loading, or held by the start delay, is not paused by the user
 					paused = plays && state.playState.value == PlayState.PAUSED && !state.buffering.value &&
 						manager.getService<StartDelayService>()?.isWaiting != true
 					if (live) null else restart.position ?: if (plays) state.positionInfo.active else null
 				}
-				if (!restarted && restart.kept != null && this@StreamRestartService.restart === restart) {
+				if (result != StreamRefresh.REPLACED && restart.kept != null && this@StreamRestartService.restart === restart) {
 					entry.goBackTo(restart.kept)
-					restart.onKept.forEach { it() }
+					if (result == StreamRefresh.KEPT) restart.onKept?.invoke()
 				}
 				// The backend plays what it gets, in the step after this one: a paused video stays paused
-				if (restarted && paused) {
+				if (result == StreamRefresh.REPLACED && paused) {
 					yield()
 					if (manager.queue.entry.value === entry) state.pause()
 				}
