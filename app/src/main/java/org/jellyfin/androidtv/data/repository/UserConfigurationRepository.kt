@@ -31,8 +31,8 @@ class UserConfigurationRepository(
 			user.copy(configuration = configuration)
 		}
 
-		// Both in one step of the caller: whoever follows the user finds the rows outdated too
-		if (userRepository.currentUser.value?.id == user.id) userRepository.setCurrentUser(user)
+		// First of the two: whoever follows the user looks at once whether the rows are outdated
 		dataRefreshService.lastLibraryChange = Instant.now()
+		if (userRepository.currentUser.value?.id == user.id) userRepository.setCurrentUser(user)
 	}
 }

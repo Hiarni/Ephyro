@@ -19,6 +19,8 @@ import org.jellyfin.sdk.model.api.SubtitlePlaybackMode
 import org.jellyfin.sdk.model.api.UserConfiguration
 import org.jellyfin.sdk.model.api.UserDto
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class UserConfigurationRepositoryTests : FunSpec({
 	fun user(excluded: UUID? = null) = UserDto(
@@ -55,12 +57,20 @@ class UserConfigurationRepositoryTests : FunSpec({
 			val users = UserRepositoryImpl().apply { setCurrentUser(atStart) }
 			users.currentUser.value.latestWatched shouldBe false
 
+			val refresh = DataRefreshService()
+			var outdated = false
+			val follower = launch(Dispatchers.Unconfined) {
+				users.currentUser.collect { if (it.latestWatched) outdated = refresh.lastLibraryChange != null }
+			}
 			UserConfigurationRepository(
-				mockk<ApiClient> { every { getOrCreateApi(UserApi::class, any()) } returns userApi }, users, DataRefreshService(),
+				mockk<ApiClient> { every { getOrCreateApi(UserApi::class, any()) } returns userApi }, users, refresh,
 			).setLatestWatched(true)
+			follower.cancel()
 
 			sent.captured shouldBe now.configuration?.copy(hidePlayedInLatest = false)
 			users.currentUser.value.latestWatched shouldBe true
+			// Who follows the user finds the rows outdated already
+			outdated shouldBe true
 		}
 	}
 
