@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
@@ -66,6 +68,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		onClose = { settingPin = false },
 	)
 	val scope = rememberCoroutineScope()
+	val focusManager = LocalFocusManager.current
 
 	SettingsColumn(
 		title = stringResource(R.string.pref_servers_accounts),
@@ -113,10 +116,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		if (session != null) item {
 			ListButton(
 				headingContent = { Text(stringResource(R.string.pref_pin)) },
-				captionContent = {
-					// "Forgotten?" lets everybody in then
-					Text(stringResource(if (user?.hasPassword == false) R.string.pref_pin_no_password else R.string.pref_pin_description))
-				},
+				captionContent = { Text(stringResource(R.string.pref_pin_description)) },
 				trailingContent = {
 					Text(
 						text = stringResource(if (hasPin) R.string.pin_set else R.string.pin_not_set),
@@ -132,7 +132,14 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		if (session != null && hasPin) item {
 			ListButton(
 				headingContent = { Text(stringResource(R.string.pin_remove)) },
-				onClick = { scope.launch { if (pins.set(session.serverId, session.userId, null)) hasPin = false } },
+				onClick = {
+					scope.launch {
+						if (!pins.set(session.serverId, session.userId, null)) return@launch
+						// This button goes, the focus would start over at the top
+						focusManager.moveFocus(FocusDirection.Up)
+						hasPin = false
+					}
+				},
 				modifier = Modifier.focusKey("pin_remove")
 			)
 		}

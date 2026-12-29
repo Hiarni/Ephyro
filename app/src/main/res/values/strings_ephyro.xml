@@ -457,7 +457,7 @@
 	<string name="play_with">Play with %1$s</string>
 	<string name="detail_tracks">Audio and subtitles</string>
 	<string name="pref_pin">PIN for this account</string>
-	<string name="pref_pin_description">When signing in and switching, only on this device</string>
+	<string name="pref_pin_description">When signing in and switching, only on this device. Protects accounts that have a password</string>
 	<string name="pin_set">Set</string>
 	<string name="pin_not_set">Not set</string>
 	<string name="pin_remove">Remove PIN</string>
@@ -469,5 +469,4 @@
 	<string name="pin_forgotten">Forgotten? Use the password</string>
 	<string name="pin_delete_digit">Delete the last digit</string>
 	<string name="pin_asked">Asks for a PIN</string>
-	<string name="pref_pin_no_password">This account has no password on the server: without one, the PIN is easy to get around</string>
 </resources>

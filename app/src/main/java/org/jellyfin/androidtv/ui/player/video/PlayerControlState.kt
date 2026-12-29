@@ -44,9 +44,9 @@ interface PlayerControlTarget {
 	fun shiftSubtitles(by: Duration)
 }
 
-/** The menus of the player. [MORE] leads to the others. */
-private val subtitleSearchMenus get() = setOf(PlayerMenu.SUBTITLE_SEARCH, PlayerMenu.SUBTITLE_LANGUAGE)
+private val subtitleSearchMenus = setOf(PlayerMenu.SUBTITLE_SEARCH, PlayerMenu.SUBTITLE_LANGUAGE)
 
+/** The menus of the player. [MORE] leads to the others. */
 enum class PlayerMenu { MORE, SUBTITLES, AUDIO, SLEEP_TIMER, SPEED, QUALITY, ZOOM, RECORD, SUBTITLE_SEARCH, SUBTITLE_LANGUAGE }
 
 /** A jump the user is choosing or has just chosen: from [origin] to [target]. */
