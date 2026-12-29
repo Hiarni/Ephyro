@@ -139,6 +139,14 @@ class SeekServiceTests : FunSpec({
 		player.refreshes.size shouldBe 0
 	}
 
+	test("a file the player can seek in misses no start") {
+		val (player, _) = setup(seekable = true)
+		player.awaitStreamCollector()
+		val entry = videoEntry(options = StreamOptions(startTicks = 20.minutes.inWholeTicks))
+		player.play(testStream(entry))
+		entry.missedStart shouldBe null
+	}
+
 	test("the end of a skipped part at the end of the item ends the item") {
 		val (player, seeks) = setup(seekable = true)
 		player.play(testStream(videoEntry()))

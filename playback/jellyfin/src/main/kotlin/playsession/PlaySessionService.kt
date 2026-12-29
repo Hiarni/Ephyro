@@ -86,7 +86,12 @@ class PlaySessionService(
 				}
 			}
 
-			is PlayerBackendEvent.MediaStreamEnded -> sendStreamStop(event.stream, event.position)
+			is PlayerBackendEvent.MediaStreamEnded -> {
+				sendStreamStop(event.stream, event.position)
+				// Watched: the next time counts from the beginning
+				event.stream.queueEntry.missedStart = null
+			}
+
 			is PlayerBackendEvent.MediaStreamReplaced -> sendStreamStop(event.stream, event.position)
 			is PlayerBackendEvent.VideoSizeChanged -> Unit
 		}

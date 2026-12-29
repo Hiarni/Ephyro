@@ -120,12 +120,13 @@ class SeekService(
 			while (manager.backend.isSeekable() == null) delay(SEEKABLE_CHECK_INTERVAL)
 			manager.backend.isSeekable()
 		}
-		val target = early ?: entry.streamOptions?.startTicks?.ticks
+		val start = entry.streamOptions?.startTicks?.ticks ?: Duration.ZERO
+		val target = early ?: start
 		early = null
-		if (seekable == false && target != null && target > Duration.ZERO) {
+		if (seekable == false) {
 			// Of a later file stream only a position after it counts
-			entry.missedStart = maxOf(target, entry.missedStart ?: Duration.ZERO)
-			onSeek(target, SeekKind.ABSOLUTE)
+			if (start > Duration.ZERO) entry.missedStart = maxOf(start, entry.missedStart ?: Duration.ZERO)
+			if (target > Duration.ZERO) onSeek(target, SeekKind.ABSOLUTE)
 		}
 	}
 

@@ -167,6 +167,21 @@ class PlaySessionServiceTests : FunSpec({
 		}
 	}
 
+	test("once it was watched to the end it counts from the beginning again") {
+		session {
+			val entry = videoEntry().also { it.missedStart = 30.minutes }
+			val stream = testStream(entry)
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			player.events.tryEmit(PlayerBackendEvent.MediaStreamEnded(stream, 90.minutes))
+			scope.runCurrent()
+			val again = testStream(entry, identifier = "again")
+			player.play(again)
+			change(PlayState.PLAYING, again, 0.seconds)
+			reports shouldContainExactly listOf("start 30m", "stop 1h 30m", "start 0s")
+		}
+	}
+
 	test("a converted stream of such a file is where it says") {
 		session {
 			val stream = testStream(videoEntry().also { it.missedStart = 30.minutes }, MediaConversionMethod.Transcode)
