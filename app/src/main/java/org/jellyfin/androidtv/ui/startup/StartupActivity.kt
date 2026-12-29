@@ -14,7 +14,6 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
-import androidx.work.await
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
@@ -152,21 +151,10 @@ class StartupActivity : ComponentActivity() {
 
 		Timber.i("Determining next activity (action=${intent.action}, itemId=$itemId, itemIsUserView=$itemIsUserView)")
 
-		// Update background worker
-		with(ProcessLifecycleOwner.get().lifecycleScope) {
-			launch {
-				// Cancel all current workers
-				workManager.cancelAllWork().await()
+		LeanbackChannelWorker.onAppStart(this, workManager, userPreferences)
 
-				// Recreate periodic workers
-				if (LeanbackChannelWorker.isWanted(this@StartupActivity, userPreferences)) LeanbackChannelWorker.enqueue(workManager)
-				// Turned off by a restored backup: the channels go
-				else LeanbackChannelWorker.update(workManager)
-			}
-
-			// Update WebSockets
-			launch { socketListener.updateSession() }
-		}
+		// Update WebSockets
+		ProcessLifecycleOwner.get().lifecycleScope.launch { socketListener.updateSession() }
 
 		// Create destination
 		val destination = when {

@@ -25,7 +25,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import androidx.work.await
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -93,6 +92,8 @@ class LeanbackChannelWorker(
 		/** Larger than any card of a home screen. */
 		private const val IMAGE_WIDTH = 640
 
+		private const val START_DELAY_SECONDS = 20L
+
 		private val runMutex = Mutex()
 
 		/**
@@ -123,16 +124,28 @@ class LeanbackChannelWorker(
 			update(workManager)
 		}
 
-		suspend fun enqueue(workManager: WorkManager) {
-			enqueuePeriodic(workManager).await()
+		/**
+		 * Updates the channels at every start of the app. Leaves other work alone, the speed compile after an update may be
+		 * running. The first run waits: it loads long lists, which would slow down the home screen coming up.
+		 */
+		fun onAppStart(context: Context, workManager: WorkManager, userPreferences: UserPreferences) {
+			if (isWanted(context, userPreferences))
+				enqueuePeriodic(workManager, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, START_DELAY_SECONDS)
+			// Turned off by a restored backup: the channels go
+			else onSettingChanged(context, workManager, userPreferences)
 		}
 
-		private fun enqueuePeriodic(workManager: WorkManager) =
+		private fun enqueuePeriodic(
+			workManager: WorkManager,
+			policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE,
+			delaySeconds: Long = 0,
+		) =
 			workManager.enqueueUniquePeriodicWork(
 				PERIODIC_UPDATE_REQUEST_NAME,
-				ExistingPeriodicWorkPolicy.UPDATE,
+				policy,
 				PeriodicWorkRequestBuilder<LeanbackChannelWorker>(1, TimeUnit.HOURS)
 					.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
+					.setInitialDelay(delaySeconds, TimeUnit.SECONDS)
 					.build()
 			)
 	}
