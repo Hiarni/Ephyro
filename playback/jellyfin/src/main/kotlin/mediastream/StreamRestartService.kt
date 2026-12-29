@@ -32,6 +32,7 @@ class StreamRestartService(
 		var position: Duration?,
 		/** The options of the stream that plays on when there is no new one, null when it has to be replaced. */
 		val kept: StreamOptions?,
+		val onKept: List<() -> Unit>,
 	)
 
 	private var restart: Restart? = null
@@ -47,12 +48,14 @@ class StreamRestartService(
 	/**
 	 * Request the stream of [entry] again with its options changed by [change]. Playback goes on at [position], or without one
 	 * where the old stream is when the new one takes over. Live TV has no position. Returns false when [entry] is not current or
-	 * has no options (music). With [keepOld] the old stream plays on, with its options, when the server has no other one.
+	 * has no options (music). With [keepOld] the old stream plays on, with its options, when the server has no other one; [onKept]
+	 * is called then.
 	 */
 	fun restart(
 		entry: QueueEntry,
 		position: Duration? = null,
 		keepOld: Boolean = false,
+		onKept: (() -> Unit)? = null,
 		change: (StreamOptions) -> StreamOptions,
 	): Boolean {
 		val options = entry.streamOptions ?: return false
@@ -73,7 +76,12 @@ class StreamRestartService(
 		entry.streamOptions = change(options).copy(startTicks = startTicks)
 		Timber.i("Restarting stream of $entry at $target with ${entry.streamOptions}")
 
-		val restart = Restart(entry, target.takeUnless { live }, kept = unfinished?.kept ?: options.takeIf { keepOld })
+		val restart = Restart(
+			entry = entry,
+			position = target.takeUnless { live },
+			kept = unfinished?.kept ?: options.takeIf { keepOld },
+			onKept = unfinished?.onKept.orEmpty() + listOfNotNull(onKept),
+		)
 		this.restart = restart
 		coroutineScope.launch(mainDispatcher) {
 			try {
@@ -85,7 +93,10 @@ class StreamRestartService(
 						manager.getService<StartDelayService>()?.isWaiting != true
 					if (live) null else restart.position ?: if (plays) state.positionInfo.active else null
 				}
-				if (!restarted && restart.kept != null && this@StreamRestartService.restart === restart) entry.goBackTo(restart.kept)
+				if (!restarted && restart.kept != null && this@StreamRestartService.restart === restart) {
+					entry.goBackTo(restart.kept)
+					restart.onKept.forEach { it() }
+				}
 				// The backend plays what it gets, in the step after this one: a paused video stays paused
 				if (restarted && paused) {
 					yield()

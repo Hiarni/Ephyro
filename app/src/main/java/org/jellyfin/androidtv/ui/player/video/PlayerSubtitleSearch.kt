@@ -167,8 +167,9 @@ class SubtitleSearch(
 		tracks?.showAdded(
 			entry = entry,
 			added = AddedSubtitle(added.index, added.language, added.displayTitle, added.isForced),
-			// Like the tracks of the stream: without a codec there is none
+			// Like the tracks of the stream: audio without a codec is none
 			audio = now.filter { it.type == MediaStreamType.AUDIO && it.codec != null }.map { it.index },
+			subtitles = now.filter { it.type == MediaStreamType.SUBTITLE && it.index != added.index }.map { it.index },
 		)
 		return null
 	}

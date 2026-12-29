@@ -124,7 +124,7 @@ class MediaStreamService internal constructor(
 	 * the current entry. The old stream is released first (a running transcode is stopped, best effort). [seekTo] is asked right
 	 * before the new stream is handed over, while the backend still knows the old position; the new stream continues there, null
 	 * leaves it at its start. Returns true when the new stream was handed to the backend. A failure goes to the
-	 * [MediaStreamFailureHandler]; without one, or with [keepOld] while the old stream plays, the backend goes on with that.
+	 * [MediaStreamFailureHandler]; without one, or with [keepOld] while the old stream, a file, plays, the backend goes on with that.
 	 */
 	suspend fun refreshStream(
 		entry: QueueEntry,
@@ -147,10 +147,11 @@ class MediaStreamService internal constructor(
 
 		val (stream, error) = resolveCurrent(entry, request) ?: return@withContext false
 		if (stream == null) {
-			if (keepOld && oldStream != null && _currentStream.value === oldStream && !hasStopped) {
+			// Only a file is still there after the release, a transcode or a channel was ended
+			val file = oldStream?.takeIf { it.conversionMethod == MediaConversionMethod.None && it.liveStreamId == null }
+			if (keepOld && file != null && _currentStream.value === file && !hasStopped) {
 				Timber.i("No other stream for $entry, the old one plays on")
-				// A file can be played again, a transcode was ended
-				if (oldStream.conversionMethod == MediaConversionMethod.None && oldStream.liveStreamId == null) entry.spentStream = null
+				entry.spentStream = null
 			} else {
 				handleFailure(entry, error)
 			}

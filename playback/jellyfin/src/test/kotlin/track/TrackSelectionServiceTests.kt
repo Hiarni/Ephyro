@@ -244,7 +244,7 @@ class TrackSelectionServiceTests : FunSpec({
 			val setup = Setup().started()
 			val entry = setup.play(method = method).queueEntry
 			// The new file comes first, all others move on by one
-			setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3)) shouldBe true
+			setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), listOf(4, 5, 6)) shouldBe true
 			setup.service.selectAudio(2)
 			setup.player.refreshes shouldHaveSize 2
 			entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (3 to 0)
@@ -255,6 +255,43 @@ class TrackSelectionServiceTests : FunSpec({
 			setup.service.selectAudio(2)
 			entry.streamOptions?.audioStreamIndex shouldBe 2
 		}
+	}
+
+	test("subtitles chosen while the stream with added ones is on its way come instead, under their new number") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3), listOf(4, 5, 6)) shouldBe true
+		setup.service.selectSubtitle(4)
+		entry.streamOptions?.subtitleStreamIndex shouldBe 5
+		setup.service.selectAudio(2)
+		entry.streamOptions?.subtitleStreamIndex shouldBe 5
+		setup.service.selectSubtitle(SUBTITLES_OFF)
+		entry.streamOptions?.subtitleStreamIndex shouldBe SUBTITLES_OFF
+	}
+
+	test("the file plays on with the tracks it had when the server has no stream with the chosen ones") {
+		val setup = Setup().started()
+		val external = audioTrack(7, "fre", containerIndex = null)
+		val entry = setup.play(subtitle = 3, tracks = allTracks + external).queueEntry
+		setup.selections.last().onResult(TrackSelectionResult(audioSelected = true, subtitleSelected = true))
+
+		// One in a file of its own, and one the server has to draw
+		setup.service.selectAudio(7)
+		setup.service.selectSubtitle(5)
+		setup.selected shouldBe (7 to 5)
+		setup.player.refreshes.all { it.keepOld } shouldBe true
+		setup.player.refreshes.toList().forEach { it.done.complete(false) }
+
+		setup.selected shouldBe (1 to 3)
+		entry.streamOptions?.let { Triple(it.audioStreamIndex, it.subtitleStreamIndex, it.enableDirectPlay) } shouldBe Triple(1, 3, true)
+		setup.selections.last().let { it.audio to it.subtitle } shouldBe (1 to 3)
+	}
+
+	test("a stream the server converted is not kept, it was ended") {
+		val setup = Setup().started()
+		setup.play(method = MediaConversionMethod.Transcode)
+		setup.service.selectAudio(2)
+		setup.player.refreshes.single().keepOld shouldBe false
 	}
 
 	test("the server's default audio the player can't find is no reason to convert the video") {
@@ -337,14 +374,14 @@ class TrackSelectionServiceTests : FunSpec({
 		val setup = Setup().started()
 		val entry = setup.play().queueEntry
 		setup.service.selectAudio(2)
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3)) shouldBe true
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3), listOf(4, 5, 6)) shouldBe true
 		entry.streamOptions?.audioStreamIndex shouldBe 3
 		entry.streamOptions?.subtitleStreamIndex shouldBe 0
 		setup.languages.subtitleLanguage shouldBe "ita"
 		setup.player.refreshes shouldHaveSize 1
 
 		setup.player.entry.value = videoEntry()
-		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3)) shouldBe false
+		setup.service.showAdded(entry, AddedSubtitle(0, "ita", "Italiano", forced = false), listOf(2, 3), listOf(4, 5, 6)) shouldBe false
 	}
 
 	test("music has no track choice") {

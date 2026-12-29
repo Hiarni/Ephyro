@@ -65,8 +65,17 @@ class TrackSelectionService(
 	/** What [showAdded] asked for, until that stream is there. */
 	private var arriving: Arriving? = null
 
-	/** The [subtitle] and the new number of each audio track, by the one in [tracks]. */
-	private class Arriving(val entry: QueueEntry, val subtitle: Int, val audio: Map<Int, Int?>)
+	/**
+	 * The [subtitle] to show, null for the one in the language chosen last. [audio] and [subtitles] have the new numbers by those in
+	 * [tracks].
+	 */
+	private class Arriving(val entry: QueueEntry, val subtitle: Int?, val audio: Map<Int, Int?>, val subtitles: Map<Int, Int?>)
+
+	/** What the player took of the stream that plays, null when not known. */
+	private var playingAudio: MediaStreamAudioTrack? = null
+	private var playingSubtitle: PlayingSubtitle? = null
+
+	private class PlayingSubtitle(val track: MediaStreamSubtitleTrack?)
 
 	override suspend fun onInitialize() {
 		manager.getService<MediaStreamService>()?.currentStream
@@ -77,6 +86,8 @@ class TrackSelectionService(
 	private fun onStreamChanged(stream: PlayableMediaStream?) {
 		currentStream = stream
 		arriving = null
+		playingAudio = null
+		playingSubtitle = null
 		if (stream != null) forgetStartOfLastEntry(stream.queueEntry)
 		val options = stream?.queueEntry?.streamOptions
 		if (stream == null || options == null || !stream.queueEntry.isVideoPlayback) {
@@ -147,8 +158,12 @@ class TrackSelectionService(
 
 		Timber.i("Switching subtitles from ${_tracks.value.selectedSubtitle} to ${track?.index}")
 		// Instead of the ones just added
-		arriving = arriving?.takeIf { it.entry === stream.queueEntry }?.let { Arriving(it.entry, track?.index ?: SUBTITLES_OFF, it.audio) }
-		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = track?.index ?: SUBTITLES_OFF)
+		val number = arriving?.takeIf { it.entry === stream.queueEntry }?.let { coming ->
+			val number = if (track == null) SUBTITLES_OFF else coming.subtitles[track.index]
+			arriving = Arriving(coming.entry, number, coming.audio, coming.subtitles)
+			number
+		} ?: track?.index ?: SUBTITLES_OFF
+		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = number)
 		_tracks.value = _tracks.value.copy(selectedSubtitle = track?.index ?: SUBTITLES_OFF)
 		applySelection(stream, stream.queueEntry.streamOptions ?: return false)
 		return _tracks.value.selectedSubtitle == index
@@ -156,15 +171,17 @@ class TrackSelectionService(
 
 	/**
 	 * The file got the subtitles [added], which can move the numbers of its other tracks: ask for the stream again and show them.
-	 * [audio] are the numbers of the audio tracks now, in the order of [tracks]. Returns false when [entry] is not playing anymore.
+	 * [audio] and [subtitles] are the numbers of the tracks there were before, in the order of [tracks]. Returns false when [entry]
+	 * is not playing anymore.
 	 */
-	fun showAdded(entry: QueueEntry, added: AddedSubtitle, audio: List<Int>): Boolean {
+	fun showAdded(entry: QueueEntry, added: AddedSubtitle, audio: List<Int>, subtitles: List<Int>): Boolean {
 		if (selectableStream()?.queueEntry !== entry) return false
 		languages.subtitleLanguage = added.language
 		languages.subtitleTrait = TrackTrait(added.title, added.forced)
 		val numbers = _tracks.value.audio.mapIndexed { place, track -> track.index to audio.getOrNull(place) }.toMap()
+		val subtitleNumbers = _tracks.value.subtitles.mapIndexed { place, track -> track.index to subtitles.getOrNull(place) }.toMap()
 		// Before the restart, its stream can be there at once
-		arriving = Arriving(entry, added.index, numbers)
+		arriving = Arriving(entry, added.index, numbers, subtitleNumbers)
 		return streamRestartService.restart(entry) { options ->
 			options.copy(audioStreamIndex = options.audioStreamIndex?.let(numbers::get), subtitleStreamIndex = added.index)
 		}
@@ -226,7 +243,13 @@ class TrackSelectionService(
 		manager.backend.selectTracks(
 			audio = audio.takeUnless { oneAudioTrack || audioAction != TrackAction.IN_PLACE },
 			subtitle = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE || it?.index == stream.burnedInSubtitleIndex },
-		) { result -> onSelectionResult(stream, audio, subtitle, result) }
+		) { result ->
+			if (selectableStream() === stream) {
+				if (result.audioSelected && audioAction == TrackAction.IN_PLACE) playingAudio = audio
+				if (result.subtitleSelected) playingSubtitle = PlayingSubtitle(subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE })
+			}
+			onSelectionResult(stream, audio, subtitle, result)
+		}
 
 		// A new stream was on its way for another reason, it was asked for without this choice. The options have it already
 		if (restarting) streamRestartService.restart(stream.queueEntry) { it }
@@ -278,8 +301,31 @@ class TrackSelectionService(
 	}
 
 	private fun restart(stream: PlayableMediaStream, position: Duration? = null, change: (StreamOptions) -> StreamOptions) {
-		val subtitle = arriving?.takeIf { it.entry === stream.queueEntry }?.subtitle ?: _tracks.value.selectedSubtitle
-		streamRestartService.restart(stream.queueEntry, position) { options -> change(options).copy(subtitleStreamIndex = subtitle) }
+		val coming = arriving?.takeIf { it.entry === stream.queueEntry }
+		val subtitle = if (coming != null) coming.subtitle else _tracks.value.selectedSubtitle
+		// The server may have nothing but the file, when the user may not have it converted: better that with other tracks than none
+		val file = stream.conversionMethod == MediaConversionMethod.None && stream.liveStreamId == null
+		streamRestartService.restart(stream.queueEntry, position, keepOld = file, onKept = { goBackToPlaying(stream) }) { options ->
+			change(options).copy(subtitleStreamIndex = subtitle)
+		}
+	}
+
+	/** There is no stream with the chosen tracks and [stream] plays on: with the tracks it had before. */
+	private fun goBackToPlaying(stream: PlayableMediaStream) {
+		if (selectableStream() !== stream) return
+		val audio = playingAudio
+		val subtitle = playingSubtitle?.track
+		Timber.w("No stream with the chosen tracks, going back to ${audio?.index} and ${subtitle?.index}")
+		arriving = null
+		_tracks.value = _tracks.value.run {
+			copy(selectedAudio = audio?.index ?: selectedAudio, selectedSubtitle = subtitle?.index ?: SUBTITLES_OFF)
+		}
+		val entry = stream.queueEntry
+		entry.streamOptions = entry.streamOptions?.copy(
+			audioStreamIndex = _tracks.value.selectedAudio,
+			subtitleStreamIndex = _tracks.value.selectedSubtitle,
+		)
+		manager.backend.selectTracks(audio.takeIf { _tracks.value.audio.size > 1 }, subtitle) {}
 	}
 
 	// Live TV ignores the transcode setting
