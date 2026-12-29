@@ -40,7 +40,6 @@ import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.StartView
 import org.jellyfin.androidtv.ui.playback.MediaManager
-import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.jellyfin.androidtv.util.UiScale
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
@@ -69,7 +68,9 @@ class StartupActivity : ComponentActivity() {
 	private val workManager: WorkManager by inject()
 	private val socketListener: SocketHandler by inject()
 	private val userPreferences: UserPreferences by inject()
-	private val openVideoPlayers: OpenVideoPlayers by inject()
+
+	/** Not only made anew, for example after the language changed. */
+	private var isStart = false
 
 	private val networkPermissionsRequester = registerForActivityResult(
 		ActivityResultContracts.RequestMultiplePermissions()
@@ -87,6 +88,7 @@ class StartupActivity : ComponentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
+		isStart = savedInstanceState == null
 
 		setContent {
 			JellyfinTheme(colorScheme = colorScheme()) {
@@ -105,8 +107,9 @@ class StartupActivity : ComponentActivity() {
 
 	private fun onPermissionsGranted() {
 		lifecycleScope.launch {
-			// Left while an external player was open, which kept the session for the way back: this is another start of the app
-			if (openVideoPlayers.external) sessionRepository.restoreSession(destroyOnly = true)
+			// Another start of the app: what is still open asks for its PIN again. Leaving the app locks it already, but not while an
+			// external player was open, or before there was anything to leave
+			if (isStart) sessionRepository.restoreSession(destroyOnly = true)
 			followSession()
 		}
 	}

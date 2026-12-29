@@ -37,7 +37,10 @@ class UserPins(private val store: AuthenticationStore) {
 			"$salt:${hash(it, salt)}"
 		}
 		val user = store.getUser(serverId, userId) ?: return false
-		return store.putUser(serverId, userId, user.copy(pin = stored))
+		if (store.putUser(serverId, userId, user.copy(pin = stored))) return true
+		// Not in the file: until the next start it would count anyway
+		store.putUser(serverId, userId, user)
+		return false
 	}
 
 	/** Slow on purpose, so not on the main thread. */

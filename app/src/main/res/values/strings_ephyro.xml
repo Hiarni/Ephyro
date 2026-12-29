@@ -469,4 +469,5 @@
 	<string name="pin_forgotten">Forgotten? Use the password</string>
 	<string name="pin_delete_digit">Delete the last digit</string>
 	<string name="pin_asked">Asks for a PIN</string>
+	<string name="pin_not_saved">The PIN could not be saved, there may be no space left</string>
 </resources>

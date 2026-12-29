@@ -78,6 +78,7 @@ import org.jellyfin.androidtv.ui.tv.details.SummaryDialog
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.koin.compose.koinInject
 import java.util.UUID
+import kotlinx.coroutines.cancelAndJoin
 import org.jellyfin.androidtv.ui.base.dialog.PinDialog
 
 private val ActionsWidth = 500.dp
@@ -110,10 +111,13 @@ fun UsersScreen(viewModel: StartupViewModel, serverId: UUID) {
 
 	val context = LocalContext.current
 	val scope = rememberCoroutineScope()
-	var signingIn by remember { mutableStateOf<Job?>(null) }
+	var signingIn by remember { mutableStateOf<Pair<UUID, Job>?>(null) }
 	fun signIn(user: User) {
-		if (signingIn?.isActive == true) return
-		signingIn = scope.launch {
+		val before = signingIn
+		if (before != null && before.second.isActive && before.first == user.id) return
+		signingIn = user.id to scope.launch {
+			// The last choice counts. Ended first: a sign in that is given up closes the session behind it
+			before?.second?.cancelAndJoin()
 			viewModel.authenticate(server, user).collect { state ->
 				if (state == RequireSignInState) viewModel.pages.show(StartupPage.Login(server.id, user.name))
 				state.failure(context)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }

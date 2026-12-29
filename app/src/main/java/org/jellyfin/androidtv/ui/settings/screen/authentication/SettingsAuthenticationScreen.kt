@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.settings.screen.authentication
 
+import android.widget.Toast
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -10,6 +11,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -52,6 +54,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 
 	val storedServers by serverRepository.storedServers.collectAsState()
 
+	val context = LocalContext.current
 	val pins = koinInject<UserPins>()
 	// Only for whoever is signed in, not in front of the picker
 	val account by koinInject<SessionRepository>().currentSession.collectAsState()
@@ -63,6 +66,7 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 		name = user?.name.orEmpty(),
 		onPin = { pin ->
 			if (pins.set(session.serverId, session.userId, pin)) hasPin = true
+			else Toast.makeText(context, R.string.pin_not_saved, Toast.LENGTH_LONG).show()
 			settingPin = false
 		},
 		onClose = { settingPin = false },
@@ -134,7 +138,10 @@ fun SettingsAuthenticationScreen(launchedFromLogin: Boolean = false) {
 				headingContent = { Text(stringResource(R.string.pin_remove)) },
 				onClick = {
 					scope.launch {
-						if (!pins.set(session.serverId, session.userId, null)) return@launch
+						if (!pins.set(session.serverId, session.userId, null)) {
+							Toast.makeText(context, R.string.pin_not_saved, Toast.LENGTH_LONG).show()
+							return@launch
+						}
 						// This button goes, the focus would start over at the top
 						focusManager.moveFocus(FocusDirection.Up)
 						hasPin = false

@@ -41,6 +41,17 @@ class UserPinsTests : FunSpec({
 		pins.matches(server, mara, "471") shouldBe false
 	}
 
+	test("a PIN that can not be stored does not count until the next start either") {
+		val stored = mutableListOf(AuthenticationStoreUser(name = "Mara", accessToken = "token"))
+		val full = UserPins(mockk<AuthenticationStore> {
+			every { getUser(server, mara) } answers { stored.last() }
+			// Like the store: the memory has it, the file does not
+			every { putUser(server, mara, any()) } answers { stored += thirdArg<AuthenticationStoreUser>(); false }
+		})
+		full.set(server, mara, "1234") shouldBe false
+		full.isSet(server, mara) shouldBe false
+	}
+
 	test("a signed out account asks for its password, not for the PIN") {
 		pins.isAsked(server, mara) shouldBe true
 		users[mara] = users.getValue(mara).copy(accessToken = null)

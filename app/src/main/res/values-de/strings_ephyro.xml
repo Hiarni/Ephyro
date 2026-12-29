@@ -469,4 +469,5 @@
 	<string name="pin_forgotten">Vergessen? Mit Passwort anmelden</string>
 	<string name="pin_delete_digit">Letzte Ziffer löschen</string>
 	<string name="pin_asked">Fragt nach einer PIN</string>
+	<string name="pin_not_saved">Die PIN konnte nicht gespeichert werden, vielleicht ist der Speicher voll</string>
 </resources>
