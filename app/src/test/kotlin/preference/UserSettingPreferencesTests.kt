@@ -53,5 +53,9 @@ class UserSettingPreferencesTests : FunSpec({
 
 		server.values += "homesection3" to "nextup"
 		server.load() shouldBe HomeSectionType.NEXT_UP
+
+		// Emptied there later on, the own row does not come back
+		server.values += "homesection3" to "none"
+		server.load() shouldBe HomeSectionType.NONE
 	}
 })

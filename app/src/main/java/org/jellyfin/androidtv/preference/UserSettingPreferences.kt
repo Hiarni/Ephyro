@@ -66,6 +66,16 @@ class UserSettingPreferences(
 		}
 	}
 
+	/** Another client put a row in the place of an own one: that one is given up for good, or it would be back once the place is empty. */
+	override suspend fun update(): Boolean {
+		if (!super.update()) return false
+		val replaced = homesections.filter { getString(OWN_ROW + it.key, "").isNotEmpty() && super.getEnum(it) != HomeSectionType.NONE }
+		replaced.forEach { setString(OWN_ROW + it.key, "") }
+		// Not saved now it goes along with the next change
+		if (replaced.isNotEmpty()) commit()
+		return true
+	}
+
 	val activeHomesections
 		get() = homesections
 			.map(::get)
