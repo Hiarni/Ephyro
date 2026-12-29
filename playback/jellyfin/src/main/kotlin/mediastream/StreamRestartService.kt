@@ -27,7 +27,12 @@ import timber.log.Timber
 class StreamRestartService(
 	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) : PlayerService() {
-	private class Restart(val entry: QueueEntry, var position: Duration?)
+	private class Restart(
+		val entry: QueueEntry,
+		var position: Duration?,
+		/** The options of the stream that plays on when there is no new one, null when it has to be replaced. */
+		val kept: StreamOptions?,
+	)
 
 	private var restart: Restart? = null
 
@@ -42,16 +47,22 @@ class StreamRestartService(
 	/**
 	 * Request the stream of [entry] again with its options changed by [change]. Playback goes on at [position], or without one
 	 * where the old stream is when the new one takes over. Live TV has no position. Returns false when [entry] is not current or
-	 * has no options (music).
+	 * has no options (music). With [keepOld] the old stream plays on, with its options, when the server has no other one.
 	 */
-	fun restart(entry: QueueEntry, position: Duration? = null, change: (StreamOptions) -> StreamOptions): Boolean {
+	fun restart(
+		entry: QueueEntry,
+		position: Duration? = null,
+		keepOld: Boolean = false,
+		change: (StreamOptions) -> StreamOptions,
+	): Boolean {
 		val options = entry.streamOptions ?: return false
 		val mediaStreamService = manager.getService<MediaStreamService>() ?: return false
 		if (manager.queue.entry.value !== entry) return false
 
 		val live = entry.baseItem?.isLiveTvChannel == true
 		// A position an unfinished restart is heading to is not lost when another one follows
-		val target = position ?: restart?.takeIf { it.entry === entry }?.position
+		val unfinished = restart?.takeIf { it.entry === entry }
+		val target = position ?: unfinished?.position
 		val startTicks = when {
 			live -> null
 			target != null -> target.inWholeTicks
@@ -62,18 +73,19 @@ class StreamRestartService(
 		entry.streamOptions = change(options).copy(startTicks = startTicks)
 		Timber.i("Restarting stream of $entry at $target with ${entry.streamOptions}")
 
-		val restart = Restart(entry, target.takeUnless { live })
+		val restart = Restart(entry, target.takeUnless { live }, kept = unfinished?.kept ?: options.takeIf { keepOld })
 		this.restart = restart
 		coroutineScope.launch(mainDispatcher) {
 			try {
 				var paused = false
-				val restarted = mediaStreamService.refreshStream(entry) {
+				val restarted = mediaStreamService.refreshStream(entry, keepOld = restart.kept != null) {
 					val plays = mediaStreamService.plays(entry)
 					// Loading, or held by the start delay, is not paused by the user
 					paused = plays && state.playState.value == PlayState.PAUSED && !state.buffering.value &&
 						manager.getService<StartDelayService>()?.isWaiting != true
 					if (live) null else restart.position ?: if (plays) state.positionInfo.active else null
 				}
+				if (!restarted && restart.kept != null && this@StreamRestartService.restart === restart) entry.streamOptions = restart.kept
 				// The backend plays what it gets, in the step after this one: a paused video stays paused
 				if (restarted && paused) {
 					yield()

@@ -103,6 +103,22 @@ class SeekServiceTests : FunSpec({
 		verify(exactly = 0) { player.backend.seekTo(any()) }
 	}
 
+	test("the file plays on with its options when the server may not repack it, also after two seeks") {
+		val (player, seeks) = setup(seekable = false)
+		val entry = videoEntry()
+		player.play(testStream(entry))
+		val before = entry.streamOptions
+
+		seeks.onSeek(30.minutes, SeekKind.ABSOLUTE)
+		seeks.onSeek(40.minutes, SeekKind.ABSOLUTE)
+		player.refreshes.map { it.keepOld } shouldBe listOf(true, true)
+		player.refreshes.first().done.complete(false)
+		entry.streamOptions?.enableDirectPlay shouldBe false
+		player.refreshes.last().done.complete(false)
+
+		entry.streamOptions shouldBe before
+	}
+
 	test("resuming a file without an index works too, once the player knows that it can't seek") {
 		val (player, _) = setup(seekable = false)
 		player.awaitStreamCollector()

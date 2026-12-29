@@ -402,6 +402,25 @@ class MediaStreamServiceTests : FunSpec({
 		player.service.currentStream.value.shouldBeNull()
 	}
 
+	test("a refresh that may keep the old stream plays on when there is no new one") {
+		val player = Player(job).apply { started() }
+		val a = QueueEntry()
+		val handler = RecordingFailureHandler(a)
+		player.failureHandler = handler
+		val old = stream(a)
+		a.mediaStream = old
+		player.entries.value = a
+
+		val refresh = CoroutineScope(Dispatchers.Unconfined).async { player.service.refreshStream(a, keepOld = true) }
+		player.resolver.answer(a, null)
+
+		refresh.await() shouldBe false
+		handler.failures.shouldBeEmpty()
+		// Only for the empty queue at the start
+		verify(exactly = 1) { player.backend.stop() }
+		player.service.currentStream.value shouldBeSameInstanceAs old
+	}
+
 	test("a refresh seeks to the position asked for when the new stream takes over") {
 		val player = Player(job).apply { started() }
 		val a = QueueEntry()

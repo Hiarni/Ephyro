@@ -52,7 +52,12 @@ internal class TestPlayer(private val job: Job) {
 	var position = PositionInfo(active = 5.minutes, buffer = Duration.ZERO, duration = 90.minutes)
 
 	/** One per refresh, in order: the entry and the position the new stream continues at once the test completes it. */
-	class Refresh(val entry: QueueEntry, val seekTo: () -> Duration?, val done: CompletableDeferred<Boolean> = CompletableDeferred())
+	class Refresh(
+		val entry: QueueEntry,
+		val keepOld: Boolean,
+		val seekTo: () -> Duration?,
+		val done: CompletableDeferred<Boolean> = CompletableDeferred(),
+	)
 
 	val refreshes = mutableListOf<Refresh>()
 
@@ -69,8 +74,8 @@ internal class TestPlayer(private val job: Job) {
 
 	val mediaStreamService = mockk<MediaStreamService> {
 		every { currentStream } returns collectedStream
-		coEvery { refreshStream(any(), any()) } coAnswers {
-			Refresh(firstArg(), secondArg()).also(refreshes::add).done.await()
+		coEvery { refreshStream(any(), any(), any()) } coAnswers {
+			Refresh(firstArg(), secondArg(), thirdArg()).also(refreshes::add).done.await()
 		}
 	}
 	val queue = mockk<QueueService> {

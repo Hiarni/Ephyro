@@ -136,9 +136,12 @@ class SeekService(
 				manager.backend.seekTo(decision.position)
 			}
 
-			is SeekDecision.ReResolve -> streamRestartService.restart(entry, decision.position) { options ->
-				// The same file again would not be seekable either
-				if (stream.conversionMethod == MediaConversionMethod.None) options.copy(enableDirectPlay = false) else options
+			is SeekDecision.ReResolve -> {
+				val file = stream.conversionMethod == MediaConversionMethod.None
+				// The same file again would not be seekable either. Without permission to repack it the server has nothing else: it plays on
+				streamRestartService.restart(entry, decision.position, keepOld = file) { options ->
+					if (file) options.copy(enableDirectPlay = false) else options
+				}
 			}
 
 			SeekDecision.Next -> manager.backend.endItem()
