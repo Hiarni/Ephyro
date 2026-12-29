@@ -345,8 +345,6 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				Toast.makeText(context, getString(event.text, event.argument), Toast.LENGTH_LONG).show()
 
 			DetailEvent.FocusPlayback -> {
-				// Used up: what was changed in the player counts now, and subtitles added there give the tracks other numbers
-				tracks = null
 				if (rowsState.focusedRow.intValue <= 0) followNextEpisode()
 				focusPlayback.intValue++
 			}
@@ -376,6 +374,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		playbackHelper.getItemsToPlay(context, item, intros, shuffle, onItems { items ->
 			interactionTracker.notifyStartSession(item, items)
 			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle, player, tracks?.takeIf { it.item == item.id })
+			// Used up: what is changed in the player counts then, and subtitles added there give the tracks other numbers
+			tracks = null
 		}, unwatchedOnly)
 	}
 
