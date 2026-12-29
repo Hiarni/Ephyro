@@ -345,6 +345,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 				Toast.makeText(context, getString(event.text, event.argument), Toast.LENGTH_LONG).show()
 
 			DetailEvent.FocusPlayback -> {
+				// Used up: what was changed in the player counts now, and subtitles added there give the tracks other numbers
+				tracks = null
 				if (rowsState.focusedRow.intValue <= 0) followNextEpisode()
 				focusPlayback.intValue++
 			}
