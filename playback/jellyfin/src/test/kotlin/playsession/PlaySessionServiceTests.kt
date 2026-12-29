@@ -40,6 +40,9 @@ import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
+import org.jellyfin.playback.jellyfin.queue.StreamOptions
+import org.jellyfin.sdk.model.extensions.inWholeTicks
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaySessionServiceTests : FunSpec({
@@ -140,6 +143,38 @@ class PlaySessionServiceTests : FunSpec({
 			pass(PAUSED_PROGRESS_INTERVAL)
 
 			reports shouldContainExactly listOf("start 0s", "playing 5s", "playing 10s", "paused 12s", "paused 12s")
+		}
+	}
+
+	test("a file that can only play from its beginning keeps the position to resume at, until a later one") {
+		session {
+			every { player.backend.isSeekable() } returns false
+			val stream = testStream(videoEntry(options = StreamOptions(startTicks = 30.minutes.inWholeTicks)))
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 0.seconds)
+			at(5.seconds)
+			pass(PROGRESS_INTERVAL)
+			change(PlayState.PAUSED, stream, 31.minutes)
+			change(PlayState.STOPPED, stream, 10.seconds)
+			reports shouldContainExactly listOf("start 30m", "playing 30m", "paused 31m", "stop 30m")
+		}
+	}
+
+	test("going back before the start is remembered in a file the player can seek in, and in a converted one") {
+		session {
+			val options = StreamOptions(startTicks = 30.minutes.inWholeTicks)
+			every { player.backend.isSeekable() } returns true
+			val stream = testStream(videoEntry(options = options))
+			player.play(stream)
+			change(PlayState.PLAYING, stream, 30.minutes)
+			change(PlayState.STOPPED, stream, 10.minutes)
+
+			every { player.backend.isSeekable() } returns false
+			val converted = testStream(videoEntry(options = options), MediaConversionMethod.Transcode, "converted")
+			player.play(converted)
+			change(PlayState.PLAYING, converted, 30.minutes)
+			change(PlayState.STOPPED, converted, 10.minutes)
+			reports shouldContainExactly listOf("start 30m", "stop 10m", "start 30m", "stop 10m")
 		}
 	}
 
