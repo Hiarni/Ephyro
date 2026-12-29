@@ -420,6 +420,21 @@ class TrackSelectionServiceTests : FunSpec({
 		setup.play(identifier = "next")
 		setup.player.play(stream)
 		setup.selected shouldBe (1 to 3)
+
+		// The file on the server still has the new ones
+		setup.service.selectAudio(2)
+		stream.queueEntry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (3 to 4)
+	}
+
+	test("a new stream after going away has the new numbers") {
+		val setup = Setup().started()
+		val entry = setup.keptWithNewNumbers().queueEntry
+		setup.restarts.restart(entry) { it }
+		setup.play(identifier = "next")
+		setup.play(entry, tracks = listOf(subtitleTrack(0, "ita"), audioTrack(2, "eng"), audioTrack(3, "ger"), subtitleTrack(4, "eng")))
+		setup.selected shouldBe (2 to 4)
+		setup.service.selectAudio(3)
+		entry.streamOptions?.audioStreamIndex shouldBe 3
 	}
 
 	test("each audio track is tried once, the player keeps its own choice when it can play none") {
