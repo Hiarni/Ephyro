@@ -418,6 +418,8 @@ class TrackSelectionServiceTests : FunSpec({
 		val setup = Setup().started()
 		val stream = setup.keptWithNewNumbers()
 		setup.play(identifier = "next")
+		// The other one has tracks of its own
+		setup.service.selectSubtitle(4)
 		setup.player.play(stream)
 		setup.selected shouldBe (1 to 3)
 
