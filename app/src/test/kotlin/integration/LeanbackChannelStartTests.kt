@@ -4,7 +4,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequest
 import androidx.work.WorkManager
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.matchers.longs.shouldBeGreaterThan
+import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
@@ -25,11 +25,11 @@ class LeanbackChannelStartTests : FunSpec({
 		listOf(true, false).forEach { wanted -> verify(exactly = 0) { start(wanted).cancelAllWork() } }
 	}
 
-	test("the channels are updated at every start, but not while the home screen comes up") {
+	test("starting the app plans the hourly updates, but none right away") {
 		val request = slot<PeriodicWorkRequest>()
 		val workManager = start(wanted = true)
-		verify { workManager.enqueueUniquePeriodicWork(any(), ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, capture(request)) }
-		request.captured.workSpec.initialDelay shouldBeGreaterThan 10_000L
+		verify { workManager.enqueueUniquePeriodicWork(any(), ExistingPeriodicWorkPolicy.UPDATE, capture(request)) }
+		request.captured.workSpec.initialDelay shouldBe 60 * 60 * 1000L
 	}
 
 	test("turned off by a restored backup: no more updates, and the channels go") {

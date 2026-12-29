@@ -92,8 +92,6 @@ class LeanbackChannelWorker(
 		/** Larger than any card of a home screen. */
 		private const val IMAGE_WIDTH = 640
 
-		private const val START_DELAY_SECONDS = 20L
-
 		private val runMutex = Mutex()
 
 		/**
@@ -125,27 +123,22 @@ class LeanbackChannelWorker(
 		}
 
 		/**
-		 * Updates the channels at every start of the app. Leaves other work alone, the speed compile after an update may be
-		 * running. The first run waits: it loads long lists, which would slow down the home screen coming up.
+		 * Plans the hourly updates. None right now: it would load long lists while the user starts browsing, and leaving the app
+		 * updates the channels anyway. Other work is left alone, the speed compile after an update may be running.
 		 */
 		fun onAppStart(context: Context, workManager: WorkManager, userPreferences: UserPreferences) {
-			if (isWanted(context, userPreferences))
-				enqueuePeriodic(workManager, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, START_DELAY_SECONDS)
+			if (isWanted(context, userPreferences)) enqueuePeriodic(workManager)
 			// Turned off by a restored backup: the channels go
 			else onSettingChanged(context, workManager, userPreferences)
 		}
 
-		private fun enqueuePeriodic(
-			workManager: WorkManager,
-			policy: ExistingPeriodicWorkPolicy = ExistingPeriodicWorkPolicy.UPDATE,
-			delaySeconds: Long = 0,
-		) =
+		private fun enqueuePeriodic(workManager: WorkManager) =
 			workManager.enqueueUniquePeriodicWork(
 				PERIODIC_UPDATE_REQUEST_NAME,
-				policy,
+				ExistingPeriodicWorkPolicy.UPDATE,
 				PeriodicWorkRequestBuilder<LeanbackChannelWorker>(1, TimeUnit.HOURS)
+					.setInitialDelay(1, TimeUnit.HOURS)
 					.setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.MINUTES)
-					.setInitialDelay(delaySeconds, TimeUnit.SECONDS)
 					.build()
 			)
 	}
