@@ -15,6 +15,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.referentialEqualityPolicy
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -151,7 +152,10 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	private var overlay by mutableStateOf<DetailOverlay?>(null)
 
 	/** For the title the page shows, until it is left. */
-	private var tracks by mutableStateOf<TrackChoice?>(null)
+	private var tracks by mutableStateOf<TrackChoice?>(null, referentialEqualityPolicy())
+
+	/** The [tracks] there were when the page was left, for the player or something else. */
+	private var tracksWhenLeft: TrackChoice? = null
 	private val anchors = DetailAnchors()
 
 	/** Counts up when the button to go on with takes the focus. */
@@ -332,6 +336,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 
 	override fun onPause() {
 		super.onPause()
+		tracksWhenLeft = tracks
 		rowsModel.onPaused()
 		model.onPaused()
 	}
@@ -347,6 +352,9 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailEvent.FocusPlayback -> {
 				if (rowsState.focusedRow.intValue <= 0) followNextEpisode()
 				focusPlayback.intValue++
+				// Used up: what was changed in the player counts now, and subtitles added there give the tracks other numbers. This
+				// comes a moment after the return, new ones may be chosen already
+				if (tracks === tracksWhenLeft) tracks = null
 			}
 			DetailEvent.OfferResume -> offerResume.intValue++
 			is DetailEvent.Play -> playbackLauncher.launch(context, event.items, 0)
@@ -374,8 +382,6 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		playbackHelper.getItemsToPlay(context, item, intros, shuffle, onItems { items ->
 			interactionTracker.notifyStartSession(item, items)
 			playbackLauncher.launch(context, items, position.inWholeMilliseconds.toInt(), false, 0, shuffle, player, tracks?.takeIf { it.item == item.id })
-			// Used up: what is changed in the player counts then, and subtitles added there give the tracks other numbers
-			tracks = null
 		}, unwatchedOnly)
 	}
 
