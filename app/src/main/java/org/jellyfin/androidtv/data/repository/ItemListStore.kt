@@ -2,6 +2,8 @@ package org.jellyfin.androidtv.data.repository
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
@@ -29,6 +31,7 @@ class ItemListStore(
 	}
 	private val serializer = ListSerializer(BaseItemDto.serializer())
 	private val memory = ConcurrentHashMap<String, List<BaseItemDto>>()
+	private val reading = ConcurrentHashMap<String, Mutex>()
 
 	/** The key of the list [name] of the user signed in now; take it before a request, its answer belongs to that user. */
 	fun key(name: String): String? {
@@ -39,13 +42,18 @@ class ItemListStore(
 
 	suspend fun read(key: String): List<BaseItemDto>? {
 		memory[key]?.let { return it }
-		return withContext(ioContext) {
-			val file = file(key)
-			if (!file.exists()) return@withContext null
-			runCatching { json.decodeFromString(serializer, file.readText()) }
-				.onFailure { Timber.w(it, "Unable to read a stored item list") }
-				.getOrNull()
-		}?.also { memory.putIfAbsent(key, it) }
+		// Read ahead and asked for at the same moment: the second one waits for the first instead of doing it all again
+		return reading.getOrPut(key) { Mutex() }.withLock {
+			memory[key] ?: readFile(key)?.also { memory.putIfAbsent(key, it) }
+		}
+	}
+
+	private suspend fun readFile(key: String): List<BaseItemDto>? = withContext(ioContext) {
+		val file = file(key)
+		if (!file.exists()) return@withContext null
+		runCatching { json.decodeFromString(serializer, file.readText()) }
+			.onFailure { Timber.w(it, "Unable to read a stored item list") }
+			.getOrNull()
 	}
 
 	suspend fun write(key: String, items: List<BaseItemDto>) {

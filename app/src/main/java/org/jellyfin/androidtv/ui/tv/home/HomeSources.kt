@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.home
 
 import android.content.Context
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
@@ -9,10 +10,13 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.constant.HomeSectionType
 import org.jellyfin.androidtv.constant.LiveTvOption
+import org.jellyfin.androidtv.data.repository.ItemListStore
+import org.jellyfin.androidtv.data.repository.VIEWS_LIST
 import org.jellyfin.androidtv.data.repository.latestWatched
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.UserSettingPreferences
@@ -58,6 +62,17 @@ fun homeRowSettings(
 		latestCount = userPreferences[UserPreferences.latestCount],
 		latestWatched = user.latestWatched,
 	)
+}
+
+/**
+ * Reads the stored lists of the home screen (libraries, rows) into the memory of [store]. Done while the app is still
+ * starting, so the home screen finds them ready when it opens. Does nothing while nobody is signed in.
+ */
+suspend fun readHomeListsAhead(settings: suspend () -> HomeRowSettings, store: ItemListStore) = coroutineScope {
+	val libraries = store.key(VIEWS_LIST)?.let { store.read(it) } ?: return@coroutineScope
+	HomeRowDefs.of(settings(), libraries).mapNotNull { def -> def.query.cacheName?.let(store::key) }.distinct().forEach { key ->
+		launch { store.read(key) }
+	}
 }
 
 /** The server says that played states, favorites or libraries changed. */

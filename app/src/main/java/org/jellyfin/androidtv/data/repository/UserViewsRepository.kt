@@ -24,6 +24,9 @@ import org.jellyfin.sdk.model.api.CollectionType
 import timber.log.Timber
 import kotlin.coroutines.cancellation.CancellationException
 
+/** The name of the libraries in the [ItemListStore]. */
+const val VIEWS_LIST = "views"
+
 interface UserViewsRepository {
 	/**
 	 * The libraries of the user signed in, shared by all screens: the last known ones at once (also from the last start),
@@ -96,7 +99,7 @@ class UserViewsRepositoryImpl(
 		job?.cancel()
 		jobOwner = current
 		job = scope.launch {
-			val key = store.key(NAME)
+			val key = store.key(VIEWS_LIST)
 			if (loaded.value?.owner != current) key?.let { store.read(it) }?.let { loaded.value = Loaded(current, it) }
 
 			var failures = 0
@@ -131,7 +134,6 @@ class UserViewsRepositoryImpl(
 	companion object {
 		const val FRESH_MS = 30_000L
 		val RETRY_DELAYS_MS = listOf(2_000L, 5_000L, 10_000L, 30_000L)
-		private const val NAME = "views"
 
 		private val unsupportedCollectionTypes = arrayOf(
 			CollectionType.BOOKS,

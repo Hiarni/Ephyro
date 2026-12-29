@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -237,18 +238,23 @@ class HomeViewModel(
 
 		// The last known items of all new rows first, shown together, then the server
 		val new = next.filter { before[it.def.key] !== it }
-		for (row in new) {
-			// A row that only changed (other days for "Next up") keeps its cards until the answer is there
-			val items = row.def.query.cacheName?.let(store::key)?.let { store.read(it) } ?: before[row.def.key]?.items ?: continue
-			row.items = items
-			val factory = factory.value
-			row.entries = build(row, items)
-			row.builtWith = factory
+		coroutineScope {
+			// All at the same time: the main thread is busy while the screen opens, each turn over it would cost a while
+			new.forEach { row -> launch { showStored(row, before[row.def.key]) } }
 		}
 		publish()
 		new.forEach(::load)
 		// The tiles show the libraries, new ones too
 		libraries?.let { views -> rows.filter { it.def.query == HomeRowQuery.Views }.forEach { row -> answer(row, views.toList()) } }
+	}
+
+	private suspend fun showStored(row: Row, before: Row?) {
+		// A row that only changed (other days for "Next up") keeps its cards until the answer is there
+		val items = row.def.query.cacheName?.let(store::key)?.let { store.read(it) } ?: before?.items ?: return
+		row.items = items
+		val factory = factory.value
+		row.entries = build(row, items)
+		row.builtWith = factory
 	}
 
 	private fun load(row: Row) {
