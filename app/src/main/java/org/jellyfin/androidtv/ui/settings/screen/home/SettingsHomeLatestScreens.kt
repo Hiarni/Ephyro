@@ -6,11 +6,12 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
@@ -98,7 +99,6 @@ fun LatestWatchedSwitch() {
 	val context = LocalContext.current
 	val repository = koinInject<UserConfigurationRepository>()
 	val user by koinInject<UserRepository>().currentUser.collectAsState()
-	val scope = rememberCoroutineScope()
 	// What was just chosen, until the server has it
 	var pending by remember { mutableStateOf<Boolean?>(null) }
 	val shown = pending ?: user.latestWatched
@@ -110,14 +110,15 @@ fun LatestWatchedSwitch() {
 		onClick = {
 			if (pending == null) {
 				pending = !shown
-				scope.launch {
+				// The settings may be closed before the server answers, that it failed is still told
+				ProcessLifecycleOwner.get().lifecycleScope.launch {
 					try {
 						repository.setLatestWatched(!shown)
 					} catch (error: CancellationException) {
 						throw error
 					} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
 						Timber.w(error, "Unable to change what the latest rows show")
-						Toast.makeText(context, R.string.pref_latest_watched_failed, Toast.LENGTH_LONG).show()
+						Toast.makeText(context.applicationContext, R.string.pref_latest_watched_failed, Toast.LENGTH_LONG).show()
 					} finally {
 						pending = null
 					}

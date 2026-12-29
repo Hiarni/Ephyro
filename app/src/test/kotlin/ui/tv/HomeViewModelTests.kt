@@ -353,6 +353,22 @@ class HomeViewModelTests : FunSpec({
 		}
 	}
 
+	test("the row of the favorites follows the heart at once") {
+		home(listOf(HomeSectionType.FAVORITES)) {
+			val item = film("Item")
+			answers[HomeRowQuery.Favorites] = { listOf(item) }
+			start()
+			rows().size shouldBe 1
+
+			answers[HomeRowQuery.Favorites] = { emptyList() }
+			items[item.id] = { item }
+			happened[ChangeTriggerType.FavoriteUpdate] = now
+			model.onItemChanged(item.id)
+			settle()
+			rows().shouldBeEmpty()
+		}
+	}
+
 	test("header and backdrop wait until the selection rests") {
 		home(sections) {
 			val films = List(3) { film("Film $it") }

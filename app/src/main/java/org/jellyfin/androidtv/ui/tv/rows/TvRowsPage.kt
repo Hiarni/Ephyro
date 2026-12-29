@@ -31,6 +31,11 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.core.component.inject
 import java.util.UUID
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
+import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.data.repository.latestWatched
 
 /**
  * What the screens of rows (home, favorites, search, overviews) share: the actions of the cards, the backdrop of the selected
@@ -41,6 +46,7 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 	protected val userPreferences by inject<UserPreferences>()
 	protected val backgroundService by inject<BackgroundService>()
 	private val customMessageRepository by inject<CustomMessageRepository>()
+	private val userRepository by inject<UserRepository>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val imageLoader by inject<ImageLoader>()
@@ -104,6 +110,16 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 				// The backdrop may be off now, or on
 				showBackdrop(selector.selection.value ?: RowSelection.None)
 			}
+			.launchIn(lifecycleScope)
+
+		// A setting of the server: its answer may only come after the settings closed
+		userRepository.currentUser
+			.filterNotNull()
+			.map { it.latestWatched }
+			.distinctUntilChanged()
+			.drop(1)
+			.filter { !settingsViewModel.visible.value }
+			.onEach { onSettingsClosed() }
 			.launchIn(lifecycleScope)
 
 		// Header and backdrop follow the same delayed selection, not every card a held key passes
