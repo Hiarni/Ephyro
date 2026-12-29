@@ -36,6 +36,13 @@ private val allTracks = listOf<MediaStreamTrack>(
 	drawn,
 )
 
+/** [allTracks] after a subtitle file was added: it comes first. */
+private val renumbered = listOf<MediaStreamTrack>(
+	subtitleTrack(0, "ita"),
+	audioTrack(2, "eng"),
+	audioTrack(3, "ger"),
+)
+
 private class Selection(val audio: Int?, val subtitle: Int?, val onResult: (TrackSelectionResult) -> Unit)
 
 class TrackSelectionServiceTests : FunSpec({
@@ -232,13 +239,22 @@ class TrackSelectionServiceTests : FunSpec({
 		setup.player.refreshes shouldHaveSize 1
 	}
 
-	test("audio chosen while the stream with added subtitles is on its way keeps them") {
-		val setup = Setup().started()
-		val entry = setup.play().queueEntry
-		setup.service.showAdded(entry, AddedSubtitle(6, "ger", null, false), listOf(1, 2)) shouldBe true
-		setup.service.selectAudio(2)
-		setup.player.refreshes shouldHaveSize 2
-		entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (2 to 6)
+	listOf(MediaConversionMethod.None, MediaConversionMethod.Transcode).forEach { method ->
+		test("audio chosen while the stream with added subtitles is on its way keeps them, under its new number, from $method") {
+			val setup = Setup().started()
+			val entry = setup.play(method = method).queueEntry
+			// The new file comes first, all others move on by one
+			setup.service.showAdded(entry, AddedSubtitle(0, "ita", null, false), listOf(2, 3)) shouldBe true
+			setup.service.selectAudio(2)
+			setup.player.refreshes shouldHaveSize 2
+			entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (3 to 0)
+
+			// Once it is there the numbers are the ones of the new stream
+			setup.play(entry, method, audio = 3, subtitle = 0, tracks = renumbered, identifier = "second")
+			setup.selected shouldBe (3 to 0)
+			setup.service.selectAudio(2)
+			entry.streamOptions?.audioStreamIndex shouldBe 2
+		}
 	}
 
 	test("the server's default audio the player can't find is no reason to convert the video") {

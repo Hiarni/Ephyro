@@ -62,6 +62,12 @@ class TrackSelectionService(
 	private var currentStream: PlayableMediaStream? = null
 	private var lastEntry: QueueEntry? = null
 
+	/** What [showAdded] asked for, until that stream is there. */
+	private var arriving: Arriving? = null
+
+	/** The [subtitle] and the new number of each audio track, by the one in [tracks]. */
+	private class Arriving(val entry: QueueEntry, val subtitle: Int, val audio: Map<Int, Int?>)
+
 	override suspend fun onInitialize() {
 		manager.getService<MediaStreamService>()?.currentStream
 			?.onEach { stream -> onStreamChanged(stream) }
@@ -70,6 +76,7 @@ class TrackSelectionService(
 
 	private fun onStreamChanged(stream: PlayableMediaStream?) {
 		currentStream = stream
+		arriving = null
 		if (stream != null) forgetStartOfLastEntry(stream.queueEntry)
 		val options = stream?.queueEntry?.streamOptions
 		if (stream == null || options == null || !stream.queueEntry.isVideoPlayback) {
@@ -116,7 +123,7 @@ class TrackSelectionService(
 		// Counts for the next items too, also when this one plays it already
 		languages.audioLanguage = track.language
 		languages.audioTrait = TrackTrait(track.title)
-		stream.queueEntry.streamOptions = options.copy(audioStreamIndex = index)
+		stream.queueEntry.streamOptions = options.copy(audioStreamIndex = audioNumber(stream.queueEntry, index))
 		if (_tracks.value.selectedAudio == index) return true
 
 		Timber.i("Switching audio from ${_tracks.value.selectedAudio} to $index")
@@ -139,6 +146,8 @@ class TrackSelectionService(
 		languages.subtitleTrait = track?.let { TrackTrait(it.title, it.isForced) }
 
 		Timber.i("Switching subtitles from ${_tracks.value.selectedSubtitle} to ${track?.index}")
+		// Instead of the ones just added
+		arriving = arriving?.takeIf { it.entry === stream.queueEntry }?.let { Arriving(it.entry, track?.index ?: SUBTITLES_OFF, it.audio) }
 		stream.queueEntry.streamOptions = options.copy(subtitleStreamIndex = track?.index ?: SUBTITLES_OFF)
 		_tracks.value = _tracks.value.copy(selectedSubtitle = track?.index ?: SUBTITLES_OFF)
 		applySelection(stream, stream.queueEntry.streamOptions ?: return false)
@@ -153,13 +162,18 @@ class TrackSelectionService(
 		if (selectableStream()?.queueEntry !== entry) return false
 		languages.subtitleLanguage = added.language
 		languages.subtitleTrait = TrackTrait(added.title, added.forced)
-		val known = _tracks.value.audio
+		val numbers = _tracks.value.audio.mapIndexed { place, track -> track.index to audio.getOrNull(place) }.toMap()
+		// Before the restart, its stream can be there at once
+		arriving = Arriving(entry, added.index, numbers)
 		return streamRestartService.restart(entry) { options ->
-			options.copy(
-				audioStreamIndex = options.audioStreamIndex?.let { chosen -> audio.getOrNull(known.indexOfFirst { it.index == chosen }) },
-				subtitleStreamIndex = added.index,
-			)
+			options.copy(audioStreamIndex = options.audioStreamIndex?.let(numbers::get), subtitleStreamIndex = added.index)
 		}
+	}
+
+	/** The number of the audio track [index] in the next stream of [entry]. */
+	private fun audioNumber(entry: QueueEntry, index: Int): Int? {
+		val coming = arriving?.takeIf { it.entry === entry } ?: return index
+		return coming.audio[index]
 	}
 
 	/** The playing stream when it is still the one of the current entry, not one that is about to be left. */
@@ -197,7 +211,7 @@ class TrackSelectionService(
 		if (restartAudio || restartSubtitle) {
 			restart(stream, startPosition) {
 				it.copy(
-					audioStreamIndex = audio?.index ?: it.audioStreamIndex,
+					audioStreamIndex = audio?.let { track -> audioNumber(stream.queueEntry, track.index) } ?: it.audioStreamIndex,
 					enableDirectPlay = it.enableDirectPlay && !(restartAudio && refused),
 				)
 			}
@@ -250,10 +264,10 @@ class TrackSelectionService(
 	): ((StreamOptions) -> StreamOptions)? = when {
 		audio == null || !options.canTranscode -> null
 		options.audioStreamIndex == null && languages.audioLanguage == null && languages.audioTrait == null -> null
-		audio.index != stream.audioIndex -> { it -> it.copy(audioStreamIndex = audio.index) }
+		audio.index != stream.audioIndex -> { it -> it.copy(audioStreamIndex = audioNumber(stream.queueEntry, audio.index)) }
 		// Asked for this track, the server still sent the original file: take a stream with only this track
 		stream.conversionMethod == MediaConversionMethod.None && options.enableDirectPlay -> { it ->
-			it.copy(audioStreamIndex = audio.index, enableDirectPlay = false)
+			it.copy(audioStreamIndex = audioNumber(stream.queueEntry, audio.index), enableDirectPlay = false)
 		}
 
 		else -> null
@@ -264,7 +278,7 @@ class TrackSelectionService(
 	}
 
 	private fun restart(stream: PlayableMediaStream, position: Duration? = null, change: (StreamOptions) -> StreamOptions) {
-		val subtitle = _tracks.value.selectedSubtitle
+		val subtitle = arriving?.takeIf { it.entry === stream.queueEntry }?.subtitle ?: _tracks.value.selectedSubtitle
 		streamRestartService.restart(stream.queueEntry, position) { options -> change(options).copy(subtitleStreamIndex = subtitle) }
 	}
 
