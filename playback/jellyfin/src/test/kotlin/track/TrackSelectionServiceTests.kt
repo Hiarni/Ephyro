@@ -222,6 +222,25 @@ class TrackSelectionServiceTests : FunSpec({
 		entry.streamOptions?.let { it.audioStreamIndex to it.enableDirectPlay } shouldBe (2 to true)
 	}
 
+	test("a player that answers at once that it lacks the track asks for one new stream, not two") {
+		val setup = Setup().started()
+		setup.play()
+		every { setup.player.backend.selectTracks(any(), any(), any()) } answers {
+			thirdArg<(TrackSelectionResult) -> Unit>()(TrackSelectionResult(audioSelected = false, subtitleSelected = true))
+		}
+		setup.service.selectAudio(2)
+		setup.player.refreshes shouldHaveSize 1
+	}
+
+	test("audio chosen while the stream with added subtitles is on its way keeps them") {
+		val setup = Setup().started()
+		val entry = setup.play().queueEntry
+		setup.service.showAdded(entry, AddedSubtitle(6, "ger", null, false), listOf(1, 2)) shouldBe true
+		setup.service.selectAudio(2)
+		setup.player.refreshes shouldHaveSize 2
+		entry.streamOptions?.let { it.audioStreamIndex to it.subtitleStreamIndex } shouldBe (2 to 6)
+	}
+
 	test("the server's default audio the player can't find is no reason to convert the video") {
 		val setup = Setup().started()
 		setup.play()

@@ -207,13 +207,15 @@ class TrackSelectionService(
 		// Nothing to choose from with one audio track, and a converted stream has only one. Subtitles in the picture need nothing from
 		// the player, others must not cover them
 		val oneAudioTrack = stream.conversionMethod != MediaConversionMethod.None || selection.audio.size == 1
+		// The player may answer at once, and that may ask for a new stream too
+		val restarting = !starts && streamRestartService.isRestarting(stream.queueEntry)
 		manager.backend.selectTracks(
 			audio = audio.takeUnless { oneAudioTrack || audioAction != TrackAction.IN_PLACE },
 			subtitle = subtitle.takeUnless { subtitleAction == TrackAction.UNAVAILABLE || it?.index == stream.burnedInSubtitleIndex },
 		) { result -> onSelectionResult(stream, audio, subtitle, result) }
 
-		// A new stream is on its way for another reason, it was asked for without this choice
-		if (!starts && streamRestartService.isRestarting(stream.queueEntry)) restart(stream) { it }
+		// A new stream was on its way for another reason, it was asked for without this choice. The options have it already
+		if (restarting) streamRestartService.restart(stream.queueEntry) { it }
 	}
 
 	/** The player does not have a track that should be in the stream, or can't decode it: ask the server once, then give up. */
