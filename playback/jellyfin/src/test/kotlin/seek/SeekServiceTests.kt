@@ -127,9 +127,16 @@ class SeekServiceTests : FunSpec({
 		player.refreshes.single().seekTo() shouldBe 20.minutes
 		entry.streamOptions?.enableDirectPlay shouldBe false
 
+		// Where it was to go on is not lost, also when the file comes again from an earlier position
+		entry.missedStart shouldBe 20.minutes
+		entry.streamOptions = StreamOptions(startTicks = 10.minutes.inWholeTicks)
+		player.play(testStream(entry, identifier = "again"))
+		entry.missedStart shouldBe 20.minutes
+		player.refreshes.clear()
+
 		// From the beginning there is nothing to make up for
 		player.play(testStream(videoEntry(), identifier = "other"))
-		player.refreshes.size shouldBe 1
+		player.refreshes.size shouldBe 0
 	}
 
 	test("the end of a skipped part at the end of the item ends the item") {

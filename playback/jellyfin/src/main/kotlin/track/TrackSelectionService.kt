@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.plus
 import org.jellyfin.playback.core.backend.TrackSelectionResult
+import org.jellyfin.playback.core.element.ElementKey
+import org.jellyfin.playback.core.element.element
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
 import org.jellyfin.playback.core.mediastream.MediaStreamService
@@ -27,8 +29,6 @@ import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import kotlin.time.Duration
-import org.jellyfin.playback.core.element.ElementKey
-import org.jellyfin.playback.core.element.element
 
 /** The audio and subtitle tracks of the playing video and which of them play. */
 data class PlaybackTracks(

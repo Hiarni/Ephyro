@@ -23,6 +23,7 @@ import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
+import org.jellyfin.playback.jellyfin.seek.missedStart
 import org.jellyfin.playback.jellyfin.track.PlaybackTracks
 import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.sdk.api.client.ApiClient
@@ -40,8 +41,6 @@ import timber.log.Timber
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import org.jellyfin.playback.jellyfin.queue.streamOptions
-import org.jellyfin.sdk.model.extensions.ticks
 
 /** The server only stores the position it was told: this much is lost when the TV loses its power. */
 internal val PROGRESS_INTERVAL = 5.seconds
@@ -60,9 +59,6 @@ class PlaySessionService(
 	private val reports = Mutex()
 	private var lastReportedStream: PlayableMediaStream? = null
 	private var lastReportedPlayState: PlayState? = null
-
-	/** Where the item was to resume, when the player had to start the last reported stream at its beginning. */
-	private var missedStart = Duration.ZERO
 	private val stoppedStream = MutableStateFlow<PlayableMediaStream?>(null)
 
 	override suspend fun awaitStopReported(stream: PlayableMediaStream) {
@@ -127,14 +123,8 @@ class PlaySessionService(
 	 * The position the server is to remember. A file without an index, that the server may not repack either, starts at its beginning: the
 	 * position to resume at is not lost for that, only a later one replaces it.
 	 */
-	private fun toRemember(position: Duration) = maxOf(position, missedStart)
-
-	private suspend fun missedStartOf(stream: PlayableMediaStream): Duration = withContext(mainDispatcher) {
-		val start = stream.queueEntry.streamOptions?.startTicks?.ticks
-		if (start == null || stream.conversionMethod != MediaConversionMethod.None) return@withContext Duration.ZERO
-		if (manager.queue.entry.value !== stream.queueEntry || manager.backend.isSeekable() != false) return@withContext Duration.ZERO
-		start
-	}
+	private fun PlayableMediaStream.toRemember(position: Duration): Duration =
+		maxOf(position, queueEntry.missedStart.takeIf { conversionMethod == MediaConversionMethod.None } ?: Duration.ZERO)
 
 	private suspend fun onPlayStatePlaying(stream: PlayableMediaStream, position: Duration) {
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.PAUSED) {
@@ -188,7 +178,6 @@ class PlaySessionService(
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.PLAYING) return
 		lastReportedStream = stream
 		lastReportedPlayState = PlayState.PLAYING
-		missedStart = missedStartOf(stream)
 
 		val item = stream.queueEntry.baseItem ?: return
 		val tracks = tracksOf(stream)
@@ -209,7 +198,7 @@ class PlaySessionService(
 					volumeLevel = (state.volume.volume * 100).roundToInt(),
 					isPaused = false,
 					aspectRatio = state.videoSize.value.aspectRatio.toString(),
-					positionTicks = toRemember(position).inWholeTicks,
+					positionTicks = stream.toRemember(position).inWholeTicks,
 					playMethod = stream.conversionMethod.playMethod,
 					repeatMode = state.repeatMode.value.remoteRepeatMode,
 					nowPlayingQueue = getQueue(),
@@ -242,7 +231,7 @@ class PlaySessionService(
 					volumeLevel = (state.volume.volume * 100).roundToInt(),
 					isPaused = paused,
 					aspectRatio = state.videoSize.value.aspectRatio.toString(),
-					positionTicks = toRemember(position).inWholeTicks,
+					positionTicks = stream.toRemember(position).inWholeTicks,
 					playMethod = stream.conversionMethod.playMethod,
 					repeatMode = state.repeatMode.value.remoteRepeatMode,
 					nowPlayingQueue = getQueue(),
@@ -262,7 +251,6 @@ class PlaySessionService(
 
 	private suspend fun reportStreamStop(stream: PlayableMediaStream, position: Duration) {
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.STOPPED) return
-		if (lastReportedStream !== stream) missedStart = Duration.ZERO
 		lastReportedStream = stream
 		lastReportedPlayState = PlayState.STOPPED
 
@@ -278,7 +266,7 @@ class PlaySessionService(
 					playlistItemId = item.playlistItemId,
 					mediaSourceId = stream.mediaSourceId,
 					liveStreamId = stream.liveStreamId,
-					positionTicks = toRemember(position).inWholeTicks,
+					positionTicks = stream.toRemember(position).inWholeTicks,
 					failed = false,
 					nowPlayingQueue = getQueue(),
 				)

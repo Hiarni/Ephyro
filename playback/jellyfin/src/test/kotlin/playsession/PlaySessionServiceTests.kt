@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
+import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.PlaybackOrder
@@ -22,6 +23,7 @@ import org.jellyfin.playback.core.model.PositionInfo
 import org.jellyfin.playback.core.model.RepeatMode
 import org.jellyfin.playback.core.model.VideoSize
 import org.jellyfin.playback.jellyfin.TestPlayer
+import org.jellyfin.playback.jellyfin.seek.missedStart
 import org.jellyfin.playback.jellyfin.testStream
 import org.jellyfin.playback.jellyfin.track.TrackSelectionService
 import org.jellyfin.playback.jellyfin.videoEntry
@@ -40,9 +42,6 @@ import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import org.jellyfin.playback.core.mediastream.MediaConversionMethod
-import org.jellyfin.playback.jellyfin.queue.StreamOptions
-import org.jellyfin.sdk.model.extensions.inWholeTicks
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlaySessionServiceTests : FunSpec({
@@ -148,8 +147,7 @@ class PlaySessionServiceTests : FunSpec({
 
 	test("a file that can only play from its beginning keeps the position to resume at, until a later one") {
 		session {
-			every { player.backend.isSeekable() } returns false
-			val stream = testStream(videoEntry(options = StreamOptions(startTicks = 30.minutes.inWholeTicks)))
+			val stream = testStream(videoEntry().also { it.missedStart = 30.minutes })
 			player.play(stream)
 			change(PlayState.PLAYING, stream, 0.seconds)
 			at(5.seconds)
@@ -160,21 +158,22 @@ class PlaySessionServiceTests : FunSpec({
 		}
 	}
 
-	test("going back before the start is remembered in a file the player can seek in, and in a converted one") {
+	test("the position to resume at is not lost either when the file never played") {
 		session {
-			val options = StreamOptions(startTicks = 30.minutes.inWholeTicks)
-			every { player.backend.isSeekable() } returns true
-			val stream = testStream(videoEntry(options = options))
+			val stream = testStream(videoEntry().also { it.missedStart = 30.minutes })
+			player.play(stream)
+			change(PlayState.STOPPED, stream, 0.seconds)
+			reports shouldContainExactly listOf("stop 30m")
+		}
+	}
+
+	test("a converted stream of such a file is where it says") {
+		session {
+			val stream = testStream(videoEntry().also { it.missedStart = 30.minutes }, MediaConversionMethod.Transcode)
 			player.play(stream)
 			change(PlayState.PLAYING, stream, 30.minutes)
 			change(PlayState.STOPPED, stream, 10.minutes)
-
-			every { player.backend.isSeekable() } returns false
-			val converted = testStream(videoEntry(options = options), MediaConversionMethod.Transcode, "converted")
-			player.play(converted)
-			change(PlayState.PLAYING, converted, 30.minutes)
-			change(PlayState.STOPPED, converted, 10.minutes)
-			reports shouldContainExactly listOf("start 30m", "stop 10m", "start 30m", "stop 10m")
+			reports shouldContainExactly listOf("start 30m", "stop 10m")
 		}
 	}
 

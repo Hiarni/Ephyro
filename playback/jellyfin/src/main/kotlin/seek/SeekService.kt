@@ -6,11 +6,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jellyfin.playback.core.element.ElementKey
+import org.jellyfin.playback.core.element.element
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.MediaStreamService
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.plugin.PlayerCommandHandler
 import org.jellyfin.playback.core.plugin.SeekKind
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
 import org.jellyfin.playback.jellyfin.mediastream.isLiveTvChannel
@@ -23,6 +26,11 @@ import timber.log.Timber
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
+
+private val missedStartKey = ElementKey<Duration>("MissedStart")
+
+/** Where this entry was to go on when its file turned out to play from the beginning only. A converted stream still gets there. */
+internal var QueueEntry.missedStart by element(missedStartKey)
 
 /** What a seek does, see [decideSeek]. */
 sealed interface SeekDecision {
@@ -114,7 +122,11 @@ class SeekService(
 		}
 		val target = early ?: entry.streamOptions?.startTicks?.ticks
 		early = null
-		if (seekable == false && target != null && target > Duration.ZERO) onSeek(target, SeekKind.ABSOLUTE)
+		if (seekable == false && target != null && target > Duration.ZERO) {
+			// Of a later file stream only a position after it counts
+			entry.missedStart = maxOf(target, entry.missedStart ?: Duration.ZERO)
+			onSeek(target, SeekKind.ABSOLUTE)
+		}
 	}
 
 	override fun onSeek(to: Duration, kind: SeekKind): Boolean {
