@@ -38,6 +38,9 @@ class DataRefreshService {
 	var lastLibraryChange: Instant? = null
 	var lastFavoriteUpdate: Instant? = null
 
+	/** A title was put on a playlist, on any page. */
+	var lastPlaylistAddition: Instant? = null
+
 	/** The server told of a changed played state or favorite, or may have while nobody listened. */
 	var lastUserDataUpdate: Instant? = null
 	var lastPlayedItem: BaseItemDto? = null

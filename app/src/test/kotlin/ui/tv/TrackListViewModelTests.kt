@@ -25,6 +25,7 @@ import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListEvent
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListServer
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListViewModel
+import org.jellyfin.androidtv.ui.tv.tracks.inPages
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -45,7 +46,8 @@ private class FakeTrackServer(var list: BaseItemDto, var tracks: List<BaseItemDt
 
 	override suspend fun item(id: UUID): BaseItemDto {
 		ask("item", failItem)
-		return (tracks + list).first { it.id == id }
+		// Only the list of a playlist names its entries
+		return (tracks + list).first { it.id == id }.copy(playlistItemId = null)
 	}
 
 	override suspend fun tracks(list: BaseItemDto): List<BaseItemDto> {
@@ -65,14 +67,17 @@ private class FakeTrackServer(var list: BaseItemDto, var tracks: List<BaseItemDt
 private class FakePlaylists : PlaylistRepository {
 	val requests = mutableListOf<String>()
 	var fail = false
+	var failRights = false
+	var wait: CompletableDeferred<Unit>? = null
 
-	private fun ask(what: String) {
+	private suspend fun ask(what: String) {
 		requests += what
+		wait?.await()
 		if (fail) throw IOException(what)
 	}
 
 	override suspend fun editable() = emptyList<PlaylistChoice>()
-	override suspend fun canEdit(playlist: UUID) = true
+	override suspend fun canEdit(playlist: UUID) = if (failRights) throw IOException("rights") else true
 	override suspend fun add(playlist: UUID, item: UUID) = Unit
 	override suspend fun create(name: String, item: UUID) = Unit
 	override suspend fun remove(playlist: UUID, entry: String) = ask("remove $entry")
@@ -81,9 +86,8 @@ private class FakePlaylists : PlaylistRepository {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackListViewModelTests : FunSpec({
-	class Page(val scope: TestScope, val server: FakeTrackServer, arguments: TrackListArguments) {
+	class Page(val scope: TestScope, val server: FakeTrackServer, arguments: TrackListArguments, val playlists: FakePlaylists) {
 		val refresh = DataRefreshService()
-		val playlists = FakePlaylists()
 		val now: Instant get() = Instant.ofEpochMilli(scope.testScheduler.currentTime)
 		val model = TrackListViewModel(arguments, server, playlists, refresh, { detailItem(BaseItemKind.FOLDER, "Favoriten", it) }, now = { now })
 		val events = mutableListOf<TrackListEvent>()
@@ -114,11 +118,12 @@ class TrackListViewModelTests : FunSpec({
 		list: BaseItemDto = detailItem(BaseItemKind.MUSIC_ALBUM),
 		favorites: Boolean = false,
 		prepare: FakeTrackServer.() -> Unit = {},
+		playlists: FakePlaylists = FakePlaylists(),
 		block: Page.() -> Unit,
 	) = runTest {
 		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 		val server = FakeTrackServer(list, tracks).apply(prepare)
-		val page = Page(this, server, if (favorites) TrackListArguments(null, list.id) else TrackListArguments(list.id))
+		val page = Page(this, server, if (favorites) TrackListArguments(null, list.id) else TrackListArguments(list.id), playlists)
 		try {
 			page.block()
 		} finally {
@@ -184,6 +189,116 @@ class TrackListViewModelTests : FunSpec({
 			model.remove(state.tracks[1])
 			settle()
 			names shouldContainExactly listOf("Eins", "Drei")
+		}
+	}
+
+	val entries = songs.mapIndexed { index, song -> song.copy(playlistItemId = "$index") }
+	val playlist = detailItem(BaseItemKind.PLAYLIST)
+
+	test("a title marked in its menu can still be moved and removed") {
+		page(tracks = entries, list = playlist) {
+			settle()
+			model.onItemChanged(entries[0].id)
+			settle()
+			state.canMove(state.tracks[0]) shouldBe true
+			model.remove(state.tracks[0])
+			settle()
+			playlists.requests shouldContainExactly listOf("remove 0")
+		}
+	}
+
+	test("without the server a refused move is taken back as well") {
+		page(tracks = entries, list = playlist) {
+			settle()
+			playlists.fail = true
+			server.failTracks = true
+			model.startMove(state.tracks[0])
+			model.moveBy(2)
+			model.dropMoved()
+			settle()
+			names shouldContainExactly listOf("Eins", "Zwei", "Drei")
+		}
+	}
+
+	test("an answer from before a move does not undo it") {
+		page(tracks = videos.mapIndexed { index, video -> video.copy(playlistItemId = "$index") }, list = playlist) {
+			settle(60_000)
+			val before = server.tracks
+			val wait = CompletableDeferred<Unit>()
+			server.wait = wait
+			refresh.lastPlayback = now
+			comeBack()
+			model.startMove(state.tracks[0])
+			model.moveBy(1)
+			server.tracks = before.reversed()
+			model.dropMoved()
+			settle()
+			names shouldContainExactly listOf("Folge", "Film")
+			wait.complete(Unit)
+			settle()
+			names shouldContainExactly listOf("Folge", "Film")
+			// It was asked again after the move
+			server.requests.last() shouldBe "tracks"
+		}
+	}
+
+	test("two titles removed one right after the other are both gone") {
+		page(tracks = entries, list = playlist) {
+			settle()
+			val wait = CompletableDeferred<Unit>()
+			playlists.wait = wait
+			val (first, second) = state.tracks
+			model.remove(first)
+			model.remove(second)
+			settle()
+			playlists.requests shouldContainExactly listOf("remove 0")
+			wait.complete(Unit)
+			settle()
+			playlists.requests shouldContainExactly listOf("remove 0", "remove 1")
+			names shouldContainExactly listOf("Drei")
+		}
+	}
+
+	test("a title put on the list elsewhere is there on the way back") {
+		page(tracks = entries, list = playlist) {
+			settle(60_000)
+			server.tracks = entries + videos[0].copy(playlistItemId = "9")
+			refresh.lastPlaylistAddition = now
+			comeBack()
+			names shouldContainExactly listOf("Eins", "Zwei", "Drei", "Film")
+		}
+	}
+
+	test("the rights are asked for again when there was no answer") {
+		page(tracks = entries, list = playlist, playlists = FakePlaylists().apply { failRights = true }) {
+			settle()
+			state.editable shouldBe false
+			playlists.failRights = false
+			comeBack()
+			state.editable shouldBe true
+		}
+	}
+
+	test("of a long list the player gets as many titles as it takes, with the chosen one") {
+		val many = List(1_200) { detailItem(BaseItemKind.AUDIO, "$it").copy(mediaType = MediaType.AUDIO) }
+		page(tracks = many, list = playlist) {
+			settle()
+			listOf(0, 600, 1_100).forEach { line ->
+				model.play(line)
+				settle()
+				val play = events.last() as TrackListEvent.Play
+				play.items.size shouldBe 500
+				play.items[play.index].name shouldBe "$line"
+			}
+		}
+	}
+
+	test("a long list comes page by page, up to an end") {
+		runTest {
+			val starts = mutableListOf<Int>()
+			inPages(5, 20) { start, limit -> starts += start; (start until minOf(start + limit, 12)).toList() } shouldBe (0 until 12).toList()
+			starts shouldContainExactly listOf(0, 5, 10)
+			inPages(5, 10) { start, limit -> (start until start + limit).toList() }.size shouldBe 10
 		}
 	}
 

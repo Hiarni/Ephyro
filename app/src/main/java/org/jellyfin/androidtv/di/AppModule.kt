@@ -243,7 +243,7 @@ val appModule = module {
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }
 	single { ServerWaker(androidContext().getSharedPreferences(ServerWaker.NAME, Context.MODE_PRIVATE), LocalWakeNetwork(get())) }
-	single<PlaylistRepository> { ApiPlaylistRepository(get(), get()) }
+	single<PlaylistRepository> { ApiPlaylistRepository(get(), get(), get()) }
 	single { UserConfigurationRepository(get(), get(), get()) }
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
 	single<NavigationRepository> { NavigationRepositoryImpl(Destinations.home) }

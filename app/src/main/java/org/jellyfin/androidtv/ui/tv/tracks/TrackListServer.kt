@@ -19,6 +19,17 @@ import java.util.UUID
 /** Songs in the list of the favorite ones, a new choice every time it is opened. */
 private const val FAVORITE_SONGS = 100
 
+/** More than the player takes at once: what was added last stands at the end, and must be there to move or remove it. */
+private const val PLAYLIST_LIMIT = 2_000
+
+/** Everything [load] has, asked for [page] by [page], but no more than [most]. */
+internal suspend fun <T> inPages(page: Int, most: Int, load: suspend (start: Int, limit: Int) -> List<T>): List<T> = buildList {
+	do {
+		val part = load(size, page)
+		addAll(part)
+	} while (part.size == page && size < most)
+}
+
 /** What a track list asks of the server; every call fails with an exception. */
 interface TrackListServer {
 	suspend fun item(id: UUID): BaseItemDto
@@ -38,11 +49,14 @@ class ApiTrackListServer(
 	override suspend fun item(id: UUID) = withContext(Dispatchers.IO) { api.userLibraryApi.getItem(id).content }
 
 	override suspend fun tracks(list: BaseItemDto) = withContext(Dispatchers.IO) {
-		if (list.type == BaseItemKind.PLAYLIST) api.playlistsApi.getPlaylistItems(
-			playlistId = list.id,
-			limit = SdkPlaybackHelper.ITEM_QUERY_LIMIT,
-			fields = ItemRepository.itemFields,
-		).content.items
+		if (list.type == BaseItemKind.PLAYLIST) inPages(SdkPlaybackHelper.ITEM_QUERY_LIMIT, PLAYLIST_LIMIT) { start, limit ->
+			api.playlistsApi.getPlaylistItems(
+				playlistId = list.id,
+				startIndex = start,
+				limit = limit,
+				fields = ItemRepository.itemFields,
+			).content.items
+		}
 		else api.itemsApi.getItems(
 			parentId = list.id,
 			includeItemTypes = setOf(BaseItemKind.AUDIO),

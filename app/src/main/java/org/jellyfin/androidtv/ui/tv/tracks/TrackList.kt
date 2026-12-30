@@ -7,12 +7,12 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
 import org.jellyfin.androidtv.ui.tv.details.DetailAction
 import org.jellyfin.androidtv.ui.tv.details.DetailButton
+import org.jellyfin.androidtv.ui.tv.details.ResumeLabel
 import org.jellyfin.androidtv.util.sdk.canPlay
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import java.util.UUID
-import org.jellyfin.androidtv.ui.tv.details.ResumeLabel
 
 /** One line of a track list. A playlist can hold the same title twice, so [key] also counts how often it came before. */
 @Immutable
@@ -63,6 +63,12 @@ fun movedTrack(tracks: List<Track>, key: String, by: Int): List<Track> {
 	if (from < 0) return tracks
 	val to = (from + by).coerceIn(tracks.indices)
 	return if (to == from) tracks else tracks.toMutableList().apply { add(to, removeAt(from)) }
+}
+
+/** These lines in the order of [keys]. */
+fun List<Track>.inOrder(keys: List<String>): List<Track> {
+	val places = keys.withIndex().associate { (index, key) -> key to index }
+	return sortedBy { places[it.key] ?: keys.size }
 }
 
 /** What a line says. */

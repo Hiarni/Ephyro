@@ -16,6 +16,7 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.PlaylistRepository
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
+import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
@@ -61,8 +62,14 @@ class TrackListViewModel(
 	private var favoriteJob: Job? = null
 	private var editJob: Job? = null
 
-	/** The order before the line that is moved was lifted. */
-	private var beforeMove: List<Track> = emptyList()
+	/** The keys of the lines before the one that is moved was lifted. */
+	private var beforeMove: List<String> = emptyList()
+
+	/** Loading was put off by a change, see [holdLoading]. */
+	private var loadAgain = false
+
+	/** The server told whether the user may change the list. */
+	private var rightsKnown = false
 
 	init {
 		viewModelScope.launch {
@@ -75,10 +82,21 @@ class TrackListViewModel(
 			}
 			_state.value = TrackListState(item, isFavorites = parent != null, backdrop = item.takeIf { it.hasBackdrop })
 			loadTracks()
-			if (item.type != BaseItemKind.PLAYLIST) return@launch
-			val editable = attempt("the rights") { playlists.canEdit(item.id) } == true
-			_state.value = _state.value?.copy(editable = editable)
+			loadRights()
 		}
+	}
+
+	private suspend fun loadRights() {
+		val list = _state.value?.item?.takeIf { it.type == BaseItemKind.PLAYLIST } ?: return
+		val editable = attempt("the rights") { playlists.canEdit(list.id) } ?: return
+		rightsKnown = true
+		_state.value = _state.value?.copy(editable = editable)
+	}
+
+	/** Its length and the number of titles. */
+	private fun loadHeader() = viewModelScope.launch {
+		val list = _state.value?.item ?: return@launch
+		attempt("the list") { server.item(list.id) }?.let { item -> _state.value = _state.value?.copy(item = item) }
 	}
 
 	private val BaseItemDto.hasBackdrop get() = !backdropImageTags.isNullOrEmpty()
@@ -86,6 +104,7 @@ class TrackListViewModel(
 	private fun loadTracks() {
 		tracksJob?.cancel()
 		tracksJob = viewModelScope.launch {
+			editJob?.join()
 			val list = _state.value ?: return@launch
 			val start = now()
 			val items = attempt("the titles") {
@@ -117,8 +136,12 @@ class TrackListViewModel(
 			delay(DETAIL_RETURN_DELAY_MS)
 			val state = _state.value ?: return@launch
 			val playedVideo = refresh.lastPlayback?.isAfter(loadedAt) == true && state.tracks.any { it.item.mediaType == MediaType.VIDEO }
+			val isPlaylist = state.item.type == BaseItemKind.PLAYLIST
+			val added = isPlaylist && refresh.lastPlaylistAddition?.isAfter(loadedAt) == true
 			// Songs show nothing that a playback changes, and the favorite ones would come in another order
-			if (state.tracks.isEmpty() || playedVideo) loadTracks()
+			if (state.tracks.isEmpty() || playedVideo || added) loadTracks()
+			if (added) loadHeader()
+			if (isPlaylist && !rightsKnown) loadRights()
 		}
 	}
 
@@ -138,7 +161,8 @@ class TrackListViewModel(
 			val gone = shown.isFavorites && item.userData?.isFavorite != true && item.userData?.likes != true
 			_state.value = shown.copy(
 				tracks = if (gone) shown.tracks.filter { it.item.id != id }
-				else shown.tracks.map { if (it.item.id == id) it.copy(item = item) else it }
+				// Only the list itself names the entry a title has on it
+				else shown.tracks.map { if (it.item.id == id) it.copy(item = item.copy(playlistItemId = it.item.playlistItemId)) else it }
 			)
 		}
 	}
@@ -146,9 +170,14 @@ class TrackListViewModel(
 	/** Lifts the line [track]: [moveBy] moves it, [dropMoved] leaves it where it is then. */
 	fun startMove(track: Track) {
 		val state = _state.value ?: return
+		if (!state.canMove(track)) return
 		// The place of a line counts from the order the server has
-		if (editJob?.isActive == true || !state.canMove(track)) return
-		beforeMove = state.tracks
+		if (editJob?.isActive == true) {
+			_events.trySend(TrackListEvent.Message(R.string.playlist_change_failed))
+			return
+		}
+		holdLoading()
+		beforeMove = state.tracks.map { it.key }
 		_state.value = state.copy(moving = track.key)
 	}
 
@@ -160,16 +189,19 @@ class TrackListViewModel(
 
 	fun cancelMove() {
 		val state = _state.value?.takeIf { it.moving != null } ?: return
-		_state.value = state.copy(tracks = beforeMove, moving = null)
+		_state.value = state.copy(tracks = state.tracks.inOrder(beforeMove), moving = null)
+		goOnLoading()
 	}
 
 	fun dropMoved() {
 		val state = _state.value ?: return
 		val key = state.moving ?: return
 		_state.value = state.copy(moving = null)
+		val before = beforeMove
 		val index = state.tracks.indexOfFirst { it.key == key }
-		val entry = state.tracks.getOrNull(index)?.item?.playlistItemId ?: return
-		if (beforeMove.getOrNull(index)?.key != key) edit { playlists.move(state.item.id, entry, index) }
+		val entry = state.tracks.getOrNull(index)?.item?.playlistItemId
+		if (entry == null || before.getOrNull(index) == key) return goOnLoading()
+		edit(undo = { it.inOrder(before) }) { playlists.move(state.item.id, entry, index) }
 	}
 
 	/** Takes [track] off the playlist; a title that is on it twice goes with both lines, the server cannot tell them apart. */
@@ -179,15 +211,35 @@ class TrackListViewModel(
 		edit {
 			playlists.remove(list.item.id, entry)
 			_state.value = _state.value?.let { state -> state.copy(tracks = state.tracks.filter { it.item.playlistItemId != entry }) }
-			// Its length and the number of titles
-			attempt("the list") { server.item(list.item.id) }?.let { item -> _state.value = _state.value?.copy(item = item) }
+			loadHeader()
 		}
 	}
 
-	/** After a failure the list is shown as the server has it. */
-	private fun edit(change: suspend () -> Unit) {
-		if (editJob?.isActive == true) return
-		editJob = viewModelScope.launch { attempt("the playlist", R.string.playlist_change_failed, change) ?: loadTracks() }
+	/** One change after the other. When one fails it is taken back by [undo], and the list is loaded as the server has it. */
+	private fun edit(undo: (List<Track>) -> List<Track> = { it }, change: suspend () -> Unit) {
+		val before = editJob
+		holdLoading()
+		editJob = viewModelScope.launch {
+			before?.join()
+			if (attempt("the playlist", R.string.playlist_change_failed, change) == null) {
+				_state.value = _state.value?.let { it.copy(tracks = undo(it.tracks)) }
+				loadAgain = true
+			}
+			goOnLoading()
+		}
+	}
+
+	/** What the server answered before a change must not undo it on the screen: it is asked again afterwards, by [goOnLoading]. */
+	private fun holdLoading() {
+		if (tracksJob?.isActive == true || returnJob?.isActive == true) loadAgain = true
+		tracksJob?.cancel()
+		returnJob?.cancel()
+	}
+
+	private fun goOnLoading() {
+		if (!loadAgain) return
+		loadAgain = false
+		loadTracks()
 	}
 
 	fun toggleFavorite() {
@@ -201,15 +253,22 @@ class TrackListViewModel(
 	}
 
 	/** Plays the list from the line [index] on. */
-	fun play(index: Int = 0, shuffle: Boolean = false) = withTracks { TrackListEvent.Play(it, index.coerceIn(it.indices), shuffle) }
+	fun play(index: Int = 0, shuffle: Boolean = false) = withTracks { playFrom(it, index, shuffle) }
+
+	/** The player takes [SdkPlaybackHelper.ITEM_QUERY_LIMIT] titles: of a longer list those from the line [index] on, or the last ones. */
+	private fun playFrom(items: List<BaseItemDto>, index: Int, shuffle: Boolean = false): TrackListEvent.Play {
+		val line = index.coerceIn(items.indices)
+		val first = minOf(line, items.size - SdkPlaybackHelper.ITEM_QUERY_LIMIT).coerceAtLeast(0)
+		return TrackListEvent.Play(items.drop(first).take(SdkPlaybackHelper.ITEM_QUERY_LIMIT), line - first, shuffle)
+	}
 
 	/** Goes on with a playlist where the user stopped, everything else plays from the beginning. */
 	fun resume() = withTracks { items ->
-		TrackListEvent.Play(items, _state.value?.let(TrackListActions::resumeIndex)?.coerceIn(items.indices) ?: 0, false)
+		playFrom(items, _state.value?.let(TrackListActions::resumeIndex) ?: 0)
 	}
 
 	/** Adds the whole list to the music queue. */
-	fun queue() = withTracks { TrackListEvent.Queue(it) }
+	fun queue() = withTracks { TrackListEvent.Queue(it.take(SdkPlaybackHelper.ITEM_QUERY_LIMIT)) }
 
 	/** The buttons are there before the titles: what is pressed that early happens once they are known. */
 	private fun withTracks(event: (List<BaseItemDto>) -> TrackListEvent) {

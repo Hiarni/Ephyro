@@ -5,6 +5,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.util.sdk.canPlay
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
@@ -16,6 +17,9 @@ import org.jellyfin.sdk.model.api.CreatePlaylistDto
 import org.jellyfin.sdk.model.api.ItemFields
 import org.jellyfin.sdk.model.api.ItemSortBy
 import timber.log.Timber
+import java.net.HttpURLConnection.HTTP_FORBIDDEN
+import java.net.HttpURLConnection.HTTP_NOT_FOUND
+import java.time.Instant
 import java.util.UUID
 
 private val playlistTypes = setOf(
@@ -57,6 +61,7 @@ interface PlaylistRepository {
 class ApiPlaylistRepository(
 	private val api: ApiClient,
 	private val userRepository: UserRepository,
+	private val refresh: DataRefreshService,
 ) : PlaylistRepository {
 	private val userId get() = userRepository.currentUser.value?.id
 
@@ -80,14 +85,16 @@ class ApiPlaylistRepository(
 		try {
 			api.playlistsApi.getPlaylistUser(playlist, user).content.canEdit
 		} catch (error: InvalidStatusException) {
-			// Not found: a public list of someone else
+			// Not found: a public list of someone else. A server that has a problem says nothing about the rights
+			if (error.status != HTTP_FORBIDDEN && error.status != HTTP_NOT_FOUND) throw error
 			Timber.d(error, "No rights for a playlist")
 			false
 		}
 	}
 
-	override suspend fun add(playlist: UUID, item: UUID) = withContext(Dispatchers.IO) {
+	override suspend fun add(playlist: UUID, item: UUID): Unit = withContext(Dispatchers.IO) {
 		api.playlistsApi.addItemToPlaylist(playlist, setOf(item), userId).content
+		refresh.lastPlaylistAddition = Instant.now()
 	}
 
 	override suspend fun create(name: String, item: UUID): Unit = withContext(Dispatchers.IO) {
