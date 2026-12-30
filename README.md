@@ -64,7 +64,7 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle, wenn der Server welche hat; gedrückt halten wird schneller |
 | **Untertitel im Griff** | Online suchen, wenn der Server einen Anbieter hat, zeitlich verschieben in Schritten von 0,1 Sekunden, und bei offener Steuerung rutschen sie nach oben |
 | **Bild und Ton im Lot** | Ton zeitlich verschieben, und die Wiedergabeinformationen sagen live, ob Gerät, Netz oder Server bremst |
-| **Weckt deinen Server** | Schläft der Rechner mit deiner Mediathek, weckt Ephyro ihn beim Start auf Wunsch per Wake-on-LAN |
+| **Weckt deinen Server** | Schläft der Rechner mit deiner Mediathek, weckt Ephyro ihn beim Start auf Wunsch per Wake-on-LAN; nur im Heimnetz, einschalten unter **Einstellungen › Konten und Server** |
 | **Ton und Untertitel vorab** | Schon auf der Filmseite wählen, und einen einzelnen Film auf Wunsch mit einem anderen Player abspielen |
 | **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert; was du nicht zu Ende sehen willst, nimmst du über das Menü aus der Reihe |
 | **Als gesehen markieren, oder nicht** | Für Filme und Folgen getrennt abschaltbar |
@@ -76,6 +76,7 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Mischen und Wiedergabelisten** | Alles oder nur Ungesehenes mischen; Wiedergabelisten am Fernseher anlegen, füllen und sortieren, sie machen beim ersten nicht gesehenen Titel weiter |
 | **Programmführer** | Lädt Sendungen in Portionen und bleibt auch mit über hundert Sendern flüssig; Zeitzone selbst wählbar |
 | **Favoriten und Filter** | Herz und Lesezeichen oben führen direkt zu Favoriten und Merkliste; Favoriten auf Wunsch auch als Reihe auf der Startseite; in der Bibliothek Chips für Sortierung (umkehrbar), Ungesehen, Favoriten, Genre und A–Z, dazu Jahrzehnt, 4K und Studio |
+| **Suche mit Gedächtnis** | Die letzten acht Suchen stehen bereit, solange das Suchfeld leer ist; der Verlauf lässt sich löschen |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer |
 | **Großer Puffer** | Nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 | **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
