@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.jellyfin.androidtv.constant.ChangeTriggerType
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemPersonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ChapterItemInfoBaseRowItem
@@ -392,7 +393,9 @@ class BrowseRowsViewModel(
 
 	private fun isOutdated(row: Row): Boolean {
 		val requestedAt = row.requestedAt ?: return false
-		return row.hasPast() || row.spec.triggers.any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
+		if (row.hasPast()) return true
+		if (row.spec.triggers.isEmpty()) return false
+		return (row.spec.triggers + ChangeTriggerType.UserDataUpdate).any { trigger -> signals.last(trigger)?.isAfter(requestedAt) == true }
 	}
 
 	private fun removeDeleted() {

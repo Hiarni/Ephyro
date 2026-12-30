@@ -319,6 +319,17 @@ class BrowseRowsViewModelTests : FunSpec({
 		}
 	}
 
+	test("what was watched on another device loads the rows that show such marks again") {
+		browse(rows(spec("a", triggers = setOf(ChangeTriggerType.TvPlayback)), spec("b"))) {
+			server["a"] = listOf(movie("A"))
+			server["b"] = listOf(movie("B"))
+			start()
+			happened[ChangeTriggerType.UserDataUpdate] = now
+			comeBack()
+			loaded() shouldBe listOf("a", "b", "a")
+		}
+	}
+
 	test("live TV asks for its rows and their items again on the way back, unchanged rows stay the same") {
 		var top = listOf(movie("Rec"))
 		val base = listOf(spec("on"), buttons)
