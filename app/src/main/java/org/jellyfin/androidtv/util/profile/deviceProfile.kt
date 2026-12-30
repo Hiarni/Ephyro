@@ -21,6 +21,7 @@ import org.jellyfin.sdk.model.api.SubtitleDeliveryMethod
 import org.jellyfin.sdk.model.api.VideoRangeType
 import org.jellyfin.sdk.model.deviceprofile.DeviceProfileBuilder
 import org.jellyfin.sdk.model.deviceprofile.buildDeviceProfile
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToInt
 
 private val downmixSupportedAudioCodecs = arrayOf(
@@ -105,12 +106,20 @@ private fun UserPreferences.isAudioCodecEnabled(
 	BitstreamAudioMode.DISABLE -> false
 }
 
+// Remembers what the codecs of the device can do: going through them takes a moment, before every start
+private val codecTests = ConcurrentHashMap<Boolean, MediaCodecCapabilitiesTest>()
+
+private fun codecTest(userPreferences: UserPreferences): MediaCodecCapabilitiesTest {
+	val software = userPreferences[UserPreferences.softwareCodecsEnabled]
+	return codecTests.getOrPut(software) { MediaCodecCapabilitiesTest(software) }
+}
+
 fun createDeviceProfile(
 	context: Context,
 	userPreferences: UserPreferences,
 	serverVersion: ServerVersion,
 ): DeviceProfile {
-	val mediaTest = MediaCodecCapabilitiesTest(userPreferences[UserPreferences.softwareCodecsEnabled])
+	val mediaTest = codecTest(userPreferences)
 
 	return createDeviceProfile(
 		mediaTest = mediaTest,

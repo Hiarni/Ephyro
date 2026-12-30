@@ -6,7 +6,9 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
@@ -35,8 +37,12 @@ import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Where to start in the [found] titles when [index] of the [requested] ones is asked for: at that title, or at the first one
@@ -58,6 +64,16 @@ class SdkPlaybackHelper(
 ) : PlaybackHelper {
 	companion object {
 		const val ITEM_QUERY_LIMIT = 500
+	}
+
+	private val introsAhead = IntrosAhead(
+		owner = { "${api.baseUrl} ${api.accessToken}" },
+		load = { id -> api.userLibraryApi.getIntros(id).content.items },
+	)
+
+	override fun prepare(context: Context, item: BaseItemDto) {
+		if (!userPreferences[UserPreferences.cinemaModeEnabled] || !introsBefore(item, preroll)) return
+		introsAhead.prepare(getScope(context), item.id)
 	}
 
 	override fun getItemsToPlay(
@@ -276,7 +292,7 @@ class SdkPlaybackHelper(
 				val addIntros = allowIntros && userPreferences[UserPreferences.cinemaModeEnabled]
 
 				if (addIntros) {
-					val intros = runCatching { api.userLibraryApi.getIntros(mainItem.id).content.items }.getOrNull()
+					val intros = runCatching { introsAhead.take(mainItem.id) }.getOrNull()
 						.orEmpty()
 						// Force the type to be trailer as the legacy playback UI uses it to determine if it should show the next up screen
 						.map { it.copy(type = BaseItemKind.TRAILER) }
@@ -375,6 +391,37 @@ class SdkPlaybackHelper(
 	private fun getScope(context: Context? = null) = when (context) {
 		is LifecycleOwner -> context.lifecycleScope
 		else -> ProcessLifecycleOwner.get().lifecycleScope
+	}
+}
+
+/** Older ones are asked for again: the server chooses them anew each time, and its settings may have changed. */
+private val INTROS_MAX_AGE = 5.minutes
+
+/**
+ * The intros of the film whose page is open, asked for before it is played: the start would wait for the answer otherwise.
+ * Each answer is good for one start.
+ */
+internal class IntrosAhead(
+	/** Names the server and user signed in. */
+	private val owner: () -> String,
+	private val clock: TimeSource = TimeSource.Monotonic,
+	private val load: suspend (UUID) -> List<BaseItemDto>,
+) {
+	private class Asked(val id: UUID, val owner: String, val at: TimeMark, val answer: Deferred<Result<List<BaseItemDto>>>)
+
+	private val asked = AtomicReference<Asked?>()
+
+	private fun Asked.isFor(id: UUID) = this.id == id && owner == this@IntrosAhead.owner() && at.elapsedNow() < INTROS_MAX_AGE
+
+	fun prepare(scope: CoroutineScope, id: UUID) {
+		if (asked.get()?.isFor(id) == true) return
+		asked.set(Asked(id, owner(), clock.markNow(), scope.async(Dispatchers.IO) { runCatching { load(id) } }))
+	}
+
+	suspend fun take(id: UUID): List<BaseItemDto> {
+		val ahead = asked.getAndSet(null)?.takeIf { it.isFor(id) }
+		// Asked for in vain, or the page it was asked for is gone: once more
+		return ahead?.let { runCatching { it.answer.await().getOrThrow() }.getOrNull() } ?: load(id)
 	}
 }
 

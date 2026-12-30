@@ -9,7 +9,8 @@ import org.jellyfin.androidtv.util.AndroidVersion
 import timber.log.Timber
 
 /**
- * Queries device codec capabilities from Android's [MediaCodecList].
+ * Queries device codec capabilities from Android's [MediaCodecList]. They never change, but Android puts them together anew
+ * with every call, so what it said once is kept.
  */
 class MediaCodecQuery(
 	private val mediaCodecList: MediaCodecList,
@@ -18,13 +19,14 @@ class MediaCodecQuery(
 	private val MediaCodecInfo.isSoftwareCodec: Boolean
 		get() = AndroidVersion.isAtLeastQ && isSoftwareOnly
 
-	private fun decoderInfos(): Sequence<MediaCodecInfo> =
-		mediaCodecList.codecInfos.asSequence()
-			.filter { !it.isEncoder }
-			.filter { softwareCodecsEnabled || !it.isSoftwareCodec }
+	private val decoders by lazy {
+		mediaCodecList.codecInfos.filter { !it.isEncoder && (softwareCodecsEnabled || !it.isSoftwareCodec) }
+	}
+
+	private val capabilities = HashMap<Pair<MediaCodecInfo, String>, MediaCodecInfo.CodecCapabilities?>()
 
 	fun hasCodecForMime(mime: String): Boolean {
-		val info = decoderInfos().firstOrNull { info ->
+		val info = decoders.firstOrNull { info ->
 			info.supportedTypes.any { it.equals(mime, ignoreCase = true) }
 		} ?: return false
 
@@ -33,12 +35,12 @@ class MediaCodecQuery(
 	}
 
 	fun hasDecoder(mime: String, profile: Int, level: Int): Boolean =
-		decoderInfos().any { info -> supportsProfileLevel(info, mime, profile, level) }
+		decoders.any { info -> supportsProfileLevel(info, mime, profile, level) }
 
 	fun getDecoderLevel(mime: String, profile: Int): Int {
 		var maxLevel = 0
 
-		for (info in decoderInfos()) {
+		for (info in decoders) {
 			val capabilities = getCapabilitiesOrNull(info, mime) ?: continue
 			for (profileLevel in capabilities.profileLevels) {
 				if (profileLevel.profile == profile) {
@@ -54,7 +56,7 @@ class MediaCodecQuery(
 		val hardwareResolutions = mutableListOf<Size>()
 		val softwareResolutions = mutableListOf<Size>()
 
-		for (info in decoderInfos()) {
+		for (info in decoders) {
 			val capabilities = getCapabilitiesOrNull(info, mime)?.videoCapabilities ?: continue
 			val width = capabilities.supportedWidths?.upper ?: continue
 			val height = capabilities.supportedHeights?.upper ?: continue
@@ -73,7 +75,7 @@ class MediaCodecQuery(
 	}
 
 	fun supportsMultiInstance(mime: String): Boolean =
-		decoderInfos().any { info -> hasMultipleInstances(info, mime) }
+		decoders.any { info -> hasMultipleInstances(info, mime) }
 
 	private fun supportsProfileLevel(info: MediaCodecInfo, mime: String, profile: Int, level: Int): Boolean {
 		val capabilities = getCapabilitiesOrNull(info, mime) ?: return false
@@ -107,9 +109,13 @@ class MediaCodecQuery(
 	private fun getCapabilitiesOrNull(
 		info: MediaCodecInfo,
 		mime: String,
-	): MediaCodecInfo.CodecCapabilities? = try {
-		info.getCapabilitiesForType(mime)
-	} catch (_: IllegalArgumentException) {
-		null
+	): MediaCodecInfo.CodecCapabilities? = synchronized(capabilities) {
+		val key = info to mime
+		if (key !in capabilities) capabilities[key] = try {
+			info.getCapabilitiesForType(mime)
+		} catch (_: IllegalArgumentException) {
+			null
+		}
+		capabilities[key]
 	}
 }

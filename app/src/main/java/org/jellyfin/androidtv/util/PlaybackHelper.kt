@@ -16,6 +16,9 @@ interface PlaybackHelper {
 		unwatchedOnly: Boolean = false,
 	)
 
+	/** Asks ahead for what the server says before [item], shown to the user now, can start. */
+	fun prepare(context: Context, item: BaseItemDto)
+
 	/** Plays from the saved position, if there is one and not [fromBeginning]. */
 	fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context, fromBeginning: Boolean = false, unwatchedOnly: Boolean = false)
 

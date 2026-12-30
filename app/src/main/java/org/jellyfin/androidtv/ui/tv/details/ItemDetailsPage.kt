@@ -39,6 +39,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -262,6 +263,12 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				model.state.filterNotNull().distinctUntilChanged { old, new -> old.title.id == new.title.id }.collect(::showBackdrop)
+			}
+		}
+		lifecycleScope.launch {
+			// Again after a return from the player
+			repeatOnLifecycle(Lifecycle.State.RESUMED) {
+				model.state.filterNotNull().map { it.item }.distinctUntilChangedBy { it.id }.collect { playbackHelper.prepare(context, it) }
 			}
 		}
 		lifecycleScope.launch {
