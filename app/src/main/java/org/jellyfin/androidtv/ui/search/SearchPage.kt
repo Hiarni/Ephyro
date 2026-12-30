@@ -69,6 +69,7 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 		super.onResume()
 		// Left in the service: the screens further back drop the item as well
 		dataRefreshService.lastDeletedItemId?.let(viewModel::onItemDeleted)
+		viewModel.onResumed()
 	}
 
 	override val actions: TvRowActions by lazy {

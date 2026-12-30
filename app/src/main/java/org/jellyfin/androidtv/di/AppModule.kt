@@ -287,7 +287,7 @@ val appModule = module {
 			get<SessionRepository>().currentSession.value?.listOwner
 		}
 	}
-	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get()), get()) }
+	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get()), get(), get()) }
 	viewModel { (list: MarkedList) -> FavoritesViewModel(apiFavoritesLoader(get(), list), apiLibraryItemLoader(get()), list = list) }
 	viewModel {
 		HomeViewModel(

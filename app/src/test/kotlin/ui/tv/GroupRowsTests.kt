@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv
 
+import java.time.Instant
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.kotest.core.spec.style.FunSpec
@@ -20,6 +21,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.favorites.FavoritesViewModel
 import org.jellyfin.androidtv.ui.favorites.MarkedList
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
@@ -213,6 +215,7 @@ class GroupRowsTests : FunSpec({
 	}
 
 	context("search") {
+		var refresh = DataRefreshService()
 		val searches = mutableListOf<String>()
 		var answer: (String, BaseItemKind) -> Result<List<BaseItemDto>> = { _, _ -> Result.success(emptyList()) }
 		val items = mutableMapOf<UUID, () -> BaseItemDto>()
@@ -220,6 +223,7 @@ class GroupRowsTests : FunSpec({
 
 		fun search(duration: Long = 0, block: suspend TestScope.(SearchViewModel) -> Unit) {
 			searches.clear()
+			refresh = DataRefreshService()
 			answer = { query, kind -> Result.success(if (kind == BaseItemKind.MOVIE) listOf(item(query)) else emptyList()) }
 			screen({
 				SearchViewModel(
@@ -232,6 +236,7 @@ class GroupRowsTests : FunSpec({
 					},
 					itemLoader = { items.getValue(it)() },
 					history = SearchHistory(mockk(relaxed = true)) { null },
+					refresh = refresh,
 					workContext = StandardTestDispatcher(testScheduler),
 				).also { it.setFactory(GroupCards); runCurrent() }
 			}, block)
@@ -310,6 +315,29 @@ class GroupRowsTests : FunSpec({
 				runCurrent()
 				model.results.value.failed shouldBe false
 				names(model) shouldBe listOf(listOf("ali"))
+			}
+		}
+
+		test("back on the screen a watched title shows its new state in place, without a change nothing is asked") {
+			search { model ->
+				model.searchImmediately("ali")
+				runCurrent()
+				val before = model.results.value
+				model.onResumed()
+				runCurrent()
+				searches shouldBe listOf("ali")
+
+				val watched = item("watched")
+				refresh.userDataChanged(listOf(watched.id), Instant.now().plusSeconds(1))
+				answer = { _, _ -> Result.failure(IllegalStateException("offline")) }
+				model.onResumed()
+				runCurrent()
+				names(model) shouldBe listOf(listOf("ali"))
+				answer = { _, kind -> Result.success(if (kind == BaseItemKind.MOVIE) listOf(watched) else emptyList()) }
+				model.onResumed()
+				runCurrent()
+				names(model) shouldBe listOf(listOf("watched"))
+				model.results.value.generation shouldBe before.generation
 			}
 		}
 

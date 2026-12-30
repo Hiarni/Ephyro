@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.rows.GroupRowFactory
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
@@ -25,6 +27,7 @@ import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import timber.log.Timber
+import java.time.Instant
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -41,10 +44,13 @@ class SearchViewModel(
 	private val searchRepository: SearchRepository,
 	private val itemLoader: LibraryItemLoader,
 	private val history: SearchHistory,
+	private val refresh: DataRefreshService,
 	private val workContext: CoroutineContext = Dispatchers.Default,
+	private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
 	companion object {
 		private const val NOT_FOUND = 404
+		private const val REFRESH_ATTEMPTS = 3
 		private val debounceDuration = 600.milliseconds
 
 		private val groups = mapOf(
@@ -69,6 +75,10 @@ class SearchViewModel(
 
 	private var factory: GroupRowFactory? = null
 	private var searchJob: Job? = null
+	private var refreshJob: Job? = null
+
+	/** When the server was asked for what is shown. */
+	private var searchedAt: Instant? = null
 	private var previousQuery: String? = null
 
 	/** The pause of [previousQuery] is over, the server was asked. */
@@ -126,9 +136,9 @@ class SearchViewModel(
 			delay(debounce)
 			started = true
 
-			val results = groups.map { (stringRes, itemKinds) ->
-				async { stringRes to searchRepository.search(trimmed, itemKinds) }
-			}.awaitAll()
+			val start = now()
+			val results = ask(trimmed)
+			searchedAt = start
 			show(
 				Found(
 					query = trimmed,
@@ -140,6 +150,32 @@ class SearchViewModel(
 		}
 
 		return true
+	}
+
+	private suspend fun ask(query: String) = coroutineScope {
+		groups.map { (stringRes, itemKinds) -> async { stringRes to searchRepository.search(query, itemKinds) } }.awaitAll()
+	}
+
+	/** Back on the screen: what was watched or marked meanwhile shows its new state, at its place. */
+	fun onResumed() {
+		val since = searchedAt ?: return
+		if (found.query.isBlank() || !refresh.anythingSince(since)) return
+		refreshJob?.cancel()
+		refreshJob = viewModelScope.launch {
+			refresh.awaitPlaybackReported()
+			repeat(REFRESH_ATTEMPTS) {
+				val shown = found
+				val start = now()
+				val results = ask(shown.query)
+				// The old results stay, the next return asks again
+				if (results.any { (_, result) -> result.isFailure } || found.generation != shown.generation) return@launch
+				// Changed in the menu while the answer was on its way
+				if (found !== shown) return@repeat
+				searchedAt = start
+				show(Found(shown.query, shown.generation, results.map { (stringRes, result) -> SearchResultGroup(stringRes, result.getOrThrow()) }))
+				return@launch
+			}
+		}
 	}
 
 	private fun show(found: Found, reuse: Boolean = true) {
