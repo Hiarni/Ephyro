@@ -137,12 +137,7 @@ class StartupActivity : ComponentActivity() {
 				// Clear audio queue in case left over from last run
 				mediaManager.clearAudioQueue()
 
-				// Whoever switches the user wants to choose, not to be signed in again
-				if (startupViewModel.awaitServer() && !intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false)) {
-					// It slept when the session was restored
-					sessionRepository.restoreSession(destroyOnly = false)
-					if (sessionRepository.currentSession.value != null) return@onEach
-				}
+				if (startupViewModel.signInAfterWaking(switching = intent.getBooleanExtra(EXTRA_HIDE_SPLASH, false))) return@onEach
 
 				val server = startupViewModel.getLastServer()
 				// A new activity, for example after the language changed, stays on the page it was on

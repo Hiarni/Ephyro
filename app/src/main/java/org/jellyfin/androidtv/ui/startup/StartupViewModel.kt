@@ -194,6 +194,16 @@ class StartupViewModel(
 		return authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()?.let(::getServer) ?: last
 	}
 
+	/**
+	 * Signs in again when the server slept the first time, true when that worked. Not for someone [switching] the user: they
+	 * want to choose.
+	 */
+	suspend fun signInAfterWaking(switching: Boolean): Boolean {
+		if (!awaitServer() || switching) return false
+		sessionRepository.restoreSession(destroyOnly = false)
+		return sessionRepository.currentSession.value != null
+	}
+
 	/** Waits for [wakeServer]; true when the server slept and is there now. */
 	suspend fun awaitServer(): Boolean {
 		val job = wakeJob ?: return false

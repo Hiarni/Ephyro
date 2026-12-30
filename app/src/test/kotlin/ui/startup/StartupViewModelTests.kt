@@ -143,6 +143,45 @@ class StartupViewModelTests : FunSpec({
 		}
 	}
 
+	test("an account waiting for its PIN: its server is woken, not that of the usual user") {
+		runTest(dispatcher) {
+			every { preferences[AuthenticationPreferences.autoLoginUserBehavior] } returns UserSelectBehavior.SPECIFIC_USER
+			every { preferences[AuthenticationPreferences.autoLoginServerId] } returns server.id.toString()
+			val sessions = mockk<SessionRepository>(relaxed = true) {
+				every { currentSession } returns MutableStateFlow(null)
+				every { lockedAccount } returns MutableStateFlow(Session(ben.id, second.id, "token"))
+			}
+			val woken = mutableListOf<UUID>()
+			val waker = mockk<ServerWaker> { coEvery { wake(any(), any()) } answers { woken += firstArg<Server>().id; true } }
+			val viewModel = viewModel(mockk(), sessions, waker)
+			viewModel.wakeServer()
+			viewModel.awaitServer()
+			woken shouldContainExactly listOf(second.id)
+		}
+	}
+
+	test("after waking the server the user is signed in, but not while switching the user") {
+		runTest(dispatcher) {
+			every { preferences[AuthenticationPreferences.autoLoginUserBehavior] } returns UserSelectBehavior.LAST_USER
+			val session = MutableStateFlow<Session?>(null)
+			val sessions = mockk<SessionRepository>(relaxed = true) {
+				every { currentSession } returns session
+				every { lockedAccount } returns MutableStateFlow(null)
+				coEvery { restoreSession(false) } answers { session.value = Session(mara.id, server.id, "token") }
+			}
+			val viewModel = viewModel(mockk(), sessions, mockk { coEvery { wake(any(), any()) } returns true })
+			viewModel.wakeServer()
+			viewModel.signInAfterWaking(switching = true) shouldBe false
+			session.value shouldBe null
+
+			viewModel.wakeServer()
+			viewModel.signInAfterWaking(switching = false) shouldBe true
+			// Nobody slept
+			session.value = null
+			viewModel.signInAfterWaking(switching = false) shouldBe false
+		}
+	}
+
 	test("loading again keeps the public users on show and takes over a sign out") {
 		runTest(dispatcher) {
 			var stored = listOf(mara)
