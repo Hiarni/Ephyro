@@ -44,14 +44,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.UserRepository
+import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.ExternalAppRepository
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.preference.constant.ClockBehavior
 import org.jellyfin.androidtv.ui.InteractionTrackerViewModel
 import org.jellyfin.androidtv.ui.composable.modifier.drawFade
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
+import org.jellyfin.androidtv.ui.itemhandling.canShuffleUnwatched
 import org.jellyfin.androidtv.ui.navigation.Destinations
 import org.jellyfin.androidtv.ui.navigation.NavigationRepository
 import org.jellyfin.androidtv.ui.navigation.page.PageHost
+import org.jellyfin.androidtv.ui.playback.ChosenTracks
 import org.jellyfin.androidtv.ui.playback.MediaManager
 import org.jellyfin.androidtv.ui.playback.PlaybackLauncher
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowsViewModel
@@ -65,7 +70,6 @@ import org.jellyfin.androidtv.ui.tv.header.TvHeaderBar
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoice
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoiceMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
-import org.jellyfin.androidtv.ui.tv.playlist.PlaylistPicker
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
@@ -77,15 +81,14 @@ import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
 import org.jellyfin.androidtv.util.ImageHelper
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
-import org.jellyfin.androidtv.util.TimeUtils
 import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.Response
 import org.jellyfin.androidtv.util.apiclient.getUrl
 import org.jellyfin.androidtv.util.isSpoiler
-import org.jellyfin.androidtv.util.sdk.compat.canResume
-import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.androidtv.util.sdk.TrailerUtils
 import org.jellyfin.androidtv.util.sdk.canPlay
+import org.jellyfin.androidtv.util.sdk.compat.canResume
+import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.androidtv.util.spoilerFreeImage
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -100,11 +103,6 @@ import java.util.UUID
 import kotlin.math.roundToInt
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
-import org.jellyfin.androidtv.data.model.DataRefreshService
-import org.jellyfin.androidtv.data.repository.ExternalAppRepository
-import org.jellyfin.androidtv.data.repository.ExternalPlayer
-import org.jellyfin.androidtv.ui.itemhandling.canShuffleUnwatched
-import org.jellyfin.androidtv.ui.playback.ChosenTracks
 
 private const val DIM_MS = 250
 private const val BAR_FADE_MS = 200
@@ -119,7 +117,6 @@ private sealed interface DetailOverlay {
 	data object More : DetailOverlay
 	data object Tracks : DetailOverlay
 	data object Shuffle : DetailOverlay
-	data object Playlist : DetailOverlay
 	data object Summary : DetailOverlay
 	data class Delete(val item: BaseItemDto) : DetailOverlay
 
@@ -468,7 +465,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailAction.WATCHED -> model.togglePlayed()
 			DetailAction.FAVORITE -> model.toggleFavorite()
 			DetailAction.WATCHLIST -> model.toggleWatchlist()
-			DetailAction.PLAYLIST -> overlay = DetailOverlay.Playlist
+			DetailAction.PLAYLIST -> menus.choosePlaylist(item, anchors.of(DetailAction.PLAYLIST))
 			DetailAction.PREVIOUS_EPISODE -> state.previous?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.GO_TO_SERIES -> item.seriesId?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.OPEN_ARTIST -> item.albumArtists?.firstOrNull()?.let { navigationRepository.navigate(Destinations.itemDetails(it.id)) }
@@ -663,13 +660,6 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailOverlay.Shuffle -> ShuffleMenu(
 				anchor = remember { anchors.of(DetailAction.SHUFFLE) },
 				onPick = { unwatched -> play(state.item, shuffle = true, unwatchedOnly = unwatched) },
-				onClose = onClose,
-			)
-
-			DetailOverlay.Playlist -> PlaylistPicker(
-				item = state.item,
-				anchor = remember { anchors.of(DetailAction.PLAYLIST) },
-				scope = activity.lifecycleScope,
 				onClose = onClose,
 			)
 

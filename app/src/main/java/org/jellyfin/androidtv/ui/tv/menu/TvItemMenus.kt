@@ -87,8 +87,13 @@ class TvItemMenus(
 		val menu = open ?: return
 		open = null
 		val item = menu.rowItem.baseItem
-		if (entry.action == ItemMenuAction.AddToPlaylist && item != null) picker = OpenPlaylistPicker(item, menu.source)
+		if (entry.action == ItemMenuAction.AddToPlaylist && item != null) choosePlaylist(item, menu.source)
 		else if (!menu.onPick(entry.action)) keyProcessor.perform(entry, menu.rowItem, activity)
+	}
+
+	/** Asks for the playlist [item] goes on. The screen takes no keys until the lists are there. */
+	fun choosePlaylist(item: BaseItemDto, source: TvMenuAnchorSource) {
+		picker = OpenPlaylistPicker(item, source)
 	}
 
 	/** Opens a menu the screen puts together itself; what [onPick] does not take (false) does the same as on a card. */
