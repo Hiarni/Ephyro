@@ -2,9 +2,6 @@ package org.jellyfin.androidtv.ui.tv.browse
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import org.jellyfin.androidtv.ui.tv.home.ON_NOW_CHECK_MS
-import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -19,6 +16,7 @@ import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ChapterItemInfoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.GridButtonBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.SeriesTimerInfoDtoBaseRowItem
+import org.jellyfin.androidtv.ui.tv.home.ON_NOW_CHECK_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
@@ -37,6 +35,8 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.LocationType
 import timber.log.Timber
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -418,7 +418,11 @@ class BrowseRowsViewModel(
 
 	/** Played or favorite changed in the menu: the changed item in every row, not the focused one. */
 	fun onItemChanged(id: UUID) {
-		viewModelScope.launch { refreshItem(id) }
+		viewModelScope.launch {
+			refreshItem(id)
+			// It may not belong into its row any longer
+			reloadOutdated()
+		}
 	}
 
 	private suspend fun refreshItem(id: UUID) {

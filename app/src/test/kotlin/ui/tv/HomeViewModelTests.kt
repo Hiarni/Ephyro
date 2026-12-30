@@ -369,6 +369,22 @@ class HomeViewModelTests : FunSpec({
 		}
 	}
 
+	test("a title that is not to be continued any longer leaves its row at once") {
+		home(sections) {
+			val item = film("Item")
+			answers[resume] = { listOf(item) }
+			start()
+			rows().size shouldBe 1
+
+			answers[resume] = { emptyList() }
+			items[item.id] = { item }
+			happened[ChangeTriggerType.MoviePlayback] = now
+			model.onItemChanged(item.id)
+			settle()
+			rows().shouldBeEmpty()
+		}
+	}
+
 	test("header and backdrop wait until the selection rests") {
 		home(sections) {
 			val films = List(3) { film("Film $it") }

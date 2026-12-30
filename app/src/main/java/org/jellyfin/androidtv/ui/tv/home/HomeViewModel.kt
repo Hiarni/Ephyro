@@ -2,7 +2,6 @@ package org.jellyfin.androidtv.ui.tv.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import java.util.IdentityHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
@@ -16,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -55,6 +53,7 @@ import timber.log.Timber
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.util.IdentityHashMap
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -441,7 +440,10 @@ class HomeViewModel(
 	/** Played or favorite changed in the menu: the changed item in every row, not the focused one. */
 	fun onItemChanged(id: UUID) {
 		viewModelScope.launch { refreshItem(id) }
-		rows.filter { (it.def.query == HomeRowQuery.Watchlist || it.def.query == HomeRowQuery.Favorites) && isOutdated(it) }.forEach(::load)
+		rows.filter { row ->
+			val query = row.def.query
+			(query == HomeRowQuery.Watchlist || query == HomeRowQuery.Favorites || query is HomeRowQuery.Resume) && isOutdated(row)
+		}.forEach(::load)
 	}
 
 	private suspend fun refreshItem(id: UUID) {

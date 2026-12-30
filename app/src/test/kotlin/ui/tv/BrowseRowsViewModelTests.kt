@@ -7,9 +7,6 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
-import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
-import java.time.LocalDateTime
-import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -53,7 +50,10 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.LocationType
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
+import org.jellyfin.sdk.model.api.request.GetRecommendedProgramsRequest
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
 import java.util.UUID
 
 private fun movie(name: String) = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = name)
@@ -583,6 +583,22 @@ class BrowseRowsViewModelTests : FunSpec({
 
 			model.setRows(emptyList())
 			model.settled.value shouldBe true
+		}
+	}
+
+	test("a title taken off a row in its menu leaves it at once") {
+		browse(rows(spec("a", triggers = setOf(ChangeTriggerType.MoviePlayback)), spec("b"))) {
+			val (gone, stays) = movies(2)
+			server["a"] = listOf(gone, stays)
+			server["b"] = listOf(gone)
+			start()
+			server["a"] = listOf(stays)
+			items[gone.id] = { gone }
+			happened[ChangeTriggerType.MoviePlayback] = now.plusMillis(1)
+			model.onItemChanged(gone.id)
+			settle()
+			names("a") shouldBe listOf("1")
+			names("b") shouldBe listOf("0")
 		}
 	}
 
