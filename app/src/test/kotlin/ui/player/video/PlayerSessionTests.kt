@@ -19,6 +19,8 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import org.jellyfin.androidtv.preference.UserPreferences
 
+private fun preferences() = mockk<UserPreferences>(relaxed = true) { every { get(UserPreferences.audioDelay) } returns 0 }
+
 class PlayerSessionTests : FunSpec({
 	test("until the stream of the next episode is there the controls neither show nor use the position of the old one") {
 		fun streamOf(entry: QueueEntry) = mockk<PlayableMediaStream> { every { queueEntry } returns entry }
@@ -38,7 +40,7 @@ class PlayerSessionTests : FunSpec({
 			every { getService(QueueService::class) } returns queueService
 			every { getService(MediaStreamService::class) } returns streamService
 		}
-		val session = PlayerSession(manager, mockk(relaxed = true), mockk(relaxed = true), onClose = {}, onLaunch = {})
+		val session = PlayerSession(manager, preferences(), mockk(relaxed = true), onClose = {}, onLaunch = {})
 
 		session.position shouldBe 40.minutes
 		session.seekTo(41.minutes)
@@ -76,7 +78,7 @@ class PlayerSessionTests : FunSpec({
 			every { getService(QueueService::class) } returns mockk<QueueService> { every { entry } returns MutableStateFlow(current) }
 			every { getService(MediaStreamService::class) } returns mockk<MediaStreamService> { every { currentStream } returns MutableStateFlow(stream) }
 		}
-		val preferences = mockk<UserPreferences>(relaxed = true) { every { get(UserPreferences.playerPauseRewind) } answers { seconds } }
+		val preferences = preferences().also { every { it[UserPreferences.playerPauseRewind] } answers { seconds } }
 		val session = PlayerSession(manager, preferences, mockk(relaxed = true), onClose = {}, onLaunch = {})
 
 		session.pause()
