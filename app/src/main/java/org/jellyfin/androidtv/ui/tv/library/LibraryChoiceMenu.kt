@@ -1,6 +1,7 @@
 package org.jellyfin.androidtv.ui.tv.library
 
 import android.view.KeyEvent
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -89,10 +90,10 @@ private const val ENTRIES_ABOVE = 2
 
 /**
  * One line of a single choice menu of the library chips: its label, whether it is the active choice and a small [detail] at its end.
- * With a [title] another group of choices begins with it.
+ * With a [title] another group of choices begins with it. An [icon] takes the place of the check: the line leads on, or switches something.
  */
 @Immutable
-data class LibraryChoice(val label: String, val checked: Boolean, val detail: String? = null, val title: String? = null)
+data class LibraryChoice(val label: String, val checked: Boolean, val detail: String? = null, val title: String? = null, @DrawableRes val icon: Int? = null)
 
 /**
  * The entries of the sort menu in the order of [choices], named by [label] and with their [direction]. The option sorting by [active] is
@@ -294,6 +295,8 @@ fun LibraryChoiceMenu(
 	hint: String? = null,
 	/** Only back closes it: there is more than one thing to choose. */
 	staysOpen: Boolean = false,
+	/** The entry with the focus at first. */
+	start: Int = initialChoiceIndex(entries),
 ) {
 	val bounds = remember(anchor) { anchor.measure() }
 	val close by rememberUpdatedState(onClose)
@@ -335,7 +338,7 @@ fun LibraryChoiceMenu(
 		positionProvider = positionProvider,
 	) {
 		val keys = remember { LibraryChoiceKeys() }
-		val initial = remember { initialChoiceIndex(entries) }
+		val initial = remember { start }
 		val initialFocus = remember { FocusRequester() }
 		val focused = remember { mutableIntStateOf(-1) }
 		// Opens with the active entry composed and in view, so the focus can go there at once
@@ -434,9 +437,10 @@ private fun ChoiceRow(entry: LibraryChoice, modifier: Modifier, onClick: () -> U
 		) {
 			// The slot stays empty on the other entries, so all labels start at the same place
 			Box(modifier = Modifier.size(CheckSize)) {
-				if (entry.checked) {
+				val icon = entry.icon ?: R.drawable.ic_check.takeIf { entry.checked }
+				if (icon != null) {
 					Icon(
-						imageVector = ImageVector.vectorResource(R.drawable.ic_check),
+						imageVector = ImageVector.vectorResource(icon),
 						contentDescription = null,
 						tint = if (focused) {
 							JellyfinTheme.colorScheme.onButtonFocused

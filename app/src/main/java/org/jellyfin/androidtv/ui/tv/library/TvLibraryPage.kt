@@ -89,6 +89,9 @@ private val squarePosterTypes = setOf(
 private sealed interface LibraryOverlay {
 	data object Sort : LibraryOverlay
 	data class Genre(val offer: LibraryGenreOffer.Menu) : LibraryOverlay
+	data class Filter(val start: LibraryFilter? = null) : LibraryOverlay
+	data class Decades(val decades: List<Int>) : LibraryOverlay
+	data class Studios(val studios: List<LibraryStudio>) : LibraryOverlay
 	data object Letters : LibraryOverlay
 	data class Surprise(val item: BaseItemDto) : LibraryOverlay
 }
@@ -152,6 +155,8 @@ class TvLibraryPage(
 	private val settingsOpen = mutableStateOf(false)
 	private val chipFocus = mutableStateOf<ChipFocusRequest?>(null)
 	private var genreJob: Job? = null
+	private var filterJob: Job? = null
+	private val filters by lazy { libraryFilters(folder, LibraryQueryKind.forFolder(folder, includeType)) }
 	private var surpriseJob: Job? = null
 	private val surprisePicker by lazy {
 		SurprisePicker { query -> withContext(Dispatchers.IO) { api.itemsApi.getItems(surpriseRequest(folder, query)).content.items } }
@@ -295,6 +300,7 @@ class TvLibraryPage(
 				unwatched = chips.unwatched,
 				favorites = chips.favorites,
 				genre = chips.genre,
+				filters = chips.extraFilters.takeIf { filters.isNotEmpty() },
 				letters = chips.letters,
 				activeLetter = chips.activeLetter,
 				showSettings = folder.displayPreferencesId != null,
@@ -329,6 +335,24 @@ class TvLibraryPage(
 				anchor = anchors.genreChip,
 				onPick = { index -> changeQuery { viewModel.setGenre(open.offer.genreFor(index)) } },
 				onClose = { closeOverlay(LibraryChipId.GENRE) },
+			)
+
+			is LibraryOverlay.Filter -> FilterMenu(open, anchors, chips)
+
+			is LibraryOverlay.Decades -> LibraryChoiceMenu(
+				entries = listOf(LibraryChoice(getString(R.string.filter_decade_all), chips.decade == null)) +
+					open.decades.map { LibraryChoice(getString(R.string.filter_decade_of, it), it == chips.decade) },
+				anchor = anchors.filterChip,
+				onPick = { index -> changeQuery { viewModel.setDecade(open.decades.getOrNull(index - 1)) } },
+				onClose = { overlay.value = LibraryOverlay.Filter(LibraryFilter.DECADE) },
+			)
+
+			is LibraryOverlay.Studios -> LibraryChoiceMenu(
+				entries = listOf(LibraryChoice(getString(R.string.filter_studio_all), chips.studio == null)) +
+					open.studios.map { LibraryChoice(it.name, it.id == chips.studio?.id) },
+				anchor = anchors.filterChip,
+				onPick = { index -> changeQuery { viewModel.setStudio(open.studios.getOrNull(index - 1)) } },
+				onClose = { overlay.value = LibraryOverlay.Filter(LibraryFilter.STUDIO) },
 			)
 
 			LibraryOverlay.Letters -> LetterPicker(
@@ -384,6 +408,76 @@ class TvLibraryPage(
 		}
 	}
 
+	/** What is behind the filter chip. It stays open, so more than one can be set; the lists lead back to it. */
+	@Composable
+	private fun FilterMenu(open: LibraryOverlay.Filter, anchors: LibraryOverlayAnchors, chips: LibraryChipState) {
+		val entries = filters.map { filter ->
+			when (filter) {
+				LibraryFilter.DECADE -> LibraryChoice(
+					label = getString(R.string.filter_decade),
+					checked = false,
+					detail = chips.decade?.let { getString(R.string.filter_decade_of, it) } ?: getString(R.string.filter_all),
+					icon = R.drawable.ic_calendar,
+				)
+
+				LibraryFilter.UHD -> LibraryChoice(
+					label = getString(R.string.filter_uhd),
+					checked = false,
+					detail = getString(if (chips.uhd) R.string.player_on else R.string.player_off),
+					icon = R.drawable.ic_select_quality,
+				)
+
+				LibraryFilter.STUDIO -> LibraryChoice(
+					label = getString(R.string.filter_studio),
+					checked = false,
+					detail = chips.studio?.name ?: getString(R.string.filter_all),
+					icon = R.drawable.ic_clapperboard,
+				)
+			}
+		}
+		val reset = LibraryChoice(getString(R.string.filter_reset), checked = false, icon = R.drawable.ic_delete)
+		LibraryChoiceMenu(
+			entries = if (chips.extraFilters > 0) entries + reset else entries,
+			anchor = anchors.filterChip,
+			onPick = { index ->
+				when (filters.getOrNull(index)) {
+					LibraryFilter.DECADE -> openFilter { types -> loadLibraryDecades(api, folder, types).takeIf { it.isNotEmpty() }?.let(LibraryOverlay::Decades) }
+					LibraryFilter.UHD -> changeQuery { viewModel.toggleUhd() }
+					LibraryFilter.STUDIO -> openFilter { types -> loadLibraryStudios(api, folder, types).takeIf { it.isNotEmpty() }?.let(LibraryOverlay::Studios) }
+					// Its line goes away with the filters, and the focus with it
+					null -> {
+						changeQuery { viewModel.clearExtraFilters() }
+						closeFilter()
+					}
+				}
+			},
+			onClose = ::closeFilter,
+			staysOpen = true,
+			start = filters.indexOf(open.start).coerceAtLeast(0),
+		)
+	}
+
+	private fun closeFilter() {
+		filterJob?.cancel()
+		closeOverlay(LibraryChipId.FILTER)
+	}
+
+	/** The list of one filter, loaded anew with every press like the genres. */
+	private fun openFilter(load: suspend (types: Collection<BaseItemKind>) -> LibraryOverlay?) {
+		if (filterJob?.isActive == true) return
+		filterJob = shown.lifecycleScope.launch {
+			val list = try {
+				load(libraryItemsRequest(folder, viewModel.query.value).includeItemTypes.orEmpty())
+			} catch (error: ApiClientException) {
+				Timber.w(error, "Unable to load a filter")
+				Toast.makeText(context, R.string.server_connection_failed, Toast.LENGTH_SHORT).show()
+				return@launch
+			}
+			if (list != null) overlay.value = list
+			else Toast.makeText(context, R.string.filter_nothing, Toast.LENGTH_SHORT).show()
+		}
+	}
+
 	private fun closeOverlay(chip: LibraryChipId) {
 		overlay.value = null
 		chipFocus.value = ChipFocusRequest(chip, dialog = false)
@@ -400,6 +494,7 @@ class TvLibraryPage(
 		onUnwatched = { changeQuery { viewModel.toggleUnwatched() } },
 		onFavorites = { changeQuery { viewModel.toggleFavorites() } },
 		onGenre = { openGenres() },
+		onFilter = { overlay.value = LibraryOverlay.Filter() },
 		onJump = { overlay.value = LibraryOverlay.Letters },
 		onSurprise = {
 			surprisePicker.reset()
@@ -621,6 +716,9 @@ class TvLibraryPage(
 		val parts = buildList {
 			if (chips.unwatched == true) add(getString(R.string.lbl_unwatched))
 			if (chips.favorites) add(getString(R.string.lbl_favorites))
+			chips.decade?.let { add(getString(R.string.filter_decade_of, it)) }
+			if (chips.uhd) add("4K")
+			chips.studio?.let { add(it.name) }
 			if (isEmpty()) add(getString(R.string.lbl_all_items))
 			chips.genre?.let { add(getString(R.string.genre_filter_status, it)) }
 		}

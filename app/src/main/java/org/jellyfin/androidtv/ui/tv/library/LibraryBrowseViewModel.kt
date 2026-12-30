@@ -326,6 +326,14 @@ class LibraryBrowseViewModel(
 	/** Genre filter, null for all genres; not saved, it lasts while the library is open. */
 	fun setGenre(genre: String?) = changeQuery(save = false) { it.copy(genre = genre) }
 
+	fun setDecade(decade: Int?) = changeQuery(save = false) { it.copy(decade = decade) }
+
+	fun toggleUhd() = changeQuery(save = false) { it.copy(uhd = !it.uhd) }
+
+	fun setStudio(studio: LibraryStudio?) = changeQuery(save = false) { it.copy(studio = studio) }
+
+	fun clearExtraFilters() = changeQuery(save = false) { it.withoutExtraFilters() }
+
 	/**
 	 * Letter filter ("#" or null for all; the active letter again turns it off, as in the leanback grid), only when sorted
 	 * by name; not saved, it lasts while the library is open.

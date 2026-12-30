@@ -57,21 +57,31 @@ enum class LibraryQueryKind(
 	}
 }
 
-/** Sorting and filters of a library grid. Genre and letter only last while the library is open; they are never saved. */
+/** Sorting and filters of a library grid. Only sort, favorites and unwatched are saved, the rest lasts while the library is open. */
 data class LibraryQueryState(
 	val sort: SortOption,
 	val favorites: Boolean = false,
 	val unwatched: Boolean = false,
 	val genre: String? = null,
 	val letter: String? = null,
+	/** Its first year: 1990. */
+	val decade: Int? = null,
+	/** Only films in 4K. */
+	val uhd: Boolean = false,
+	val studio: LibraryStudio? = null,
 ) {
+	/** How many filters of the filter chip are on. */
+	val extraFilters: Int get() = listOf(decade != null, uhd, studio != null).count { it }
+
+	fun withoutExtraFilters() = copy(decade = null, uhd = false, studio = null)
+
 	/** The item filters for the server; unwatched only where [kind] knows it. Null without filters. */
 	fun itemFilters(kind: LibraryQueryKind): Set<ItemFilter>? = buildSet {
 		if (favorites) add(ItemFilter.IS_FAVORITE)
 		if (unwatched && kind.supportsUnwatched) add(ItemFilter.IS_UNPLAYED)
 	}.takeIf { it.isNotEmpty() }
 
-	/** Whether a changed item still belongs in the grid (genre and letter are left to the server, as before). */
+	/** Whether a changed item still belongs in the grid (the others are left to the server, as before). */
 	fun matches(item: BaseItemDto, kind: LibraryQueryKind): Boolean =
 		item.matchesLibraryFilters(favoritesOnly = favorites, unwatchedOnly = unwatched && kind.supportsUnwatched)
 
@@ -89,6 +99,11 @@ data class LibraryChipState(
 	/** The letter filter and the letter bar only make sense when the grid is sorted by name. */
 	val letters: Boolean,
 	val activeLetter: String?,
+	val decade: Int?,
+	val uhd: Boolean,
+	val studio: LibraryStudio?,
+	/** How many of [decade], [uhd] and [studio] are on. */
+	val extraFilters: Int,
 )
 
 fun LibraryQueryState.chips(kind: LibraryQueryKind) = LibraryChipState(
@@ -98,6 +113,10 @@ fun LibraryQueryState.chips(kind: LibraryQueryKind) = LibraryChipState(
 	genre = genre,
 	letters = sort.value == ItemSortBy.SORT_NAME,
 	activeLetter = letter,
+	decade = decade,
+	uhd = uhd,
+	studio = studio,
+	extraFilters = extraFilters,
 )
 
 /** One page of a library query. */
@@ -194,6 +213,9 @@ fun libraryItemsRequest(folder: BaseItemDto, query: LibraryQueryState): GetItems
 			sortOrder = setOf(query.sort.order),
 			filters = query.itemFilters(LibraryQueryKind.ITEMS),
 			genres = query.genre?.let { setOf(it) },
+			years = query.decade?.let(::decadeYears),
+			is4k = true.takeIf { query.uhd },
+			studioIds = query.studio?.let { setOf(it.id) },
 			nameStartsWith = query.letter,
 			fields = LIBRARY_GRID_FIELDS,
 		)

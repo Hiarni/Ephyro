@@ -192,6 +192,8 @@ data class LibraryChips(
 	val unwatched: Boolean?,
 	val favorites: Boolean,
 	val genre: String?,
+	/** How many of the filters behind the filter chip are on; null hides it. */
+	val filters: Int?,
 	val letters: Boolean,
 	/** The start letter the A–Z chip filters by, null without a filter. */
 	val activeLetter: String?,
@@ -202,7 +204,7 @@ data class LibraryChips(
 )
 
 /** The chips of the library screen, see [LibraryOverlayAnchors]. */
-enum class LibraryChipId { SORT, UNWATCHED, FAVORITES, GENRE, LETTERS, SURPRISE, SETTINGS }
+enum class LibraryChipId { SORT, UNWATCHED, FAVORITES, GENRE, FILTER, LETTERS, SURPRISE, SETTINGS }
 
 /**
  * Where the chips of the library screen are, for what the screen shows above itself (its overlay): the sort and genre
@@ -219,6 +221,7 @@ class LibraryOverlayAnchors internal constructor() {
 	val chipRow: TvMenuAnchorSource = TvMenuAnchorSource { anchorOf(row) }
 	val sortChip: TvMenuAnchorSource = chip(LibraryChipId.SORT)
 	val genreChip: TvMenuAnchorSource = chip(LibraryChipId.GENRE)
+	val filterChip: TvMenuAnchorSource = chip(LibraryChipId.FILTER)
 
 	/** The bounds of [id], null while that chip is not shown. */
 	fun chip(id: LibraryChipId): TvMenuAnchorSource = TvMenuAnchorSource { anchorOf(placed[id]) }
@@ -265,6 +268,7 @@ class LibraryActions(
 	val onUnwatched: () -> Unit,
 	val onFavorites: () -> Unit,
 	val onGenre: () -> Unit,
+	val onFilter: () -> Unit,
 	val onJump: () -> Unit,
 	val onSurprise: () -> Unit,
 	val onSettings: () -> Unit,
@@ -519,7 +523,7 @@ private fun LibraryChipRow(
 ) {
 	// The chip that had the focus last takes it back when the focus comes down from the header bar
 	val lastChip = remember { mutableIntStateOf(0) }
-	val count = 3 + (if (chips.unwatched != null) 1 else 0) + (if (chips.letters) 1 else 0) +
+	val count = 3 + (if (chips.unwatched != null) 1 else 0) + (if (chips.filters != null) 1 else 0) + (if (chips.letters) 1 else 0) +
 		(if (chips.surprise) 1 else 0) + (if (chips.showSettings) 1 else 0)
 	val returnIndex = lastChip.intValue.takeIf { it < count } ?: 0
 	var index = 0
@@ -577,6 +581,15 @@ private fun LibraryChipRow(
 			chipModifier(LibraryChipId.GENRE),
 			actions.onGenre,
 		)
+		chips.filters?.let { active ->
+			LibraryChip(
+				R.drawable.ic_filter,
+				if (active == 0) stringResource(R.string.filter) else stringResource(R.string.filter_active, active),
+				active > 0,
+				chipModifier(LibraryChipId.FILTER),
+				actions.onFilter,
+			)
+		}
 		if (chips.letters) {
 			LibraryChip(R.drawable.ic_jump_letter, "A–Z", active = false, chipModifier(LibraryChipId.LETTERS), onClick = actions.onJump)
 		}

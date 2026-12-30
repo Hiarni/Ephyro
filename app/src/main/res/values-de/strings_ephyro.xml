@@ -505,4 +505,15 @@
 	</plurals>
 	<string name="search_recent">Zuletzt gesucht</string>
 	<string name="search_recent_clear">Verlauf löschen</string>
+	<string name="filter">Filter</string>
+	<string name="filter_active">Filter · %1$d</string>
+	<string name="filter_all">Alle</string>
+	<string name="filter_decade">Jahrzehnt</string>
+	<string name="filter_decade_all">Alle Jahre</string>
+	<string name="filter_decade_of">%1$der</string>
+	<string name="filter_uhd">Nur 4K</string>
+	<string name="filter_studio">Studio</string>
+	<string name="filter_studio_all">Alle Studios</string>
+	<string name="filter_reset">Filter zurücksetzen</string>
+	<string name="filter_nothing">Der Server kennt hier nichts zur Auswahl</string>
 </resources>
