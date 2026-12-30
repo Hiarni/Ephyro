@@ -25,7 +25,8 @@ internal class ShiftedAudioSink(sink: AudioSink, private val shift: AudioShift) 
 
 	override fun getCurrentPositionUs(sourceEnded: Boolean): Long {
 		val positionUs = super.getCurrentPositionUs(sourceEnded)
-		val delayUs = shift.delay.inWholeMicroseconds
+		// The position counts the time of the video, and twice as much of it passes at double speed
+		val delayUs = (shift.delay * playbackParameters.speed.toDouble()).inWholeMicroseconds
 		if (positionUs == AudioSink.CURRENT_POSITION_NOT_SET || delayUs == 0L || startUs == C.TIME_UNSET) return positionUs
 		// Never before the place the player jumped to: the picture waits there until the sound is far enough
 		return maxOf(positionUs + delayUs, minOf(startUs, positionUs))

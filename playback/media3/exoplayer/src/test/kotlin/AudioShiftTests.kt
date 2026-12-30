@@ -1,5 +1,6 @@
 package org.jellyfin.playback.media3.exoplayer
 
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.audio.AudioSink
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
@@ -11,7 +12,11 @@ import kotlin.time.Duration.Companion.milliseconds
 class AudioShiftTests : FunSpec({
 	val buffer = ByteBuffer.allocate(0)
 	var heard = 0L
-	val sink = mockk<AudioSink>(relaxed = true) { every { getCurrentPositionUs(any()) } answers { heard } }
+	var speed = 1f
+	val sink = mockk<AudioSink>(relaxed = true) {
+		every { getCurrentPositionUs(any()) } answers { heard }
+		every { playbackParameters } answers { PlaybackParameters(speed) }
+	}
 
 	test("the picture runs ahead of a late sound and behind an early one") {
 		val shift = AudioShift()
@@ -39,6 +44,15 @@ class AudioShiftTests : FunSpec({
 		shifted.handleBuffer(buffer, 0, 1)
 		heard = 100_000
 		shifted.getCurrentPositionUs(false) shouldBe 0
+	}
+
+	test("the shift stays the same for the ear at another speed") {
+		val shifted = ShiftedAudioSink(sink, AudioShift().apply { delay = 200.milliseconds })
+		shifted.handleBuffer(buffer, 1_000_000, 1)
+		heard = 5_000_000
+		speed = 2f
+		shifted.getCurrentPositionUs(false) shouldBe 5_400_000
+		speed = 1f
 	}
 
 	test("an unknown position stays unknown") {
