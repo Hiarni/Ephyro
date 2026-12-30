@@ -158,6 +158,8 @@ class LibraryBrowseViewModel(
 	private val mediaDetailsLoader: LibraryMediaDetailsLoader = LibraryMediaDetailsLoader { null },
 	/** The most titles of a query that load in the background ([loadInBackground]), 0 for none. */
 	private val backgroundLimit: Int = LibraryPager.BACKGROUND_LIMIT,
+	/** Keeps the first cards for the next visit. */
+	private val store: LibraryFirstCards = LibraryFirstCards.None,
 ) : ViewModel() {
 	/** Key of the display preferences; without one the item id (users have settings stored under it). */
 	val preferencesId: String = folder.displayPreferencesId ?: folder.id.toString()
@@ -233,6 +235,7 @@ class LibraryBrowseViewModel(
 	// The unwatched filter as stored: artist grids do not use it but must not overwrite it
 	private var storedUnwatched = false
 	private var started = false
+	private var opened = false
 	// Whether the screen is shown: signals wait, the background loading pauses while it is not
 	private val visible = MutableStateFlow(false)
 	private var settingsHintPending = false
@@ -246,6 +249,7 @@ class LibraryBrowseViewModel(
 	private var letterIndexJob: Job? = null
 	private var backgroundJob: Job? = null
 	private var firstPageRetryJob: Job? = null
+	private var firstCardsJob: Job? = null
 
 	/** The query generation whose letter index a jump made anew already (checkPlace), -1 for none. */
 	private var letterIndexRenewed = -1
@@ -292,12 +296,31 @@ class LibraryBrowseViewModel(
 			_query.collect { query ->
 				val source = sources.create(folder, kind, query)
 				this@LibraryBrowseViewModel.source = source
-				pager.load(source)
+				// Only when it opens: a new sorting or filter shows other titles than the last visit
+				val first = !opened
+				opened = true
+				pager.load(if (first && query.isKept) store::read else null, source)
+				keepFirstCards(page.value.generation)
 				loadLetterIndex(source, query, page.value.generation, LETTER_INDEX_DELAY_MS)
 				loadInBackground(page.value.generation)
 				retryFirstPage(page.value.generation)
 			}
 		}
+	}
+
+	/** The focus follows its card from the stored ones to those of the server, which are kept for the next visit. */
+	private fun keepFirstCards(generation: Int) {
+		firstCardsJob?.cancel()
+		firstCardsJob = viewModelScope.launch {
+			val loaded = page.first { it.generation != generation || it.total >= 0 }
+			if (loaded.generation != generation) return@launch
+			followFocus()
+			storeFirstCards()
+		}
+	}
+
+	private suspend fun storeFirstCards() {
+		if (_query.value.isKept) store.write(page.value.entries.take(FIRST_CARDS).map { it.item })
 	}
 
 	/**
@@ -547,7 +570,7 @@ class LibraryBrowseViewModel(
 			var failures = 0
 			while (true) {
 				val now = page.first { it.generation != generation || !it.loading }
-				if (now.generation != generation || now.error == null || now.entries.isNotEmpty()) return@launch
+				if (now.generation != generation || now.error == null || (now.entries.isNotEmpty() && !now.stored)) return@launch
 				delay(FIRST_PAGE_RETRY_DELAYS_MS[failures.coerceAtMost(FIRST_PAGE_RETRY_DELAYS_MS.lastIndex)])
 				failures++
 				visible.first { it }
@@ -727,9 +750,12 @@ class LibraryBrowseViewModel(
 			delay(RESUME_REFRESH_DELAY_MS)
 			if (!visible.value) return@launch
 			// Nothing came the first time (server not reachable): ask again instead of leaving the grid empty
-			if (page.value.entries.isEmpty() && page.value.error != null) return@launch retry()
+			if (page.value.total < 0 && page.value.error != null) return@launch retry()
 			val refreshed = pager.refreshFirstPage()
-			if (refreshed != null) followFocus()
+			if (refreshed != null) {
+				followFocus()
+				storeFirstCards()
+			}
 			focusedEntry()?.takeUnless { refreshed?.contains(it.id) == true }?.let { onItemChanged(it.id) }
 		}
 	}

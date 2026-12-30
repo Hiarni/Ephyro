@@ -56,8 +56,8 @@ class ItemListStore(
 			.getOrNull()
 	}
 
-	suspend fun write(key: String, items: List<BaseItemDto>) {
-		val limited = items.take(MAX_ITEMS)
+	suspend fun write(key: String, items: List<BaseItemDto>, limit: Int = MAX_ITEMS) {
+		val limited = items.take(limit)
 		// Still in use: a list that never changes must not look forgotten to [prune]
 		if (memory.put(key, limited) == limited && withContext(ioContext) { file(key).setLastModified(now()) }) return
 

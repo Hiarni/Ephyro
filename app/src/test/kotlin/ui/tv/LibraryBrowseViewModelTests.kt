@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.ui.tv.library.FIRST_PAGE_RETRY_DELAYS_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
+import org.jellyfin.androidtv.ui.tv.library.LibraryFirstCards
 import org.jellyfin.androidtv.ui.tv.library.LibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.library.LibraryLetterIndex
 import org.jellyfin.androidtv.ui.tv.library.LibraryMediaDetailsLoader
@@ -158,6 +159,16 @@ private class FakeSources(var items: List<BaseItemDto>) : LibrarySourceFactory {
 	}
 }
 
+/** The first cards of the last visit. */
+private class FakeFirstCards(var items: List<BaseItemDto>? = null) : LibraryFirstCards {
+	var reads = 0
+
+	override suspend fun read() = items.also { reads++ }
+	override suspend fun write(items: List<BaseItemDto>) {
+		this.items = items
+	}
+}
+
 /** Ten titles for each of the letters A to F, sorted by name. */
 private fun titles(): List<BaseItemDto> = ('A'..'F').flatMap { letter ->
 	List(10) { BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.MOVIE, name = "$letter title $it") }
@@ -231,6 +242,8 @@ private class Harness(
 	val details: FakeDetails = FakeDetails(),
 	/** Titles that load in the background; none by default, so the pages load only on the way. */
 	backgroundLimit: Int = 0,
+	val store: FakeFirstCards = FakeFirstCards(),
+	pageDelay: Long = 0,
 ) {
 	val folder = BaseItemDto(
 		id = UUID.randomUUID(),
@@ -240,7 +253,7 @@ private class Harness(
 	)
 	val settings = FakeSettings(settings)
 	val signals = FakeSignals()
-	val sources = FakeSources(items)
+	val sources = FakeSources(items).also { it.pageDelay = pageDelay }
 	val loader = FakeLoader()
 	val viewModel = LibraryBrowseViewModel(
 		folder = folder,
@@ -254,6 +267,7 @@ private class Harness(
 		pageSize = pageSize,
 		mediaDetailsLoader = details,
 		backgroundLimit = backgroundLimit,
+		store = store,
 	)
 
 	val items get() = sources.items
@@ -281,6 +295,67 @@ private fun TestScope.open(harness: Harness = Harness()): Harness {
 @OptIn(ExperimentalCoroutinesApi::class)
 class LibraryBrowseViewModelTests : FunSpec({
 	fun Harness.close() = viewModel.viewModelScope.cancel()
+
+	test("the cards of the last visit show until the server answered, and the focus stays on its card") {
+		libraryTest {
+			val items = List(30) { movie() }
+			// Meanwhile one film came first and one went
+			val before = items.drop(1).take(3) + movie()
+			val harness = open(Harness(items = items, store = FakeFirstCards(before), pageDelay = 500))
+			harness.entries.map { it.item } shouldBe before
+			harness.viewModel.page.value.loading shouldBe true
+			harness.viewModel.onFocused(1)
+			val shown = harness.entries[1]
+
+			advanceTimeBy(501)
+			runCurrent()
+			harness.entries.map { it.item } shouldBe items.take(10)
+			harness.viewModel.page.value.total shouldBe 30
+			// Its card did not change, so it is not built again
+			harness.viewModel.focusedIndex.value shouldBe 2
+			(harness.entries[2] === shown) shouldBe true
+			harness.store.items shouldBe items.take(10)
+			harness.close()
+		}
+	}
+
+	test("without the server the cards of the last visit stay until it answers") {
+		libraryTest {
+			val harness = Harness(store = FakeFirstCards(List(3) { movie() }))
+			harness.sources.failing += 0
+			open(harness)
+			harness.entries.size shouldBe 3
+			harness.viewModel.page.value.error.shouldNotBeNull()
+
+			advanceTimeBy(FIRST_PAGE_RETRY_DELAYS_MS.first() + 1)
+			// Asked for from the start, not from the end of the old cards
+			harness.viewModel.onResumed(firstTime = true)
+			runCurrent()
+			harness.sources.starts shouldBe listOf(0, 0)
+			harness.entries.map { it.item } shouldBe harness.items.take(10)
+			harness.close()
+		}
+	}
+
+	test("filters that end with the visit neither show nor change the kept cards") {
+		libraryTest {
+			val harness = open()
+			val kept = harness.store.items
+			harness.viewModel.setGenre("Drama")
+			runCurrent()
+			harness.store.reads shouldBe 1
+			harness.store.items shouldBe kept
+
+			// A new sorting is how it opens the next time
+			harness.sources.items = harness.items.reversed()
+			harness.viewModel.setGenre(null)
+			harness.viewModel.setSort(harness.sort(ItemSortBy.DATE_CREATED))
+			runCurrent()
+			harness.store.reads shouldBe 1
+			harness.store.items shouldBe harness.items.take(10)
+			harness.close()
+		}
+	}
 
 	test("the stored sorting and filters hold before the first query") {
 		libraryTest {

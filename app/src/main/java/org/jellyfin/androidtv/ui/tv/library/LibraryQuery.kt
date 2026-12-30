@@ -1,8 +1,10 @@
 package org.jellyfin.androidtv.ui.tv.library
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.androidtv.ui.browsing.SortOption
 import org.jellyfin.sdk.api.client.ApiClient
@@ -70,6 +72,9 @@ data class LibraryQueryState(
 	val uhd: Boolean = false,
 	val studio: LibraryStudio? = null,
 ) {
+	/** Whether the library opens like this the next time: these filters only last until the user leaves. */
+	val isKept: Boolean get() = genre == null && letter == null && extraFilters == 0
+
 	/** How many filters of the filter chip are on. */
 	val extraFilters: Int get() = listOf(decade != null, uhd, studio != null).count { it }
 
@@ -178,6 +183,41 @@ fun interface LibrarySource {
 /** Makes the source for a query of [folder]; a new query gets a new source. */
 fun interface LibrarySourceFactory {
 	fun create(folder: BaseItemDto, kind: LibraryQueryKind, query: LibraryQueryState): LibrarySource
+}
+
+/** The first cards of a library as they were at the last visit, so it shows them at once. */
+interface LibraryFirstCards {
+	suspend fun read(): List<BaseItemDto>?
+	suspend fun write(items: List<BaseItemDto>)
+
+	object None : LibraryFirstCards {
+		override suspend fun read(): List<BaseItemDto>? = null
+		override suspend fun write(items: List<BaseItemDto>) = Unit
+	}
+}
+
+/** Enough for the first screen, also with small covers. */
+const val FIRST_CARDS = 60
+
+/** The first cards of the library [folder] in [store]. */
+class StoredFirstCards(private val store: ItemListStore, folder: UUID, kind: LibraryQueryKind) : LibraryFirstCards {
+	// Taken when the library opens: the answer belongs to the user of then
+	private val key = store.key("library $folder $kind")
+
+	override suspend fun read() = key?.let { store.read(it) }
+
+	override suspend fun write(items: List<BaseItemDto>) {
+		if (key != null) store.write(key, items, FIRST_CARDS)
+	}
+}
+
+/** The home screen has to come first: only then the libraries are read. */
+private const val READ_AHEAD_DELAY_MS = 3_000L
+
+/** Reads the first cards of the [libraries] into the memory of [store], so opening one does not wait for the disk. */
+suspend fun readLibrariesAhead(store: ItemListStore, libraries: Collection<BaseItemDto>) {
+	delay(READ_AHEAD_DELAY_MS)
+	for (library in libraries) StoredFirstCards(store, library.id, LibraryQueryKind.ITEMS).read()
 }
 
 /** Loads one item again (after it changed on the server or the user came back to the grid). */

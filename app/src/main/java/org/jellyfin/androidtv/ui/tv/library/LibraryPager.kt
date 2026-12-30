@@ -70,6 +70,8 @@ data class LibraryPage(
 	val error: Throwable? = null,
 	/** Counts every new query (sorting, filter, letter): the grid goes back to the start when it changes. */
 	val generation: Int = 0,
+	/** The cards are the first ones from the last visit, until the server answered ([LibraryPager.load]). */
+	val stored: Boolean = false,
 ) {
 	val fullyLoaded: Boolean get() = total >= 0 && entries.size >= total
 }
@@ -151,8 +153,14 @@ class LibraryPager(
 	/** Starts again with [request] (without startIndex and limit). */
 	fun load(request: GetItemsRequest) = load(itemsLibrarySource(checkNotNull(api) { "No api to load items with" }, request))
 
-	/** Starts again with the pages of [source]; the background loading of the query before stops. */
-	fun load(source: LibrarySource) {
+	/** Starts again with the pages of [source], from an empty grid. */
+	fun load(source: LibrarySource) = load(stored = null, source)
+
+	/**
+	 * Starts again with the pages of [source]; the background loading of the query before stops. What [stored] knows from
+	 * the last visit shows until the first page is there, which takes its place.
+	 */
+	fun load(stored: (suspend () -> List<BaseItemDto>?)?, source: LibrarySource) {
 		job?.cancel()
 		rebuildJob?.cancel()
 		backgroundJob?.cancel()
@@ -160,6 +168,29 @@ class LibraryPager(
 		this.source = source
 		_state.update { LibraryPage(loading = true, generation = it.generation + 1) }
 		fetch(source, listOf(0 until pageSize))
+		if (stored != null) showStored(_state.value.generation, stored)
+	}
+
+	private fun showStored(generation: Int, stored: suspend () -> List<BaseItemDto>?) {
+		scope.launch {
+			val items = stored()
+			if (items.isNullOrEmpty() || _state.value.generation != generation) return@launch
+			val built = build(items)
+			_state.update { current ->
+				// The server was faster
+				if (current.generation != generation || current.total >= 0) current
+				else current.copy(entries = built, stored = true)
+			}
+		}
+	}
+
+	/** The answers of the server in the place of the stored cards; one that did not change stays as it is. */
+	private fun LibraryPage.withoutStored(pages: List<Pair<LibrarySourcePage, List<LibraryEntry>>>): LibraryPage {
+		val known = entries.associateBy { it.id }
+		val fresh = pages.map { (response, built) ->
+			response to built.map { entry -> known[entry.id]?.takeIf { it.item == entry.item } ?: entry }
+		}
+		return copy(entries = emptyList(), stored = false).withPages(fresh, start = 0)
 	}
 
 	/**
@@ -184,7 +215,7 @@ class LibraryPager(
 		if (current.fullyLoaded) return false
 		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
-		fetchPage(source, current.entries.size)
+		fetchPage(source, if (current.stored) 0 else current.entries.size)
 		return true
 	}
 
@@ -255,7 +286,7 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetchPage(source, current.entries.size)
+		fetchPage(source, if (current.stored) 0 else current.entries.size)
 	}
 
 	// The next page from [start], with the requests of the background loading on their way for it
@@ -567,7 +598,7 @@ class LibraryPager(
 		borrowed: List<AheadRequest> = emptyList(),
 	) {
 		val generation = _state.value.generation
-		val start = _state.value.entries.size
+		val start = _state.value.let { if (it.stored) 0 else it.entries.size }
 		_pending.value = LibraryPendingPages(generation)
 		val ranges = borrowed.map { it.range } + parts
 		nextPageEnd = if (nextPage && ranges.isNotEmpty()) ranges.maxOf { it.last } + 1 else -1
@@ -600,6 +631,7 @@ class LibraryPager(
 					moved = current.generation == generation && current.entries.size < start
 					when {
 						current.generation != generation -> current
+						current.stored -> current.withoutStored(pages).copy(loading = false, error = null)
 						moved -> current.copy(loading = false)
 						else -> current.withPages(pages, start).copy(loading = false, error = null)
 					}

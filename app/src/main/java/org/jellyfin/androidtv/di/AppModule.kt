@@ -13,6 +13,7 @@ import coil3.serviceLoaderEnabled
 import coil3.svg.SvgDecoder
 import coil3.util.Logger
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
 import org.jellyfin.androidtv.R
@@ -112,7 +113,9 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
+import org.jellyfin.androidtv.ui.tv.library.StoredFirstCards
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
+import org.jellyfin.androidtv.ui.tv.library.readLibrariesAhead
 import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
 import org.jellyfin.androidtv.ui.tv.music.NowPlayingViewModel
 import org.jellyfin.androidtv.ui.tv.music.nowPlayingChanges
@@ -300,6 +303,7 @@ val appModule = module {
 			onLibraries = { libraries ->
 				// Opening a library later doesn't wait for its display preferences
 				get<PreferencesRepository>().prefetchLibraryPreferences(libraries.mapNotNull { it.displayPreferencesId })
+				ProcessLifecycleOwner.get().lifecycleScope.launch { readLibrariesAhead(get(), libraries) }
 			},
 		)
 	}
@@ -320,6 +324,7 @@ val appModule = module {
 			itemLoader = apiLibraryItemLoader(get()),
 			// With everything a details page needs: OK opens it at once
 			mediaDetailsLoader = LibraryMediaDetailsLoader { id -> get<ItemAhead>().item(id)?.mediaSources?.firstOrNull() },
+			store = StoredFirstCards(get(), folder.id, LibraryQueryKind.forFolder(folder, includeType)),
 		)
 	}
 
