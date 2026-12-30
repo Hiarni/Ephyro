@@ -68,6 +68,10 @@ class TrackListViewModel(
 	/** Loading was put off by a change, see [holdLoading]. */
 	private var loadAgain = false
 
+	/** How many lines stand before the first one the player got, see [playFrom]. */
+	var linesBeforeQueue = 0
+		private set
+
 	/** The server told whether the user may change the list. */
 	private var rightsKnown = false
 
@@ -259,6 +263,7 @@ class TrackListViewModel(
 	private fun playFrom(items: List<BaseItemDto>, index: Int, shuffle: Boolean = false): TrackListEvent.Play {
 		val line = index.coerceIn(items.indices)
 		val first = minOf(line, items.size - SdkPlaybackHelper.ITEM_QUERY_LIMIT).coerceAtLeast(0)
+		linesBeforeQueue = first
 		return TrackListEvent.Play(items.drop(first).take(SdkPlaybackHelper.ITEM_QUERY_LIMIT), line - first, shuffle)
 	}
 

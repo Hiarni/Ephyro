@@ -74,10 +74,18 @@ class ApiPlaylistRepository(
 			enableTotalRecordCount = false,
 		).content.items
 		// Those others share are in there as well, and only this tells them apart
-		lists.map { list -> async { list.takeIf { canEdit(it.id) } } }
+		lists.map { list -> async { list.takeIf { knownEditable(it.id) } } }
 			.awaitAll()
 			.filterNotNull()
 			.map { PlaylistChoice(it.id, it.name.orEmpty(), it.childCount) }
+	}
+
+	/** A single broken list must not keep the user from the others. */
+	private suspend fun knownEditable(playlist: UUID): Boolean = try {
+		canEdit(playlist)
+	} catch (error: InvalidStatusException) {
+		Timber.w(error, "Unable to get the rights for a playlist")
+		false
 	}
 
 	override suspend fun canEdit(playlist: UUID): Boolean = withContext(Dispatchers.IO) {

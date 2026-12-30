@@ -242,6 +242,23 @@ class TrackListViewModelTests : FunSpec({
 		}
 	}
 
+	test("nothing is moved while another change is on its way: the server would count other lines") {
+		page(tracks = entries, list = playlist) {
+			settle()
+			val wait = CompletableDeferred<Unit>()
+			playlists.wait = wait
+			model.remove(state.tracks[0])
+			settle()
+			model.startMove(state.tracks[2])
+			settle()
+			state.moving shouldBe null
+			events.last() shouldBe TrackListEvent.Message(R.string.playlist_change_failed)
+			wait.complete(Unit)
+			settle()
+			playlists.requests shouldContainExactly listOf("remove 0")
+		}
+	}
+
 	test("two titles removed one right after the other are both gone") {
 		page(tracks = entries, list = playlist) {
 			settle()
@@ -289,6 +306,8 @@ class TrackListViewModelTests : FunSpec({
 				val play = events.last() as TrackListEvent.Play
 				play.items.size shouldBe 500
 				play.items[play.index].name shouldBe "$line"
+				// The mark finds the line, also of a song that is on the list twice
+				model.linesBeforeQueue + play.index shouldBe line
 			}
 		}
 	}

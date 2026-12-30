@@ -137,7 +137,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 
 	private fun updatePlaying() {
 		playing.id = if (mediaManager.isPlayingAudio) mediaManager.currentAudioItem?.id else null
-		playing.index = mediaManager.currentAudioIndex
+		playing.index = mediaManager.currentAudioIndex + model.linesBeforeQueue
 		playing.seconds = mediaManager.currentAudioPosition / MILLIS
 		hasQueue = mediaManager.hasAudioQueueItems()
 	}
