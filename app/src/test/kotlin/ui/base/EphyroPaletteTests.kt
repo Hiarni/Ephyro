@@ -57,6 +57,8 @@ class EphyroPaletteTests : FunSpec({
 			scheme.rangeControlFill shouldBe theme.palette.accent
 			scheme.selectionControlActive shouldBe theme.palette.accent
 			scheme.buttonFocused shouldBe theme.palette.text
+			// What is typed stands on the background of the page
+			contrast(scheme.onInputFocused, scheme.background) shouldBeGreaterThanOrEqualTo 4.5f
 		}
 	}
 

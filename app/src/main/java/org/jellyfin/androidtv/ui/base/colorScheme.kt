@@ -20,7 +20,8 @@ fun colorScheme(): ColorScheme = ColorScheme(
 	input = EphyroColors.SurfaceHigh,
 	onInput = EphyroColors.OnTint,
 	inputFocused = EphyroColors.Text,
-	onInputFocused = EphyroColors.Background,
+	// Only the frame of a field changes, not what is behind its text
+	onInputFocused = EphyroColors.Text,
 	selectionControl = EphyroColors.Control,
 	onSelectionControl = EphyroColors.Text,
 	selectionControlActive = EphyroColors.Accent,
