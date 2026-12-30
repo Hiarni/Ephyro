@@ -435,6 +435,4 @@
     <string name="lbl_still_watching_short">2 episode atau 60 menit</string>
     <string name="lbl_still_watching_very_long">8 episode atau 240 menit</string>
     <string name="dts_hd">DTS:HD</string>
-    <string name="playback_info_resolution">Resolusi</string>
-    <string name="playback_info_video_range">Jangkauan video:%1$s</string>
 </resources>

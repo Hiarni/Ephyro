@@ -63,8 +63,6 @@
     <string name="playback_info_direct_play">პირდაპირი დაკვრა</string>
     <string name="playback_info_direct_stream">პირდაპირი ნაკადი</string>
     <string name="playback_info_transcoding">ტრანსკოდირება</string>
-    <string name="playback_info_video_title">ვიდეო</string>
-    <string name="playback_info_audio_title">აუდიო</string>
     <string name="lbl_stretch">გაწელვა</string>
     <string name="lbl_fit">ნორმალური</string>
     <string name="lbl_open">გახსნა</string>
@@ -215,11 +213,6 @@
     <string name="lbl_now_playing">მიმდინარეობს დაკვრა</string>
     <string name="lbl_instant_mix">მყისიერი მიქსი</string>
     <string name="playback_info">დაკვრის ინფორმაცია</string>
-    <string name="playback_info_container">კონტეინერი: %1$s</string>
-    <string name="playback_info_codec">კოდეკი: %1$s</string>
-    <string name="playback_info_resolution">გაფართოება: %1$dx%2$d</string>
-    <string name="playback_info_bitrate">ბიტური სიხშირე: %1$s</string>
-    <string name="playback_info_channels">არხები: %1$d</string>
     <string name="lbl_auto_crop">ავტოამოჭრა</string>
     <string name="btn_got_it">გავიგე</string>
     <string name="lbl_clear_queue">რიგის გასუფთავება</string>
@@ -340,8 +333,6 @@
     <string name="lbl_add_to_queue">რიგში დამატება</string>
     <string name="lbl_play_from_here">აქედან დაკვრა</string>
     <string name="lbl_remove_from_queue">რიგიდან წაშლა</string>
-    <string name="playback_info_play_method">დაკვრის მეთოდი: %1$s</string>
-    <string name="playback_info_video_range">ვიდეოს შუალედი: %1$s</string>
     <string name="lbl_play_next_up">შემდეგის დაკვრა</string>
     <string name="lbl_in_x_days">%d დღეში</string>
     <string name="lbl_at_any_time">ნებისმიერ დროს</string>

@@ -161,7 +161,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 		hasNext = !live && remember(entry) { session.hasNext },
 		hasPrevious = !live && remember(entry) { session.hasPrevious },
 		subtitles = tracks.subtitles.isNotEmpty() || (search.available && !live),
-		audio = tracks.audio.size > 1,
+		audio = tracks.audio.size > 1 || (tracks.audio.isNotEmpty() && session.canShiftAudio),
 		chapters = chapters.isNotEmpty(),
 		previousChannel = live && remember(entry, channels) { liveTvRepository.indexOf(liveTvRepository.previousChannel) != -1 },
 		record = recordActions.isNotEmpty(),
@@ -184,7 +184,7 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 	LaunchedEffect(state.layer, menuOpen, page) {
 		if (menuOpen) return@LaunchedEffect
 		when (state.layer) {
-			PlayerLayer.NONE, PlayerLayer.SEEK, PlayerLayer.SUBTITLE_SHIFT -> {
+			PlayerLayer.NONE, PlayerLayer.SEEK, PlayerLayer.SUBTITLE_SHIFT, PlayerLayer.AUDIO_SHIFT -> {
 				focus.last = PlayerTransport.PLAY
 				runCatching { root.requestFocus() }
 			}
@@ -420,8 +420,13 @@ fun VideoPlayerControls(session: PlayerSession, state: PlayerControlState, zoom:
 			SubtitleShiftBar(session.subtitleDelay, Modifier.align(Alignment.BottomCenter).then(cover.modifier()).padding(bottom = EdgeY))
 		}
 
+		Fading(visible = state.layer == PlayerLayer.AUDIO_SHIFT, transitions = motion.transitions) {
+			AudioShiftBar(session.audioDelay, Modifier.align(Alignment.BottomCenter).then(cover.modifier()).padding(bottom = EdgeY))
+		}
+
 		if (state.infoVisible) PlaybackInfoOverlay(
-			playbackManager = session.playbackManager,
+			session = session,
+			source = source,
 			selectedAudio = session.tracks?.tracks?.collectAsState()?.value?.selectedAudio,
 			modifier = Modifier.align(Alignment.TopStart).padding(start = EdgeX, top = 120.dp),
 		)

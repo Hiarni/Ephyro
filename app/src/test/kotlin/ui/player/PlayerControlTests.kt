@@ -28,7 +28,7 @@ import org.jellyfin.androidtv.ui.player.video.storedPlayerButtons
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
-import org.jellyfin.androidtv.ui.player.video.subtitleShiftSteps
+import org.jellyfin.androidtv.ui.player.video.shiftSteps
 
 private const val OK = KeyEvent.KEYCODE_DPAD_CENTER
 private const val LEFT = KeyEvent.KEYCODE_DPAD_LEFT
@@ -55,6 +55,7 @@ private class FakeTarget(override var live: Boolean = false) : PlayerControlTarg
 	override fun changeChannel(up: Boolean) { calls += if (up) "up" else "down" }
 	override fun skipSegment() { calls += "skip" }
 	override fun shiftSubtitles(by: Duration) { calls += "shift $by" }
+	override fun shiftAudio(by: Duration) { calls += "sound $by" }
 }
 
 private fun TestScope.state(target: FakeTarget, options: PlayerControlOptions = PlayerControlOptions()) =
@@ -356,8 +357,24 @@ class PlayerControlTests : FunSpec({
 			state.open(PlayerLayer.SUBTITLE_SHIFT)
 			state.onItemChanged()
 			state.layer shouldBe PlayerLayer.NONE
-			(0..5).map(::subtitleShiftSteps) shouldBe listOf(1, 0, 0, 1, 0, 0)
-			subtitleShiftSteps(24) shouldBe 5
+			(0..5).map(::shiftSteps) shouldBe listOf(1, 0, 0, 1, 0, 0)
+			shiftSteps(24) shouldBe 5
+		}
+	}
+
+	test("left and right move the sound in smaller steps") {
+		runTest {
+			val target = FakeTarget()
+			val state = state(target)
+			state.open(PlayerLayer.AUDIO_SHIFT)
+			state.press(RIGHT)
+			state.press(LEFT)
+			state.press(OK)
+			state.layer shouldBe PlayerLayer.NONE
+			target.calls shouldContainExactly listOf("sound 50ms", "sound -50ms")
+			state.open(PlayerLayer.AUDIO_SHIFT)
+			state.onItemChanged()
+			state.layer shouldBe PlayerLayer.NONE
 		}
 	}
 

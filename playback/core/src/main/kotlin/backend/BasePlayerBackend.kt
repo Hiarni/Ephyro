@@ -12,4 +12,6 @@ abstract class BasePlayerBackend : PlayerBackend {
 	}
 
 	override fun applyOptions() = Unit
+
+	override fun getDiagnostics(): PlayerDiagnostics? = null
 }

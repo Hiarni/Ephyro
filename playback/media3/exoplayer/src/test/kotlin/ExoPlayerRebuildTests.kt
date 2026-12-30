@@ -42,6 +42,7 @@ class ExoPlayerRebuildTests : FunSpec({
 		"tunneling and FFmpeg" to base.copy(tunneling = true, preferFfmpeg = true) to RebuildDecision.REBUILD,
 		"tunneling and buffer" to base.copy(tunneling = true, maxBufferDuration = 240.seconds) to RebuildDecision.REBUILD,
 		"night mode" to base.copy(audioNightMode = true) to RebuildDecision.NONE,
+		"delay of the sound" to base.copy(audioDelay = 5.seconds) to RebuildDecision.NONE,
 		"debug logging" to base.copy(enableDebugLogging = true) to RebuildDecision.NONE,
 	)
 

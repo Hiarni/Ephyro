@@ -193,6 +193,11 @@ class UserPreferences(context: Context) : SharedPreferenceStore(
 		var audioNightMode = enumPreference("audio_night_mode", false)
 
 		/**
+		 * By how many milliseconds the sound of videos comes later than the picture, earlier when negative
+		 */
+		var audioDelay = intPreference("audio_delay_ms", 0)
+
+		/**
 		 * AC3 bitstream device profile override.
 		 */
 		var bitstreamAc3 = enumPreference("bitstream_ac3_mode", BitstreamAudioMode.AUTO)

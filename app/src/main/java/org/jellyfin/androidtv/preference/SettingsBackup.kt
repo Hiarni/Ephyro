@@ -133,6 +133,7 @@ class SettingsBackup internal constructor(
 			UserPreferences.tunnelingEnabled,
 			UserPreferences.transcodeBehavior,
 			UserPreferences.audioBehaviour,
+			UserPreferences.audioDelay,
 			UserPreferences.bitstreamAc3,
 			UserPreferences.bitstreamEac3,
 			UserPreferences.bitstreamDts,

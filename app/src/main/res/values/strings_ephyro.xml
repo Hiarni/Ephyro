@@ -472,4 +472,35 @@
 	<string name="pin_delete_digit">Delete the last digit</string>
 	<string name="pin_asked">Asks for a PIN</string>
 	<string name="pin_not_saved">The PIN could not be saved, there may be no space left</string>
+	<string name="player_audio_later">Sound %1$s s later</string>
+	<string name="player_audio_earlier">Sound %1$s s earlier</string>
+	<string name="player_audio_in_time">Sound as in the file</string>
+	<string name="pref_audio_delay">Shift sound in time</string>
+	<string name="pref_audio_delay_description">When the sound does not match the lips, for all videos on this device</string>
+	<string name="pref_audio_delay_tunneling">No effect while tunneled playback is on</string>
+	<string name="diagnosis_measuring">Measuring …</string>
+	<string name="diagnosis_good">Runs fine</string>
+	<string name="diagnosis_slow_network">Network too slow</string>
+	<string name="diagnosis_slow_server">Server or network too slow</string>
+	<string name="diagnosis_slow_device">Device cannot keep up</string>
+	<string name="diagnosis_dropped">Dropped frames</string>
+	<string name="diagnosis_dropped_value">%1$d per second · %2$d total</string>
+	<string name="diagnosis_buffer">Buffer</string>
+	<string name="diagnosis_seconds">%1$d s</string>
+	<string name="diagnosis_loaded">Loading</string>
+	<string name="diagnosis_mbit">%1$s Mbit/s</string>
+	<string name="diagnosis_needed">file %1$s</string>
+	<string name="diagnosis_audio_gaps">Sound cut out</string>
+	<string name="diagnosis_method">Playback</string>
+	<string name="diagnosis_picture">Picture</string>
+	<string name="diagnosis_frame_rate">Frame rate</string>
+	<string name="diagnosis_display">TV %1$s Hz</string>
+	<string name="diagnosis_decoder">Decoder</string>
+	<string name="diagnosis_sound">Sound</string>
+	<string name="diagnosis_untouched">untouched</string>
+	<string name="diagnosis_decoded">decoded here</string>
+	<plurals name="diagnosis_times">
+		<item quantity="one">%1$d time</item>
+		<item quantity="other">%1$d times</item>
+	</plurals>
 </resources>

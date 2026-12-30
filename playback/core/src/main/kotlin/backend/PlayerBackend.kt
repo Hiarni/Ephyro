@@ -32,6 +32,9 @@ interface PlayerBackend {
 	/** Whether the current item can be played from any position, null while that is not known yet. */
 	fun isSeekable(): Boolean?
 
+	/** How the current item plays, null when nothing plays or the player can not tell. */
+	fun getDiagnostics(): PlayerDiagnostics?
+
 	// Mutation
 
 	fun prepareItem(item: QueueEntry)

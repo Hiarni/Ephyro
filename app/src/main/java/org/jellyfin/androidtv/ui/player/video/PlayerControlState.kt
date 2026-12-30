@@ -42,6 +42,9 @@ interface PlayerControlTarget {
 
 	/** Subtitles come later by [by], or earlier. */
 	fun shiftSubtitles(by: Duration)
+
+	/** The sound comes later than the picture by [by], or earlier. */
+	fun shiftAudio(by: Duration)
 }
 
 private val subtitleSearchMenus = setOf(PlayerMenu.SUBTITLE_SEARCH, PlayerMenu.SUBTITLE_LANGUAGE)
@@ -83,6 +86,9 @@ class PlayerControlState(
 		private val END_MARGIN = 1.seconds
 
 		private val SUBTITLE_STEP = 100.milliseconds
+		private val AUDIO_STEP = 50.milliseconds
+
+		private val layersOfItem = setOf(PlayerLayer.SEEK, PlayerLayer.CHAPTERS, PlayerLayer.SUBTITLE_SHIFT, PlayerLayer.AUDIO_SHIFT)
 	}
 
 	var layer by mutableStateOf(PlayerLayer.NONE)
@@ -169,9 +175,12 @@ class PlayerControlState(
 			command == PlayerCommand.SEEK_BACK || command == PlayerCommand.SEEK_FORWARD ->
 				step(forward = command == PlayerCommand.SEEK_FORWARD, steps = seekSteps(repeat))
 
-			command == PlayerCommand.SUBTITLES_EARLIER || command == PlayerCommand.SUBTITLES_LATER -> {
-				val by = SUBTITLE_STEP * subtitleShiftSteps(repeat)
-				if (by > Duration.ZERO) target.shiftSubtitles(if (command == PlayerCommand.SUBTITLES_LATER) by else -by)
+			command == PlayerCommand.SHIFT_EARLIER || command == PlayerCommand.SHIFT_LATER -> {
+				val steps = shiftSteps(repeat).let { if (command == PlayerCommand.SHIFT_LATER) it else -it }
+				if (steps != 0) {
+					if (layer == PlayerLayer.AUDIO_SHIFT) target.shiftAudio(AUDIO_STEP * steps)
+					else target.shiftSubtitles(SUBTITLE_STEP * steps)
+				}
 			}
 
 			repeat == 0 -> run(command)
@@ -210,7 +219,7 @@ class PlayerControlState(
 		PlayerCommand.MORE -> openMenu(PlayerMenu.MORE)
 		PlayerCommand.INFO -> toggleInfo()
 		PlayerCommand.PASS, PlayerCommand.IGNORE, PlayerCommand.SEEK_BACK, PlayerCommand.SEEK_FORWARD,
-		PlayerCommand.SUBTITLES_EARLIER, PlayerCommand.SUBTITLES_LATER -> Unit
+		PlayerCommand.SHIFT_EARLIER, PlayerCommand.SHIFT_LATER -> Unit
 	}
 
 	// Playing
@@ -274,7 +283,7 @@ class PlayerControlState(
 	fun onItemChanged() {
 		seekJob?.cancel()
 		seek = null
-		if (layer == PlayerLayer.SEEK || layer == PlayerLayer.CHAPTERS || layer == PlayerLayer.SUBTITLE_SHIFT) layer = PlayerLayer.NONE
+		if (layer in layersOfItem) layer = PlayerLayer.NONE
 		// What was found is for the video before
 		if (menus.any { it in subtitleSearchMenus }) menus = emptyList()
 		// The jump kept the bar from hiding

@@ -149,7 +149,7 @@ fun playerMenuRows(
 				add(choice(track.label(), track.index == tracks.selectedSubtitle) { session.tracks?.selectSubtitle(track.index) })
 			}
 			if (session.canShiftSubtitles) {
-				add(PlayerMenuRow(stringResource(R.string.player_subtitle_shift), subtitleDelayLabel(session.subtitleDelay), icon = R.drawable.ic_time) {
+				add(PlayerMenuRow(stringResource(R.string.player_subtitle_shift), delayLabel(session.subtitleDelay), icon = R.drawable.ic_time) {
 					state.open(PlayerLayer.SUBTITLE_SHIFT)
 				})
 			}
@@ -164,8 +164,15 @@ fun playerMenuRows(
 		PlayerMenu.SUBTITLE_SEARCH -> subtitleSearchRows(search, session.entry, state)
 		PlayerMenu.SUBTITLE_LANGUAGE -> subtitleLanguageRows(search, tracks.audio.map { it.language }, session.entry, state)
 
-		PlayerMenu.AUDIO -> tracks.audio.map { track ->
-			choice(track.label(), track.index == tracks.selectedAudio) { session.tracks?.selectAudio(track.index) }
+		PlayerMenu.AUDIO -> buildList {
+			for (track in tracks.audio) {
+				add(choice(track.label(), track.index == tracks.selectedAudio) { session.tracks?.selectAudio(track.index) })
+			}
+			if (session.canShiftAudio) {
+				add(PlayerMenuRow(stringResource(R.string.player_subtitle_shift), delayLabel(session.audioDelay), icon = R.drawable.ic_time) {
+					state.open(PlayerLayer.AUDIO_SHIFT)
+				})
+			}
 		}
 
 		PlayerMenu.SLEEP_TIMER -> buildList {

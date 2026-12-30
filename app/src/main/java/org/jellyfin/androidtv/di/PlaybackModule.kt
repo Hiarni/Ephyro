@@ -106,6 +106,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 			tunneling = userPreferences[UserPreferences.tunnelingEnabled],
 			// Applied to videos only by the player, and not to those of the music path
 			audioNightMode = userPreferences[UserPreferences.audioNightMode],
+			audioDelay = userPreferences[UserPreferences.audioDelay].milliseconds,
 			subtitleLook = SubtitleLook(
 				textColor = userPreferences[UserPreferences.subtitlesTextColor].toInt(),
 				backgroundColor = userPreferences[UserPreferences.subtitlesBackgroundColor].toInt(),

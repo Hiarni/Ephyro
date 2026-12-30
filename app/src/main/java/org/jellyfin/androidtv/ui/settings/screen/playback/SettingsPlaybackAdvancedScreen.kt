@@ -27,6 +27,7 @@ import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.base.list.ListControl
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
+import org.jellyfin.androidtv.ui.player.video.delayLabel
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.compat.rememberPreference
 import org.jellyfin.androidtv.ui.settings.composable.SettingsAsyncActionListButton
@@ -39,7 +40,9 @@ import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.model.ServerVersion
 import org.koin.compose.koinInject
 import java.text.DecimalFormat
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Everything about picture, sound and what the server is asked for. */
 @Composable
@@ -151,6 +154,43 @@ fun SettingsPlaybackAdvancedScreen() {
 		}
 
 		item { SettingsSwitch(UserPreferences.audioNightMode, R.string.pref_audio_night_mode) }
+
+		item {
+			var audioDelay by rememberPreference(userPreferences, UserPreferences.audioDelay)
+			val tunneling by rememberPreference(userPreferences, UserPreferences.tunnelingEnabled)
+			val interactionSource = remember { MutableInteractionSource() }
+
+			ListControl(
+				headingContent = { Text(stringResource(R.string.pref_audio_delay)) },
+				captionContent = { Text(stringResource(if (tunneling) R.string.pref_audio_delay_tunneling else R.string.pref_audio_delay_description)) },
+				interactionSource = interactionSource,
+				modifier = Modifier.focusKey("audio_delay")
+			) {
+				Row(verticalAlignment = Alignment.CenterVertically) {
+					RangeControl(
+						modifier = Modifier
+							.height(4.dp)
+							.weight(1f),
+						interactionSource = interactionSource,
+						min = -1_000f,
+						max = 1_000f,
+						stepForward = 50f,
+						value = audioDelay.toFloat(),
+						onValueChange = { audioDelay = it.roundToInt() }
+					)
+
+					Spacer(Modifier.width(Tokens.Space.spaceSm))
+
+					Box(
+						modifier = Modifier.sizeIn(minWidth = 60.dp),
+						contentAlignment = Alignment.CenterEnd
+					) {
+						Text(delayLabel(audioDelay.milliseconds))
+					}
+				}
+			}
+		}
+
 		item { SettingsSwitch(UserPreferences.preferExoPlayerFfmpeg, R.string.prefer_exoplayer_ffmpeg, R.string.prefer_exoplayer_ffmpeg_content) }
 
 		group(R.string.settings_streaming)

@@ -27,6 +27,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentDto
 import org.jellyfin.sdk.model.extensions.ticks
 import java.util.UUID
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.emptyFlow
 import org.jellyfin.playback.core.queue.QueueEntry
@@ -191,6 +192,20 @@ class PlayerSession(
 		readSubtitleDelay()
 	}
 
+	/** By how much the sound of every video on this device comes later than its picture. */
+	var audioDelay by mutableStateOf(userPreferences[UserPreferences.audioDelay].milliseconds)
+		private set
+
+	/** Tunneled playback leaves the timing to the TV. */
+	val canShiftAudio: Boolean
+		get() = ready && !userPreferences[UserPreferences.tunnelingEnabled] && tracks?.tracks?.value?.audio?.isNotEmpty() == true
+
+	override fun shiftAudio(by: Duration) {
+		audioDelay = (audioDelay + by).coerceIn(-MAX_AUDIO_DELAY, MAX_AUDIO_DELAY)
+		userPreferences[UserPreferences.audioDelay] = audioDelay.inWholeMilliseconds.toInt()
+		playbackManager.backend.applyOptions()
+	}
+
 	/** Another stream took over, or none is left. Later than [entry]: until then the backend still plays the one before. */
 	val streamChanges: Flow<*> get() = playbackManager.getService<MediaStreamService>()?.currentStream ?: emptyFlow<Unit>()
 
@@ -221,5 +236,6 @@ class PlayerSession(
 		const val MAX_FOLLOWING = 24
 		val SAME_POSITION = 1.seconds
 		val MAX_SUBTITLE_DELAY = 60.seconds
+		val MAX_AUDIO_DELAY = 1.seconds
 	}
 }

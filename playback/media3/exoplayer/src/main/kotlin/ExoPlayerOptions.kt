@@ -29,6 +29,8 @@ data class ExoPlayerOptions(
 	val tunneling: Boolean = false,
 	/** Night mode: quiet speech louder, loud parts quieter (video only, dynamics processing on the audio session). */
 	val audioNightMode: Boolean = false,
+	/** By how much the sound comes later than the picture, earlier when negative. Not for music, and not with [tunneling]. */
+	val audioDelay: Duration = Duration.ZERO,
 	/** Read whenever a player opens; null leaves the look to the player. */
 	val subtitleLook: SubtitleLook? = null,
 )
@@ -41,7 +43,7 @@ internal enum class RebuildDecision {
 	/** Only tunneling changed: set it on the track selector of the running player. */
 	PARAMETERS,
 
-	/** Nothing the player depends on changed (night mode and logging are applied without a new player). */
+	/** Nothing the player depends on changed (night mode, the delay of the sound and logging are applied without a new player). */
 	NONE,
 }
 

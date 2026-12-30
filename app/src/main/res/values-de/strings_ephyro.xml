@@ -472,4 +472,35 @@
 	<string name="pin_delete_digit">Letzte Ziffer löschen</string>
 	<string name="pin_asked">Fragt nach einer PIN</string>
 	<string name="pin_not_saved">Die PIN konnte nicht gespeichert werden, vielleicht ist der Speicher voll</string>
+	<string name="player_audio_later">Ton %1$s s später</string>
+	<string name="player_audio_earlier">Ton %1$s s früher</string>
+	<string name="player_audio_in_time">Ton wie in der Datei</string>
+	<string name="pref_audio_delay">Ton zeitlich verschieben</string>
+	<string name="pref_audio_delay_description">Wenn der Ton nicht zu den Lippen passt, für alle Videos auf diesem Gerät</string>
+	<string name="pref_audio_delay_tunneling">Ohne Wirkung, solange die Tunnel-Wiedergabe an ist</string>
+	<string name="diagnosis_measuring">Wird gemessen …</string>
+	<string name="diagnosis_good">Läuft sauber</string>
+	<string name="diagnosis_slow_network">Netz zu langsam</string>
+	<string name="diagnosis_slow_server">Server oder Netz zu langsam</string>
+	<string name="diagnosis_slow_device">Gerät kommt nicht nach</string>
+	<string name="diagnosis_dropped">Ausgefallene Bilder</string>
+	<string name="diagnosis_dropped_value">%1$d je Sekunde · %2$d gesamt</string>
+	<string name="diagnosis_buffer">Puffer</string>
+	<string name="diagnosis_seconds">%1$d s</string>
+	<string name="diagnosis_loaded">Geladen</string>
+	<string name="diagnosis_mbit">%1$s Mbit/s</string>
+	<string name="diagnosis_needed">Datei %1$s</string>
+	<string name="diagnosis_audio_gaps">Ton ausgesetzt</string>
+	<string name="diagnosis_method">Wiedergabe</string>
+	<string name="diagnosis_picture">Bild</string>
+	<string name="diagnosis_frame_rate">Bildrate</string>
+	<string name="diagnosis_display">Fernseher %1$s Hz</string>
+	<string name="diagnosis_decoder">Decoder</string>
+	<string name="diagnosis_sound">Ton</string>
+	<string name="diagnosis_untouched">unverändert</string>
+	<string name="diagnosis_decoded">hier dekodiert</string>
+	<plurals name="diagnosis_times">
+		<item quantity="one">%1$d Mal</item>
+		<item quantity="other">%1$d Mal</item>
+	</plurals>
 </resources>

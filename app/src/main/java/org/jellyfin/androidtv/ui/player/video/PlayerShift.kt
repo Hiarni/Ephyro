@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.player.video
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -20,26 +21,41 @@ import java.text.NumberFormat
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
 
-/** "0,5", without a sign. */
-private fun tenths(delay: Duration): String = NumberFormat.getInstance().apply {
+/** "0,5" or "0,25", without a sign. */
+private fun seconds(delay: Duration): String = NumberFormat.getInstance().apply {
 	minimumFractionDigits = 1
-	maximumFractionDigits = 1
+	maximumFractionDigits = 2
 }.format(delay.absoluteValue.toDouble(DurationUnit.SECONDS))
 
 /** "+0,5 s", for the menu. */
 @Composable
-fun subtitleDelayLabel(delay: Duration): String {
+fun delayLabel(delay: Duration): String {
 	val sign = when {
 		delay > Duration.ZERO -> "+"
 		delay < Duration.ZERO -> "−"
 		else -> ""
 	}
-	return stringResource(R.string.player_subtitle_seconds, sign + tenths(delay))
+	return stringResource(R.string.player_subtitle_seconds, sign + seconds(delay))
 }
 
 /** The slim bar for moving the subtitles by [delay], with left and right. */
 @Composable
-fun SubtitleShiftBar(delay: Duration, modifier: Modifier = Modifier) = Row(
+fun SubtitleShiftBar(delay: Duration, modifier: Modifier = Modifier) =
+	ShiftBar(delay, R.string.player_subtitle_later, R.string.player_subtitle_earlier, R.string.player_subtitle_in_time, modifier)
+
+/** The same for the sound. */
+@Composable
+fun AudioShiftBar(delay: Duration, modifier: Modifier = Modifier) =
+	ShiftBar(delay, R.string.player_audio_later, R.string.player_audio_earlier, R.string.player_audio_in_time, modifier)
+
+@Composable
+private fun ShiftBar(
+	delay: Duration,
+	@StringRes later: Int,
+	@StringRes earlier: Int,
+	@StringRes inTime: Int,
+	modifier: Modifier,
+) = Row(
 	horizontalArrangement = Arrangement.spacedBy(18.dp),
 	verticalAlignment = Alignment.CenterVertically,
 	modifier = modifier
@@ -49,9 +65,9 @@ fun SubtitleShiftBar(delay: Duration, modifier: Modifier = Modifier) = Row(
 	Text("◀", fontSize = 14.sp, color = EphyroColors.TextMuted)
 	Text(
 		text = when {
-			delay > Duration.ZERO -> stringResource(R.string.player_subtitle_later, tenths(delay))
-			delay < Duration.ZERO -> stringResource(R.string.player_subtitle_earlier, tenths(delay))
-			else -> stringResource(R.string.player_subtitle_in_time)
+			delay > Duration.ZERO -> stringResource(later, seconds(delay))
+			delay < Duration.ZERO -> stringResource(earlier, seconds(delay))
+			else -> stringResource(inTime)
 		},
 		fontSize = 16.sp,
 		color = EphyroColors.Text,

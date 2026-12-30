@@ -22,6 +22,7 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.util.EventLogger
@@ -35,6 +36,7 @@ import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
 import org.jellyfin.playback.core.backend.BasePlayerBackend
+import org.jellyfin.playback.core.backend.PlayerDiagnostics
 import org.jellyfin.playback.core.backend.TrackSelectionResult
 import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
 import org.jellyfin.playback.core.mediastream.MediaStreamSubtitleTrack
@@ -90,6 +92,8 @@ class ExoPlayerBackend(
 	private var subtitleView: SubtitleView? = null
 	private var cues: List<Cue> = emptyList()
 	private val subtitleShift = SubtitleShift()
+	private val audioShift = AudioShift()
+	private val diagnostics = DiagnosticsCollector()
 	private var subtitleBottom = SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 	private val audioPipeline = ExoPlayerAudioPipeline()
 	private var audioAttributeState = AudioAttributeState()
@@ -122,7 +126,7 @@ class ExoPlayerBackend(
 		val dataSourceFactory = DefaultDataSource.Factory(
 			context,
 			options.baseDataSourceFactory,
-		)
+		).setTransferListener(diagnostics)
 		val extractorsFactory = DefaultExtractorsFactory().apply {
 			val isLowRamDevice = context.getSystemService<ActivityManager>()?.isLowRamDevice == true
 			setTsExtractorTimestampSearchBytes(
@@ -143,7 +147,10 @@ class ExoPlayerBackend(
 			}
 		} else DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
 
-		val renderersFactory = DefaultRenderersFactory(context).apply {
+		val renderersFactory = object : DefaultRenderersFactory(context) {
+			override fun buildAudioSink(context: Context, enableFloatOutput: Boolean, enableAudioOutputPlaybackParams: Boolean): AudioSink? =
+				super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)?.let { ShiftedAudioSink(it, audioShift) }
+		}.apply {
 			setEnableDecoderFallback(true)
 			setExtensionRendererMode(
 				when (options.preferFfmpeg) {
@@ -186,6 +193,7 @@ class ExoPlayerBackend(
 
 		val playerListener = PlayerListener(player)
 		player.addListener(playerListener)
+		player.addAnalyticsListener(diagnostics)
 
 		val eventLogger = if (options.enableDebugLogging) EventLogger().also(player::addAnalyticsListener) else null
 
@@ -494,8 +502,10 @@ class ExoPlayerBackend(
 			)
 		}
 
-		// Night mode only for video, music stays as it is
+		// Night mode and the delay only for video, music stays as it is
 		audioPipeline.setItem(currentOptions().audioNightMode, item.mediaType == MediaType.Video)
+		shiftAudio(currentOptions(), item)
+		if (previousStream?.queueEntry !== item) diagnostics.startItem()
 
 		// Enjoy!
 		Timber.i("Playing ${item.mediaStream?.url?.let(::urlForLog)}")
@@ -650,10 +660,18 @@ class ExoPlayerBackend(
 	override fun applyOptions() {
 		val current = options ?: return
 		val changed = runCatching(optionsProvider).getOrNull() ?: return
-		options = current.copy(audioNightMode = changed.audioNightMode)
+		options = current.copy(audioNightMode = changed.audioNightMode, audioDelay = changed.audioDelay)
 		val entry = instance?.player?.currentMediaItem?.localConfiguration?.tag as? QueueEntry ?: return
 		audioPipeline.setItem(changed.audioNightMode, entry.mediaType == MediaType.Video)
+		shiftAudio(changed, entry)
 	}
+
+	private fun shiftAudio(options: ExoPlayerOptions, entry: QueueEntry) {
+		audioShift.delay = if (entry.mediaType == MediaType.Video && !options.tunneling) options.audioDelay else Duration.ZERO
+	}
+
+	override fun getDiagnostics(): PlayerDiagnostics? =
+		instance?.player?.takeIf { currentStream != null }?.let(diagnostics::read)
 
 	private fun reportPlayState(player: ExoPlayer, state: PlayState) {
 		val entry = player.currentMediaItem?.localConfiguration?.tag as? QueueEntry
