@@ -6,12 +6,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -23,6 +25,7 @@ import org.jellyfin.androidtv.ui.itemhandling.LaunchContext
 import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.FocusAnchors
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -109,6 +112,9 @@ fun BaseItemDto.hasLibraryMediaDetails(): Boolean =
 
 /** Time after coming back before the focused card is loaded again, so it does not hold up the landing (leanback grid). */
 const val RESUME_REFRESH_DELAY_MS = 500L
+
+/** Several changes in a row are one. */
+private const val CHANGE_DEBOUNCE_MS = 500L
 
 /**
  * Time the letter index waits after the first page of a library came, so the covers of the first screen get the
@@ -710,22 +716,33 @@ class LibraryBrowseViewModel(
 	 * the server no longer has it (404); the card that then stands at its place takes the focus.
 	 */
 	fun onItemChanged(id: UUID) {
+		viewModelScope.launch { refreshItem(id) }
+	}
+
+	private suspend fun refreshItem(id: UUID) {
 		if (page.value.entries.none { it.id == id }) return
-		viewModelScope.launch {
-			val item = try {
-				itemLoader.load(id)
-			} catch (error: InvalidStatusException) {
-				if (error.status != HTTP_NOT_FOUND) {
-					Timber.w(error, "Unable to refresh the changed item")
-					return@launch
-				}
-				null
-			} catch (error: ApiClientException) {
+		val item = try {
+			itemLoader.load(id)
+		} catch (error: InvalidStatusException) {
+			if (error.status != HTTP_NOT_FOUND) {
 				Timber.w(error, "Unable to refresh the changed item")
-				return@launch
+				return
 			}
-			pager.replace(id, item?.takeIf { _query.value.matches(it, kind) })
-			followFocus()
+			null
+		} catch (error: ApiClientException) {
+			Timber.w(error, "Unable to refresh the changed item")
+			return
+		}
+		pager.replace(id, item?.takeIf { _query.value.matches(it, kind) })
+		followFocus()
+	}
+
+	/** The titles watched or marked elsewhere, wherever they stand in the grid, as long as it is shown. */
+	private suspend fun followChanges(): Unit = refreshSignals.changes.collectLatest {
+		delay(CHANGE_DEBOUNCE_MS)
+		// Not cut short by the next change: what was taken here would be lost
+		withContext(NonCancellable) {
+			refreshSignals.takeChangedItems().forEach { refreshItem(it) }
 		}
 	}
 
@@ -738,25 +755,45 @@ class LibraryBrowseViewModel(
 	 */
 	fun onResumed(firstTime: Boolean) {
 		visible.value = true
-		if (firstTime) return
+		resumeJob?.cancel()
+		if (firstTime) {
+			resumeJob = viewModelScope.launch { followChanges() }
+			return
+		}
 		val deleted = refreshSignals.deletedItemId()
 		if (deleted != null && page.value.entries.any { it.id == deleted }) {
 			refreshSignals.takeDeletedItemId()
 			pager.replace(deleted, null)
 			followFocus()
 		}
-		resumeJob?.cancel()
 		resumeJob = viewModelScope.launch {
 			delay(RESUME_REFRESH_DELAY_MS)
+			refreshSignals.awaitPlaybackReported()
 			if (!visible.value) return@launch
 			// Nothing came the first time (server not reachable): ask again instead of leaving the grid empty
-			if (page.value.total < 0 && page.value.error != null) return@launch retry()
-			val refreshed = pager.refreshFirstPage()
-			if (refreshed != null) {
-				followFocus()
-				storeFirstCards()
+			if (page.value.total < 0 && page.value.error != null) {
+				retry()
+				return@launch followChanges()
 			}
+			val refreshed = refreshFirstPage()
 			focusedEntry()?.takeUnless { refreshed?.contains(it.id) == true }?.let { onItemChanged(it.id) }
+			if (refreshed == null) retryFirstPage()
+			followChanges()
+		}
+	}
+
+	/** The first page once more; null when the server does not answer. */
+	private suspend fun refreshFirstPage(): Set<UUID>? = pager.refreshFirstPage()?.also {
+		followFocus()
+		storeFirstCards()
+	}
+
+	/** Without an answer the old state would stay until the next return. */
+	private suspend fun retryFirstPage() {
+		val generation = page.value.generation
+		for (pause in ROW_RETRY_DELAYS_MS) {
+			delay(pause)
+			if (page.value.generation != generation || page.value.entries.isEmpty() || refreshFirstPage() != null) return
 		}
 	}
 

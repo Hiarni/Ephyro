@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv.library
 
+import kotlinx.coroutines.flow.Flow
 import java.util.UUID
 
 /**
@@ -14,4 +15,13 @@ interface LibraryRefreshSignals {
 
 	/** The item deleted last, or null. This grid does not get it again; other screens that show it still do. */
 	fun takeDeletedItemId(): UUID?
+
+	/** Emits when the progress, played mark or favorite of a title changed, once at the start. */
+	val changes: Flow<Any?>
+
+	/** Waits a moment for the server to know the playback that ended here last. */
+	suspend fun awaitPlaybackReported()
+
+	/** The titles that changed since this was asked last. */
+	fun takeChangedItems(): Set<UUID>
 }

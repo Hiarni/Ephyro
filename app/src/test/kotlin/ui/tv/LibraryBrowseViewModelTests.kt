@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.ui.tv
 
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import androidx.lifecycle.viewModelScope
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -8,6 +9,8 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
 import io.mockk.mockk
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -44,6 +47,7 @@ import org.jellyfin.androidtv.ui.tv.library.LibraryNameRange
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryState
 import org.jellyfin.androidtv.ui.tv.library.LibraryRefreshSignals
+import org.jellyfin.androidtv.ui.tv.library.RESUME_REFRESH_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsAccess
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsState
@@ -96,6 +100,10 @@ private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
 		taken++
 	}
 
+	val changed = MutableStateFlow<Set<UUID>>(emptySet())
+	override val changes: Flow<Any?> = changed
+	override suspend fun awaitPlaybackReported() = Unit
+	override fun takeChangedItems(): Set<UUID> = changed.value
 }
 
 /**
@@ -1236,6 +1244,40 @@ class LibraryBrowseViewModelTests : FunSpec({
 			viewModel.selection.value.settled shouldBe false
 			advanceTimeBy(251)
 			viewModel.selection.value.entry?.item shouldBe items[4]
+			harness.close()
+		}
+	}
+
+	test("a title watched on another device is loaded again wherever it stands, only while the library is shown") {
+		libraryTest {
+			val harness = open()
+			val item = harness.items[7]
+			val changed = item.copy(name = "watched")
+			harness.loader.results[item.id] = { changed }
+			harness.signals.changed.value = setOf(item.id)
+			advanceTimeBy(5_000)
+			harness.loader.loads.shouldBeEmpty()
+
+			harness.viewModel.onResumed(firstTime = false)
+			advanceTimeBy(5_000)
+			harness.entries[7].item shouldBeSameInstanceAs changed
+
+			harness.viewModel.onPaused()
+			harness.close()
+		}
+	}
+
+	test("the first page is asked for again after a return while the server does not answer") {
+		libraryTest {
+			val harness = open()
+			harness.sources.starts.clear()
+			harness.sources.failing += 0
+			harness.viewModel.onResumed(firstTime = false)
+			advanceTimeBy(RESUME_REFRESH_DELAY_MS + 100)
+			harness.sources.starts shouldBe listOf(0)
+			advanceTimeBy(ROW_RETRY_DELAYS_MS.first() + 100)
+			harness.sources.starts shouldBe listOf(0, 0)
+			harness.viewModel.onPaused()
 			harness.close()
 		}
 	}
