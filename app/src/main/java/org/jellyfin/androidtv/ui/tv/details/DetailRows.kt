@@ -142,11 +142,13 @@ object DetailRows {
 	private fun trailers(item: BaseItemDto) = if ((item.localTrailerCount ?: 0) <= 1) null else
 		row("trailers", R.string.lbl_trailers, BrowseRowQuery.LocalTrailers(item.id), style().copy(selectAction = BaseRowItemSelectAction.Play))
 
+	/** What was watched does not change it, and in another order the cards would jump under the focus. */
 	private fun similar(item: BaseItemDto, type: QueryType, settings: DetailRowSettings) = row(
 		key = "similar",
 		title = R.string.lbl_more_like_this,
 		query = BrowseRowQuery.Similar(BrowsingUtils.createSimilarItemsRequest(item.id), type),
 		cards = style(settings.similarSize),
+		triggers = emptySet(),
 	)
 
 	private fun people(

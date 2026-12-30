@@ -41,6 +41,10 @@ class DetailRowsTests : FunSpec({
 		keys(movie.copy(localTrailerCount = 1)) shouldContainExactly listOf("similar")
 	}
 
+	test("marking a card as watched does not load the similar titles again") {
+		DetailRows.of(detailItem(BaseItemKind.MOVIE), settings).single { it.key == "similar" }.triggers shouldBe emptySet()
+	}
+
 	test("OK plays a trailer, everything else opens its page") {
 		val movie = detailItem(BaseItemKind.MOVIE).copy(localTrailerCount = 2, partCount = 2)
 		val rows = DetailRows.of(movie, settings).associateBy { it.key }
