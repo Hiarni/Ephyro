@@ -28,11 +28,13 @@ fun UpdateListButton() {
 	val state by Updater.state.collectAsState()
 
 	LaunchedEffect(Unit) { Updater.restore(context) }
+	LaunchedEffect(state is UpdateState.Installing) { Updater.awaitStale() }
 
 	val check = stringResource(R.string.update_check)
 	val (heading, caption) = if (!Updater.supported) check to stringResource(R.string.update_debug) else when (val s = state) {
 		UpdateState.Idle -> check to null
-		UpdateState.Checking -> stringResource(R.string.update_checking) to null
+		is UpdateState.Checking -> s.info?.let { stringResource(R.string.update_available, it.version) to stringResource(R.string.update_checking) }
+			?: (stringResource(R.string.update_checking) to null)
 		UpdateState.UpToDate -> check to stringResource(R.string.update_up_to_date)
 		is UpdateState.Available -> {
 			val size = stringResource(R.string.update_available_caption, Formatter.formatShortFileSize(context, s.info.size))

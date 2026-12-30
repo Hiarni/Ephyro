@@ -8,8 +8,11 @@ import android.util.Base64
 import androidx.annotation.StringRes
 import androidx.core.content.edit
 import androidx.core.content.pm.PackageInfoCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ProcessLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -17,8 +20,13 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
 import org.json.JSONObject
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
+import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.security.KeyFactory
 import java.security.MessageDigest
@@ -37,7 +45,8 @@ data class UpdateInfo(
 
 sealed interface UpdateState {
 	data object Idle : UpdateState
-	data object Checking : UpdateState
+	/** [info] is the update known before, it stays on offer meanwhile. */
+	data class Checking(val info: UpdateInfo?) : UpdateState
 	data object UpToDate : UpdateState
 	data class Available(val info: UpdateInfo) : UpdateState
 	data class Downloading(val info: UpdateInfo, val progress: Float) : UpdateState
@@ -78,6 +87,7 @@ object Updater {
 	val available: UpdateInfo?
 		get() = when (val s = _state.value) {
 			is UpdateState.Available -> s.info
+			is UpdateState.Checking -> s.info
 			is UpdateState.Downloading -> s.info
 			is UpdateState.Installing -> s.info
 			is UpdateState.Failed -> s.info
@@ -88,6 +98,9 @@ object Updater {
 		get() = _state.value.let { it is UpdateState.Checking || it is UpdateState.Downloading || it is UpdateState.Installing }
 
 	private var installingSince = 0L
+
+	/** The system's question whether to install, not shown yet. */
+	private var question: Intent? = null
 
 	fun currentVersion(context: Context): String = runCatching {
 		context.packageManager.getPackageInfo(context.packageName, 0).versionName
@@ -133,8 +146,27 @@ object Updater {
 	/** No answer comes when the system's install prompt was left (e.g. with Home): offer the update again. */
 	fun releaseStale() {
 		val s = _state.value
-		if (s is UpdateState.Installing && SystemClock.elapsedRealtime() - installingSince > INSTALL_STALE_MS) {
+		if (s is UpdateState.Installing && question == null && SystemClock.elapsedRealtime() - installingSince >= INSTALL_STALE_MS) {
 			_state.value = UpdateState.Available(s.info)
+		}
+	}
+
+	/** Like [releaseStale], but waits for the moment. */
+	suspend fun awaitStale() {
+		if (_state.value !is UpdateState.Installing) return
+		delay((installingSince + INSTALL_STALE_MS - SystemClock.elapsedRealtime()).coerceAtLeast(0))
+		releaseStale()
+	}
+
+	/** Shows the system's question whether to install, if one waits. Only while the app is on the screen without a video. */
+	fun ask(context: Context) {
+		val intent = question ?: return
+		question = null
+		available?.let { _state.value = UpdateState.Installing(it) }
+		installingSince = SystemClock.elapsedRealtime()
+		runCatching { context.startActivity(intent) }.onFailure { err ->
+			Timber.w(err, "The question whether to install could not be shown")
+			_state.value = UpdateState.Failed(R.string.update_error_install, available)
 		}
 	}
 
@@ -147,19 +179,43 @@ object Updater {
 			_state.value = previous?.let { UpdateState.Available(it) } ?: UpdateState.Failed(R.string.update_error_limit, null)
 			return previous
 		}
-		_state.value = UpdateState.Checking
+		val checking = UpdateState.Checking(previous)
+		_state.value = checking
+		// The known update may be installed meanwhile, that goes on
+		fun finish(state: UpdateState) = _state.compareAndSet(checking, state)
 		val result = withContext(Dispatchers.IO) { runCatching { fetchLatest() } }
-		if (result.isFailure) {
-			val limit = (result.exceptionOrNull() as? RateLimited)?.until
+		result.exceptionOrNull()?.let { err ->
+			Timber.w(err, "Could not look for updates")
+			val limit = (err as? RateLimited)?.until
 			prefs(context).edit {
 				if (limit != null) putLong(KEY_LIMIT, limit) else putLong(KEY_FAILED, System.currentTimeMillis())
 			}
-			_state.value = previous?.let { UpdateState.Available(it) }
-				?: UpdateState.Failed(if (limit != null) R.string.update_error_limit else R.string.update_error_offline, null)
+			finish(previous?.let { UpdateState.Available(it) } ?: UpdateState.Failed(checkError(err), null))
 			return previous
 		}
 
-		val newer = result.getOrNull()?.takeIf { isNewer(currentVersion(context), it.version) }
+		val newer = remember(context, result.getOrNull())
+		return when {
+			newer == null -> {
+				finish(UpdateState.UpToDate)
+				null
+			}
+
+			newer.sha256 == null -> {
+				finish(UpdateState.Failed(R.string.update_error_signature, null))
+				null
+			}
+
+			else -> {
+				finish(UpdateState.Available(newer))
+				newer
+			}
+		}
+	}
+
+	/** Stores the answer of a search. Returns [latest] when it is newer than this app. */
+	private fun remember(context: Context, latest: UpdateInfo?): UpdateInfo? {
+		val newer = latest?.takeIf { isNewer(currentVersion(context), it.version) }
 		prefs(context).edit {
 			putLong(KEY_CHECKED, System.currentTimeMillis())
 			remove(KEY_FAILED)
@@ -175,32 +231,27 @@ object Updater {
 				remove(KEY_INFO)
 			}
 		}
-
-		return when {
-			newer == null -> {
-				_state.value = UpdateState.UpToDate
-				null
-			}
-
-			newer.sha256 == null -> {
-				_state.value = UpdateState.Failed(R.string.update_error_signature, null)
-				null
-			}
-
-			else -> {
-				_state.value = UpdateState.Available(newer)
-				newer
-			}
-		}
+		return newer
 	}
 
 	private suspend fun installNow(context: Context) {
-		val info = available ?: return
+		val known = available ?: return
 		if (_state.value is UpdateState.Downloading || _state.value is UpdateState.Installing) return
-		_state.value = UpdateState.Downloading(info, 0f)
-		val file = withContext(Dispatchers.IO) { runCatching { download(context, info) }.getOrNull() }
-		if (file == null) {
-			_state.value = UpdateState.Failed(R.string.update_error_download, info)
+		_state.value = UpdateState.Downloading(known, 0f)
+		question = null
+		val result = withContext(Dispatchers.IO) {
+			runCatching {
+				loadLatest(
+					info = known,
+					latest = { remember(context, fetchLatest())?.takeIf { it.sha256 != null } },
+					load = { download(context, it) },
+				)
+			}
+		}
+		val (info, file) = result.getOrElse { err ->
+			Timber.w(err, "Could not download the update")
+			// Withdrawn, and nothing newer took its place
+			_state.value = if (err is ReleaseGone) UpdateState.UpToDate else UpdateState.Failed(installError(err, R.string.update_error_download), known)
 			return
 		}
 		if (!withContext(Dispatchers.IO) { verify(context, file, info) }) {
@@ -211,24 +262,62 @@ object Updater {
 		_state.value = UpdateState.Installing(info)
 		installingSince = SystemClock.elapsedRealtime()
 		val status = Intent(context, UpdateReceiver::class.java).setAction(ACTION_STATUS)
-		val ok = withContext(Dispatchers.IO) {
-			runCatching { ApkInstall.commit(context, file, context.packageName, status) }.isSuccess.also { file.delete() }
+		val committed = withContext(Dispatchers.IO) {
+			runCatching { ApkInstall.commit(context, file, context.packageName, status) }.also { file.delete() }
 		}
-		if (!ok) _state.value = UpdateState.Failed(R.string.update_error_install, info)
+		committed.onFailure { err ->
+			Timber.w(err, "Could not hand over the update")
+			_state.value = UpdateState.Failed(installError(err, R.string.update_error_install), info)
+		}
 	}
 
-	internal fun onInstallStatus(context: Context, intent: Intent) {
+	/** An answer of the system's installer. Its question waits while [canAsk] is false: another app or a video is on the screen. */
+	internal fun onInstallStatus(context: Context, intent: Intent, canAsk: Boolean) {
 		if (intent.action != ACTION_STATUS) return
+		// The app may only have been started for this answer
+		restore(context)
 		ApkInstall.onStatus(
-			context = context,
 			intent = intent,
-			onFail = { aborted ->
-				_state.value = UpdateState.Failed(if (aborted) R.string.update_error_aborted else R.string.update_error_install, available)
+			onQuestion = {
+				question = it
+				if (canAsk) ask(context)
+			},
+			onFail = { message ->
+				question = null
+				_state.value = UpdateState.Failed(message, available)
 			},
 		)
 	}
 
-	private class RateLimited(val until: Long) : Exception("GitHub limit")
+	/**
+	 * [load]s the package of [info]. Every new release replaces the one before: when that is gone, the [latest] one is
+	 * loaded instead.
+	 */
+	internal suspend fun <T> loadLatest(info: UpdateInfo, latest: suspend () -> UpdateInfo?, load: suspend (UpdateInfo) -> T): Pair<UpdateInfo, T> =
+		try {
+			info to load(info)
+		} catch (err: ReleaseGone) {
+			val newer = latest()?.takeIf { it.url != info.url } ?: throw err
+			newer to load(newer)
+		}
+
+	/** What to tell when the search failed with [err]: without a connection, or with an answer that is none. */
+	@StringRes
+	internal fun checkError(err: Throwable): Int = when (err) {
+		is RateLimited -> R.string.update_error_limit
+		is IOException -> R.string.update_error_offline
+		else -> R.string.update_error_answer
+	}
+
+	/** What to tell when an installation failed with [err], [otherwise] when nothing more is known. */
+	@StringRes
+	internal fun installError(err: Throwable, @StringRes otherwise: Int): Int = when {
+		err is RateLimited -> R.string.update_error_limit
+		generateSequence(err) { it.cause }.take(5).any { it.message?.contains("ENOSPC") == true } -> R.string.update_error_storage
+		else -> otherwise
+	}
+
+	internal class RateLimited(val until: Long) : Exception("GitHub limit")
 
 	private fun fetchLatest(): UpdateInfo? {
 		val c = ApkInstall.open(API)
@@ -397,6 +486,11 @@ object Updater {
 }
 
 /** Answer of the system's package installer for our own update. */
-class UpdateReceiver : BroadcastReceiver() {
-	override fun onReceive(context: Context, intent: Intent) = Updater.onInstallStatus(context, intent)
+class UpdateReceiver : BroadcastReceiver(), KoinComponent {
+	private val openVideoPlayers by inject<OpenVideoPlayers>()
+
+	override fun onReceive(context: Context, intent: Intent) {
+		val visible = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
+		Updater.onInstallStatus(context, intent, canAsk = visible && !openVideoPlayers.any)
+	}
 }

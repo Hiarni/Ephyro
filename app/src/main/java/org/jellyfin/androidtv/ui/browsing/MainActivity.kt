@@ -80,6 +80,11 @@ class MainActivity : ComponentActivity() {
 				else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 			}.launchIn(lifecycleScope)
 
+		// An update got ready behind another app or a video: the system asks once both are gone
+		openVideoPlayers.anyChanges.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
+			.onEach { playing -> if (!playing) Updater.ask(this) }
+			.launchIn(lifecycleScope)
+
 		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset()
 
 		val pageStores by viewModels<PageStores>()
@@ -150,6 +155,7 @@ class MainActivity : ComponentActivity() {
 		Updater.restore(this)
 		Updater.cleanup(this)
 		lifecycleScope.launch {
+			Updater.awaitStale()
 			if (Updater.dueForCheck(this@MainActivity)) Updater.check(this@MainActivity)
 			val version = Updater.takeAnnouncement(this@MainActivity) ?: return@launch
 			Toast.makeText(this@MainActivity, getString(R.string.update_toast, version), Toast.LENGTH_LONG).show()
@@ -179,13 +185,14 @@ class MainActivity : ComponentActivity() {
 		accessJob?.cancel()
 
 		if (LeanbackChannelWorker.isWanted(this, userPreferences)) LeanbackChannelWorker.update(workManager)
-		SpeedCompile.enqueueIfDue(this)
 
 		// Only made anew (another size or language): the user is still here
 		if (isChangingConfigurations) return
 
 		// An external player took over: its user comes back to where they were
 		if (openVideoPlayers.external) return
+
+		SpeedCompile.enqueueIfDue(this)
 
 		val left = session
 		// Not in the scope of the activity: closed with back it ends right now, and the session would stay open

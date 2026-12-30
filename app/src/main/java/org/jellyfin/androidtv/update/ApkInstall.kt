@@ -5,11 +5,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.core.content.IntentCompat
 import org.jellyfin.androidtv.BuildConfig
 import org.jellyfin.androidtv.Ephyro
+import org.jellyfin.androidtv.R
 import timber.log.Timber
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -30,6 +33,7 @@ internal object ApkInstall {
 	fun download(url: String, size: Long, file: File, onProgress: (Float) -> Unit) {
 		val c = open(url)
 		try {
+			if (c.responseCode == HttpURLConnection.HTTP_NOT_FOUND) throw ReleaseGone()
 			check(c.responseCode == 200) { "HTTP ${c.responseCode}" }
 			val total = if (size > 0) size else c.contentLength.toLong()
 			var done = 0L
@@ -85,23 +89,33 @@ internal object ApkInstall {
 		}
 	}
 
-	/** Opens the system's confirmation when it asks for one; [onFail] gets true when the user cancelled. */
-	fun onStatus(context: Context, intent: Intent, onFail: (aborted: Boolean) -> Unit) {
+	/** [onQuestion] gets the system's confirmation when it asks for one, [onFail] what to tell. */
+	fun onStatus(intent: Intent, onQuestion: (Intent) -> Unit, onFail: (message: Int) -> Unit) {
 		if (isOutdated(intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, NO_SESSION), session)) return
 		when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
 			PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-				val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return onFail(false)
-				runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { onFail(false) }
+				val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return onFail(failureMessage(status))
+				onQuestion(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 			}
 
 			PackageInstaller.STATUS_SUCCESS -> Unit
-			PackageInstaller.STATUS_FAILURE_ABORTED -> onFail(true)
 			else -> {
 				Timber.w("Update failed with status %d: %s", status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
-				onFail(false)
+				onFail(failureMessage(status))
 			}
 		}
 	}
+}
+
+/** The package is not there anymore. */
+internal class ReleaseGone : IOException("HTTP 404")
+
+/** What to tell about an installation that ended with [status]. */
+@StringRes
+internal fun failureMessage(status: Int): Int = when (status) {
+	PackageInstaller.STATUS_FAILURE_ABORTED -> R.string.update_error_aborted
+	PackageInstaller.STATUS_FAILURE_STORAGE -> R.string.update_error_storage
+	else -> R.string.update_error_install
 }
 
 private const val NO_SESSION = -1

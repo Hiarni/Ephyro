@@ -1,7 +1,10 @@
 package org.jellyfin.androidtv.update
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import org.jellyfin.androidtv.R
+import java.io.IOException
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
@@ -70,5 +73,36 @@ class UpdaterTest : FunSpec({
 		val info = UpdateInfo("0.2.0", "", 0, "Intro\n- Flüssiger · Smoother\n- Staffel 1 · Folge 2 · Season 1, episode 2\nno point", "a".repeat(64))
 		Updater.notesFor(info, "de") shouldBe listOf("Flüssiger", "Staffel 1 · Folge 2")
 		Updater.notesFor(info, "en") shouldBe listOf("Smoother", "Season 1, episode 2")
+	}
+
+	val old = UpdateInfo("1.4.1", "https://demo.test/1.4.1", 1, "", "a".repeat(64))
+	val new = UpdateInfo("1.4.2", "https://demo.test/1.4.2", 1, "", "b".repeat(64))
+
+	test("a release replaced by a newer one meanwhile: the newer one is loaded") {
+		var asked = 0
+		Updater.loadLatest(old, latest = { asked++; new }, load = { it.version }) shouldBe (old to "1.4.1")
+		asked shouldBe 0
+		Updater.loadLatest(old, latest = { new }, load = { if (it == old) throw ReleaseGone() else it.version }) shouldBe (new to "1.4.2")
+	}
+
+	test("a release withdrawn, or gone again, does not end in a loop") {
+		val loads = mutableListOf<String>()
+		val gone: suspend (UpdateInfo) -> String = { loads += it.version; throw ReleaseGone() }
+		shouldThrow<ReleaseGone> { Updater.loadLatest(old, latest = { null }, load = gone) }
+		shouldThrow<ReleaseGone> { Updater.loadLatest(old, latest = { old }, load = gone) }
+		shouldThrow<ReleaseGone> { Updater.loadLatest(old, latest = { new }, load = gone) }
+		loads shouldBe listOf("1.4.1", "1.4.1", "1.4.1", "1.4.2")
+		// Another failure is no reason to look for another release
+		shouldThrow<IOException> { Updater.loadLatest(old, latest = { error("asked") }, load = { throw IOException("offline") }) }
+	}
+
+	test("errors are told by their cause") {
+		Updater.checkError(IOException("timeout")) shouldBe R.string.update_error_offline
+		Updater.checkError(IllegalStateException("HTTP 500")) shouldBe R.string.update_error_answer
+		Updater.checkError(Updater.RateLimited(0)) shouldBe R.string.update_error_limit
+		val full = IOException("write failed", IOException("ENOSPC (No space left on device)"))
+		Updater.installError(full, R.string.update_error_download) shouldBe R.string.update_error_storage
+		Updater.installError(IOException("reset"), R.string.update_error_download) shouldBe R.string.update_error_download
+		Updater.installError(Updater.RateLimited(0), R.string.update_error_download) shouldBe R.string.update_error_limit
 	}
 })

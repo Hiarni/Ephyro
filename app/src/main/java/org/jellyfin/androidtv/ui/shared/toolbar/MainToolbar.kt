@@ -288,7 +288,12 @@ private fun MainToolbar(
 				val context = LocalContext.current
 				val updateState by Updater.state.collectAsState()
 				LaunchedEffect(Unit) { Updater.restore(context) }
-				val update = (updateState as? UpdateState.Available)?.info
+				val update = when (val s = updateState) {
+					is UpdateState.Available -> s.info
+					is UpdateState.Checking -> s.info
+					is UpdateState.Failed -> s.info
+					else -> null
+				}
 				if (update != null) {
 					Button(
 						onClick = { settingsViewModel.show() },

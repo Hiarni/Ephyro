@@ -9,6 +9,8 @@
     <string name="update_installing">Wird installiert …</string>
     <string name="update_debug">Updates gibt es nur in Release-Versionen</string>
     <string name="update_error_offline">Keine Verbindung zu GitHub</string>
+    <string name="update_error_answer">GitHub antwortet nicht wie erwartet</string>
+    <string name="update_error_storage">Zu wenig freier Speicher auf dem Gerät</string>
     <string name="update_error_limit">GitHub-Limit erreicht, später erneut versuchen</string>
     <string name="update_error_signature">Das Update hat keine gültige Signatur und wird nicht installiert</string>
     <string name="update_error_download">Download fehlgeschlagen</string>
