@@ -7,3 +7,6 @@ CONTRIBUTORS.md merge=union
 app/src/main/res/values*/strings.xml merge=union
 
 design/src/main/kotlin/token/* linguist-generated
+
+app/src/main/baseline-prof.txt linguist-generated
+app/src/main/baselineProfiles/* linguist-generated
