@@ -79,7 +79,7 @@ fun ItemMenuAction.icon(): Int = when (this) {
 	ItemMenuAction.AddToWatchlist, ItemMenuAction.RemoveFromWatchlist -> R.drawable.ic_bookmark
 	ItemMenuAction.GoToNowPlaying -> R.drawable.ic_music_album
 	ItemMenuAction.RemoveFromQueue, ItemMenuAction.RemoveFromPlaylist -> R.drawable.ic_delete
-	ItemMenuAction.MoveInPlaylist -> R.drawable.ic_sort
+	ItemMenuAction.MoveInPlaylist -> R.drawable.ic_move
 	ItemMenuAction.Open -> R.drawable.ic_guide
 	ItemMenuAction.ClearQueue -> R.drawable.ic_trash
 }
