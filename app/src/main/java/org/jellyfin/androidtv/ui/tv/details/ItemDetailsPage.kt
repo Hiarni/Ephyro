@@ -268,7 +268,10 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		lifecycleScope.launch {
 			// Again after a return from the player
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
-				model.state.filterNotNull().map { it.item }.distinctUntilChangedBy { it.id }.collect { playbackHelper.prepare(context, it) }
+				model.state.filterNotNull().map { it.item }
+					// Watched to its end it starts from the beginning again, with intros
+					.distinctUntilChangedBy { it.id to it.userData?.playbackPositionTicks }
+					.collect { playbackHelper.prepare(context, it) }
 			}
 		}
 		lifecycleScope.launch {
@@ -359,14 +362,14 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			}
 			DetailEvent.OfferResume -> offerResume.intValue++
 			is DetailEvent.Play -> playbackLauncher.launch(context, event.items, 0)
-			is DetailEvent.Resume -> resume(event.item)
+			is DetailEvent.Resume -> resume(event.item, event.player)
 			DetailEvent.ReloadRows -> rowsModel.reloadOutdated()
 		}
 	}
 
-	private fun resume(item: BaseItemDto) {
+	private fun resume(item: BaseItemDto, player: ExternalPlayer? = null) {
 		// The button says how much is left. From the beginning: in the menu of the episode or on its page
-		play(item, if (item.canResume) resumePosition(item, preroll) else Duration.ZERO)
+		play(item, if (item.canResume) resumePosition(item, preroll) else Duration.ZERO, player = player)
 	}
 
 	private val preroll get() = settings.value?.preroll ?: Duration.ZERO
@@ -444,7 +447,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 	/** Where the big button would start it, in another app. */
 	private fun playWith(player: ExternalPlayer) {
 		val item = model.state.value?.item ?: return
-		play(item, if (item.canResume) resumePosition(item, preroll) else Duration.ZERO, player = player)
+		if (model.mayHaveGoneOn()) model.resume(player) else resume(item, player)
 	}
 
 	@Suppress("CyclomaticComplexMethod")
@@ -453,7 +456,8 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 		val item = state.item
 		when (action) {
 			DetailAction.RESUME -> model.resume()
-			DetailAction.PLAY -> play(item)
+			// The button may be older than the position: it then goes on there instead of losing it
+			DetailAction.PLAY -> if (!DetailActions.canResume(state) && model.mayHaveGoneOn()) model.resume() else play(item)
 			DetailAction.SHUFFLE -> if (item.canShuffleUnwatched()) overlay = DetailOverlay.Shuffle else play(item, shuffle = true)
 			DetailAction.QUEUE -> addToQueue(item)
 			DetailAction.INSTANT_MIX -> playbackHelper.playInstantMix(context, item)

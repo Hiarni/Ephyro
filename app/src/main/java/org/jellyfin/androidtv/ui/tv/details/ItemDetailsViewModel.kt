@@ -12,14 +12,18 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.data.repository.onWatchlist
+import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
+import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -58,7 +62,7 @@ sealed interface DetailEvent {
 	/** The button to go on with came late: it takes the focus from the play button, if that still has it. */
 	data object OfferResume : DetailEvent
 	data class Play(val items: List<BaseItemDto>) : DetailEvent
-	data class Resume(val item: BaseItemDto) : DetailEvent
+	data class Resume(val item: BaseItemDto, val player: ExternalPlayer? = null) : DetailEvent
 
 	/** The rows depend on something that was changed here. */
 	data object ReloadRows : DetailEvent
@@ -69,6 +73,21 @@ data class PlaybackAnswer(val playback: FilePlayback?)
 
 /** The player reports a moment after it closed, and the server needs one to take it over. */
 const val DETAIL_RETURN_DELAY_MS = 750L
+
+/** Without word from the server the shown position counts this long: then the server is asked before a start. */
+private val KNOWN_FOR: Duration = Duration.ofMinutes(1)
+
+/** A start waits this long at most for the position on the server. */
+private const val START_WAIT_MS = 2_000L
+
+/** Several changes in a row are one. */
+private const val CHANGE_DEBOUNCE_MS = 500L
+
+/** How often a title is loaded again because it was changed here meanwhile. */
+private const val RELOAD_ATTEMPTS = 3
+
+/** What has a position to go on from. */
+private val WITH_POSITION = setOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO)
 
 /** A playback this short before the check may have been reported while the page was already loading. */
 private const val PLAYBACK_OVERLAP_MS = 2_000L
@@ -123,6 +142,9 @@ class ItemDetailsViewModel(
 	val events = _events.receiveAsFlow()
 
 	private var loadedAt: Instant = now()
+
+	/** When the server was asked for what is shown of the title. */
+	private var checkedAt: Instant = loadedAt
 	private var loadJob: Job? = null
 	private var extrasJob: Job? = null
 	private var returnJob: Job? = null
@@ -144,6 +166,7 @@ class ItemDetailsViewModel(
 		loadJob?.cancel()
 		loadJob = viewModelScope.launch {
 			loadedAt = now()
+			checkedAt = loadedAt
 			// What was played before belongs to another page
 			refresh.lastPlayedItem = null
 			val timer = arguments.seriesTimer
@@ -154,6 +177,7 @@ class ItemDetailsViewModel(
 			val known = if (arguments.channelId == null) arguments.itemId?.let { ahead?.take(it) } else null
 			if (known != null) {
 				val state = DetailState(known.item, arguments.program)
+				if (!known.fresh) checkedAt = Instant.EPOCH
 				show(state)
 				if (!known.fresh) checkItem(state)
 				return@launch
@@ -171,9 +195,12 @@ class ItemDetailsViewModel(
 
 	/** What was shown at once may have changed on the server; nothing happens when it did not, or the user changed it here. */
 	private suspend fun checkItem(shown: DetailState) {
+		val start = now()
 		val item = attempt("the title") { server.item(shown.item.id) } ?: return
 		val state = _state.value ?: return
-		if (state.item === shown.item && item != shown.item) _state.value = state.with(item)
+		if (state.item !== shown.item) return
+		checkedAt = start
+		if (item != shown.item) _state.value = state.with(item)
 	}
 
 	private suspend fun loadState(): DetailState? {
@@ -257,9 +284,10 @@ class ItemDetailsViewModel(
 	/** The screen is left: what was pressed there does not start the player on the way back. */
 	fun onPaused() {
 		playJob?.cancel()
+		returnJob?.cancel()
 	}
 
-	/** The screen is shown (again). */
+	/** The screen is shown (again), and follows what changes on the server until it is left. */
 	fun onResumed() {
 		if (_state.value == null) return
 		if (_playback.value.isNotEmpty()) loadPlayback()
@@ -270,11 +298,36 @@ class ItemDetailsViewModel(
 			when {
 				state.seriesTimer != null -> loadSchedule(state.seriesTimer)
 				state.program != null -> refreshProgram()
-				wasPlayed() && state.item.type != BaseItemKind.MUSIC_ARTIST -> afterPlayback(state)
+				wasPlayed() && state.item.type != BaseItemKind.MUSIC_ARTIST -> {
+					refresh.awaitPlaybackReported()
+					afterPlayback(_state.value ?: return@launch)
+				}
 				// The server did not answer for a while: the page would stay without episodes
 				state.title.type == BaseItemKind.SERIES && state.seasonList?.isEmpty() == true -> loadExtras(state.title)
 			}
+			if (state.seriesTimer == null && state.program == null) followChanges()
 		}
+	}
+
+	/** Watched further or marked on another device, or the server only now knows the playback that ended here. */
+	private suspend fun followChanges(): Unit = refresh.userDataUpdates.collectLatest {
+		if (!mayHaveChanged()) return@collectLatest
+		delay(CHANGE_DEBOUNCE_MS)
+		untilAnswered { reloadItem(onlyChanged = true) }
+	}
+
+	private fun mayHaveChanged(): Boolean {
+		val state = _state.value ?: return false
+		return refresh.mayHaveChanged(setOf(state.item.id, state.title.id), checkedAt)
+	}
+
+	/** Tries [request] again after a while as long as it fails; the page may be left meanwhile. */
+	private suspend fun untilAnswered(request: suspend () -> Boolean) {
+		for (pause in ROW_RETRY_DELAYS_MS) {
+			if (request()) return
+			delay(pause)
+		}
+		request()
 	}
 
 	private fun wasPlayed(): Boolean {
@@ -288,26 +341,41 @@ class ItemDetailsViewModel(
 			state.item.type == BaseItemKind.EPISODE && it.type == BaseItemKind.EPISODE &&
 				it.id != state.item.id && it.id != state.title.id
 		}
-		val start = now()
-		if (other != null) {
-			// Several episodes in a row: the page goes along. The ones below it in the history do not
-			val item = attempt("the last episode") { server.item(other.id) } ?: return
-			show(DetailState(item))
-			loadedAt = start
-		} else if (reloadItem()) {
+		var focused = false
+		untilAnswered {
+			val start = now()
+			val answered = if (other == null) reloadItem() else {
+				// Several episodes in a row: the page goes along. The ones below it in the history do not
+				attempt("the last episode") { server.item(other.id) }?.let { item ->
+					show(DetailState(item))
+					checkedAt = start
+				} != null
+			}
 			// Without an answer the next return tries again
-			loadedAt = start
+			if (answered) loadedAt = start
+			if (!focused && (answered || other == null)) {
+				focused = true
+				refresh.lastPlayedItem = null
+				_events.trySend(DetailEvent.FocusPlayback)
+			}
+			answered
 		}
-		refresh.lastPlayedItem = null
-		_events.trySend(DetailEvent.FocusPlayback)
 	}
 
-	/** Loads the title anew; what is known besides stays. */
-	private suspend fun reloadItem(): Boolean {
-		val shown = _state.value ?: return false
-		val item = attempt("the title") { server.item(shown.item.id) } ?: return false
-		val state = _state.value?.takeIf { it.item.id == item.id } ?: return true
-		show(state.with(item))
+	/** Loads the title anew; what is known besides stays. [onlyChanged]: nothing happens when it is the same. */
+	private suspend fun reloadItem(onlyChanged: Boolean = false): Boolean {
+		repeat(RELOAD_ATTEMPTS) {
+			val shown = _state.value ?: return false
+			val start = now()
+			val item = attempt("the title") { server.item(shown.item.id) } ?: return false
+			val state = _state.value?.takeIf { it.item.id == item.id } ?: return true
+			// Changed here while the answer was on its way, it may not know of that yet
+			if (state.item !== shown.item) return@repeat
+			checkedAt = start
+			// An episode watched halfway changes what is next, not the series itself
+			if (!onlyChanged || item != shown.item || item.type == BaseItemKind.SERIES) show(state.with(item))
+			return true
+		}
 		return true
 	}
 
@@ -325,10 +393,12 @@ class ItemDetailsViewModel(
 		versionJob?.cancel()
 		versionJob = viewModelScope.launch {
 			// Every version is a title of its own with its own position and played mark
+			val start = now()
 			val item = attempt("the version", R.string.title_load_failed) { server.item(id) } ?: return@launch
 			val shown = _state.value ?: return@launch
 			if (shown.versions != state.versions) return@launch
 			_state.value = shown.copy(item = item, version = index)
+			checkedAt = start
 		}
 	}
 
@@ -365,6 +435,7 @@ class ItemDetailsViewModel(
 		val favorite = item.userData?.isFavorite != true
 		val userData = attempt("the favorite", R.string.favorite_change_failed) { server.setFavorite(item.id, favorite) } ?: return@run
 		setUserData(item.id, userData)
+		refresh.userDataChanged(listOf(item.id), now())
 		refresh.lastFavoriteUpdate = now()
 	}
 
@@ -374,6 +445,7 @@ class ItemDetailsViewModel(
 		val marked = !title.userData.onWatchlist
 		val userData = attempt("the watchlist", R.string.watchlist_change_failed) { server.setWatchlist(title.id, marked) } ?: return@run
 		setUserData(title.id, userData)
+		refresh.userDataChanged(listOf(title.id), now())
 		refresh.lastFavoriteUpdate = now()
 	}
 
@@ -382,6 +454,7 @@ class ItemDetailsViewModel(
 		val played = item.userData?.played != true
 		val userData = attempt("the played mark", R.string.played_change_failed) { server.setPlayed(item.id, played) } ?: return@run
 		setUserData(item.id, userData)
+		refresh.userDataChanged(listOf(item.id), now())
 		// Lists elsewhere load anew on the way back
 		refresh.lastPlayback = now()
 		when (item.type) {
@@ -391,6 +464,7 @@ class ItemDetailsViewModel(
 		}
 		// This change is known here, it is no playback to come back from
 		loadedAt = now()
+		checkedAt = loadedAt
 		if (item.type == BaseItemKind.SERIES) _state.value?.let { loadExtras(it.title) }
 		_events.trySend(DetailEvent.ReloadRows)
 	}
@@ -404,15 +478,43 @@ class ItemDetailsViewModel(
 			}
 		}
 
-	/** The wide button: goes on with the title, or with the next episode of a series. */
-	fun resume() {
+	/**
+	 * Whether the position on the server may be another one than the page shows: just played here, or watched further on
+	 * another device. A start from the shown one would replace it.
+	 */
+	fun mayHaveGoneOn(): Boolean {
+		val state = _state.value ?: return false
+		if (state.program != null || state.item.type !in WITH_POSITION) return false
+		return refresh.lastPlayback?.isAfter(checkedAt) == true || mayHaveChanged() ||
+			(!refresh.listening && Duration.between(checkedAt, now()) > KNOWN_FOR)
+	}
+
+	/** [item] as the server has it now, or as it is known when the answer takes too long. */
+	private suspend fun latest(item: BaseItemDto): BaseItemDto {
+		val start = now()
+		val answer = withTimeoutOrNull(START_WAIT_MS) {
+			refresh.awaitPlaybackReported(START_WAIT_MS / 2)
+			attempt("the position") { server.item(item.id) }
+		} ?: return item
+		val state = _state.value
+		if (state?.item === item) {
+			checkedAt = start
+			_state.value = state.with(answer)
+		}
+		return answer
+	}
+
+	/** The wide button: goes on with the title, or with the next episode of a series. In [player] when another app is to play it. */
+	fun resume(player: ExternalPlayer? = null) {
 		val item = _state.value?.item ?: return
 		if (item.type != BaseItemKind.SERIES) {
-			_events.trySend(DetailEvent.Resume(item))
+			if (!mayHaveGoneOn()) _events.trySend(DetailEvent.Resume(item, player))
+			else playJob = change(DetailAction.RESUME) { _events.trySend(DetailEvent.Resume(latest(item), player)) } ?: playJob
 			return
 		}
 		playJob = change(DetailAction.RESUME) {
 			// Asked again: the known one may have been watched on another device
+			refresh.awaitPlaybackReported(START_WAIT_MS / 2)
 			val next = attempt("the next episode") { server.nextUp(item.id) }
 			_events.trySend(if (next == null) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Resume(next))
 		} ?: playJob

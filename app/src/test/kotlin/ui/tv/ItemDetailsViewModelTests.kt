@@ -390,6 +390,120 @@ class ItemDetailsViewModelTests : FunSpec({
 		}
 	}
 
+	val positions = mutableMapOf<Long, BaseItemDto>()
+	fun at(minutes: Long) = positions.getOrPut(minutes) { movie.copy(userData = detailUserData(minutes = minutes)) }
+
+	test("going on right after a playback starts where the server knows it ended, not where the page still is") {
+		page(movie) {
+			play()
+			refresh.playbackEnded()
+			model.onResumed()
+			model.resume()
+			settle()
+			events.shouldBeEmpty()
+			server.put(at(40))
+			refresh.playbackReported()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Resume(at(40)))
+			item shouldBe at(40)
+		}
+	}
+
+	test("a page open for long asks for the position before it goes on, unless the server tells of changes") {
+		page(at(5)) {
+			server.put(at(50))
+			settle(30_000)
+			model.mayHaveGoneOn() shouldBe false
+			settle(60_000)
+			refresh.listening = true
+			model.mayHaveGoneOn() shouldBe false
+			refresh.listening = false
+			model.resume()
+			settle()
+			events shouldContainExactly listOf(DetailEvent.Resume(at(50)))
+		}
+	}
+
+	test("a start does not wait long for the position") {
+		page(at(5)) {
+			settle(120_000)
+			server.wait = CompletableDeferred()
+			model.resume()
+			settle(1_000)
+			events.shouldBeEmpty()
+			settle(1_500)
+			events shouldContainExactly listOf(DetailEvent.Resume(at(5)))
+		}
+	}
+
+	test("what another device changed shows on the open page and after a return, not while it is left") {
+		page(movie) {
+			comeBack()
+			server.requests.clear()
+			refresh.userDataChanged(listOf(UUID.randomUUID()), now)
+			settle(2_000)
+			server.requests.shouldBeEmpty()
+
+			server.put(at(12))
+			refresh.userDataChanged(listOf(movie.id), now)
+			settle(2_000)
+			item shouldBe at(12)
+			server.requests shouldContainExactly listOf("item")
+
+			model.onPaused()
+			server.put(at(20))
+			refresh.userDataChanged(listOf(movie.id), now)
+			settle(5_000)
+			item shouldBe at(12)
+			comeBack()
+			settle(1_000)
+			item shouldBe at(20)
+			events.shouldBeEmpty()
+		}
+	}
+
+	test("an episode started on another device is the next one of the open series") {
+		page(series) {
+			comeBack()
+			server.next = episode
+			refresh.userDataChanged(listOf(series.id, episode.id), now)
+			settle(2_000)
+			state.nextUp shouldBe episode
+		}
+	}
+
+	test("the page asks again by itself when the server does not answer after a playback") {
+		page(movie) {
+			play()
+			server.fail = true
+			comeBack()
+			server.fail = false
+			server.put(at(7))
+			settle(3_000)
+			item shouldBe at(7)
+			events shouldContainExactly listOf(DetailEvent.FocusPlayback)
+		}
+	}
+
+	test("a mark set while the title loads anew stays") {
+		page(movie) {
+			play()
+			val answer = CompletableDeferred<Unit>()
+			server.wait = answer
+			comeBack()
+			server.wait = null
+			model.toggleFavorite()
+			settle()
+			item.userData?.isFavorite shouldBe true
+			server.put(movie.copy(userData = detailUserData(favorite = true)))
+			val old = server.items.getValue(movie.id)
+			answer.complete(Unit)
+			settle(2_000)
+			item shouldBe old
+			server.requests.count { it == "item" } shouldBe 2
+		}
+	}
+
 	test("the page of the played episode keeps the pages below it as they are") {
 		page(episode) {
 			play(last = episode)
