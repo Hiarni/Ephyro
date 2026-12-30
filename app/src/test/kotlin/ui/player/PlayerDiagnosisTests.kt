@@ -41,6 +41,8 @@ class PlayerDiagnosisTests : FunSpec({
 		diagnosis(20, dropped = { it * 4 }).verdict(atEnd = false, live = false) shouldBe PlayerVerdict.SLOW_DEVICE
 		// Long over
 		diagnosis(40, dropped = { minOf(it, 10) * 4 }).verdict(atEnd = false, live = false) shouldBe PlayerVerdict.GOOD
+		// Skipped by one jump, also right after it
+		diagnosis(20, dropped = { if (it >= 15) 12 else 0 }).verdict(atEnd = false, live = false) shouldBe PlayerVerdict.GOOD
 		// Another decoder starts from zero
 		diagnosis(20, dropped = { if (it < 12) 90 else 0 }).verdict(atEnd = false, live = false) shouldBe PlayerVerdict.GOOD
 	}
@@ -51,6 +53,10 @@ class PlayerDiagnosisTests : FunSpec({
 		runsOut.verdict(atEnd = false, live = false) shouldBe PlayerVerdict.SLOW_NETWORK
 		runsOut.verdict(atEnd = true, live = false) shouldBe PlayerVerdict.GOOD
 		runsOut.verdict(atEnd = false, live = true) shouldBe PlayerVerdict.GOOD
+		// After a jump out of what was loaded, from the first second on
+		(16..20).forEach { count ->
+			diagnosis(count, buffered = { if (it < 15) 50 else it - 14 }).verdict(atEnd = false, live = false) shouldBe PlayerVerdict.GOOD
+		}
 		// After a jump it grows
 		diagnosis(20, buffered = { it / 5 }).verdict(atEnd = false, live = false) shouldBe PlayerVerdict.GOOD
 	}

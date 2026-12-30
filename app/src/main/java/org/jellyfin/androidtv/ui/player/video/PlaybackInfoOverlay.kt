@@ -39,7 +39,6 @@ import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
-import org.jellyfin.androidtv.ui.card.MediaInfoFormat
 import org.jellyfin.androidtv.ui.composable.rememberQueueEntry
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
 import org.jellyfin.playback.core.mediastream.mediaStreamFlow
@@ -85,10 +84,8 @@ fun PlaybackInfoOverlay(
 
 	val transcodes = stream.conversionMethod == MediaConversionMethod.Transcode
 	val latest = diagnosis.latest
-	val streams = source?.mediaStreams.orEmpty()
-	val video = streams.firstOrNull { it.type == MediaStreamType.VIDEO }
-	val audioTracks = streams.filter { it.type == MediaStreamType.AUDIO }
-	val audio = audioTracks.firstOrNull { it.index == (selectedAudio ?: stream.audioIndex) } ?: audioTracks.firstOrNull()
+	val details = source?.mediaStreams.orEmpty()
+	val played = remember(stream, details, selectedAudio) { PlayedTracks.of(stream.tracks, details, selectedAudio ?: stream.audioIndex) }
 
 	Column(
 		verticalArrangement = Arrangement.spacedBy(5.dp),
@@ -127,16 +124,9 @@ fun PlaybackInfoOverlay(
 				}
 			),
 		)
-		if (video != null) InfoLine(
-			stringResource(R.string.diagnosis_picture),
-			listOfNotNull(
-				MediaInfoFormat.videoCodec(video.codec),
-				video.width?.let { width -> video.height?.let { height -> "$width×$height" } },
-				MediaInfoFormat.dynamicRange(video),
-			).joinToString(" · "),
-		)
+		if (played.picture != null) InfoLine(stringResource(R.string.diagnosis_picture), played.picture)
 		val display = LocalView.current.display?.refreshRate
-		val frameRate = latest?.frameRate ?: video?.realFrameRate
+		val frameRate = latest?.frameRate ?: details.firstOrNull { it.type == MediaStreamType.VIDEO }?.realFrameRate
 		if (frameRate != null) InfoLine(
 			stringResource(R.string.diagnosis_frame_rate),
 			listOfNotNull(
@@ -145,10 +135,10 @@ fun PlaybackInfoOverlay(
 			).joinToString(" · "),
 		)
 		latest?.videoDecoder?.let { InfoLine(stringResource(R.string.diagnosis_decoder), it) }
-		if (audio != null) InfoLine(
+		if (played.sound != null) InfoLine(
 			stringResource(R.string.diagnosis_sound),
 			listOfNotNull(
-				listOfNotNull(MediaInfoFormat.audioCodec(audio), MediaInfoFormat.channels(audio)).joinToString(" "),
+				played.sound,
 				latest?.audioPassthrough?.let { stringResource(if (it) R.string.diagnosis_untouched else R.string.diagnosis_decoded) },
 			).joinToString(" · "),
 		)

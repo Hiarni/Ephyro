@@ -3,10 +3,6 @@ package org.jellyfin.androidtv.ui.card
 import android.content.Context
 import android.text.format.Formatter
 import androidx.core.os.ConfigurationCompat
-import kotlin.math.abs
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.DurationUnit
 import org.jellyfin.androidtv.R
 import org.jellyfin.sdk.model.api.AudioSpatialFormat
 import org.jellyfin.sdk.model.api.MediaSourceInfo
@@ -15,6 +11,10 @@ import org.jellyfin.sdk.model.api.MediaStreamType
 import org.jellyfin.sdk.model.api.VideoRangeType
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.DurationUnit
 
 /**
  * One card in the technical details row: a video track, an audio track or all subtitle tracks together.
@@ -172,22 +172,21 @@ object MediaInfoFormat {
 		else -> codec.uppercase()
 	}
 
-	fun audioCodec(stream: MediaStream): String? {
-		val profile = stream.profile.orEmpty()
-		return when (stream.codec?.lowercase()) {
-			null, "" -> null
-			"ac3" -> "Dolby Digital"
-			"eac3" -> if (profile.contains("Atmos", ignoreCase = true)) "Dolby Digital Plus Atmos" else "Dolby Digital Plus"
-			"truehd" -> if (profile.contains("Atmos", ignoreCase = true)) "Dolby TrueHD Atmos" else "Dolby TrueHD"
-			"dts" -> profile.takeIf { it.startsWith("DTS") } ?: "DTS"
-			"aac" -> "AAC"
-			"mp3" -> "MP3"
-			"flac" -> "FLAC"
-			"opus" -> "Opus"
-			"vorbis" -> "Vorbis"
-			"alac" -> "ALAC"
-			else -> if (stream.codec!!.startsWith("pcm", ignoreCase = true)) "PCM" else stream.codec!!.uppercase()
-		}
+	fun audioCodec(stream: MediaStream): String? = audioCodec(stream.codec, stream.profile.orEmpty())
+
+	fun audioCodec(codec: String?, profile: String): String? = when (codec?.lowercase()) {
+		null, "" -> null
+		"ac3" -> "Dolby Digital"
+		"eac3" -> if (profile.contains("Atmos", ignoreCase = true)) "Dolby Digital Plus Atmos" else "Dolby Digital Plus"
+		"truehd" -> if (profile.contains("Atmos", ignoreCase = true)) "Dolby TrueHD Atmos" else "Dolby TrueHD"
+		"dts" -> profile.takeIf { it.startsWith("DTS") } ?: "DTS"
+		"aac" -> "AAC"
+		"mp3" -> "MP3"
+		"flac" -> "FLAC"
+		"opus" -> "Opus"
+		"vorbis" -> "Vorbis"
+		"alac" -> "ALAC"
+		else -> if (codec.startsWith("pcm", ignoreCase = true)) "PCM" else codec.uppercase()
 	}
 
 	fun subtitleCodec(codec: String?): String? = when (codec?.lowercase()) {
@@ -202,14 +201,16 @@ object MediaInfoFormat {
 		else -> codec.uppercase()
 	}
 
-	fun channels(stream: MediaStream): String? {
-		val layout = stream.channelLayout?.substringBefore('(')?.takeIf { it.isNotBlank() }
+	fun channels(stream: MediaStream): String? = channels(stream.channels, stream.channelLayout)
+
+	fun channels(count: Int?, channelLayout: String?): String? {
+		val layout = channelLayout?.substringBefore('(')?.takeIf { it.isNotBlank() }
 		return when {
 			layout != null && layout != "stereo" && layout != "mono" -> layout
-			stream.channels == 1 -> "Mono"
-			stream.channels == 2 -> "Stereo"
-			stream.channels == 6 -> "5.1"
-			stream.channels == 8 -> "7.1"
+			count == 1 -> "Mono"
+			count == 2 -> "Stereo"
+			count == 6 -> "5.1"
+			count == 8 -> "7.1"
 			else -> layout?.replaceFirstChar { it.titlecase() }
 		}
 	}

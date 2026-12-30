@@ -42,13 +42,17 @@ data class PlayerDiagnosis(val samples: List<DiagnosisSample> = emptyList()) {
 		val recent = samples.takeLast(WINDOW + 1)
 		if (recent.size < 2) return null
 		val now = recent.last().values.buffered
-		// A channel never has much ahead, and after a jump it only has to grow
-		val runsOut = !live && !atEnd && recent.last().running && recent.size > WINDOW && now < LOW_BUFFER && now < recent.first().values.buffered
+		// More than playing can use up: the user jumped, and it only has to grow from there
+		val jumped = recent.zipWithNext().any { (before, after) -> before.values.buffered - after.values.buffered > JUMP }
+		// A channel never has much ahead
+		val runsOut = !live && !atEnd && !jumped && recent.last().running && recent.size > WINDOW && now < LOW_BUFFER && now < recent.first().values.buffered
 		if (recent.takeLast(WAITING_SAMPLES).let { it.size == WAITING_SAMPLES && it.all { sample -> sample.waiting } } || runsOut) return PlayerVerdict.SLOW_NETWORK
 
-		val lost = dropped.takeLast(WINDOW).sum()
+		val losses = dropped.takeLast(WINDOW)
+		val lost = losses.sum()
 		val shown = recent.zipWithNext { before, after -> (after.values.shownFrames - before.values.shownFrames).coerceAtLeast(0) }.sum()
-		return if (lost > MIN_LOST && lost > (lost + shown) * LOST_SHARE) PlayerVerdict.SLOW_DEVICE else PlayerVerdict.GOOD
+		// All at once they come from a jump, with the sound shifted it skips some
+		return if (losses.count { it > 0 } >= MIN_SECONDS && lost > MIN_LOST && lost > (lost + shown) * LOST_SHARE) PlayerVerdict.SLOW_DEVICE else PlayerVerdict.GOOD
 	}
 
 	companion object {
@@ -56,7 +60,9 @@ data class PlayerDiagnosis(val samples: List<DiagnosisSample> = emptyList()) {
 		private const val WINDOW = 10
 		private const val WAITING_SAMPLES = 3
 		private const val MIN_LOST = 5
+		private const val MIN_SECONDS = 3
 		private const val LOST_SHARE = 0.03
 		private val LOW_BUFFER: Duration = 5.seconds
+		private val JUMP: Duration = 3.seconds
 	}
 }
