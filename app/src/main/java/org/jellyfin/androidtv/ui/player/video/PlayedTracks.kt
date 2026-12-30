@@ -33,7 +33,7 @@ data class PlayedTracks(val picture: String?, val sound: String?) {
 			MediaInfoFormat.videoCodec(track.codec),
 			"${track.width}×${track.height}".takeIf { track.width > 0 && track.height > 0 },
 			if (details != null) MediaInfoFormat.dynamicRange(details)
-			else MediaInfoFormat.videoRange(track.videoRange?.let(VideoRangeType::fromNameOrNull)),
+			else MediaInfoFormat.dynamicRange(VideoRangeType.entries.firstOrNull { it.name == track.videoRange }),
 		).joinToString(" · ")
 
 		private fun sound(track: MediaStreamAudioTrack, details: MediaStream?) = listOfNotNull(

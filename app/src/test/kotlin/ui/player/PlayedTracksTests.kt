@@ -9,6 +9,7 @@ import org.jellyfin.playback.core.mediastream.MediaStreamAudioTrack
 import org.jellyfin.playback.core.mediastream.MediaStreamVideoTrack
 import org.jellyfin.sdk.model.api.MediaStream
 import org.jellyfin.sdk.model.api.MediaStreamType
+import org.jellyfin.sdk.model.api.VideoRangeType
 
 private fun details(type: MediaStreamType, index: Int, codec: String, profile: String? = null) = mockk<MediaStream>(relaxed = true) {
 	every { this@mockk.type } returns type
@@ -25,6 +26,14 @@ class PlayedTracksTests : FunSpec({
 
 	test("a channel has no details, the stream says enough") {
 		PlayedTracks.of(listOf(video, sound(1, "ac3", 6)), emptyList(), 1) shouldBe PlayedTracks("HEVC · 3840×2160 · HDR10", "Dolby Digital 5.1")
+	}
+
+	test("the range comes by the name the player gives it, and unknown channels are left out") {
+		fun picture(range: VideoRangeType) = PlayedTracks.of(listOf(MediaStreamVideoTrack("hevc", 0, 0, 0, range.name)), emptyList(), null).picture
+		picture(VideoRangeType.DOVI_WITH_HDR10) shouldBe "HEVC · Dolby Vision"
+		picture(VideoRangeType.HDR10_PLUS) shouldBe "HEVC · HDR10"
+		picture(VideoRangeType.UNKNOWN) shouldBe "HEVC"
+		PlayedTracks.of(listOf(sound(1, "ac3", 0)), emptyList(), 1).sound shouldBe "Dolby Digital"
 	}
 
 	test("a downloaded subtitle moves the numbers: the track that is heard is still the right one") {

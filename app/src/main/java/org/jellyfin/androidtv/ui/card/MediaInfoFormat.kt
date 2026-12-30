@@ -95,11 +95,12 @@ object MediaInfoFormat {
 		stream.hdr10PlusPresentFlag == true || stream.videoRangeType.serialName.contains("HDR10Plus", ignoreCase = true)
 
 	/** "Dolby Vision 8.1", "HDR10", "SDR"; HDR10+ stands on a mark of its own. */
-	fun dynamicRange(stream: MediaStream): String? = when (val range = videoRange(stream.videoRangeType)) {
+	fun dynamicRange(stream: MediaStream): String? = when (val range = dynamicRange(stream.videoRangeType)) {
 		"Dolby Vision" -> listOfNotNull(range, dolbyVisionProfile(stream)).joinToString(" ")
-		"HDR10Plus" -> "HDR10"
 		else -> range
 	}
+
+	fun dynamicRange(type: VideoRangeType?): String? = videoRange(type).let { if (it == "HDR10Plus") "HDR10" else it }
 
 	private fun dolbyVisionProfile(stream: MediaStream): String? {
 		val profile = stream.dvProfile ?: return null

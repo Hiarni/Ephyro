@@ -67,7 +67,7 @@ internal fun List<MediaStream>.subtitleDeliveryOf(stream: MediaStream, createUrl
 private fun getAudioTrack(stream: MediaStream, codec: String, containerIndex: Int?) = MediaStreamAudioTrack(
 	codec = codec,
 	bitrate = stream.bitRate ?: 0,
-	channels = stream.channels ?: 1,
+	channels = stream.channels ?: 0,
 	sampleRate = stream.sampleRate ?: 0,
 	index = stream.index,
 	title = stream.displayTitle,
