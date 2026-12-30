@@ -41,6 +41,7 @@ import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.update.SpeedCompile
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.UiScale
+import org.jellyfin.androidtv.util.WifiAwake
 import org.jellyfin.androidtv.wake.ServerWaker
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -64,6 +65,8 @@ class MainActivity : ComponentActivity() {
 		super.onCreate(savedInstanceState)
 
 		if (!validateAuthentication()) return
+
+		lifecycle.addObserver(WifiAwake(this))
 
 		interactionTrackerViewModel.keepScreenOn.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
 			.onEach { keepScreenOn ->
