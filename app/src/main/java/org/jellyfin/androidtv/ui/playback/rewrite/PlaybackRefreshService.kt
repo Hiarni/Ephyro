@@ -17,6 +17,7 @@ import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.Clock
 import java.time.Instant
+import java.util.UUID
 
 /**
  * Changes to the [DataRefreshService] markers caused by one player event. Null fields stay as they are.
@@ -105,10 +106,19 @@ class PlaybackRefreshTracker(
 }
 
 fun DataRefreshService.applyChanges(changes: PlaybackRefreshChanges) {
-	changes.lastPlayback?.let { lastPlayback = it }
+	changes.lastPlayback?.let {
+		lastPlayback = it
+		playbackEnded()
+	}
 	changes.lastMoviePlayback?.let { lastMoviePlayback = it }
 	changes.lastTvPlayback?.let { lastTvPlayback = it }
 	changes.lastPlayedItem?.let { lastPlayedItem = it }
+}
+
+/** The server knows where [item] was stopped ([told]), or can not be told now: the pages need not wait any longer. */
+fun DataRefreshService.onStopReported(item: UUID?, told: Boolean) {
+	if (told && item != null) userDataChanged(listOf(item))
+	playbackReported()
 }
 
 /**

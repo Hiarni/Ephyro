@@ -5,6 +5,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -34,6 +37,7 @@ import org.jellyfin.playback.core.PlaybackManager
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.sockets.SocketApiState
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.LibraryChangedMessage
@@ -79,6 +83,8 @@ suspend fun readHomeListsAhead(settings: suspend () -> HomeRowSettings, store: I
 fun homeServerChanges(api: ApiClient): Flow<Unit> = merge(
 	api.webSocket.subscribe<UserDataChangedMessage>().map { },
 	api.webSocket.subscribe<LibraryChangedMessage>().map { },
+	// Connected again: nobody heard what changed in between
+	api.webSocket.state.map { it is SocketApiState.Connected }.distinctUntilChanged().filter { it }.drop(1).map { },
 )
 
 /** The music queue from the current track on, empty while no music plays. */

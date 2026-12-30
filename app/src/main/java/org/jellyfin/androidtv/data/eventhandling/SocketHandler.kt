@@ -2,13 +2,17 @@ package org.jellyfin.androidtv.data.eventhandling
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -26,6 +30,7 @@ import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.sessionApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
+import org.jellyfin.sdk.api.sockets.SocketApiState
 import org.jellyfin.sdk.api.sockets.subscribe
 import org.jellyfin.sdk.api.sockets.subscribeGeneralCommand
 import org.jellyfin.sdk.api.sockets.subscribeGeneralCommands
@@ -43,6 +48,9 @@ import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
 import java.time.Instant
 import java.util.UUID
+
+/** A first connection this quick has missed nothing. */
+private const val FIRST_CONNECTION_MS = 2_000L
 
 class SocketHandler(
 	private val context: Context,
@@ -102,9 +110,23 @@ class SocketHandler(
 			.launchIn(coroutineScope)
 
 		// Played states and favorites. In the background nobody listened
-		dataRefreshService.lastUserDataUpdate = Instant.now()
+		dataRefreshService.userDataUnheard()
 		subscribe<UserDataChangedMessage>()
-			.onEach { dataRefreshService.lastUserDataUpdate = Instant.now() }
+			.onEach { message -> dataRefreshService.userDataChanged(message.data?.userDataList.orEmpty().map { it.itemId }) }
+			.launchIn(coroutineScope)
+
+		// What happened before a new connection nobody heard. The first one follows at once, unless the server is away
+		val start = SystemClock.elapsedRealtime()
+		var first = true
+		state.map { it is SocketApiState.Connected }
+			.distinctUntilChanged()
+			.onEach { connected ->
+				dataRefreshService.listening = connected
+				if (!connected) return@onEach
+				if (!first || SystemClock.elapsedRealtime() - start > FIRST_CONNECTION_MS) dataRefreshService.userDataUnheard()
+				first = false
+			}
+			.onCompletion { dataRefreshService.listening = false }
 			.launchIn(coroutineScope)
 
 		// Media playback

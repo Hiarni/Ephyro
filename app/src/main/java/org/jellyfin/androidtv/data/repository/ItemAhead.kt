@@ -72,7 +72,8 @@ class ItemAhead(
 	suspend fun take(id: UUID): ItemLoadedAhead? {
 		valid(id)?.let { return ItemLoadedAhead(it.item, fresh = Duration.between(it.at, now()) < FRESH) }
 		val current = running?.takeIf { it.id == id && it.asked } ?: return null
-		return await(current)?.let { ItemLoadedAhead(it, fresh = true) }
+		// Something may have changed while it was on its way
+		return await(current)?.let { ItemLoadedAhead(it, fresh = valid(id) != null) }
 	}
 
 	private suspend fun await(current: Running): BaseItemDto? = try {

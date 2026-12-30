@@ -1,5 +1,8 @@
 package org.jellyfin.playback.jellyfin.playsession
 
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
+import kotlinx.coroutines.CoroutineScope
+import java.io.IOException
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -53,6 +56,9 @@ class PlaySessionServiceTests : FunSpec({
 
 		/** Holds up the answer to a progress. */
 		var wait: CompletableDeferred<Unit>? = null
+
+		/** A stop fails with it. */
+		var lost: Exception? = null
 		val playState = MutableStateFlow(PlayState.STOPPED)
 		val player = TestPlayer(job)
 		private val answer = Response(Unit, 204, emptyMap())
@@ -82,14 +88,22 @@ class PlaySessionServiceTests : FunSpec({
 				answer
 			}
 			coEvery { reportPlaybackStopped(any()) } answers {
+				lost?.let { error ->
+					reports += "lost"
+					throw error
+				}
 				reports += "stop ${firstArg<PlaybackStopInfo>().positionTicks?.ticks}"
 				answer
 			}
 		}
+		var token = "me"
 		private val api = mockk<ApiClient> {
+			every { baseUrl } returns "http://server"
+			every { accessToken } answers { token }
 			every { getOrCreateApi(PlayStateApi::class, any()) } returns playStateApi
 			every { getOrCreateApi(UserLibraryApi::class, any()) } returns userLibraryApi
 		}
+		val told = mutableListOf<Boolean>()
 		val service: PlaySessionService
 
 		init {
@@ -100,7 +114,7 @@ class PlaySessionServiceTests : FunSpec({
 			every { player.manager.getService(TrackSelectionService::class) } returns null
 			coEvery { player.queue.peekNext(any<Int>()) } returns emptyList()
 			val dispatcher = StandardTestDispatcher(scope.testScheduler)
-			service = player.start(PlaySessionService(api, dispatcher, dispatcher, marksWatched = { marksWatched }))
+			service = player.start(PlaySessionService(api, dispatcher, dispatcher, marksWatched = { marksWatched }, lostStops = LostStops(CoroutineScope(dispatcher + job))) { _, known -> told += known })
 		}
 
 		fun at(position: Duration) {
@@ -265,6 +279,48 @@ class PlaySessionServiceTests : FunSpec({
 	test("a film left halfway keeps its position, one watched before keeps its mark") {
 		watch(marksWatched = false, played = false) shouldContainExactly listOf("start 0s", "stop 1h 29m", "look")
 		watch(marksWatched = false, played = true, before = true) shouldContainExactly listOf("start 0s", "stop 1h 29m")
+	}
+
+	fun lost(error: Exception = IOException("away"), then: Setup.(PlayableMediaStream) -> Unit) = session {
+		lost = error
+		val stream = testStream(videoEntry())
+		player.play(stream)
+		change(PlayState.PLAYING, stream, 0.seconds)
+		change(PlayState.STOPPED, stream, 40.minutes)
+		reports shouldContainExactly listOf("start 0s", "lost")
+		told shouldContainExactly listOf(false)
+		reports.clear()
+		then(stream)
+	}
+
+	test("a stop the server could not be told is told again until it is through") {
+		lost {
+			pass(3.seconds)
+			reports shouldContainExactly listOf("lost")
+			lost = null
+			pass(10.minutes)
+			reports shouldContainExactly listOf("lost", "stop 40m")
+			told shouldContainExactly listOf(false, true)
+		}
+	}
+
+	test("a stop is not told again after a new start, for another user, or when the server refused it") {
+		lost { stream ->
+			lost = null
+			change(PlayState.PLAYING, stream, 50.minutes)
+			pass(4.seconds)
+			reports shouldContainExactly listOf("start 50m")
+		}
+		lost {
+			lost = null
+			token = "somebody else"
+			pass(10.minutes)
+			reports.shouldBeEmpty()
+		}
+		lost(InvalidStatusException(404)) {
+			pass(10.minutes)
+			reports.shouldBeEmpty()
+		}
 	}
 
 	test("a stop waits for the progress before it") {

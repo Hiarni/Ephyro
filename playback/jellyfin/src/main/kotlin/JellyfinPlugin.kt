@@ -9,6 +9,7 @@ import org.jellyfin.playback.jellyfin.mediasegment.MediaSegmentService
 import org.jellyfin.playback.jellyfin.mediastream.JellyfinMediaStreamResolver
 import org.jellyfin.playback.jellyfin.mediastream.StreamRestartService
 import org.jellyfin.playback.jellyfin.playbackevent.PlaybackEventService
+import org.jellyfin.playback.jellyfin.playsession.LostStops
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionService
 import org.jellyfin.playback.jellyfin.playsession.PlaySessionSocketService
 import org.jellyfin.playback.jellyfin.seek.SeekService
@@ -22,6 +23,7 @@ import org.jellyfin.sdk.model.api.MediaSegmentType
 /**
  * Jellyfin plugin that acts on media segments per type with the actions from [segmentActions], read for each entry when it starts.
  * [languages] keeps the audio and subtitle language chosen last. [marksWatched] tells whether an item watched to the end is marked so.
+ * [lostStops] and [onStopReported]: see [PlaySessionService].
  */
 fun jellyfinPlugin(
 	api: ApiClient,
@@ -30,10 +32,12 @@ fun jellyfinPlugin(
 	lifecycle: Lifecycle? = null,
 	languages: TrackLanguageMemory = TrackLanguageMemory.InMemory(),
 	marksWatched: (BaseItemDto) -> Boolean = { true },
+	lostStops: LostStops? = null,
+	onStopReported: (entry: QueueEntry, told: Boolean) -> Unit = { _, _ -> },
 ) = playbackPlugin {
 	provide(JellyfinMediaStreamResolver(api, deviceProfileBuilder, languages))
 
-	val playSessionService = PlaySessionService(api, marksWatched = marksWatched)
+	val playSessionService = PlaySessionService(api, marksWatched = marksWatched, lostStops = lostStops, onStopReported = onStopReported)
 	provide(playSessionService)
 	provide(PlaySessionSocketService(api, playSessionService, lifecycle))
 

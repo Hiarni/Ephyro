@@ -46,6 +46,7 @@ class ItemMutationRepositoryImpl(
 			else -> withContext(Dispatchers.IO) { api.userLibraryApi.unmarkFavoriteItem(itemId = item) }
 		}
 
+		dataRefreshService.userDataChanged(listOf(item))
 		dataRefreshService.lastFavoriteUpdate = Instant.now()
 		return response
 	}
@@ -56,7 +57,7 @@ class ItemMutationRepositoryImpl(
 			else -> withContext(Dispatchers.IO) { api.playStateApi.markUnplayedItem(itemId = item) }
 		}
 
-		resumeChanged()
+		resumeChanged(item)
 		return response
 	}
 
@@ -66,12 +67,13 @@ class ItemMutationRepositoryImpl(
 			api.itemsApi.updateItemUserData(itemId = item, data = UpdateUserItemDataDto(playbackPositionTicks = 0)).content
 		}
 
-		resumeChanged()
+		resumeChanged(item)
 		return response
 	}
 
 	/** Resume and next up change, whichever kind the item is. */
-	private fun resumeChanged() {
+	private fun resumeChanged(item: UUID) {
+		dataRefreshService.userDataChanged(listOf(item))
 		val now = Instant.now()
 		dataRefreshService.lastMoviePlayback = now
 		dataRefreshService.lastTvPlayback = now
@@ -83,6 +85,7 @@ class ItemMutationRepositoryImpl(
 			else -> withContext(Dispatchers.IO) { api.userLibraryApi.deleteUserItemRating(itemId = item) }
 		}
 
+		dataRefreshService.userDataChanged(listOf(item))
 		dataRefreshService.lastFavoriteUpdate = Instant.now()
 		return response
 	}

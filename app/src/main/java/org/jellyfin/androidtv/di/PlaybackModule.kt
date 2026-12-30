@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.SystemClock
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import org.jellyfin.androidtv.R
@@ -27,6 +28,7 @@ import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshService
 import org.jellyfin.androidtv.ui.playback.rewrite.RewriteMediaManager
 import org.jellyfin.androidtv.ui.playback.rewrite.SleepTimerPlayerService
 import org.jellyfin.androidtv.ui.playback.rewrite.isMusicPath
+import org.jellyfin.androidtv.ui.playback.rewrite.onStopReported
 import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARow
 import org.jellyfin.androidtv.ui.playback.segment.EpisodesInARowService
 import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepository
@@ -37,6 +39,7 @@ import org.jellyfin.playback.core.playbackManager
 import org.jellyfin.playback.core.plugin.playbackPlugin
 import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.jellyfin.jellyfinPlugin
+import org.jellyfin.playback.jellyfin.playsession.LostStops
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.media3.exoplayer.ExoPlayerOptions
 import org.jellyfin.playback.media3.exoplayer.SubtitleLook
@@ -54,6 +57,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 val playbackModule = module {
 	single { VideoQueueManager() }
+	single { LostStops(ProcessLifecycleOwner.get().lifecycleScope) }
 	single<MediaManager> { RewriteMediaManager(get(), get()) }
 
 	single { PlaybackLauncher(get(), get(), get(), get(), get()) }
@@ -137,7 +141,17 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 		mediaSegmentRepository.getPlayerSegmentActions(musicPath, inARow = !musicPath && episodesInARow.started(entry.baseItem))
 	}
 	val languages = get<VideoQueueManager>().trackLanguages
-	install(jellyfinPlugin(get(), deviceProfileBuilder, segmentActions, ProcessLifecycleOwner.get().lifecycle, languages) { item -> userPreferences.marksWatched(item.type) })
+	val dataRefreshService = get<DataRefreshService>()
+	install(jellyfinPlugin(
+		api = get(),
+		deviceProfileBuilder = deviceProfileBuilder,
+		segmentActions = segmentActions,
+		lifecycle = ProcessLifecycleOwner.get().lifecycle,
+		languages = languages,
+		marksWatched = { item -> userPreferences.marksWatched(item.type) },
+		lostStops = get(),
+		onStopReported = { entry, told -> if (!isMusicPath(entry)) dataRefreshService.onStopReported(entry.baseItem?.id, told) },
+	))
 
 	// Delay before a video starts, read again for each stream
 	val startDelay = { entry: QueueEntry ->
@@ -146,7 +160,6 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 	install(playbackPlugin { provide(StartDelayService(startDelay)) })
 
 	// Refresh markers for home rows, library grid and details page after playback
-	val dataRefreshService = get<DataRefreshService>()
 	install(playbackPlugin { provide(PlaybackRefreshService(dataRefreshService)) })
 
 	// The shared sleep timer pauses the new player too, with a toast

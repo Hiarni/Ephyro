@@ -30,6 +30,8 @@ import org.jellyfin.androidtv.ui.playback.external.ExternalPlayResult
 import org.jellyfin.androidtv.ui.playback.external.apiOfAccount
 import org.jellyfin.androidtv.util.componentName
 import org.jellyfin.androidtv.util.sdk.getDisplayName
+import org.jellyfin.playback.jellyfin.playsession.LostStops
+import org.jellyfin.playback.jellyfin.playsession.mayPass
 import org.jellyfin.playback.jellyfin.playsession.withdrawWatchedMark
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
@@ -78,6 +80,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 	private val deviceInfo by inject<DeviceInfo>(defaultDeviceInfo)
 	private val openVideoPlayers by inject<OpenVideoPlayers>()
 	private val userPreferences by inject<UserPreferences>()
+	private val lostStops by inject<LostStops>()
 
 	private val playVideoLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
 		Timber.i("Playback finished with result code ${result.resultCode}")
@@ -229,6 +232,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 				startTicks = position.inWholeTicks,
 				played = item.userData?.played == true,
 			)
+			lostStops.forget(item.id)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
 			Toast.makeText(this, R.string.no_player_message, Toast.LENGTH_LONG).show()
@@ -242,6 +246,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 	}
 
 	private suspend fun onPlayResultSuccess(item: ExternalPlayItem?, playResult: ExternalPlayResult.Success) {
+		val played = videoQueueManager.getCurrentVideoQueue().getOrNull(videoQueueManager.getCurrentMediaPosition())
+
 		// Advance queue
 		videoQueueManager.setCurrentMediaPosition(videoQueueManager.getCurrentMediaPosition() + 1)
 
@@ -274,7 +280,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 		}
 
 		// Report playback event
-		runCatching {
+		val tell: suspend () -> Unit = {
 			withContext(Dispatchers.IO) {
 				val account = item.apiOfAccount(api, sessionRepository.currentSession.value, authenticationStore, jellyfin, deviceInfo)
 				checkNotNull(account) { "The account that started this is gone" }
@@ -291,13 +297,18 @@ class ExternalPlayerActivity : ComponentActivity() {
 						.onFailure { error -> Timber.w(error, "Failed to withdraw the watched mark") }
 				}
 			}
-		}.onFailure { error ->
+			dataRefreshService.userDataChanged(listOf(item.id.toUUID()))
+		}
+		runCatching { tell() }.onFailure { error ->
 			Timber.w(error, "Failed to report playback stop event")
+			if (error.mayPass()) lostStops.retry(item.id.toUUID(), tell)
 			Toast.makeText(this@ExternalPlayerActivity, R.string.video_error_unknown_error, Toast.LENGTH_LONG).show()
 		}
 
 		// Update data refresh service
 		dataRefreshService.lastPlayback = Instant.now()
+		// The details page goes along with the episodes
+		if (played != null && played.id == item.id.toUUIDOrNull()) dataRefreshService.lastPlayedItem = played
 		when (item.type) {
 			BaseItemKind.MOVIE -> dataRefreshService.lastMoviePlayback = Instant.now()
 			BaseItemKind.EPISODE -> dataRefreshService.lastTvPlayback = Instant.now()

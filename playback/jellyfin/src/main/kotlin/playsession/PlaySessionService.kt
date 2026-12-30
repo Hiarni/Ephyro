@@ -21,6 +21,7 @@ import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.mediastream.mediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.model.RepeatMode
+import org.jellyfin.playback.core.queue.QueueEntry
 import org.jellyfin.playback.core.queue.queue
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.playback.jellyfin.seek.missedStart
@@ -54,11 +55,16 @@ class PlaySessionService(
 	private val reportDispatcher: CoroutineDispatcher = Dispatchers.Default,
 	/** Whether an item watched to the end may be marked as watched. */
 	private val marksWatched: (BaseItemDto) -> Boolean = { true },
+	/** Repeats the stops the server could not be told. */
+	private val lostStops: LostStops? = null,
+	/** The server knows about the stop of the stream (told), or could not be told now. */
+	private val onStopReported: (entry: QueueEntry, told: Boolean) -> Unit = { _, _ -> },
 ) : MediaStreamStopReporter() {
 	/** One report at a time: a progress that arrives after the stop would start the session on the server again. */
 	private val reports = Mutex()
 	private var lastReportedStream: PlayableMediaStream? = null
 	private var lastReportedPlayState: PlayState? = null
+	private var lastStopTold = true
 	private val stoppedStream = MutableStateFlow<PlayableMediaStream?>(null)
 
 	override suspend fun awaitStopReported(stream: PlayableMediaStream) {
@@ -185,6 +191,7 @@ class PlaySessionService(
 		lastReportedPlayState = PlayState.PLAYING
 
 		val item = stream.queueEntry.baseItem ?: return
+		lostStops?.forget(item.id)
 		val tracks = tracksOf(stream)
 
 		Timber.d("Reporting playback start for ${item.id} at $position")
@@ -250,34 +257,52 @@ class PlaySessionService(
 	}
 
 	private suspend fun sendStreamStop(stream: PlayableMediaStream, position: Duration) {
-		reportStreamStop(stream, position)
+		val told = reportStreamStop(stream, position)
 		stoppedStream.value = stream
+		onStopReported(stream.queueEntry, told)
 	}
 
-	private suspend fun reportStreamStop(stream: PlayableMediaStream, position: Duration) {
-		if (lastReportedStream === stream && lastReportedPlayState == PlayState.STOPPED) return
+	/** False when the server could not be told. */
+	private suspend fun reportStreamStop(stream: PlayableMediaStream, position: Duration): Boolean {
+		if (lastReportedStream === stream && lastReportedPlayState == PlayState.STOPPED) return lastStopTold
 		lastReportedStream = stream
 		lastReportedPlayState = PlayState.STOPPED
+		lastStopTold = true
 
-		val item = stream.queueEntry.baseItem ?: return
+		val item = stream.queueEntry.baseItem ?: return true
 
 		Timber.d("Reporting playback stop for ${item.id} at $position")
-		runCatching {
-			api.playStateApi.reportPlaybackStopped(
-				// The live stream id makes the server close the live stream, which frees the tuner (legacy ReportingHelper)
-				PlaybackStopInfo(
-					itemId = item.id,
-					playSessionId = stream.identifier,
-					playlistItemId = item.playlistItemId,
-					mediaSourceId = stream.mediaSourceId,
-					liveStreamId = stream.liveStreamId,
-					positionTicks = stream.toRemember(position).inWholeTicks,
-					failed = false,
-					nowPlayingQueue = getQueue(),
-				)
-			)
-		}.onFailure { error -> Timber.w(error, "Failed to send playback stop event") }
+		// The live stream id makes the server close the live stream, which frees the tuner (legacy ReportingHelper)
+		val info = PlaybackStopInfo(
+			itemId = item.id,
+			playSessionId = stream.identifier,
+			playlistItemId = item.playlistItemId,
+			mediaSourceId = stream.mediaSourceId,
+			liveStreamId = stream.liveStreamId,
+			positionTicks = stream.toRemember(position).inWholeTicks,
+			failed = false,
+			nowPlayingQueue = getQueue(),
+		)
+		val account = api.baseUrl to api.accessToken
+		val error = runCatching { api.playStateApi.reportPlaybackStopped(info) }.exceptionOrNull()
+		if (error == null) {
+			withdrawWatchedMark(item)
+			return true
+		}
 
+		Timber.w(error, "Failed to send playback stop event")
+		lastStopTold = false
+		if (error.mayPass()) lostStops?.retry(item.id) {
+			// The stop belongs to the user who watched
+			if (account != api.baseUrl to api.accessToken) return@retry
+			reports.withLock { api.playStateApi.reportPlaybackStopped(info) }
+			withdrawWatchedMark(item)
+			onStopReported(stream.queueEntry, true)
+		}
+		return false
+	}
+
+	private suspend fun withdrawWatchedMark(item: BaseItemDto) {
 		if (item.userData?.played != true && !marksWatched(item)) {
 			runCatching { api.withdrawWatchedMark(item.id) }
 				.onFailure { error -> Timber.w(error, "Failed to withdraw the watched mark") }
