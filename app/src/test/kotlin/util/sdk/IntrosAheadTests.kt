@@ -26,11 +26,18 @@ class IntrosAheadTests : FunSpec({
 			synchronized(asked) { asked += id }
 			answer(id)
 		}
+
+		/** The request runs in the background: only once it is made the test goes on. */
+		fun prepare(id: UUID) {
+			val before = synchronized(asked) { asked.size }
+			intros.prepare(scope, id)
+			while (synchronized(asked) { asked.size } == before) Thread.sleep(1)
+		}
 	}
 
 	test("intros asked for ahead are used for one start") {
 		with(Harness()) {
-			intros.prepare(scope, film)
+			prepare(film)
 			intros.prepare(scope, film)
 			intros.take(film) shouldBe listOf(intro)
 			asked shouldBe listOf(film)
@@ -41,16 +48,16 @@ class IntrosAheadTests : FunSpec({
 
 	test("those of another film, another user or a while ago are asked for again") {
 		with(Harness()) {
-			intros.prepare(scope, other)
+			prepare(other)
 			intros.take(film)
 			asked.last() shouldBe film
 
-			intros.prepare(scope, film)
+			prepare(film)
 			owner = "second"
 			intros.take(film)
 			asked.count { it == film } shouldBe 3
 
-			intros.prepare(scope, film)
+			prepare(film)
 			clock += 6.minutes
 			intros.take(film)
 			asked.count { it == film } shouldBe 5
@@ -61,13 +68,12 @@ class IntrosAheadTests : FunSpec({
 		with(Harness()) {
 			var failures = 1
 			answer = { if (failures-- > 0) error("no server") else listOf(intro) }
-			intros.prepare(scope, film)
+			prepare(film)
 			intros.take(film) shouldBe listOf(intro)
 
 			var waiting = true
 			answer = { if (waiting) awaitCancellation() else listOf(intro) }
-			intros.prepare(scope, film)
-			while (synchronized(asked) { asked.size } < 3) Thread.sleep(1)
+			prepare(film)
 			waiting = false
 			scope.cancel()
 			intros.take(film) shouldBe listOf(intro)
@@ -76,7 +82,7 @@ class IntrosAheadTests : FunSpec({
 
 	test("without a server the start learns of it") {
 		with(Harness({ error("no server") })) {
-			intros.prepare(scope, film)
+			prepare(film)
 			shouldThrow<IllegalStateException> { intros.take(film) }
 		}
 	}
