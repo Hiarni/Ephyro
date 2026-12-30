@@ -10,6 +10,28 @@
 
 </div>
 
+## 1.4.0
+
+- Wiedergabelisten bearbeiten: Filme, Folgen und Lieder über ihr Menü hinzufügen, neue Listen anlegen, Titel in der Liste verschieben und entfernen
+- Neuer Knopf „Filter“ in der Bibliothek: nach Jahrzehnt, nur 4K und nach Studio eingrenzen
+- Aus „Weiterschauen“ entfernen: Angefangenes verschwindet über das Menü aus der Reihe, ohne als gesehen zu gelten
+- Server aufwecken: Schläft dein Server, weckt Ephyro ihn beim Start und wartet, bis er bereit ist. Einschalten unter Einstellungen › Konten und Server beim Server selbst, nur im Heimnetz und nur, wenn der Rechner Wake-on-LAN kann
+- Ton zeitlich verschieben, wenn er nicht zu den Lippen passt: im Player unter „Tonspur“, mit links und rechts
+- Die Wiedergabeinformationen im Player zeigen live, ob das Video sauber läuft: ausgefallene Bilder, Puffer, Netz und Decoder, mit einem klaren Urteil, woran es hakt
+- Die letzten acht Suchen stehen bereit, solange das Suchfeld leer ist
+- Das Logo steht beim Start vom ersten Augenblick an dort, wo es bleibt
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-1.svg" alt="1 Fehlerbehebung – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Der getippte Text ist im ausgewählten Suchfeld wieder zu sehen |
+
+</details>
+
 ## 1.3.1
 
 - Schneller startklar: Die Reihen der Startseite erscheinen früher, und bis alles fertig geladen ist, vergeht im Schnitt fast eine halbe Sekunde weniger (gemessen auf einem Fire-TV-Fernseher)

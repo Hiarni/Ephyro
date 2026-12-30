@@ -63,17 +63,19 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Ein Player, drei Stile** | Info-Pause, Kino-Leiste oder Leiste mit Seitenfach; die Pause zeigt Beschreibung, Formate und Kapitel oder die nächsten Folgen, auf Wunsch auch nur das Bild |
 | **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle, wenn der Server welche hat; gedrückt halten wird schneller |
 | **Untertitel im Griff** | Online suchen, wenn der Server einen Anbieter hat, zeitlich verschieben in Schritten von 0,1 Sekunden, und bei offener Steuerung rutschen sie nach oben |
+| **Bild und Ton im Lot** | Ton zeitlich verschieben, und die Wiedergabeinformationen sagen live, ob Gerät, Netz oder Server bremst |
+| **Weckt deinen Server** | Schläft der Rechner mit deiner Mediathek, weckt Ephyro ihn beim Start auf Wunsch per Wake-on-LAN |
 | **Ton und Untertitel vorab** | Schon auf der Filmseite wählen, und einen einzelnen Film auf Wunsch mit einem anderen Player abspielen |
-| **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert |
+| **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert; was du nicht zu Ende sehen willst, nimmst du über das Menü aus der Reihe |
 | **Als gesehen markieren, oder nicht** | Für Filme und Folgen getrennt abschaltbar |
 | **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
 | **Spoiler-Schutz** | Auf Wunsch bleiben Bild und Beschreibung ungesehener Folgen verborgen |
 | **Serien ohne Umwege** | Staffeln als Reiter, die Folgen gleich darunter, ein Knopf macht bei der nächsten ungesehenen weiter; Intro und Rückblick auf Wunsch erst ab der zweiten Folge am Stück überspringen |
 | **Merkliste und „Überrasch mich“** | Filme und Serien für später merken, auf jedem Gerät gleich; „Überrasch mich“ schlägt einen ungesehenen Film vor, und nach einem Film erscheint der nächste Teil der Reihe |
 | **PIN je Benutzer** | Auf Wunsch beim Öffnen der App und beim Wechseln, nur auf diesem Gerät; schützt Konten, die ein Passwort haben |
-| **Mischen und Wiedergabelisten** | Alles oder nur Ungesehenes mischen; Wiedergabelisten machen beim ersten nicht gesehenen Titel weiter |
+| **Mischen und Wiedergabelisten** | Alles oder nur Ungesehenes mischen; Wiedergabelisten am Fernseher anlegen, füllen und sortieren, sie machen beim ersten nicht gesehenen Titel weiter |
 | **Programmführer** | Lädt Sendungen in Portionen und bleibt auch mit über hundert Sendern flüssig; Zeitzone selbst wählbar |
-| **Favoriten und Filter** | Herz und Lesezeichen oben führen direkt zu Favoriten und Merkliste; Favoriten auf Wunsch auch als Reihe auf der Startseite; in der Bibliothek Chips für Sortierung (umkehrbar), Ungesehen, Favoriten, Genre und A–Z |
+| **Favoriten und Filter** | Herz und Lesezeichen oben führen direkt zu Favoriten und Merkliste; Favoriten auf Wunsch auch als Reihe auf der Startseite; in der Bibliothek Chips für Sortierung (umkehrbar), Ungesehen, Favoriten, Genre und A–Z, dazu Jahrzehnt, 4K und Studio |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer |
 | **Großer Puffer** | Nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 | **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
@@ -93,6 +95,10 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | Detailseite | Serie |
 | :---: | :---: |
 | <img src=".github/screenshots/details.webp" width="420" alt="Detailseite"> | <img src=".github/screenshots/serie.webp" width="420" alt="Serie"> |
+
+| Filter | Wiedergabeliste |
+| :---: | :---: |
+| <img src=".github/screenshots/filter.webp" width="420" alt="Filter nach Jahrzehnt, 4K und Studio"> | <img src=".github/screenshots/liste.webp" width="420" alt="Wiedergabeliste mit dem Menü eines Titels"> |
 
 | Pause im Player | Programmführer |
 | :---: | :---: |

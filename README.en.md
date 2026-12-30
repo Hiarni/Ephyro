@@ -63,17 +63,19 @@ Even before you start, the technical details show whether a movie plays directly
 | **One player, three styles** | Info pause, cinema bar or bar with side drawer; pausing shows the description, formats and chapters or the next episodes, or just the picture if you like |
 | **Skipping with the remote** | Left/right skips directly, with a preview image of the target if the server has them; holding the key gets faster |
 | **Subtitles under control** | Search online if the server has a provider, shift in time in steps of 0.1 seconds, and they move up while the controls are open |
+| **Picture and sound in step** | Shift the sound in time, and the playback information tells live whether the device, the network or the server is the bottleneck |
+| **Wakes your server** | If the computer with your library is asleep, Ephyro can wake it at the start with Wake-on-LAN |
 | **Audio and subtitles up front** | Choose them on the film page already, and play a single film with another player if you like |
-| **Resume, even after a power cut** | The position is saved on the server all along |
+| **Resume, even after a power cut** | The position is saved on the server all along; what you do not want to finish leaves the row from its menu |
 | **Mark as watched, or not** | Can be turned off separately for films and episodes |
 | **Sleep timer and night mode** | Pause after 15 to 90 minutes or at the end of the episode; night mode evens out loud and quiet parts |
 | **Spoiler protection** | If you like, picture and description of unwatched episodes stay hidden |
 | **Series without detours** | Seasons as tabs with the episodes right below, one button goes on with the next unwatched one; if you like, intro and recap are only skipped from the second episode in a row |
 | **Watchlist and “Surprise me”** | Mark films and series for later, the same on every device; “Surprise me” suggests an unwatched film, and after a film the next part of its series shows up |
 | **PIN per user** | If you like, asked when the app opens and when switching, only on this device; protects accounts that have a password |
-| **Shuffle and playlists** | Shuffle everything or only the unwatched; playlists go on at the first unwatched title |
+| **Shuffle and playlists** | Shuffle everything or only the unwatched; create, fill and sort playlists on the TV, they go on at the first unwatched title |
 | **TV guide** | Loads programs in batches and stays smooth even with more than a hundred channels; time zone of your choice |
-| **Favorites and filters** | A heart and a bookmark at the top lead straight to favorites and watchlist; favorites can also be a row on the home page; in the library chips for sorting (reversible), unwatched, favorites, genre and A–Z |
+| **Favorites and filters** | A heart and a bookmark at the top lead straight to favorites and watchlist; favorites can also be a row on the home page; in the library chips for sorting (reversible), unwatched, favorites, genre and A–Z, plus decade, 4K and studio |
 | **Transcoding under control** | Automatic, Never or Always |
 | **Large buffer** | Uses the device's memory instead of stopping after a few seconds of 4K |
 | **Trailers in your app** | Trailers from the internet open in SmartTube, YouTube or another app of your choice |
@@ -93,6 +95,10 @@ Even before you start, the technical details show whether a movie plays directly
 | Details page | Series |
 | :---: | :---: |
 | <img src=".github/screenshots/details-en.webp" width="420" alt="Details page"> | <img src=".github/screenshots/serie-en.webp" width="420" alt="Series"> |
+
+| Filter | Playlist |
+| :---: | :---: |
+| <img src=".github/screenshots/filter-en.webp" width="420" alt="Filter by decade, 4K and studio"> | <img src=".github/screenshots/liste-en.webp" width="420" alt="Playlist with the menu of a title"> |
 
 | Paused player | TV guide |
 | :---: | :---: |

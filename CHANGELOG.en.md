@@ -10,6 +10,28 @@
 
 </div>
 
+## 1.4.0
+
+- Edit playlists: add films, episodes and songs from their menu, create new lists, move and remove titles in the list
+- New “Filter” button in the library: narrow down by decade, 4K only and studio
+- Remove from “Continue watching”: started titles leave the row from the menu, without counting as watched
+- Wake the server: if your server is asleep, Ephyro wakes it at the start and waits until it is ready. Turn it on under Settings › Accounts and servers at the server itself, only in the home network and only if the computer supports Wake-on-LAN
+- Shift the sound in time when it does not match the lips: in the player under “Audio track”, with left and right
+- The playback information in the player shows live whether the video runs smoothly: dropped frames, buffer, network and decoder, with a clear verdict on what is holding it up
+- The last eight searches are at hand while the search field is empty
+- The logo is in its final place from the very first moment of the start
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-1.svg" alt="1 bug fix – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Search-06B6D4?style=flat-square" alt="Search"></picture> | The typed text can be seen again in the selected search field |
+
+</details>
+
 ## 1.3.1
 
 - Ready sooner: the rows of the home screen appear earlier, and it takes almost half a second less on average until everything has loaded (measured on a Fire TV television)
