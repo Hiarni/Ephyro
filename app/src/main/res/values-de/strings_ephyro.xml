@@ -67,6 +67,8 @@
 	<string name="watchlist_mark">Merken</string>
 	<string name="watchlist_marked">Gemerkt</string>
 	<string name="watchlist_change_failed">Die Merkliste konnte nicht geändert werden</string>
+	<string name="resume_remove">Aus „Weiterschauen“ entfernen</string>
+	<string name="resume_remove_failed">„Weiterschauen“ konnte nicht geändert werden</string>
 	<string name="watchlist_empty">Noch nichts gemerkt. Merke Filme oder Serien auf ihrer Seite mit dem Lesezeichen, dann erscheinen sie hier, bis du sie gesehen hast.</string>
 	<string name="home_section_watchlist_hint">Ohne eigenen Platz steht sie nach „Weiterschauen“ und „Als Nächstes“</string>
 	<string name="next_film_part">Der nächste Teil der Reihe</string>

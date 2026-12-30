@@ -124,6 +124,7 @@ class ItemActionHandler(
 			ItemMenuAction.RemoveFromWatchlist -> setWatchlist(item.id, false, activity)
 			ItemMenuAction.MarkPlayed -> setPlayed(item.id, true, activity)
 			ItemMenuAction.UnmarkPlayed -> setPlayed(item.id, false, activity)
+			ItemMenuAction.RemoveFromResume -> removeFromResume(item.id, activity)
 			else -> return false
 		}
 		return true
@@ -185,6 +186,12 @@ class ItemActionHandler(
 	private fun setWatchlist(itemId: UUID, marked: Boolean, activity: ComponentActivity) =
 		change(activity, R.string.watchlist_change_failed) {
 			itemMutationRepository.setWatchlist(itemId, marked)
+			customMessageRepository.pushMessage(CustomMessage.RefreshCurrentItem(itemId))
+		}
+
+	private fun removeFromResume(itemId: UUID, activity: ComponentActivity) =
+		change(activity, R.string.resume_remove_failed) {
+			itemMutationRepository.forgetPosition(itemId)
 			customMessageRepository.pushMessage(CustomMessage.RefreshCurrentItem(itemId))
 		}
 

@@ -20,6 +20,9 @@ enum class ItemMenuAction {
 	RemoveFromWatchlist,
 	MarkPlayed,
 	UnmarkPlayed,
+
+	/** Forgets where a film or episode was stopped, without marking it as watched. */
+	RemoveFromResume,
 	Play,
 	PlayShuffle,
 	PlayShuffleUnwatched,
@@ -98,6 +101,9 @@ object ItemMenuModel {
 			addEntry(ItemMenuAction.UnmarkPlayed, R.string.lbl_mark_unplayed)
 		} else {
 			addEntry(ItemMenuAction.MarkPlayed, R.string.lbl_mark_played)
+		}
+		if (!isFolder && !item.isMusic && (userData?.playbackPositionTicks ?: 0) > 0) {
+			addEntry(ItemMenuAction.RemoveFromResume, R.string.resume_remove)
 		}
 
 		addFavorite(userData)

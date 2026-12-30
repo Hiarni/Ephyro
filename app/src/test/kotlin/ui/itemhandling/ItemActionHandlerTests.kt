@@ -47,6 +47,7 @@ import org.jellyfin.sdk.api.operations.PlayStateApi
 import org.jellyfin.sdk.model.api.BaseItemDtoQueryResult
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFilter
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -125,6 +126,21 @@ class ItemActionHandlerTests : FunSpec({
 		val api = mockk<ApiClient> { every { getOrCreateApi(PlayStateApi::class, any()) } returns state }
 		ItemMutationRepositoryImpl(api, refresh).setPlayed(itemId, true)
 
+		refresh.lastTvPlayback.shouldNotBeNull()
+		refresh.lastMoviePlayback.shouldNotBeNull()
+		refresh.lastPlayback.shouldBeNull()
+	}
+
+	test("leaving continue watching clears only the position and loads the home rows anew") {
+		val refresh = DataRefreshService()
+		val sent = slot<UpdateUserItemDataDto>()
+		val items = mockk<ItemsApi> {
+			coEvery { updateItemUserData(itemId = itemId, data = capture(sent)) } returns Response(userData(), 200, emptyMap())
+		}
+		val api = mockk<ApiClient> { every { getOrCreateApi(ItemsApi::class, any()) } returns items }
+		ItemMutationRepositoryImpl(api, refresh).forgetPosition(itemId)
+
+		sent.captured shouldBe UpdateUserItemDataDto(playbackPositionTicks = 0)
 		refresh.lastTvPlayback.shouldNotBeNull()
 		refresh.lastMoviePlayback.shouldNotBeNull()
 		refresh.lastPlayback.shouldBeNull()

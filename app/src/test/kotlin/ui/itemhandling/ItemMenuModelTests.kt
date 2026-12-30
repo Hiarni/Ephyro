@@ -19,6 +19,7 @@ import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayFromHere
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayShuffle
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.PlayShuffleUnwatched
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromQueue
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromResume
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.ShuffleQueue
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.RemoveFromWatchlist
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.UnmarkFavorite
@@ -44,6 +45,15 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(MarkFavorite, R.string.lbl_add_favorite),
 			ItemMenuEntry(AddToWatchlist, R.string.watchlist_add),
 		)
+	}
+
+	test("a film or episode that was started can leave continue watching, folders and songs never") {
+		val started = userData().copy(playbackPositionTicks = 5L)
+		actions(item(BaseItemKind.MOVIE, userData = started)) shouldContain RemoveFromResume
+		actions(item(BaseItemKind.EPISODE, userData = started.copy(played = true))) shouldContain RemoveFromResume
+		actions(item(BaseItemKind.MOVIE)) shouldNotContain RemoveFromResume
+		actions(folder(BaseItemKind.SERIES).copy(userData = started)) shouldNotContain RemoveFromResume
+		actions(track().copy(userData = started)) shouldNotContain RemoveFromResume
 	}
 
 	test("only films and series can be on the watchlist, seen ones only leave it") {

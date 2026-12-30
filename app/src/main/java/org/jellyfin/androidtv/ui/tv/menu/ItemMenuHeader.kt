@@ -74,6 +74,7 @@ fun ItemMenuAction.icon(): Int = when (this) {
 	ItemMenuAction.InstantMix -> R.drawable.ic_mix
 	ItemMenuAction.MarkPlayed -> R.drawable.ic_check
 	ItemMenuAction.UnmarkPlayed -> R.drawable.ic_unwatch
+	ItemMenuAction.RemoveFromResume -> R.drawable.ic_delete
 	ItemMenuAction.MarkFavorite, ItemMenuAction.UnmarkFavorite -> R.drawable.ic_heart
 	ItemMenuAction.AddToWatchlist, ItemMenuAction.RemoveFromWatchlist -> R.drawable.ic_bookmark
 	ItemMenuAction.GoToNowPlaying -> R.drawable.ic_music_album

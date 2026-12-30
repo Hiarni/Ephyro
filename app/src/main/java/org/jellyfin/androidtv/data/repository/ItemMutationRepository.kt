@@ -4,11 +4,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.sdk.api.client.ApiClient
+import org.jellyfin.sdk.api.client.extensions.itemsApi
 import org.jellyfin.sdk.api.client.extensions.playStateApi
 import org.jellyfin.sdk.api.client.extensions.userLibraryApi
 import org.jellyfin.sdk.model.UUID
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import org.jellyfin.sdk.model.api.UpdateUserItemDataDto
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import java.time.Instant
 
@@ -29,6 +31,9 @@ interface ItemMutationRepository {
 	suspend fun setFavorite(item: UUID, favorite: Boolean): UserItemDataDto
 	suspend fun setPlayed(item: UUID, played: Boolean): UserItemDataDto
 	suspend fun setWatchlist(item: UUID, marked: Boolean): UserItemDataDto
+
+	/** Starts the item from the beginning next time; whether it counts as watched stays as it is. */
+	suspend fun forgetPosition(item: UUID): UserItemDataDto
 }
 
 class ItemMutationRepositoryImpl(
@@ -51,11 +56,25 @@ class ItemMutationRepositoryImpl(
 			else -> withContext(Dispatchers.IO) { api.playStateApi.markUnplayedItem(itemId = item) }
 		}
 
-		// Resume and next up change with it, whichever kind the item is
+		resumeChanged()
+		return response
+	}
+
+	override suspend fun forgetPosition(item: UUID): UserItemDataDto {
+		val response = withContext(Dispatchers.IO) {
+			// Only what is named here changes on the server
+			api.itemsApi.updateItemUserData(itemId = item, data = UpdateUserItemDataDto(playbackPositionTicks = 0)).content
+		}
+
+		resumeChanged()
+		return response
+	}
+
+	/** Resume and next up change, whichever kind the item is. */
+	private fun resumeChanged() {
 		val now = Instant.now()
 		dataRefreshService.lastMoviePlayback = now
 		dataRefreshService.lastTvPlayback = now
-		return response
 	}
 
 	override suspend fun setWatchlist(item: UUID, marked: Boolean): UserItemDataDto {
