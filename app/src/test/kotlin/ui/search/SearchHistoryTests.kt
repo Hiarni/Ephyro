@@ -12,6 +12,7 @@ private fun stored(values: MutableMap<String, String>): SharedPreferences {
 	every { editor.remove(any()) } answers { values.remove(firstArg<String>()); editor }
 	return mockk {
 		every { getString(any(), null) } answers { values[firstArg()] }
+		every { all } answers { values.toMap() }
 		every { edit() } returns editor
 	}
 }
@@ -24,6 +25,15 @@ class SearchHistoryTests : FunSpec({
 		history.read() shouldBe listOf("three four", "One", "two")
 		(1..10).forEach { history.add("$it") }
 		history.read() shouldBe (10 downTo 3).map { "$it" }
+	}
+
+	test("a removed account takes its searches along, a removed server those of all its accounts") {
+		val values = mutableMapOf("s1|a" to "one", "s1|b" to "two", "s2|a" to "three")
+		val history = SearchHistory(stored(values)) { null }
+		history.forget("s1|a")
+		values.keys shouldBe setOf("s1|b", "s2|a")
+		history.forget("s1")
+		values.keys shouldBe setOf("s2|a")
 	}
 
 	test("every account has its own, nobody signed in has none") {

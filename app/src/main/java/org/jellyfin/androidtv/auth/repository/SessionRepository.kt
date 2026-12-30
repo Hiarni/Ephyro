@@ -37,7 +37,9 @@ data class Session(
 )
 
 /** Names the server and user for lists kept on disk (ItemListStore). */
-val Session.listOwner: String get() = "$serverId|$userId"
+val Session.listOwner: String get() = listOwner(serverId, userId)
+
+fun listOwner(server: UUID, user: UUID) = "$server|$user"
 
 enum class SessionRepositoryState {
 	READY,

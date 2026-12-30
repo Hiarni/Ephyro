@@ -75,6 +75,8 @@ import org.jellyfin.androidtv.ui.playback.segment.MediaSegmentRepositoryImpl
 import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingViewModel
 import org.jellyfin.androidtv.ui.player.photo.ApiPhotoServer
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerViewModel
+import org.jellyfin.androidtv.ui.player.video.ApiSubtitleServer
+import org.jellyfin.androidtv.ui.player.video.SubtitleServer
 import org.jellyfin.androidtv.ui.player.video.videoStreamOptions
 import org.jellyfin.androidtv.ui.search.SearchHistory
 import org.jellyfin.androidtv.ui.search.SearchRepository
@@ -117,12 +119,12 @@ import org.jellyfin.androidtv.ui.tv.tracks.ApiTrackListServer
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListViewModel
 import org.jellyfin.androidtv.util.AndroidVersion
+import org.jellyfin.androidtv.util.HardwareBitmapFallback
 import org.jellyfin.androidtv.util.KeyProcessor
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.jellyfin.androidtv.util.PlaybackHelper
 import org.jellyfin.androidtv.util.Utils
 import org.jellyfin.androidtv.util.apiclient.getSeriesOverview
-import org.jellyfin.androidtv.util.HardwareBitmapFallback
 import org.jellyfin.androidtv.util.coil.CoilTimberLogger
 import org.jellyfin.androidtv.util.coil.createCoilConnectivityChecker
 import org.jellyfin.androidtv.util.coil.imageDiskCache
@@ -146,8 +148,6 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.bind
 import org.koin.dsl.module
 import java.io.File
-import org.jellyfin.androidtv.ui.player.video.ApiSubtitleServer
-import org.jellyfin.androidtv.ui.player.video.SubtitleServer
 
 val defaultDeviceInfo = named("defaultDeviceInfo")
 
@@ -267,8 +267,9 @@ val appModule = module {
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(ApiPhotoServer(get()), get()) }
 	single {
-		val sessions = get<SessionRepository>()
-		SearchHistory(androidContext().getSharedPreferences(SearchHistory.NAME, Context.MODE_PRIVATE)) { sessions.currentSession.value?.listOwner }
+		SearchHistory(androidContext().getSharedPreferences(SearchHistory.NAME, Context.MODE_PRIVATE)) {
+			get<SessionRepository>().currentSession.value?.listOwner
+		}
 	}
 	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get()), get()) }
 	viewModel { (list: MarkedList) -> FavoritesViewModel(apiFavoritesLoader(get(), list), apiLibraryItemLoader(get()), list = list) }

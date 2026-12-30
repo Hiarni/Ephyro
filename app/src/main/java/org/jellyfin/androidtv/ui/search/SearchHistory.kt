@@ -28,6 +28,12 @@ class SearchHistory(
 		preferences.edit { remove(owner) }
 	}
 
+	/** Everything of the account [owner], or of a whole server when only its part of the name is given. */
+	fun forget(owner: String) {
+		val keys = preferences.all.keys.filter { it.startsWith(owner) }
+		preferences.edit { keys.forEach(::remove) }
+	}
+
 	companion object {
 		const val NAME = "search_history"
 		private const val LIMIT = 8

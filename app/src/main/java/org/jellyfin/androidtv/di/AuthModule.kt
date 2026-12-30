@@ -9,10 +9,13 @@ import org.jellyfin.androidtv.auth.repository.ServerUserRepositoryImpl
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepositoryImpl
 import org.jellyfin.androidtv.auth.repository.UserPins
-import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
+import org.jellyfin.androidtv.auth.repository.listOwner
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.auth.store.AuthenticationStore
+import org.jellyfin.androidtv.ui.livetv.LiveTvRepository
 import org.jellyfin.androidtv.ui.playback.VideoQueueManager
+import org.jellyfin.androidtv.ui.search.SearchHistory
+import org.jellyfin.androidtv.wake.ServerWaker
 import org.koin.dsl.module
 
 val authModule = module {
@@ -23,8 +26,17 @@ val authModule = module {
 	single<AuthenticationRepository> {
 		AuthenticationRepositoryImpl(get(), get(), get(), get(), get(), get(defaultDeviceInfo), get())
 	}
-	single<ServerRepository> { ServerRepositoryImpl(get(), get()) }
-	single<ServerUserRepository> { ServerUserRepositoryImpl(get(), get()) }
+	single<ServerRepository> {
+		ServerRepositoryImpl(get(), get(), onRemoved = { server ->
+			get<SearchHistory>().forget("$server")
+			get<ServerWaker>().forget(server)
+		})
+	}
+	single<ServerUserRepository> {
+		ServerUserRepositoryImpl(get(), get(), onRemoved = { user ->
+			get<SearchHistory>().forget(listOwner(user.serverId, user.id))
+		})
+	}
 	single<SessionRepository> {
 		SessionRepositoryImpl(get(), get(), get(), get(), get(defaultDeviceInfo), get(), get(), get(), onSessionChanged = {
 			get<LiveTvRepository>().clear()
