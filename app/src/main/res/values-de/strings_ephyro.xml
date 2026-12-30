@@ -503,4 +503,6 @@
 		<item quantity="one">%1$d Mal</item>
 		<item quantity="other">%1$d Mal</item>
 	</plurals>
+	<string name="search_recent">Zuletzt gesucht</string>
+	<string name="search_recent_clear">Verlauf löschen</string>
 </resources>

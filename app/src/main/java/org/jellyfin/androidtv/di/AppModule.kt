@@ -1,5 +1,6 @@
 package org.jellyfin.androidtv.di
 
+import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
@@ -73,6 +74,7 @@ import org.jellyfin.androidtv.ui.playback.stillwatching.StillWatchingViewModel
 import org.jellyfin.androidtv.ui.player.photo.ApiPhotoServer
 import org.jellyfin.androidtv.ui.player.photo.PhotoPlayerViewModel
 import org.jellyfin.androidtv.ui.player.video.videoStreamOptions
+import org.jellyfin.androidtv.ui.search.SearchHistory
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchRepositoryImpl
 import org.jellyfin.androidtv.ui.search.SearchViewModel
@@ -258,7 +260,11 @@ val appModule = module {
 	factory { NextFilmPartFinder(get()) }
 	viewModel { StillWatchingViewModel(get(), get(), get(), get()) }
 	viewModel { PhotoPlayerViewModel(ApiPhotoServer(get()), get()) }
-	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get())) }
+	single {
+		val sessions = get<SessionRepository>()
+		SearchHistory(androidContext().getSharedPreferences(SearchHistory.NAME, Context.MODE_PRIVATE)) { sessions.currentSession.value?.listOwner }
+	}
+	viewModel { SearchViewModel(get(), apiLibraryItemLoader(get()), get()) }
 	viewModel { (list: MarkedList) -> FavoritesViewModel(apiFavoritesLoader(get(), list), apiLibraryItemLoader(get()), list = list) }
 	viewModel {
 		HomeViewModel(

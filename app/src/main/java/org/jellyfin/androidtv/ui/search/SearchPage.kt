@@ -33,14 +33,17 @@ import org.jellyfin.androidtv.ui.base.EphyroColors
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.navigation.page.PageHost
+import org.jellyfin.androidtv.ui.search.composable.RecentSearches
 import org.jellyfin.androidtv.ui.search.composable.SearchTextInput
 import org.jellyfin.androidtv.ui.search.composable.SearchVoiceInput
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbar
 import org.jellyfin.androidtv.ui.shared.toolbar.MainToolbarActiveButton
 import org.jellyfin.androidtv.ui.tv.card.CardSettings
 import org.jellyfin.androidtv.ui.tv.card.ProvideCardEnvironment
+import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
 import org.jellyfin.androidtv.ui.tv.rows.CardGroupRowFactory
 import org.jellyfin.androidtv.ui.tv.rows.TvColumnRow
+import org.jellyfin.androidtv.ui.tv.rows.TvRowActions
 import org.jellyfin.androidtv.ui.tv.rows.TvRows
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsPage
 import org.jellyfin.androidtv.ui.tv.rows.TvRowsState
@@ -68,12 +71,24 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 		dataRefreshService.lastDeletedItemId?.let(viewModel::onItemDeleted)
 	}
 
+	override val actions: TvRowActions by lazy {
+		val cards = super.actions
+		object : TvRowActions by cards {
+			override fun onClick(rowKey: String, key: String, anchor: TvMenuAnchorSource) {
+				viewModel.remember(viewModel.results.value.query)
+				cards.onClick(rowKey, key, anchor)
+			}
+		}
+	}
+
 	@Composable
 	override fun Content() {
 		val results by viewModel.results.collectAsState()
+		val recent by viewModel.recent.collectAsState()
 		var query by rememberSaveable { mutableStateOf(openedWith.orEmpty()) }
 		val textInputFocusRequester = remember { FocusRequester() }
 		val waitingFocusRequester = remember { FocusRequester() }
+		val recentFocusRequester = remember { FocusRequester() }
 		val speechRecognizerAvailability = rememberSpeechRecognizerAvailability()
 
 		// Every search has a position of its own, so new results start at the top
@@ -93,6 +108,7 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 
 		fun submit() {
 			viewModel.searchImmediately(query)
+			viewModel.remember(query)
 			intoResults = true
 			// Note: We MUST change the focus to somewhere else when the keyboard is submitted because some vendors (like Amazon)
 			// will otherwise just keep showing a (fullscreen) keyboard, soft-locking the app.
@@ -108,6 +124,8 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 			// Opened with a query (voice search of the launcher), or restored after the app was ended; nothing new otherwise
 			viewModel.searchImmediately(query)
 			when {
+				// Not the search field: the keyboard of a Fire TV would cover the last searches
+				!intoResults && recent.isNotEmpty() -> recentFocusRequester.requestFocus()
 				!intoResults -> textInputFocusRequester.requestFocus()
 				results.rows.isEmpty() -> {
 					waiting = true
@@ -148,6 +166,19 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 						.focusRequester(textInputFocusRequester),
 				)
 			}
+
+			if (query.isBlank() && recent.isNotEmpty()) RecentSearches(
+				searches = recent,
+				focusRequester = recentFocusRequester,
+				onPick = {
+					query = it
+					submit()
+				},
+				onForget = {
+					textInputFocusRequester.requestFocus()
+					viewModel.forgetRecent()
+				},
+			)
 
 			Box(modifier = Modifier.fillMaxSize()) {
 				Box(

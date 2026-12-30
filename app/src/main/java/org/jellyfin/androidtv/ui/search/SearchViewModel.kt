@@ -40,6 +40,7 @@ class SearchResults(val query: String, val generation: Int, val rows: List<ItemR
 class SearchViewModel(
 	private val searchRepository: SearchRepository,
 	private val itemLoader: LibraryItemLoader,
+	private val history: SearchHistory,
 	private val workContext: CoroutineContext = Dispatchers.Default,
 ) : ViewModel() {
 	companion object {
@@ -78,6 +79,22 @@ class SearchViewModel(
 	private val _results = MutableStateFlow(SearchResults("", 0, emptyList()))
 	val results = _results.asStateFlow()
 	val selector = RowSelector(viewModelScope, results.map { it.rows })
+
+	private val _recent = MutableStateFlow(history.read())
+
+	/** The last searches of this account. */
+	val recent = _recent.asStateFlow()
+
+	/** [query] led somewhere: it was submitted, or something it found was opened. */
+	fun remember(query: String) {
+		history.add(query)
+		_recent.value = history.read()
+	}
+
+	fun forgetRecent() {
+		history.clear()
+		_recent.value = emptyList()
+	}
 
 	/** The cards are built with [factory]; a new one builds them again. */
 	fun setFactory(factory: GroupRowFactory) {

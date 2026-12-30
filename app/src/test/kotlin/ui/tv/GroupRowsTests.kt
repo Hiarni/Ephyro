@@ -8,6 +8,7 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
@@ -24,6 +25,7 @@ import org.jellyfin.androidtv.ui.favorites.MarkedList
 import org.jellyfin.androidtv.ui.itemhandling.BaseItemDtoBaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems
 import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems.userData
+import org.jellyfin.androidtv.ui.search.SearchHistory
 import org.jellyfin.androidtv.ui.search.SearchRepository
 import org.jellyfin.androidtv.ui.search.SearchViewModel
 import org.jellyfin.androidtv.ui.tv.card.CardModel
@@ -229,6 +231,7 @@ class GroupRowsTests : FunSpec({
 						}
 					},
 					itemLoader = { items.getValue(it)() },
+					history = SearchHistory(mockk(relaxed = true)) { null },
 					workContext = StandardTestDispatcher(testScheduler),
 				).also { it.setFactory(GroupCards); runCurrent() }
 			}, block)

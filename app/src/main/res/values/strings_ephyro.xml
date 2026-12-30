@@ -503,4 +503,6 @@
 		<item quantity="one">%1$d time</item>
 		<item quantity="other">%1$d times</item>
 	</plurals>
+	<string name="search_recent">Recent searches</string>
+	<string name="search_recent_clear">Clear history</string>
 </resources>

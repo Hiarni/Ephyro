@@ -159,21 +159,17 @@ private val RailCounterGap = 6.dp
 // The letter bar starts 16 + 12 = 28 dp below the chips (marginTop 28dp), the footer below the grid is 31 dp high
 private val RailTop = 12.dp
 private val FooterHeight = 31.dp
-private val ChipNormal get() = EphyroColors.Accent.copy(alpha = 0.15f)
-private val ChipText get() = EphyroColors.OnTint
 private val RailText get() = EphyroColors.TextFaint
 private val RailActive get() = EphyroColors.Second.copy(alpha = 0.25f)
 private val CounterMuted get() = RailText
 // Tiles while the first page loads: the cards' surface, a little lighter than the ground
 private val PlaceholderColor get() = EphyroColors.Surface
-private val ChipRadius = 18.dp
 // Space before every chip but the first (marginStart 8dp); the settings button had none
 private val ChipGap = 8.dp
 // Button.Icon at most 26 dp high with 4 dp padding: the 24 dp icon shrinks to 18 dp
 private val SettingsSize = 26.dp
 private val SettingsPadding = 4.dp
 // Selector fade between normal, switched on and focused (button_fade_duration)
-private const val CHIP_FADE_MS = 200
 private val LetterShape = RoundedCornerShape(7.dp)
 
 /** What the library screen shows of the item that has the focus; set by [TvLibraryPage]. */
@@ -594,47 +590,6 @@ private fun LibraryChipRow(
 			)
 		}
 		if (chips.showSettings) LibrarySettingsButton(chipModifier(LibraryChipId.SETTINGS, gap = false), onClick = actions.onSettings)
-	}
-}
-
-/**
- * A Tiefsee chip: icon and text in a pill, violet when switched on, light lavender when focused. The ground fades
- * between them like the old selector; it is read while drawing, so the fade only redraws the chip.
- */
-@Composable
-private fun LibraryChip(@DrawableRes icon: Int, label: String, active: Boolean, modifier: Modifier, onClick: () -> Unit) {
-	val interactionSource = remember { MutableInteractionSource() }
-	val focused by interactionSource.collectIsFocusedAsState()
-	val background = animateColorAsState(
-		targetValue = when {
-			focused -> EphyroColors.Text
-			active -> EphyroColors.Accent
-			else -> ChipNormal
-		},
-		animationSpec = tween(CHIP_FADE_MS),
-		label = "chip",
-	)
-	// The text colour switched at once (a colour state list does not fade)
-	val content = if (focused || active) EphyroColors.Background else ChipText
-
-	Row(
-		modifier = modifier
-			.drawBehind {
-				val radius = ChipRadius.toPx().coerceAtMost(size.minDimension / 2)
-				drawRoundRect(background.value, cornerRadius = CornerRadius(radius))
-			}
-			.clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-			.padding(horizontal = 12.dp, vertical = 4.dp),
-		horizontalArrangement = Arrangement.spacedBy(6.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Icon(
-			imageVector = ImageVector.vectorResource(icon),
-			contentDescription = label,
-			tint = content,
-			modifier = Modifier.size(16.dp),
-		)
-		Text(text = label, fontSize = 13.sp, color = content, maxLines = 1, style = paddedTextStyle())
 	}
 }
 
