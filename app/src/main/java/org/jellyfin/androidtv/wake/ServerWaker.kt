@@ -12,6 +12,7 @@ import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.exception.ApiClientException
 import org.jellyfin.sdk.api.client.extensions.systemApi
+import org.jellyfin.sdk.model.api.PublicSystemInfo
 import timber.log.Timber
 import java.io.File
 import java.io.IOException
@@ -93,11 +94,16 @@ class ServerWaker(private val store: SharedPreferences, private val network: Wak
 	}
 }
 
+/**
+ * While it starts, the server answers already but takes no sign-in yet. It says then that it was never set up, and in a spelling that
+ * leaves every field empty here.
+ */
+fun PublicSystemInfo.isReady() = startupWizardCompleted == true
+
 class LocalWakeNetwork(private val jellyfin: Jellyfin) : WakeNetwork {
 	override suspend fun answers(server: Server, within: Duration): Boolean = withTimeoutOrNull(within) {
 		try {
-			withContext(Dispatchers.IO) { jellyfin.createApi(server.address).systemApi.getPublicSystemInfo() }
-			true
+			withContext(Dispatchers.IO) { jellyfin.createApi(server.address).systemApi.getPublicSystemInfo().content }.isReady()
 		} catch (error: ApiClientException) {
 			Timber.d(error, "The server does not answer yet")
 			false

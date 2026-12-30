@@ -83,7 +83,14 @@ fun SettingsAuthenticationServerScreen(serverId: UUID) {
 			}
 			address != null
 		},
-		onClose = { askMac = false },
+		onClose = {
+			askMac = false
+			// Without the address there is nobody to wake
+			if (mac == null) {
+				wakes = false
+				waker.setOn(serverId, false)
+			}
+		},
 	)
 
 	SettingsColumn(

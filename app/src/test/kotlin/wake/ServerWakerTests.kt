@@ -10,7 +10,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
 import org.jellyfin.androidtv.auth.model.Server
+import org.jellyfin.sdk.model.api.PublicSystemInfo
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -86,6 +88,14 @@ class ServerWakerTests : FunSpec({
 			// Two waits of two and five seconds and a last one of two
 			second shouldBe 15
 		}
+	}
+
+	test("a server that is still starting is not there yet") {
+		PublicSystemInfo(startupWizardCompleted = false).isReady() shouldBe false
+		PublicSystemInfo(startupWizardCompleted = true).isReady() shouldBe true
+		Json { ignoreUnknownKeys = true }.decodeFromString<PublicSystemInfo>(
+			"""{"serverName":"Demo","version":"12.4.0","startupWizardCompleted":false}"""
+		).isReady() shouldBe false
 	}
 
 	test("after ninety seconds it gives up") {
