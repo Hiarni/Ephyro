@@ -101,14 +101,14 @@ class DataRefreshService {
 	private val stopReported = MutableStateFlow(true)
 
 	/** Where a title was stopped here, and when the server knew. */
-	private class Stopped(val item: UUID, val position: Duration, val at: Instant, val toldAt: Instant? = null)
+	private class Stopped(val item: UUID, val position: Duration, val episode: Boolean, val at: Instant, val toldAt: Instant? = null)
 
 	@Volatile
 	private var stopped: Stopped? = null
 
-	/** A playback ended here at [position], the server does not know it yet. */
-	fun playbackEnded(item: UUID? = null, position: Duration? = null, at: Instant = Instant.now()) {
-		stopped = if (item == null || position == null) null else Stopped(item, position, at)
+	/** A playback, maybe of an [episode], ended here at [position], the server does not know it yet. */
+	fun playbackEnded(item: UUID? = null, position: Duration? = null, at: Instant = Instant.now(), episode: Boolean = false) {
+		stopped = if (item == null || position == null) null else Stopped(item, position, episode, at)
 		stopReported.value = false
 	}
 
@@ -121,8 +121,18 @@ class DataRefreshService {
 		return item.stoppedAt(own.position)
 	}
 
-	/** The title stopped here last, in case the server could not know that yet when it was asked at [asked]. */
-	fun stoppedUnknown(asked: Instant, now: Instant = Instant.now()): UUID? = notKnownAt(asked, now)?.item
+	/**
+	 * Whether [next], the next episode as the server told when it was asked at [asked], still is the next one. Not after it was
+	 * watched to its end or marked, or another one was watched.
+	 */
+	fun isStillNext(next: BaseItemDto, asked: Instant, now: Instant = Instant.now()): Boolean {
+		val own = notKnownAt(asked, now)
+		return when {
+			own?.item == next.id -> (next.stoppedAt(own.position).userData?.playbackPositionTicks ?: 0L) > 0L
+			own?.episode == true -> false
+			else -> lastTvPlayback?.isAfter(asked) != true && next.id !in changedSince(asked)
+		}
+	}
 
 	private fun notKnownAt(asked: Instant, now: Instant): Stopped? = stopped?.takeIf { own ->
 		if (own.toldAt == null) JavaDuration.between(own.at, now) <= UNREPORTED_FOR else asked.isBefore(own.toldAt)
@@ -140,7 +150,7 @@ class DataRefreshService {
 
 	/** The server was told where the playback of [item] ended; without an item it can not be told now. */
 	fun playbackReported(item: UUID? = null, at: Instant = Instant.now()) {
-		stopped?.takeIf { it.item == item && it.toldAt == null }?.let { stopped = Stopped(it.item, it.position, it.at, at) }
+		stopped?.takeIf { it.item == item && it.toldAt == null }?.let { stopped = Stopped(it.item, it.position, it.episode, it.at, at) }
 		stopReported.value = true
 	}
 

@@ -562,17 +562,13 @@ class ItemDetailsViewModel(
 				refresh.awaitPlaybackReported(START_WAIT_MS / 2)
 				NextUp(attempt("the next episode") { nextUpNow(item.id) })
 			}
-			// Another episode was watched since, or this one to its end: only the server knows which one is next
-			val certain = known != null && refresh.stoppedUnknown(nextUpAskedAt, now()).let { stopped ->
-				stopped == null || stopped == known.id && hasPosition(refresh.withOwnPosition(known, nextUpAskedAt, now()))
-			}
+			// Otherwise only the server knows which one it is now
+			val certain = known != null && refresh.isStillNext(known, nextUpAskedAt, now())
 			val answer = if (certain) withTimeoutOrNull(START_WAIT_MS) { request() } else request()
 			val next = if (answer != null) answer.item else known?.let { refresh.withOwnPosition(it, nextUpAskedAt, now()) }
 			_events.trySend(if (next == null) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Resume(next))
 		} ?: playJob
 	}
-
-	private fun hasPosition(item: BaseItemDto) = (item.userData?.playbackPositionTicks ?: 0L) > 0L
 
 	fun playLocalTrailers() {
 		playJob = change(DetailAction.TRAILER) {

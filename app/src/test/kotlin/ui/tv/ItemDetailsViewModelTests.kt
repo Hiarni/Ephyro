@@ -41,6 +41,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 
 internal class FakeServer : DetailServer {
@@ -526,7 +527,7 @@ class ItemDetailsViewModelTests : FunSpec({
 
 	test("after another episode only the server knows which one is next") {
 		val second = detailItem(BaseItemKind.EPISODE, "2").copy(seriesId = series.id)
-		seriesWaiting({ refresh.playbackEnded(second.id, 20.minutes, now) }) {
+		seriesWaiting({ refresh.playbackEnded(second.id, 20.minutes, now, episode = true) }) {
 			settle(5_000)
 			events.filterIsInstance<DetailEvent.Resume>().shouldBeEmpty()
 			server.next = second
@@ -535,6 +536,22 @@ class ItemDetailsViewModelTests : FunSpec({
 			val started = (events.last() as DetailEvent.Resume).item
 			started.id shouldBe second.id
 			started.userData?.playbackPositionTicks shouldBe 20 * TICKS_PER_MINUTE
+		}
+	}
+
+	test("an episode watched to its end or marked is not started again while the server is slow") {
+		val watched: Page.(BaseItemDto) -> Unit = { known -> refresh.playbackEnded(known.id, Duration.ZERO, now, episode = true) }
+		val marked: Page.(BaseItemDto) -> Unit = { known -> refresh.userDataChanged(listOf(known.id), now) }
+		for (change in listOf(watched, marked)) seriesWaiting(change) {
+			settle(5_000)
+			events.filterIsInstance<DetailEvent.Resume>().shouldBeEmpty()
+		}
+	}
+
+	test("a film or trailer watched in between does not keep the next episode waiting") {
+		seriesWaiting({ refresh.playbackEnded(movie.id, 20.minutes, now) }) { known ->
+			settle(2_100)
+			(events.last() as DetailEvent.Resume).item.id shouldBe known.id
 		}
 	}
 

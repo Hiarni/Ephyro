@@ -141,7 +141,10 @@ internal fun Flow<PlayerBackendEvent>.launchRefreshMarkers(
 ): Job = onEach { event ->
 	val changes = tracker.onEvent(event) ?: return@onEach
 	dataRefreshService.applyChanges(changes)
-	if (changes.lastPlayback != null) dataRefreshService.playbackEnded(event.eventStream?.queueEntry?.baseItem?.id, event.endPosition)
+	if (changes.lastPlayback != null) {
+		val item = event.eventStream?.queueEntry?.baseItem
+		dataRefreshService.playbackEnded(item?.id, event.endPosition, episode = item?.type == BaseItemKind.EPISODE)
+	}
 }.launchIn(scope)
 
 /**

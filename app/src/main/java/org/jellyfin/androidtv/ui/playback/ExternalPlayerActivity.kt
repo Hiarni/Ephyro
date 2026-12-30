@@ -301,7 +301,8 @@ class ExternalPlayerActivity : ComponentActivity() {
 			}
 			dataRefreshService.onStopReported(item.id.toUUID(), told = true)
 		}
-		dataRefreshService.playbackEnded(item.id.toUUID(), endPosition)
+		// Without a position the server takes it for watched
+		dataRefreshService.playbackEnded(item.id.toUUID(), endPosition ?: Duration.ZERO, episode = item.type == BaseItemKind.EPISODE)
 		runCatching { tell() }.onFailure { error ->
 			dataRefreshService.onStopReported(item.id.toUUID(), told = false)
 			Timber.w(error, "Failed to report playback stop event")

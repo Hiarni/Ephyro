@@ -275,8 +275,9 @@ class AuthenticationRepositoryImpl(
 	fun endRevoked() {
 		scope.launch {
 			for (access in authenticationStore.getRevoked()) {
-				// Signed in again with the same access: it has to stay
-				if (authenticationStore.getServers().values.any { server -> server.users.values.any { it.accessToken == access.accessToken } }) {
+				// Signed in again with the same access: it has to stay. Not when only the app ended while signing out
+				val users = authenticationStore.getServers().values.flatMap { it.users.values }
+				if (users.any { it.accessToken == access.accessToken && it.lastUsed > access.revokedAt }) {
 					authenticationStore.removeRevoked(access)
 					continue
 				}

@@ -121,10 +121,22 @@ class LogoutTests : FunSpec({
 
 	test("an access somebody is signed in with again is not ended") {
 		Setup(session = null).apply {
-			revoked += RevokedAccess("http://demo.test", user.id, "geheim", revokedAt = System.currentTimeMillis())
+			val revokedAt = System.currentTimeMillis()
+			stored = stored.copy(lastUsed = revokedAt + 1)
+			revoked += RevokedAccess("http://demo.test", user.id, "geheim", revokedAt)
 			repository.endRevoked()
 			coVerify(exactly = 0) { sessions.reportSessionEnded() }
 			revoked.size shouldBe 0
+		}
+	}
+
+	test("signing out goes on after the app ended in the middle of it") {
+		Setup(session = null).apply {
+			val revokedAt = System.currentTimeMillis()
+			stored = stored.copy(lastUsed = revokedAt - 1)
+			revoked += RevokedAccess("http://demo.test", user.id, "geheim", revokedAt)
+			repository.endRevoked()
+			coVerify(exactly = 1) { sessions.reportSessionEnded() }
 		}
 	}
 
