@@ -74,6 +74,9 @@ data class LibraryPage(
 	val stored: Boolean = false,
 ) {
 	val fullyLoaded: Boolean get() = total >= 0 && entries.size >= total
+
+	/** How many titles of the running query are there: the [stored] cards are none of them. */
+	val loaded: Int get() = if (stored) 0 else entries.size
 }
 
 /**
@@ -215,7 +218,7 @@ class LibraryPager(
 		if (current.fullyLoaded) return false
 		val source = source ?: return false
 		_state.update { it.copy(loading = true, error = null) }
-		fetchPage(source, if (current.stored) 0 else current.entries.size)
+		fetchPage(source, current.loaded)
 		return true
 	}
 
@@ -243,7 +246,7 @@ class LibraryPager(
 		while (true) {
 			val current = _state.value
 			if (current.generation != generation) return null
-			if (index < current.entries.size) return index
+			if (index < current.loaded) return index
 			val running = job
 			if (current.loading && running != null && running.isActive) {
 				if (nextPageEnd in 1..index) {
@@ -258,7 +261,7 @@ class LibraryPager(
 			}
 			if (current.fullyLoaded) return (current.entries.size - 1).takeIf { it >= 0 }
 			val source = source ?: return null
-			val start = current.entries.size
+			val start = current.loaded
 			// The background loading may ask for the next items already: its requests are used, the rest is asked for
 			val borrowed = aheadFrom(start)
 			val covered = borrowed.lastOrNull()?.let { it.range.last + 1 } ?: start
@@ -276,7 +279,7 @@ class LibraryPager(
 			val after = _state.value
 			if (after.generation != generation || after.error != null) return null
 			// Only items it had already: the server holds fewer than it counted, go to what is there
-			if (after.entries.size == current.entries.size) return index.coerceAtMost(after.entries.size - 1).takeIf { it >= 0 }
+			if (after.loaded == current.loaded) return index.coerceAtMost(after.entries.size - 1).takeIf { it >= 0 }
 		}
 	}
 
@@ -286,7 +289,7 @@ class LibraryPager(
 		val current = _state.value
 		if (current.loading) return
 		_state.update { it.copy(loading = true, error = null) }
-		fetchPage(source, if (current.stored) 0 else current.entries.size)
+		fetchPage(source, current.loaded)
 	}
 
 	// The next page from [start], with the requests of the background loading on their way for it
@@ -382,7 +385,9 @@ class LibraryPager(
 		val entries = current.entries.toMutableList()
 		if (item == null) {
 			entries.removeAt(index)
-			_state.value = current.copy(entries = entries, total = (current.total - 1).coerceAtLeast(entries.size))
+			// Without an answer of the server yet the number of titles stays unknown
+			val total = if (current.total < 0) current.total else (current.total - 1).coerceAtLeast(entries.size)
+			_state.value = current.copy(entries = entries, total = total)
 		} else {
 			entries[index] = entryFactory.create(item, old.model.key)
 			_state.value = current.copy(entries = entries)
@@ -598,7 +603,7 @@ class LibraryPager(
 		borrowed: List<AheadRequest> = emptyList(),
 	) {
 		val generation = _state.value.generation
-		val start = _state.value.let { if (it.stored) 0 else it.entries.size }
+		val start = _state.value.loaded
 		_pending.value = LibraryPendingPages(generation)
 		val ranges = borrowed.map { it.range } + parts
 		nextPageEnd = if (nextPage && ranges.isNotEmpty()) ranges.maxOf { it.last } + 1 else -1

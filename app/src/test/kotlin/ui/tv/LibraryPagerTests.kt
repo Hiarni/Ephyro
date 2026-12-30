@@ -112,6 +112,38 @@ class LibraryPagerTests : FunSpec({
 		}
 	}
 
+	test("a jump after the first page failed loads from the start, not behind the cards of the last visit") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(60))
+			source.failing += 0
+			pager.load({ source.items.take(8).reversed() }, source)
+			advanceUntilIdle()
+			pager.state.value.stored shouldBe true
+
+			pager.loadThrough(20) shouldBe 20
+			val page = pager.state.value
+			page.stored shouldBe false
+			page.entries.map { it.id } shouldBe source.items.take(page.entries.size).map { it.id }
+		}
+	}
+
+	test("a card that leaves before the server answered does not make the list look complete") {
+		runTest {
+			val pager = pager()
+			val source = SlowSource(pagerItems(30))
+			source.failing += 0
+			pager.load({ source.items.take(8) }, source)
+			advanceUntilIdle()
+
+			pager.replace(source.items[3].id, null)
+			pager.state.value.total shouldBe -1
+			pager.loadMore() shouldBe true
+			advanceUntilIdle()
+			pager.state.value.total shouldBe 30
+		}
+	}
+
 	test("the next page loads about 100 / 1.7 items before the end, one at a time") {
 		runTest {
 			val pager = pager(pageSize = 100)
