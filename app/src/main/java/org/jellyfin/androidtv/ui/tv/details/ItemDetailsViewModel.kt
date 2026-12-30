@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
@@ -94,6 +95,8 @@ class ItemDetailsViewModel(
 	private val refresh: DataRefreshService,
 	/** The description of a series recording, made from its options. */
 	private val seriesOverview: (SeriesTimerInfoDto) -> String,
+	/** The title may be there already: its card had the focus. */
+	private val ahead: ItemAhead? = null,
 	private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
 	private val _state = MutableStateFlow<DetailState?>(null)
@@ -148,6 +151,13 @@ class ItemDetailsViewModel(
 				showTimer(timer)
 				return@launch
 			}
+			val known = if (arguments.channelId == null) arguments.itemId?.let { ahead?.take(it) } else null
+			if (known != null) {
+				val state = DetailState(known.item, arguments.program)
+				show(state)
+				if (!known.fresh) checkItem(state)
+				return@launch
+			}
 			val state = attempt("the title", R.string.title_load_failed) { loadState() }
 			when {
 				state == null -> _events.trySend(DetailEvent.Leave)
@@ -157,6 +167,13 @@ class ItemDetailsViewModel(
 				else -> show(state)
 			}
 		}
+	}
+
+	/** What was shown at once may have changed on the server; nothing happens when it did not, or the user changed it here. */
+	private suspend fun checkItem(shown: DetailState) {
+		val item = attempt("the title") { server.item(shown.item.id) } ?: return
+		val state = _state.value ?: return
+		if (state.item === shown.item && item != shown.item) _state.value = state.with(item)
 	}
 
 	private suspend fun loadState(): DetailState? {

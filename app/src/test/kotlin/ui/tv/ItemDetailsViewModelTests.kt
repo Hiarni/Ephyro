@@ -20,6 +20,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.ui.livetv.toProgram
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.details.DetailArguments
@@ -133,10 +134,14 @@ internal class FakeServer : DetailServer {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ItemDetailsViewModelTests : FunSpec({
-	class Page(val scope: TestScope, val server: FakeServer, arguments: DetailArguments) {
+	class Page(val scope: TestScope, val server: FakeServer, arguments: DetailArguments, before: Page.(ItemAhead) -> Unit = {}) {
 		val refresh = DataRefreshService()
 		val now: Instant get() = Instant.ofEpochMilli(scope.testScheduler.currentTime)
-		val model = ItemDetailsViewModel(arguments, server, refresh, { "Text ${it.prePaddingSeconds}" }, { now })
+		val ahead = ItemAhead(scope.backgroundScope, { "me" }, refresh, { now }) { server.item(it) }
+		val model = run {
+			before(ahead)
+			ItemDetailsViewModel(arguments, server, refresh, { "Text ${it.prePaddingSeconds}" }, ahead, { now })
+		}
 		val events = mutableListOf<DetailEvent>()
 
 		init {
@@ -167,10 +172,10 @@ class ItemDetailsViewModelTests : FunSpec({
 		}
 	}
 
-	fun page(arguments: FakeServer.() -> DetailArguments, block: Page.() -> Unit) = runTest {
+	fun page(arguments: FakeServer.() -> DetailArguments, before: Page.(ItemAhead) -> Unit = {}, block: Page.() -> Unit) = runTest {
 		Dispatchers.setMain(StandardTestDispatcher(testScheduler))
 		val server = FakeServer()
-		val page = Page(this, server, server.arguments())
+		val page = Page(this, server, server.arguments(), before)
 		try {
 			page.block()
 		} finally {
@@ -179,11 +184,51 @@ class ItemDetailsViewModelTests : FunSpec({
 		}
 	}
 
-	fun page(item: BaseItemDto, block: Page.() -> Unit) = page({ DetailArguments(put(item).id) }, block)
+	fun page(item: BaseItemDto, block: Page.() -> Unit) = page({ DetailArguments(put(item).id) }, block = block)
+
+	/** The page of [item], whose card had the focus for [rested] ms before. */
+	fun pageAfterRest(item: BaseItemDto, rested: Long, then: FakeServer.() -> Unit = {}, block: Page.() -> Unit) =
+		page({ DetailArguments(put(item).id) }, { ahead ->
+			ahead.onRest(item)
+			settle(rested)
+			server.then()
+		}, block)
 
 	val movie = detailItem(BaseItemKind.MOVIE)
 	val series = detailItem(BaseItemKind.SERIES)
 	val episode = detailItem(BaseItemKind.EPISODE, "1").copy(seriesId = series.id)
+
+	test("the title of the card with the focus is there at once, without another request") {
+		pageAfterRest(movie, rested = 500, then = { wait = CompletableDeferred() }) {
+			item shouldBe movie
+			server.requests shouldContainExactly listOf("item")
+		}
+	}
+
+	test("a title still on its way is waited for, not asked for twice") {
+		val answer = CompletableDeferred<Unit>()
+		page({ wait = answer; DetailArguments(put(movie).id) }, { ahead -> ahead.onRest(movie); settle(500) }) {
+			model.state.value.shouldBeNull()
+			answer.complete(Unit)
+			settle()
+			item shouldBe movie
+			server.requests shouldContainExactly listOf("item")
+		}
+	}
+
+	test("a title loaded a while ago shows at once and is checked") {
+		val watched = movie.copy(userData = detailUserData(played = true))
+		pageAfterRest(movie, rested = 30_000, then = { put(watched) }) {
+			item shouldBe watched
+			server.requests shouldContainExactly listOf("item", "item")
+		}
+	}
+
+	test("a title loaded ahead that failed is asked for again") {
+		page({ failing = "item"; DetailArguments(put(movie).id) }, { ahead -> ahead.onRest(movie); settle(500); server.failing = null }) {
+			item shouldBe movie
+		}
+	}
 
 	test("a title that cannot be loaded says so and leads back at once") {
 		page({ DetailArguments(UUID.randomUUID()) }) {

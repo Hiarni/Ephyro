@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
+import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.GridButton
@@ -50,6 +51,7 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 	private val itemLauncher by inject<ItemLauncher>()
 	private val keyProcessor by inject<KeyProcessor>()
 	private val imageLoader by inject<ImageLoader>()
+	private val itemAhead by inject<ItemAhead>()
 	private val cardPlayback by inject<PlaybackHelper>()
 	private val settingsViewModel by activity.viewModel<SettingsViewModel>()
 	protected val focusMemory by memory<TvFocusViewModel>()
@@ -126,7 +128,10 @@ abstract class TvRowsPage(host: PageHost) : Page(host) {
 		lifecycleScope.launch {
 			repeatOnLifecycle(Lifecycle.State.RESUMED) {
 				// Nothing selected: the backdrop of the screen before does not belong here
-				selector.selection.collect { showBackdrop(it ?: RowSelection.None) }
+				selector.selection.collect { selection ->
+					showBackdrop(selection ?: RowSelection.None)
+					selection?.entry?.row?.baseItem?.let(itemAhead::onRest)
+				}
 			}
 		}
 

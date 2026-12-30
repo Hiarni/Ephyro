@@ -20,7 +20,6 @@ import org.jellyfin.androidtv.ui.tv.library.libraryArtistsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryItemsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryLetterPlace
 import org.jellyfin.androidtv.ui.tv.library.libraryLetterRange
-import org.jellyfin.androidtv.ui.tv.library.libraryMediaDetailsRequest
 import org.jellyfin.androidtv.ui.tv.library.libraryNames
 import org.jellyfin.androidtv.ui.tv.library.libraryPart
 import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
@@ -83,16 +82,6 @@ class LibraryQueryTests : FunSpec({
 		request.nameStartsWith shouldBe "B"
 		request.startIndex.shouldBeNull()
 		request.limit.shouldBeNull()
-	}
-
-	test("the header asks for the media details of one title alone: its sources with their streams, nothing else") {
-		val id = UUID.randomUUID()
-		val request = libraryMediaDetailsRequest(id)
-		request.ids.orEmpty().toList() shouldBe listOf(id)
-		request.fields.orEmpty().toSet() shouldBe setOf(ItemFields.MEDIA_SOURCES)
-		request.enableImages shouldBe false
-		request.enableUserData shouldBe false
-		request.enableTotalRecordCount shouldBe false
 	}
 
 	test("every grid request asks only for what cards, header and letter bar show, nothing the server looks up per item") {

@@ -33,6 +33,7 @@ import org.jellyfin.androidtv.constant.CustomMessage
 import org.jellyfin.androidtv.constant.GridDirection
 import org.jellyfin.androidtv.constant.ImageType
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
+import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.data.service.BackgroundService
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.base.JellyfinTheme
@@ -131,6 +132,7 @@ class TvLibraryPage(
 	private val motionSettings by inject<MotionSettings>()
 	private val settingsAccess by inject<LibrarySettingsRepositoryAccess>()
 	private val backgroundService by inject<BackgroundService>()
+	private val itemAhead by inject<ItemAhead>()
 	private val itemLauncher by inject<ItemLauncher>()
 	private val navigationRepository by inject<NavigationRepository>()
 	private val playbackHelper by inject<PlaybackHelper>()
@@ -533,6 +535,7 @@ class TvLibraryPage(
 		if (HomeBackdrop.isLibraryEnabled(userPreferences, folder.id)) backgroundService.setBackground(entry.item)
 		else backgroundService.clearBackgrounds()
 		val item = entry.item
+		itemAhead.onRest(item)
 		header.value = LibraryHeader(entry.row.getFullName(context).orEmpty(), item) {
 			headerMedia.value?.takeIf { it.itemId == item.id }?.source ?: item.mediaSources?.firstOrNull()
 		}

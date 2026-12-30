@@ -374,22 +374,6 @@ fun interface LibraryMediaDetailsLoader {
 	suspend fun load(id: UUID): MediaSourceInfo?
 }
 
-/** What the header asks for one title: only its media sources (with their streams), no images, user data or total. */
-fun libraryMediaDetailsRequest(id: UUID): GetItemsRequest = GetItemsRequest(
-	ids = listOf(id),
-	fields = setOf(ItemFields.MEDIA_SOURCES),
-	enableImages = false,
-	enableUserData = false,
-	enableTotalRecordCount = false,
-)
-
-/** Media details from the server on the IO dispatcher. */
-fun apiLibraryMediaDetailsLoader(api: ApiClient) = LibraryMediaDetailsLoader { id ->
-	withContext(Dispatchers.IO) {
-		api.itemsApi.getItems(libraryMediaDetailsRequest(id)).content.items.firstOrNull()?.mediaSources?.firstOrNull()
-	}
-}
-
 /** Loads single items from the server on the IO dispatcher. */
 fun apiLibraryItemLoader(api: ApiClient) = LibraryItemLoader { id ->
 	withContext(Dispatchers.IO) { api.userLibraryApi.getItem(itemId = id).content }

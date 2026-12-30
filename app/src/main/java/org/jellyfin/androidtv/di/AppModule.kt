@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.di
 
 import android.content.Context
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import coil3.ImageLoader
 import coil3.annotation.ExperimentalCoilApi
 import coil3.gif.AnimatedImageDecoder
@@ -26,6 +27,7 @@ import org.jellyfin.androidtv.data.repository.ApiPlaylistRepository
 import org.jellyfin.androidtv.data.repository.CustomMessageRepository
 import org.jellyfin.androidtv.data.repository.CustomMessageRepositoryImpl
 import org.jellyfin.androidtv.data.repository.ExternalAppRepository
+import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.data.repository.ItemMutationRepository
 import org.jellyfin.androidtv.data.repository.ItemMutationRepositoryImpl
@@ -108,9 +110,9 @@ import org.jellyfin.androidtv.ui.tv.home.nowPlayingTracks
 import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
+import org.jellyfin.androidtv.ui.tv.library.LibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
-import org.jellyfin.androidtv.ui.tv.library.apiLibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
 import org.jellyfin.androidtv.ui.tv.music.NowPlayingViewModel
 import org.jellyfin.androidtv.ui.tv.music.nowPlayingChanges
@@ -232,6 +234,17 @@ val appModule = module {
 			owner = { sessions.currentSession.value?.listOwner },
 		)
 	}
+	// The title of the card with the focus, for its details page
+	single {
+		val sessions = get<SessionRepository>()
+		val loader = apiLibraryItemLoader(get())
+		ItemAhead(
+			scope = ProcessLifecycleOwner.get().lifecycleScope,
+			owner = { sessions.currentSession.value?.listOwner },
+			refresh = get(),
+			load = loader::load,
+		)
+	}
 	single<UserViewsRepository> {
 		UserViewsRepositoryImpl(
 			loader = apiUserViewsLoader(get()),
@@ -305,7 +318,8 @@ val appModule = module {
 			settingsAccess = get<LibrarySettingsRepositoryAccess>(),
 			refreshSignals = DataRefreshLibrarySignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
-			mediaDetailsLoader = apiLibraryMediaDetailsLoader(get()),
+			// With everything a details page needs: OK opens it at once
+			mediaDetailsLoader = LibraryMediaDetailsLoader { id -> get<ItemAhead>().item(id)?.mediaSources?.firstOrNull() },
 		)
 	}
 
@@ -353,6 +367,7 @@ val appModule = module {
 			server = get<DetailServer>(),
 			refresh = get(),
 			seriesOverview = { timer -> timer.getSeriesOverview(androidContext()) },
+			ahead = get(),
 		)
 	}
 
