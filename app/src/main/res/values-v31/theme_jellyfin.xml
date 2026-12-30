@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Newer systems show the app icon here, only the colour is ours -->
+    <style name="Theme.Jellyfin.Start">
+        <item name="android:windowBackground">@drawable/start_window</item>
+        <item name="android:windowSplashScreenBackground">@color/tiefsee_background</item>
+    </style>
+</resources>

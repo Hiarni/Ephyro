@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Size and place of the logo as in SplashScreen -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/tiefsee_background" />
+    <item
+        android:width="400dp"
+        android:height="114.286dp"
+        android:drawable="@drawable/app_logo"
+        android:gravity="center" />
+</layer-list>

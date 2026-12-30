@@ -8,4 +8,9 @@
         <item name="android:colorAccent">@color/ephyro_violet</item>
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
+
+    <!-- What the system shows until the app draws for the first time: the same as the page that follows -->
+    <style name="Theme.Jellyfin.Start">
+        <item name="android:windowBackground">@drawable/start_window</item>
+    </style>
 </resources>
