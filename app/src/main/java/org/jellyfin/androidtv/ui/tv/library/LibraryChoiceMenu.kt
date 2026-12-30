@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -82,6 +83,9 @@ private val CheckGap = 12.dp
 private val EntryFontSize = 15.sp
 private val DetailFontSize = 13.sp
 private val DetailGap = 28.dp
+
+/** Leaves the label its place beside a long name. */
+private val DetailMaxWidth = 180.dp
 private const val DETAIL_ALPHA = 0.7f
 private const val DIVIDER_ALPHA = 0.15f
 
@@ -479,7 +483,8 @@ private fun ChoiceRow(entry: LibraryChoice, modifier: Modifier, onClick: () -> U
 				text = entry.detail,
 				fontSize = DetailFontSize,
 				maxLines = 1,
-				modifier = Modifier.alpha(DETAIL_ALPHA),
+				overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.widthIn(max = DetailMaxWidth).alpha(DETAIL_ALPHA),
 			)
 		}
 	}
