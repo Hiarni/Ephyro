@@ -6,7 +6,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -115,6 +114,9 @@ const val RESUME_REFRESH_DELAY_MS = 500L
 
 /** Several changes in a row are one. */
 private const val CHANGE_DEBOUNCE_MS = 500L
+
+/** So many cards that are not where they were are asked for one by one. */
+private const val MAX_MISSING = 10
 
 /**
  * Time the letter index waits after the first page of a library came, so the covers of the first screen get the
@@ -719,31 +721,54 @@ class LibraryBrowseViewModel(
 		viewModelScope.launch { refreshItem(id) }
 	}
 
-	private suspend fun refreshItem(id: UUID) {
-		if (page.value.entries.none { it.id == id }) return
+	/** False without an answer. */
+	private suspend fun refreshItem(id: UUID): Boolean {
+		if (page.value.entries.none { it.id == id }) return true
 		val item = try {
 			itemLoader.load(id)
 		} catch (error: InvalidStatusException) {
 			if (error.status != HTTP_NOT_FOUND) {
 				Timber.w(error, "Unable to refresh the changed item")
-				return
+				return false
 			}
 			null
 		} catch (error: ApiClientException) {
 			Timber.w(error, "Unable to refresh the changed item")
-			return
+			return false
 		}
 		pager.replace(id, item?.takeIf { _query.value.matches(it, kind) })
 		followFocus()
+		return true
 	}
 
 	/** The titles watched or marked elsewhere, wherever they stand in the grid, as long as it is shown. */
 	private suspend fun followChanges(): Unit = refreshSignals.changes.collectLatest {
 		delay(CHANGE_DEBOUNCE_MS)
-		// Not cut short by the next change: what was taken here would be lost
-		withContext(NonCancellable) {
-			refreshSignals.takeChangedItems().forEach { refreshItem(it) }
+		val taken = refreshSignals.takeChangedItems()
+		if (taken == null) anyChanged = true else changed += taken
+		for (pause in listOf(0L) + ROW_RETRY_DELAYS_MS) {
+			delay(pause)
+			if (refreshChanged()) break
 		}
+	}
+
+	/** Changed on the server, not loaded again yet. */
+	private val changed = LinkedHashSet<UUID>()
+
+	/** Changes may have been missed: the cards around the focus are asked for again, the whole library would be too much. */
+	private var anyChanged = false
+
+	/** True when nothing is left to do. */
+	private suspend fun refreshChanged(): Boolean {
+		if (anyChanged) {
+			val missing = pager.refreshAround(_focusedIndex.value) ?: return false
+			anyChanged = false
+			// Watched meanwhile in a grid of unwatched titles, or only moved in the order
+			changed += missing.take(MAX_MISSING)
+			followFocus()
+		}
+		for (id in changed.toList()) if (refreshItem(id)) changed -= id
+		return changed.isEmpty()
 	}
 
 	/**

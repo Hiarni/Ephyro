@@ -28,6 +28,7 @@ import org.jellyfin.androidtv.ui.playback.external.ExternalPlayData
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayItem
 import org.jellyfin.androidtv.ui.playback.external.ExternalPlayResult
 import org.jellyfin.androidtv.ui.playback.external.apiOfAccount
+import org.jellyfin.androidtv.ui.playback.rewrite.onStopReported
 import org.jellyfin.androidtv.util.componentName
 import org.jellyfin.androidtv.util.sdk.getDisplayName
 import org.jellyfin.playback.jellyfin.playsession.LostStops
@@ -298,9 +299,11 @@ class ExternalPlayerActivity : ComponentActivity() {
 						.onFailure { error -> Timber.w(error, "Failed to withdraw the watched mark") }
 				}
 			}
-			dataRefreshService.userDataChanged(listOf(item.id.toUUID()))
+			dataRefreshService.onStopReported(item.id.toUUID(), told = true)
 		}
+		dataRefreshService.playbackEnded(item.id.toUUID(), endPosition)
 		runCatching { tell() }.onFailure { error ->
+			dataRefreshService.onStopReported(item.id.toUUID(), told = false)
 			Timber.w(error, "Failed to report playback stop event")
 			if (error.mayPass()) lostStops.retry(watchedWith, item.id.toUUID(), tell)
 			Toast.makeText(this@ExternalPlayerActivity, R.string.video_error_unknown_error, Toast.LENGTH_LONG).show()

@@ -14,6 +14,7 @@
     <string name="update_error_limit">GitHub-Limit erreicht, später erneut versuchen</string>
     <string name="update_error_signature">Das Update hat keine gültige Signatur und wird nicht installiert</string>
     <string name="update_error_download">Download fehlgeschlagen</string>
+    <string name="update_error_gone">Das Update ist gerade nicht verfügbar</string>
     <string name="update_error_file">Die Datei ist kein gültiges Update</string>
     <string name="update_error_install">Installation fehlgeschlagen</string>
     <string name="update_error_aborted">Installation abgebrochen</string>

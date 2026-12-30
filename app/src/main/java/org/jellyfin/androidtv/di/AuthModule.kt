@@ -25,7 +25,10 @@ val authModule = module {
 	single { UserPins(get()) }
 
 	single<AuthenticationRepository> {
-		AuthenticationRepositoryImpl(get(), get(), get(), get(), get(), get(defaultDeviceInfo), get())
+		AuthenticationRepositoryImpl(
+			get(), get(), get(), get(), get(), get(defaultDeviceInfo), get(),
+			awaitReports = { get<DataRefreshService>().awaitPlaybackReported() },
+		).also { it.endRevoked() }
 	}
 	single<ServerRepository> {
 		ServerRepositoryImpl(get(), get(), onRemove = { server -> get<AuthenticationRepository>().logoutAll(server) }, onRemoved = { server ->

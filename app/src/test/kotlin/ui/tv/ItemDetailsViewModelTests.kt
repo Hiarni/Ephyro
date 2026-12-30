@@ -433,11 +433,63 @@ class ItemDetailsViewModelTests : FunSpec({
 
 			// Told: the server decides again
 			server.put(at(41))
-			refresh.playbackReported(movie.id)
+			refresh.playbackReported(movie.id, now)
 			settle(120_000)
 			model.resume()
 			settle()
 			events.last() shouldBe DetailEvent.Resume(at(41))
+		}
+	}
+
+	test("a stop that could not be told is not lost when the page loads the old position again") {
+		page(at(5)) {
+			play()
+			refresh.playbackEnded(movie.id, 40.minutes, now)
+			refresh.playbackReported()
+			comeBack()
+			settle(2_000)
+			item.userData?.playbackPositionTicks shouldBe 40 * TICKS_PER_MINUTE
+			model.resume()
+			settle()
+			(events.last() as DetailEvent.Resume).item.userData?.playbackPositionTicks shouldBe 40 * TICKS_PER_MINUTE
+
+			// Marked by hand: that counts
+			model.togglePlayed()
+			settle()
+			model.onItemChanged(movie.id)
+			settle()
+			item shouldBe at(5)
+		}
+	}
+
+	test("the server knows the stop but does not answer in time: it still goes on from there") {
+		page(at(5)) {
+			play()
+			refresh.playbackEnded(movie.id, 40.minutes, now)
+			model.onResumed()
+			refresh.playbackReported(movie.id, now)
+			server.wait = CompletableDeferred()
+			model.resume()
+			settle(2_100)
+			(events.last() as DetailEvent.Resume).item.userData?.playbackPositionTicks shouldBe 40 * TICKS_PER_MINUTE
+		}
+	}
+
+	test("a series goes on where its episode was stopped, and does not wait forever for the next one") {
+		val series = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.SERIES)
+		val episode = BaseItemDto(id = UUID.randomUUID(), type = BaseItemKind.EPISODE, userData = detailUserData())
+		page({ next = episode; DetailArguments(put(series).id) }) {
+			play()
+			refresh.playbackEnded(episode.id, 20.minutes, now)
+			model.resume()
+			settle(1_100)
+			(events.last() as DetailEvent.Resume).item.userData?.playbackPositionTicks shouldBe 20 * TICKS_PER_MINUTE
+
+			events.clear()
+			server.wait = CompletableDeferred()
+			model.resume()
+			settle(2_100)
+			(events.last() as DetailEvent.Resume).item.userData?.playbackPositionTicks shouldBe 20 * TICKS_PER_MINUTE
 		}
 	}
 

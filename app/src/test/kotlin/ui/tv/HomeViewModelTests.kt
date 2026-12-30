@@ -86,6 +86,7 @@ class HomeViewModelTests : FunSpec({
 		val items = mutableMapOf<UUID, () -> BaseItemDto>()
 		val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 10)
 		val arrived = MutableStateFlow(0)
+		var reported = CompletableDeferred(Unit)
 		val playing = MutableStateFlow<List<BaseRowItem>>(emptyList())
 		var deleted: UUID? = null
 		val happened = mutableMapOf<ChangeTriggerType, Instant>()
@@ -107,6 +108,7 @@ class HomeViewModelTests : FunSpec({
 				override fun deletedItemId() = deleted
 				override fun deletionHandled() { deleted = null }
 				override fun last(trigger: ChangeTriggerType) = happened[trigger]
+				override suspend fun awaitPlaybackReported() { reported.await() }
 			},
 			itemLoader = { id -> items.getValue(id)() },
 			serverChanges = changes,
@@ -257,6 +259,22 @@ class HomeViewModelTests : FunSpec({
 			settle(ROW_RETURN_DELAY_MS / 2)
 			requests.shouldBeEmpty()
 			settle(ROW_RETURN_DELAY_MS)
+			requests shouldBe listOf(resume)
+		}
+	}
+
+	test("coming back the rows wait until the server knows the playback") {
+		home(sections) {
+			start()
+			model.onPaused()
+			requests.clear()
+			happened[ChangeTriggerType.MoviePlayback] = now
+			reported = CompletableDeferred()
+			model.onResumed()
+			settle(ROW_RETURN_DELAY_MS + 1_000)
+			requests.shouldBeEmpty()
+			reported.complete(Unit)
+			settle()
 			requests shouldBe listOf(resume)
 		}
 	}

@@ -38,6 +38,9 @@ interface RowRefreshSignals {
 
 	/** When [trigger] happened last, or null. */
 	fun last(trigger: ChangeTriggerType): Instant?
+
+	/** Waits a moment for the server to know the playback that ended here last. */
+	suspend fun awaitPlaybackReported() = Unit
 }
 
 /**
@@ -56,6 +59,8 @@ class DataRefreshRowSignals(private val service: DataRefreshService) : RowRefres
 	override fun deletedItemId(): UUID? = deletions.id
 
 	override fun deletionHandled() = deletions.handled()
+
+	override suspend fun awaitPlaybackReported() = service.awaitPlaybackReported()
 
 	override fun last(trigger: ChangeTriggerType): Instant? = when (trigger) {
 		ChangeTriggerType.LibraryUpdated -> service.lastLibraryChange

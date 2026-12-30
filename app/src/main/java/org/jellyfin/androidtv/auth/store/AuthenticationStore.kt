@@ -18,6 +18,7 @@ import kotlinx.serialization.modules.SerializersModule
 import kotlinx.serialization.modules.contextual
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreServer
 import org.jellyfin.androidtv.auth.model.AuthenticationStoreUser
+import org.jellyfin.androidtv.auth.model.RevokedAccess
 import org.jellyfin.sdk.model.serializer.UUIDSerializer
 import timber.log.Timber
 import java.io.FileNotFoundException
@@ -46,21 +47,34 @@ class AuthenticationStore(context: Context) {
 		load().toMutableMap()
 	}
 
+	private val revokedAccess by lazy {
+		loadRevoked().toMutableList()
+	}
+
+	/** Parse JSON document */
 	@OptIn(ExperimentalSerializationApi::class)
+	private fun read(): JsonObject? = try {
+		storeFile.openRead().use { json.decodeFromStream<JsonObject>(it) }
+	} catch (_: FileNotFoundException) {
+		// No store found
+		null
+	} catch (e: IOException) {
+		Timber.e(e, "Unable to read authentication store")
+		null
+	} catch (e: SerializationException) {
+		Timber.e(e, "Unable to read JSON")
+		null
+	}
+
+	private fun loadRevoked(): List<RevokedAccess> = try {
+		read()?.get("revoked")?.let { json.decodeFromJsonElement<List<RevokedAccess>>(it) }.orEmpty()
+	} catch (e: SerializationException) {
+		Timber.e(e, "Unable to read the revoked accesses")
+		emptyList()
+	}
+
 	private fun load(): Map<UUID, AuthenticationStoreServer> {
-		// Parse JSON document
-		val root = try {
-			storeFile.openRead().use { json.decodeFromStream<JsonObject>(it) }
-		} catch (_: FileNotFoundException) {
-			// No store found
-			return emptyMap()
-		} catch (e: IOException) {
-			Timber.e(e, "Unable to read authentication store")
-			return emptyMap()
-		} catch (e: SerializationException) {
-			Timber.e(e, "Unable to read JSON")
-			return emptyMap()
-		}
+		val root = read() ?: return emptyMap()
 
 		// Check for version
 		return when (root["version"]?.jsonPrimitive?.intOrNull) {
@@ -90,6 +104,7 @@ class AuthenticationStore(context: Context) {
 		val root = buildJsonObject {
 			put("version", 2)
 			put("servers", json.encodeToJsonElement(servers))
+			if (revokedAccess.isNotEmpty()) put("revoked", json.encodeToJsonElement(revokedAccess.toList()))
 		}
 
 		val stream = try {
@@ -118,6 +133,19 @@ class AuthenticationStore(context: Context) {
 
 	private fun save(): Boolean = synchronized(storeFile) {
 		write(store)
+	}
+
+	/** The accounts signed out here whose access may still be good on their server. */
+	fun getRevoked(): List<RevokedAccess> = synchronized(storeFile) { revokedAccess.toList() }
+
+	fun addRevoked(access: RevokedAccess): Boolean = synchronized(storeFile) {
+		revokedAccess.removeAll { it.accessToken == access.accessToken }
+		revokedAccess += access
+		save()
+	}
+
+	fun removeRevoked(access: RevokedAccess): Boolean = synchronized(storeFile) {
+		revokedAccess.removeAll { it.accessToken == access.accessToken } && save()
 	}
 
 	fun getServers(): Map<UUID, AuthenticationStoreServer> = store

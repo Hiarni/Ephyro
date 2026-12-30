@@ -359,6 +359,7 @@ class BrowseRowsViewModel(
 			if (!first) {
 				focusedItem()?.let { refreshItem(it) }
 				delay(ROW_RETURN_DELAY_MS)
+				signals.awaitPlaybackReported()
 				if (source.changing) loadRows()
 				rows.orEmpty()
 					// Items that came with the list of rows come anew with it: here they would be the old ones

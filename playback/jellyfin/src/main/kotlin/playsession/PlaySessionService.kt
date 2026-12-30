@@ -49,6 +49,13 @@ internal val PROGRESS_INTERVAL = 5.seconds
 /** Keeps the session, and with it a transcode, alive: the server ends both without a report for a few minutes. */
 internal val PAUSED_PROGRESS_INTERVAL = 15.seconds
 
+/**
+ * The position the server is to remember. A file without an index, that the server may not repack either, starts at its beginning: the
+ * position to resume at is not lost for that, only a later one replaces it.
+ */
+fun PlayableMediaStream.toRemember(position: Duration): Duration =
+	maxOf(position, queueEntry.missedStart.takeIf { conversionMethod == MediaConversionMethod.None } ?: Duration.ZERO)
+
 class PlaySessionService(
 	private val api: ApiClient,
 	private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
@@ -131,13 +138,6 @@ class PlaySessionService(
 
 		sendStreamUpdate(stream, position, paused = playState == PlayState.PAUSED)
 	}
-
-	/**
-	 * The position the server is to remember. A file without an index, that the server may not repack either, starts at its beginning: the
-	 * position to resume at is not lost for that, only a later one replaces it.
-	 */
-	private fun PlayableMediaStream.toRemember(position: Duration): Duration =
-		maxOf(position, queueEntry.missedStart.takeIf { conversionMethod == MediaConversionMethod.None } ?: Duration.ZERO)
 
 	private suspend fun onPlayStatePlaying(stream: PlayableMediaStream, position: Duration) {
 		if (lastReportedStream === stream && lastReportedPlayState == PlayState.PAUSED) {

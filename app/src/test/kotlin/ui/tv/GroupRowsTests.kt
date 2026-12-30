@@ -341,6 +341,30 @@ class GroupRowsTests : FunSpec({
 			}
 		}
 
+		test("a title watched elsewhere while the results are shown gets its new state, not behind another screen") {
+			search { model ->
+				val film = item("ali")
+				answer = { _, kind -> Result.success(if (kind == BaseItemKind.MOVIE) listOf(film) else emptyList()) }
+				model.onResumed()
+				model.searchImmediately("ali")
+				runCurrent()
+				answer = { _, kind -> Result.success(if (kind == BaseItemKind.MOVIE) listOf(film.copy(name = "watched")) else emptyList()) }
+				// Another title: nothing to do
+				refresh.userDataChanged(listOf(UUID.randomUUID()), Instant.now().plusSeconds(1))
+				advanceTimeBy(2_000)
+				searches shouldBe listOf("ali")
+				refresh.userDataChanged(listOf(film.id), Instant.now().plusSeconds(1))
+				advanceTimeBy(2_000)
+				names(model) shouldBe listOf(listOf("watched"))
+
+				searches.clear()
+				model.onPaused()
+				refresh.userDataChanged(listOf(film.id), Instant.now().plusSeconds(60))
+				advanceTimeBy(2_000)
+				searches shouldBe emptyList()
+			}
+		}
+
 		test("a deleted item goes, the backdrop follows the focus once it rests") {
 			search { model ->
 				model.searchImmediately("ali")

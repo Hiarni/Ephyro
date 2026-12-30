@@ -22,6 +22,6 @@ interface LibraryRefreshSignals {
 	/** Waits a moment for the server to know the playback that ended here last. */
 	suspend fun awaitPlaybackReported()
 
-	/** The titles that changed since this was asked last. */
-	fun takeChangedItems(): Set<UUID>
+	/** The titles that changed since this was asked last, null when it may be any: nobody listened for a while. */
+	fun takeChangedItems(): Set<UUID>?
 }

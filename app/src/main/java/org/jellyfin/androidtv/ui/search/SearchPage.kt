@@ -72,6 +72,11 @@ class SearchPage(host: PageHost, private val openedWith: String?) : TvRowsPage(h
 		viewModel.onResumed()
 	}
 
+	override fun onPause() {
+		viewModel.onPaused()
+		super.onPause()
+	}
+
 	override val actions: TvRowActions by lazy {
 		val cards = super.actions
 		object : TvRowActions by cards {

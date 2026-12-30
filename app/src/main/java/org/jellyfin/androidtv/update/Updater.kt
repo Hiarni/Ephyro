@@ -243,15 +243,14 @@ object Updater {
 			runCatching {
 				loadLatest(
 					info = known,
-					latest = { remember(context, fetchLatest())?.takeIf { it.sha256 != null } },
+					latest = { replacement(context) },
 					load = { download(context, it) },
 				)
 			}
 		}
 		val (info, file) = result.getOrElse { err ->
 			Timber.w(err, "Could not download the update")
-			// Withdrawn, and nothing newer took its place
-			_state.value = if (err is ReleaseGone) UpdateState.UpToDate else UpdateState.Failed(installError(err, R.string.update_error_download), known)
+			_state.value = UpdateState.Failed(installError(err, R.string.update_error_download), known)
 			return
 		}
 		if (!withContext(Dispatchers.IO) { verify(context, file, info) }) {
@@ -269,6 +268,19 @@ object Updater {
 			Timber.w(err, "Could not hand over the update")
 			_state.value = UpdateState.Failed(installError(err, R.string.update_error_install), info)
 		}
+	}
+
+	/** The release in the place of one that is gone; null while there is none to install yet, the next try asks again. */
+	private fun replacement(context: Context): UpdateInfo? {
+		val limit = prefs(context).getLong(KEY_LIMIT, 0L)
+		if (limited(limit)) throw RateLimited(limit)
+		val latest = try {
+			fetchLatest()
+		} catch (err: RateLimited) {
+			prefs(context).edit { putLong(KEY_LIMIT, err.until) }
+			throw err
+		}
+		return latest?.takeIf { it.sha256 != null && isNewer(currentVersion(context), it.version) }?.also { remember(context, it) }
 	}
 
 	/** An answer of the system's installer. Its question waits while [canAsk] is false: another app or a video is on the screen. */
@@ -313,6 +325,7 @@ object Updater {
 	@StringRes
 	internal fun installError(err: Throwable, @StringRes otherwise: Int): Int = when {
 		err is RateLimited -> R.string.update_error_limit
+		err is ReleaseGone -> R.string.update_error_gone
 		generateSequence(err) { it.cause }.take(5).any { it.message?.contains("ENOSPC") == true } -> R.string.update_error_storage
 		else -> otherwise
 	}
@@ -491,6 +504,6 @@ class UpdateReceiver : BroadcastReceiver(), KoinComponent {
 
 	override fun onReceive(context: Context, intent: Intent) {
 		val visible = ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-		Updater.onInstallStatus(context, intent, canAsk = visible && !openVideoPlayers.any)
+		Updater.onInstallStatus(context, intent, canAsk = visible && !openVideoPlayers.watching)
 	}
 }

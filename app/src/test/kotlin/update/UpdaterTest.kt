@@ -102,6 +102,7 @@ class UpdaterTest : FunSpec({
 		Updater.checkError(Updater.RateLimited(0)) shouldBe R.string.update_error_limit
 		val full = IOException("write failed", IOException("ENOSPC (No space left on device)"))
 		Updater.installError(full, R.string.update_error_download) shouldBe R.string.update_error_storage
+		Updater.installError(ReleaseGone(), R.string.update_error_download) shouldBe R.string.update_error_gone
 		Updater.installError(IOException("reset"), R.string.update_error_download) shouldBe R.string.update_error_download
 		Updater.installError(Updater.RateLimited(0), R.string.update_error_download) shouldBe R.string.update_error_limit
 	}

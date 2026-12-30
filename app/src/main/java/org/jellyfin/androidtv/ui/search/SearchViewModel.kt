@@ -10,6 +10,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -158,23 +159,38 @@ class SearchViewModel(
 
 	/** Back on the screen: what was watched or marked meanwhile shows its new state, at its place. */
 	fun onResumed() {
-		val since = searchedAt ?: return
-		if (found.query.isBlank() || !refresh.anythingSince(since)) return
 		refreshJob?.cancel()
 		refreshJob = viewModelScope.launch {
-			refresh.awaitPlaybackReported()
-			repeat(REFRESH_ATTEMPTS) {
-				val shown = found
-				val start = now()
-				val results = ask(shown.query)
-				// The old results stay, the next return asks again
-				if (results.any { (_, result) -> result.isFailure } || found.generation != shown.generation) return@launch
-				// Changed in the menu while the answer was on its way
-				if (found !== shown) return@repeat
-				searchedAt = start
-				show(Found(shown.query, shown.generation, results.map { (stringRes, result) -> SearchResultGroup(stringRes, result.getOrThrow()) }))
-				return@launch
+			if (found.query.isNotBlank() && searchedAt?.let(refresh::anythingSince) == true) {
+				refresh.awaitPlaybackReported()
+				searchAgain()
 			}
+			// Watched on another device, or the server only now knows the playback that ended here
+			refresh.userDataUpdates.collectLatest {
+				val shown = found.groups.flatMapTo(HashSet()) { group -> group.items.map { it.id } }
+				if (searchedAt?.let { refresh.mayHaveChanged(shown, it) } != true || shown.isEmpty()) return@collectLatest
+				delay(debounceDuration)
+				searchAgain()
+			}
+		}
+	}
+
+	fun onPaused() {
+		refreshJob?.cancel()
+	}
+
+	private suspend fun searchAgain() {
+		repeat(REFRESH_ATTEMPTS) {
+			val shown = found
+			val start = now()
+			val results = ask(shown.query)
+			// The old results stay, the next return asks again
+			if (results.any { (_, result) -> result.isFailure } || found.generation != shown.generation) return
+			// Changed in the menu while the answer was on its way
+			if (found !== shown) return@repeat
+			searchedAt = start
+			show(Found(shown.query, shown.generation, results.map { (stringRes, result) -> SearchResultGroup(stringRes, result.getOrThrow()) }))
+			return
 		}
 	}
 

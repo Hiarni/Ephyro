@@ -24,7 +24,6 @@ import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
-import org.jellyfin.androidtv.util.sdk.stoppedAt
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -201,10 +200,21 @@ class ItemDetailsViewModel(
 		}
 	}
 
+	/** The title [id] from the server, at the position it was stopped here if the server does not know that yet. */
+	private suspend fun itemNow(id: UUID): BaseItemDto {
+		val asked = now()
+		return refresh.withOwnPosition(server.item(id), asked, now())
+	}
+
+	private suspend fun nextUpNow(series: UUID): BaseItemDto? {
+		val asked = now()
+		return server.nextUp(series)?.let { refresh.withOwnPosition(it, asked, now()) }
+	}
+
 	/** What was shown at once may have changed on the server; nothing happens when it did not, or the user changed it here. */
 	private suspend fun checkItem(shown: DetailState) {
 		val start = now()
-		val item = attempt("the title") { server.item(shown.item.id) } ?: return
+		val item = attempt("the title") { itemNow(shown.item.id) } ?: return
 		val state = _state.value ?: return
 		if (state.item !== shown.item) return
 		checkedAt = start
@@ -212,7 +222,7 @@ class ItemDetailsViewModel(
 	}
 
 	private suspend fun loadState(): DetailState? {
-		val channel = arguments.channelId ?: return arguments.itemId?.let { DetailState(server.item(it), arguments.program) }
+		val channel = arguments.channelId ?: return arguments.itemId?.let { DetailState(itemNow(it), arguments.program) }
 		val program = arguments.program ?: server.currentProgram(channel) ?: return null
 		val item = try {
 			server.item(program.id)
@@ -249,7 +259,7 @@ class ItemDetailsViewModel(
 			when {
 				item.type == BaseItemKind.SERIES -> {
 					val seasons = async { attempt("the seasons") { server.seasons(item.id) } }
-					attempt("the next episode") { NextUp(server.nextUp(item.id)) }
+					attempt("the next episode") { NextUp(nextUpNow(item.id)) }
 						?.let { answer -> showNextUp(item.id, answer.item) }
 					// After the next episode, which says with which season the page starts
 					showSeasons(item.id, seasons.await())
@@ -371,7 +381,7 @@ class ItemDetailsViewModel(
 			val start = now()
 			val answered = if (other == null) reloadItem() else {
 				// Several episodes in a row: the page goes along. The ones below it in the history do not
-				attempt("the last episode") { server.item(other.id) }?.let { item ->
+				attempt("the last episode") { itemNow(other.id) }?.let { item ->
 					show(DetailState(item))
 					checkedAt = start
 				} != null
@@ -380,7 +390,8 @@ class ItemDetailsViewModel(
 			if (answered) loadedAt = start
 			if (!focused && (answered || other == null)) {
 				focused = true
-				refresh.lastPlayedItem = null
+				// Maybe the next one is playing already, the return from there needs it
+				if (refresh.lastPlayedItem === last) refresh.lastPlayedItem = null
 				_events.trySend(DetailEvent.FocusPlayback)
 			}
 			answered
@@ -392,7 +403,7 @@ class ItemDetailsViewModel(
 		repeat(RELOAD_ATTEMPTS) {
 			val shown = _state.value ?: return false
 			val start = now()
-			val item = attempt("the title") { server.item(shown.item.id) } ?: return false
+			val item = attempt("the title") { itemNow(shown.item.id) } ?: return false
 			val state = _state.value?.takeIf { it.item.id == item.id } ?: return true
 			// Changed here while the answer was on its way, it may not know of that yet
 			if (state.item !== shown.item) return@repeat
@@ -419,7 +430,7 @@ class ItemDetailsViewModel(
 		versionJob = viewModelScope.launch {
 			// Every version is a title of its own with its own position and played mark
 			val start = now()
-			val item = attempt("the version", R.string.title_load_failed) { server.item(id) } ?: return@launch
+			val item = attempt("the version", R.string.title_load_failed) { itemNow(id) } ?: return@launch
 			val shown = _state.value ?: return@launch
 			if (shown.versions != state.versions) return@launch
 			_state.value = shown.copy(item = item, version = index)
@@ -478,6 +489,7 @@ class ItemDetailsViewModel(
 		val item = _state.value?.item ?: return@run
 		val played = item.userData?.played != true
 		val userData = attempt("the played mark", R.string.played_change_failed) { server.setPlayed(item.id, played) } ?: return@run
+		refresh.forgetPosition(item.id)
 		setUserData(item.id, userData)
 		refresh.userDataChanged(listOf(item.id), now())
 		// Lists elsewhere load anew on the way back
@@ -519,9 +531,8 @@ class ItemDetailsViewModel(
 		val start = now()
 		val answer = withTimeoutOrNull(START_WAIT_MS) {
 			refresh.awaitPlaybackReported(START_WAIT_MS / 2)
-			refresh.unreportedPosition(item.id, now())?.let { return@withTimeoutOrNull item.stoppedAt(it) }
-			attempt("the position") { server.item(item.id) }
-		} ?: return _state.value?.item?.takeIf { it.id == item.id } ?: item
+			attempt("the position") { itemNow(item.id) }
+		} ?: return refresh.withOwnPosition(_state.value?.item?.takeIf { it.id == item.id } ?: item, checkedAt, now())
 		val state = _state.value
 		if (state?.item === item) {
 			checkedAt = start
@@ -539,9 +550,14 @@ class ItemDetailsViewModel(
 			return
 		}
 		playJob = change(DetailAction.RESUME) {
+			val known = _state.value?.nextUp
 			// Asked again: the known one may have been watched on another device
-			refresh.awaitPlaybackReported(START_WAIT_MS / 2)
-			val next = attempt("the next episode") { server.nextUp(item.id) }
+			val request: suspend () -> NextUp = {
+				refresh.awaitPlaybackReported(START_WAIT_MS / 2)
+				NextUp(attempt("the next episode") { nextUpNow(item.id) })
+			}
+			val answer = if (known == null) request() else withTimeoutOrNull(START_WAIT_MS) { request() }
+			val next = if (answer != null) answer.item else known?.let { refresh.withOwnPosition(it, checkedAt, now()) }
 			_events.trySend(if (next == null) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Resume(next))
 		} ?: playJob
 	}

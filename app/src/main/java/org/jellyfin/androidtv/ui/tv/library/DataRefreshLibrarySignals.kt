@@ -20,8 +20,8 @@ class DataRefreshLibrarySignals(private val service: DataRefreshService) : Libra
 
 	override suspend fun awaitPlaybackReported() = service.awaitPlaybackReported()
 
-	override fun takeChangedItems(): Set<UUID> {
+	override fun takeChangedItems(): Set<UUID>? {
 		val time = Instant.now()
-		return service.changedSince(asked).also { asked = time }
+		return service.changedSince(asked).takeUnless { service.mayHaveChanged(emptySet(), asked) }.also { asked = time }
 	}
 }

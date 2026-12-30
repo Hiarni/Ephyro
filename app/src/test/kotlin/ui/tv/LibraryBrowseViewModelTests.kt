@@ -100,10 +100,10 @@ private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
 		taken++
 	}
 
-	val changed = MutableStateFlow<Set<UUID>>(emptySet())
+	val changed = MutableStateFlow<Set<UUID>?>(emptySet())
 	override val changes: Flow<Any?> = changed
 	override suspend fun awaitPlaybackReported() = Unit
-	override fun takeChangedItems(): Set<UUID> = changed.value
+	override fun takeChangedItems(): Set<UUID>? = changed.value
 }
 
 /**
@@ -1262,6 +1262,48 @@ class LibraryBrowseViewModelTests : FunSpec({
 			advanceTimeBy(5_000)
 			harness.entries[7].item shouldBeSameInstanceAs changed
 
+			harness.viewModel.onPaused()
+			harness.close()
+		}
+	}
+
+	test("a changed title is asked for again as long as the server does not answer") {
+		libraryTest {
+			val harness = open()
+			val item = harness.items[7]
+			val changed = item.copy(name = "watched")
+			var offline = true
+			harness.loader.results[item.id] = { if (offline) throw InvalidStatusException(503) else changed }
+			harness.signals.changed.value = setOf(item.id)
+			harness.viewModel.onResumed(firstTime = true)
+			advanceTimeBy(1_000)
+			harness.loader.loads shouldBe listOf(item.id)
+			offline = false
+			advanceTimeBy(ROW_RETRY_DELAYS_MS.first())
+			harness.entries[7].item shouldBeSameInstanceAs changed
+			harness.viewModel.onPaused()
+			harness.close()
+		}
+	}
+
+	test("after a time nobody listened the cards around the focus are asked for again, not only the first page") {
+		libraryTest {
+			val harness = open()
+			val titles = harness.items
+			repeat(5) {
+				harness.viewModel.onFocused(harness.entries.size - 1)
+				advanceTimeBy(1_000)
+			}
+			harness.entries.size shouldBe 30
+			harness.viewModel.onFocused(25)
+			advanceTimeBy(1_000)
+			val watched = titles[27].copy(name = "watched")
+			harness.sources.items = titles.map { if (it.id == watched.id) watched else it }
+			harness.signals.changed.value = null
+			harness.viewModel.onResumed(firstTime = true)
+			advanceTimeBy(1_000)
+			harness.entries[27].item shouldBeSameInstanceAs watched
+			harness.viewModel.focusedIndex.value shouldBe 25
 			harness.viewModel.onPaused()
 			harness.close()
 		}

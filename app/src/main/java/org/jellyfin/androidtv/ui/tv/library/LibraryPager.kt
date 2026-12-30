@@ -354,6 +354,30 @@ class LibraryPager(
 		return if (merged) seen else null
 	}
 
+	/**
+	 * Asks again for a page around [index] and takes over what changed, by id; order and number stay. Returns the cards from
+	 * there the answer lacks, null without an answer.
+	 */
+	suspend fun refreshAround(index: Int): List<UUID>? {
+		val source = source ?: return emptyList()
+		val snapshot = _state.value
+		if (snapshot.entries.isEmpty()) return emptyList()
+		val start = (index - pageSize / 2).coerceAtLeast(0)
+		val items = try {
+			source.page(start, pageSize).items
+		} catch (error: CancellationException) {
+			throw error
+		} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+			Timber.w(error, "Library page could not be loaded again")
+			return null
+		}
+		if (_state.value.generation != snapshot.generation) return emptyList()
+		val known = _state.value.entries.associateBy { it.id }
+		for (item in items) if (known[item.id]?.let { it.item != item } == true) replace(item.id, item)
+		val answered = items.mapTo(HashSet()) { it.id }
+		return snapshot.entries.drop(start).take(pageSize).map { it.id }.filterNot { it in answered }
+	}
+
 	// [this] with the first page loaded again ([items], [ended] the query with it, the server counts [total])
 	private fun LibraryPage.withFirstPage(items: List<BaseItemDto>, ended: Boolean, total: Int): LibraryPage {
 		val merged = mergeLibraryFirstPage(entries, freshFirstPage(entries, items), ended)

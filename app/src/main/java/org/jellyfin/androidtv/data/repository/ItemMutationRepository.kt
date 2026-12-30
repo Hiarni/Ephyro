@@ -73,6 +73,7 @@ class ItemMutationRepositoryImpl(
 
 	/** Resume and next up change, whichever kind the item is. */
 	private fun resumeChanged(item: UUID) {
+		dataRefreshService.forgetPosition(item)
 		dataRefreshService.userDataChanged(listOf(item))
 		val now = Instant.now()
 		dataRefreshService.lastMoviePlayback = now

@@ -30,6 +30,14 @@ class DataRefreshServiceTests : FunSpec({
 		service.lastUserDataUpdate shouldBe at(5)
 	}
 
+	test("two changes at the same moment are told one by one") {
+		val service = DataRefreshService()
+		service.userDataChanged(listOf(UUID.randomUUID()), at(1))
+		val first = service.userDataUpdates.value
+		service.userDataChanged(listOf(UUID.randomUUID()), at(1))
+		(service.userDataUpdates.value == first) shouldBe false
+	}
+
 	test("after a time nobody listened any title may have changed") {
 		val service = DataRefreshService()
 		service.userDataUnheard(at(3))

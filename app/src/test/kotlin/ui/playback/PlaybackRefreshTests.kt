@@ -4,10 +4,12 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeSameInstanceAs
+import kotlin.time.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.ui.itemhandling.ItemTestItems
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshChanges
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshTracker
 import org.jellyfin.androidtv.ui.playback.rewrite.applyChanges
@@ -26,6 +28,7 @@ import org.jellyfin.playback.jellyfin.queue.streamOptions
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.extensions.ticks
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -274,12 +277,17 @@ class PlaybackRefreshTests : FunSpec({
 		service.lastPlayback shouldBe now
 		service.lastTvPlayback shouldBe now
 		// Until the server knows it
-		val item = stream.queueEntry.baseItem!!.id
-		service.unreportedPosition(item) shouldBe 10.seconds
-		service.onStopReported(item, told = false)
-		service.unreportedPosition(item) shouldBe 10.seconds
-		service.onStopReported(item, told = true)
-		service.unreportedPosition(item) shouldBe null
+		val item = requireNotNull(stream.queueEntry.baseItem).copy(userData = ItemTestItems.userData(played = false, favorite = false))
+		fun position(asked: Instant) = service.withOwnPosition(item, asked).userData?.playbackPositionTicks?.ticks
+		val asked = Instant.now()
+		position(asked) shouldBe 10.seconds
+		service.onStopReported(item.id, told = false)
+		position(asked) shouldBe 10.seconds
+		Thread.sleep(5)
+		service.onStopReported(item.id, told = true)
+		// An answer from before may not know it, one from after does
+		position(asked) shouldBe 10.seconds
+		position(Instant.now()) shouldBe Duration.ZERO
 		job.cancel()
 	}
 })

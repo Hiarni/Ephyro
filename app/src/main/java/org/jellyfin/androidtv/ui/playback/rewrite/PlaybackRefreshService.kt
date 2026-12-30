@@ -12,6 +12,7 @@ import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.PlayableMediaStream
 import org.jellyfin.playback.core.model.PlayState
 import org.jellyfin.playback.core.plugin.PlayerService
+import org.jellyfin.playback.jellyfin.playsession.toRemember
 import org.jellyfin.playback.jellyfin.queue.baseItem
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -67,8 +68,8 @@ internal val PlayerBackendEvent.eventStream: PlayableMediaStream?
 private val PlayerBackendEvent.endPosition: Duration?
 	get() = when (this) {
 		is PlayerBackendEvent.MediaStreamEnded -> Duration.ZERO
-		is PlayerBackendEvent.MediaStreamReplaced -> position
-		is PlayerBackendEvent.PlayStateChanged -> position
+		is PlayerBackendEvent.MediaStreamReplaced -> stream.toRemember(position)
+		is PlayerBackendEvent.PlayStateChanged -> position?.let { stream?.toRemember(it) }
 		is PlayerBackendEvent.VideoSizeChanged -> null
 	}
 

@@ -4,7 +4,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
+import org.jellyfin.androidtv.util.sdk.stoppedAt
 import org.jellyfin.sdk.model.api.BaseItemDto
 import java.time.Duration as JavaDuration
 import java.time.Instant
@@ -73,13 +75,16 @@ class DataRefreshService {
 			}
 			while (changedItems.size > MAX_CHANGED_ITEMS) changedItems.remove(changedItems.keys.first())
 		}
-		_userDataUpdates.value = at
+		tell(at)
 	}
+
+	/** Two changes in the same tick of the clock are still two. */
+	private fun tell(at: Instant) = _userDataUpdates.update { last -> if (last == at) at.plusNanos(1) else at }
 
 	/** Nobody listened to the server until [at]. */
 	fun userDataUnheard(at: Instant = Instant.now()) {
 		unheardUntil = at
-		_userDataUpdates.value = at
+		tell(at)
 	}
 
 	/** The titles known to have changed after [time]. */
@@ -95,8 +100,8 @@ class DataRefreshService {
 
 	private val stopReported = MutableStateFlow(true)
 
-	/** Where a title was stopped here. */
-	private class Stopped(val item: UUID, val position: Duration, val at: Instant)
+	/** Where a title was stopped here, and when the server knew. */
+	private class Stopped(val item: UUID, val position: Duration, val at: Instant, val toldAt: Instant? = null)
 
 	@Volatile
 	private var stopped: Stopped? = null
@@ -107,19 +112,29 @@ class DataRefreshService {
 		stopReported.value = false
 	}
 
-	/** Where the title [item] was stopped here a moment ago, as long as the server does not know. */
-	fun unreportedPosition(item: UUID, now: Instant = Instant.now()): Duration? =
-		stopped?.takeIf { it.item == item && JavaDuration.between(it.at, now) < UNREPORTED_FOR }?.position
+	/**
+	 * [item] as the server had it when it was asked at [asked], at the position it was stopped here in case the server could
+	 * not know that then.
+	 */
+	fun withOwnPosition(item: BaseItemDto, asked: Instant, now: Instant = Instant.now()): BaseItemDto {
+		val own = stopped?.takeIf { it.item == item.id } ?: return item
+		val known = if (own.toldAt == null) JavaDuration.between(own.at, now) > UNREPORTED_FOR else !asked.isBefore(own.toldAt)
+		return if (known) item else item.stoppedAt(own.position)
+	}
+
+	/** Marked as watched or not, or its position deleted by hand: that counts from now on. */
+	fun forgetPosition(item: UUID) {
+		if (stopped?.item == item) stopped = null
+	}
 
 	/** Somebody else signed in. */
 	fun forgetPlayback() {
 		stopped = null
-		stopReported.value = true
 	}
 
 	/** The server was told where the playback of [item] ended; without an item it can not be told now. */
-	fun playbackReported(item: UUID? = null) {
-		if (item != null && stopped?.item == item) stopped = null
+	fun playbackReported(item: UUID? = null, at: Instant = Instant.now()) {
+		stopped?.takeIf { it.item == item && it.toldAt == null }?.let { stopped = Stopped(it.item, it.position, it.at, at) }
 		stopReported.value = true
 	}
 

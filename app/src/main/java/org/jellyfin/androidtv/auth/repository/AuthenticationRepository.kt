@@ -21,6 +21,7 @@ import org.jellyfin.androidtv.auth.model.LoginState
 import org.jellyfin.androidtv.auth.model.PrivateUser
 import org.jellyfin.androidtv.auth.model.QuickConnectAuthenticateMethod
 import org.jellyfin.androidtv.auth.model.RequireSignInState
+import org.jellyfin.androidtv.auth.model.RevokedAccess
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.model.ServerUnavailableState
 import org.jellyfin.androidtv.auth.model.ServerVersionNotSupported
@@ -50,6 +51,7 @@ import timber.log.Timber
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.time.Instant
 import java.util.UUID
+import kotlin.time.Duration.Companion.days
 
 /**
  * Repository to manage authentication of the user in the app.
@@ -63,6 +65,9 @@ interface AuthenticationRepository {
 	fun getUserImageUrl(server: Server, user: User): String?
 }
 
+/** So long a server is told that an account was signed out. */
+private val REVOKED_FOR = 30.days.inWholeMilliseconds
+
 class AuthenticationRepositoryImpl(
 	private val jellyfin: Jellyfin,
 	private val sessionRepository: SessionRepository,
@@ -72,6 +77,8 @@ class AuthenticationRepositoryImpl(
 	private val defaultDeviceInfo: DeviceInfo,
 	private val telemetryPreferences: TelemetryPreferences,
 	private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+	/** Waits a moment for what is still to be told to the server. */
+	private val awaitReports: suspend () -> Unit = {},
 ) : AuthenticationRepository {
 	override fun authenticate(server: Server, method: AuthenticateMethod): Flow<LoginState> {
 		return when (method) {
@@ -234,25 +241,44 @@ class AuthenticationRepositoryImpl(
 
 	/** Without it nobody can use [token] anymore, wherever it was kept. Who is signed in right now needs it until they leave. */
 	private fun revoke(server: UUID, user: UUID, token: String) {
-		// Known now, the server may be removed next
-		val address = authenticationStore.getServer(server)?.address
-		if (sessionRepository.currentSession.value?.accessToken != token) return end(address, user, token)
+		// Known now, the server may be removed next. Kept until the server was told, the app may be closed before
+		val access = authenticationStore.getServer(server)?.address?.let { RevokedAccess(it, user, token, System.currentTimeMillis()) }
+		access?.let(authenticationStore::addRevoked)
 		scope.launch {
-			sessionRepository.currentSession.first { it?.accessToken != token }
-			end(address, user, token)
+			if (sessionRepository.currentSession.value?.accessToken == token) {
+				sessionRepository.currentSession.first { it?.accessToken != token }
+				// Where the last title was stopped still has to get through
+				awaitReports()
+			}
+			forgetCrashReports(token)
+			access?.let { end(it) }
 		}
 	}
 
-	private fun end(address: String?, user: UUID, token: String) {
+	private fun forgetCrashReports(token: String) {
 		if (telemetryPreferences[TelemetryPreferences.crashReportToken] == token) telemetryPreferences[TelemetryPreferences.crashReportToken] = ""
+	}
 
-		if (address == null) return
-		val api = jellyfin.createApi(baseUrl = address, accessToken = token, deviceInfo = defaultDeviceInfo.forUser(user))
+	private suspend fun end(access: RevokedAccess) {
+		val api = jellyfin.createApi(baseUrl = access.address, accessToken = access.accessToken, deviceInfo = defaultDeviceInfo.forUser(access.user))
+		try {
+			api.sessionApi.reportSessionEnded()
+			authenticationStore.removeRevoked(access)
+		} catch (err: ApiClientException) {
+			Timber.w(err, "Unable to end the session on the server")
+			// The server does not know the access anymore
+			if ((err as? InvalidStatusException)?.status == HTTP_UNAUTHORIZED) authenticationStore.removeRevoked(access)
+		}
+	}
+
+	/** Tells the servers that did not answer, or were not told before the app was closed. Once at the start. */
+	fun endRevoked() {
 		scope.launch {
-			try {
-				api.sessionApi.reportSessionEnded()
-			} catch (err: ApiClientException) {
-				Timber.w(err, "Unable to end the session on the server")
+			for (access in authenticationStore.getRevoked()) {
+				forgetCrashReports(access.accessToken)
+				end(access)
+				// A server that is gone for good
+				if (System.currentTimeMillis() - access.revokedAt > REVOKED_FOR) authenticationStore.removeRevoked(access)
 			}
 		}
 	}

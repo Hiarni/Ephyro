@@ -14,6 +14,7 @@
     <string name="update_error_limit">GitHub limit reached, try again later</string>
     <string name="update_error_signature">The update has no valid signature and won\'t be installed</string>
     <string name="update_error_download">Download failed</string>
+    <string name="update_error_gone">The update isn\'t available right now</string>
     <string name="update_error_file">The file isn\'t a valid update</string>
     <string name="update_error_install">Installation failed</string>
     <string name="update_error_aborted">Installation cancelled</string>

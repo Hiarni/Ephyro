@@ -16,6 +16,7 @@ import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -52,6 +53,7 @@ import kotlin.time.Duration.Companion.seconds
 
 /** The screen comes first. */
 private val ACCESS_CHECK_DELAY = 2.seconds
+private val UPDATE_QUESTION_DELAY = 1.seconds
 
 class MainActivity : ComponentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
@@ -81,9 +83,14 @@ class MainActivity : ComponentActivity() {
 			}.launchIn(lifecycleScope)
 
 		// An update got ready behind another app or a video: the system asks once both are gone
-		openVideoPlayers.anyChanges.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED)
-			.onEach { playing -> if (!playing) Updater.ask(this) }
-			.launchIn(lifecycleScope)
+		lifecycleScope.launch {
+			openVideoPlayers.watchingChanges.flowWithLifecycle(lifecycle, Lifecycle.State.RESUMED).collectLatest { watching ->
+				if (watching) return@collectLatest
+				// One page follows the other, between them there is none for a moment
+				delay(UPDATE_QUESTION_DELAY)
+				Updater.ask(this@MainActivity)
+			}
+		}
 
 		if (savedInstanceState == null && navigationRepository.canGoBack) navigationRepository.reset()
 

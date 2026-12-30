@@ -93,7 +93,7 @@ class ItemAhead(
 			val at = now()
 			val owner = owner()
 			try {
-				load(id).also { items[id] = Loaded(it, at, owner) }
+				refresh.withOwnPosition(load(id), at, now()).also { items[id] = Loaded(it, at, owner) }
 			} catch (error: CancellationException) {
 				throw error
 			} catch (@Suppress("TooGenericExceptionCaught") error: Exception) {

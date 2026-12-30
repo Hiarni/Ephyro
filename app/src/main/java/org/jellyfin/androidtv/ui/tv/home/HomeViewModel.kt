@@ -392,6 +392,7 @@ class HomeViewModel(
 				refreshSettings()
 				focusedItem()?.let { refreshItem(it) }
 				delay(ROW_RETURN_DELAY_MS)
+				signals.awaitPlaybackReported()
 				rows.filter(::isOutdated).forEach(::load)
 			}
 			// Programs end while the screen stays open

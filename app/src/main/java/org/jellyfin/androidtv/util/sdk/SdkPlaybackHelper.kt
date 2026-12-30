@@ -38,6 +38,7 @@ import org.jellyfin.sdk.model.api.MediaType
 import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.time.Duration
@@ -332,10 +333,11 @@ class SdkPlaybackHelper(
 		launchPlayback(context) {
 			// Just stopped: the server may not know where yet
 			if (!fromBeginning) dataRefreshService.awaitPlaybackReported()
+			val asked = Instant.now()
 			val item = withContext(Dispatchers.IO) {
 				val response by api.userLibraryApi.getItem(itemId)
-				response
-			}.let { item -> dataRefreshService.unreportedPosition(item.id)?.let(item::stoppedAt) ?: item }
+				dataRefreshService.withOwnPosition(response, asked)
+			}
 
 			val pos = if (fromBeginning) Duration.ZERO else resumePosition(item, preroll)
 			val items = getItems(item, if (fromBeginning) item.type == BaseItemKind.MOVIE else introsBefore(item, preroll), shuffle, unwatchedOnly)
@@ -350,6 +352,7 @@ class SdkPlaybackHelper(
 
 	override fun retrieveAndPlay(itemIds: List<UUID>, shuffle: Boolean, position: Long?, index: Int?, context: Context) {
 		launchPlayback(context) {
+			val asked = Instant.now()
 			val items = withContext(Dispatchers.IO) {
 				api.itemsById(idsToPlay(itemIds, index, ITEM_QUERY_LIMIT)).withParts(::getParts)
 			}
@@ -362,7 +365,7 @@ class SdkPlaybackHelper(
 				return@launchPlayback null
 			}
 
-			val pos = position?.ticks ?: resumePosition(items[startIndex], preroll)
+			val pos = position?.ticks ?: resumePosition(dataRefreshService.withOwnPosition(items[startIndex], asked), preroll)
 
 			return@launchPlayback { playbackLauncher.launch(context, items, pos.inWholeMilliseconds.toInt(), openVideoPlayers.any, startIndex, shuffle) }
 		}
