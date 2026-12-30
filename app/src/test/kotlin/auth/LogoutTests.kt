@@ -35,9 +35,10 @@ class LogoutTests : FunSpec({
 		var stored = AuthenticationStoreUser(name = "Mara", accessToken = "geheim")
 		val store = mockk<AuthenticationStore> {
 			every { getUser(serverId, user.id) } answers { stored }
-			every { getServer(serverId) } returns AuthenticationStoreServer(name = "Demo", address = "http://demo.test")
+			every { getServer(serverId) } answers { AuthenticationStoreServer(name = "Demo", address = "http://demo.test", users = mapOf(user.id to stored)) }
 			every { putUser(serverId, user.id, any()) } answers { stored = thirdArg(); true }
 		}
+		val current = MutableStateFlow(session)
 		val sessions = mockk<SessionApi> { coEvery { reportSessionEnded() } throws TimeoutException() }
 		val telemetry = mockk<TelemetryPreferences>(relaxed = true) { every { get(TelemetryPreferences.crashReportToken) } returns "geheim" }
 		val jellyfin = spyk(Jellyfin(mockk<JellyfinOptions>(relaxed = true))) {
@@ -46,7 +47,7 @@ class LogoutTests : FunSpec({
 		}
 		val repository = AuthenticationRepositoryImpl(
 			jellyfin,
-			mockk<SessionRepository> { every { currentSession } returns MutableStateFlow(session) },
+			mockk<SessionRepository> { every { currentSession } returns current },
 			store,
 			mockk(),
 			mockk(),
@@ -70,6 +71,21 @@ class LogoutTests : FunSpec({
 			repository.logout(user) shouldBe true
 			stored.accessToken shouldBe null
 			coVerify(exactly = 0) { sessions.reportSessionEnded() }
+
+			current.value = null
+			coVerify(exactly = 1) { sessions.reportSessionEnded() }
+			current.value = Session(UUID.randomUUID(), serverId, "other")
+			coVerify(exactly = 1) { sessions.reportSessionEnded() }
+		}
+	}
+
+	test("removing a server ends the sessions of its accounts") {
+		Setup(session = null).apply {
+			repository.logoutAll(serverId)
+			stored.accessToken shouldBe null
+			coVerify(exactly = 1) { sessions.reportSessionEnded() }
+			repository.logoutAll(serverId)
+			coVerify(exactly = 1) { sessions.reportSessionEnded() }
 		}
 	}
 })

@@ -232,7 +232,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 				startTicks = position.inWholeTicks,
 				played = item.userData?.played == true,
 			)
-			lostStops.forget(item.id)
+			lostStops.forget(api.accessToken, item.id)
 			playVideoLauncher.launch(playIntent)
 		} catch (_: ActivityNotFoundException) {
 			Toast.makeText(this, R.string.no_player_message, Toast.LENGTH_LONG).show()
@@ -280,6 +280,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 		}
 
 		// Report playback event
+		val watchedWith = api.accessToken
 		val tell: suspend () -> Unit = {
 			withContext(Dispatchers.IO) {
 				val account = item.apiOfAccount(api, sessionRepository.currentSession.value, authenticationStore, jellyfin, deviceInfo)
@@ -301,7 +302,7 @@ class ExternalPlayerActivity : ComponentActivity() {
 		}
 		runCatching { tell() }.onFailure { error ->
 			Timber.w(error, "Failed to report playback stop event")
-			if (error.mayPass()) lostStops.retry(item.id.toUUID(), tell)
+			if (error.mayPass()) lostStops.retry(watchedWith, item.id.toUUID(), tell)
 			Toast.makeText(this@ExternalPlayerActivity, R.string.video_error_unknown_error, Toast.LENGTH_LONG).show()
 		}
 

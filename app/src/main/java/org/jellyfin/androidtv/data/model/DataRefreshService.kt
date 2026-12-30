@@ -6,8 +6,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.jellyfin.sdk.model.api.BaseItemDto
+import java.time.Duration as JavaDuration
 import java.time.Instant
 import java.util.UUID
+import kotlin.time.Duration
 
 /** The last deletion for one screen that made this when it opened: what was deleted before never was on it. */
 class SeenDeletions(private val service: DataRefreshService) {
@@ -62,10 +64,6 @@ class DataRefreshService {
 	@Volatile
 	private var unheardUntil: Instant? = null
 
-	/** Whether the server tells of changes at the moment. */
-	@Volatile
-	var listening = false
-
 	/** The progress, played mark or favorite of the titles [ids] is another one on the server now. */
 	fun userDataChanged(ids: Collection<UUID>, at: Instant = Instant.now()) {
 		synchronized(changedItems) {
@@ -97,23 +95,46 @@ class DataRefreshService {
 
 	private val stopReported = MutableStateFlow(true)
 
-	/** A playback ended here, the server does not know it yet. */
-	fun playbackEnded() {
+	/** Where a title was stopped here. */
+	private class Stopped(val item: UUID, val position: Duration, val at: Instant)
+
+	@Volatile
+	private var stopped: Stopped? = null
+
+	/** A playback ended here at [position], the server does not know it yet. */
+	fun playbackEnded(item: UUID? = null, position: Duration? = null, at: Instant = Instant.now()) {
+		stopped = if (item == null || position == null) null else Stopped(item, position, at)
 		stopReported.value = false
 	}
 
-	/** The server knows where the playback ended, or can not be told now. */
-	fun playbackReported() {
+	/** Where the title [item] was stopped here a moment ago, as long as the server does not know. */
+	fun unreportedPosition(item: UUID, now: Instant = Instant.now()): Duration? =
+		stopped?.takeIf { it.item == item && JavaDuration.between(it.at, now) < UNREPORTED_FOR }?.position
+
+	/** Somebody else signed in. */
+	fun forgetPlayback() {
+		stopped = null
+		stopReported.value = true
+	}
+
+	/** The server was told where the playback of [item] ended; without an item it can not be told now. */
+	fun playbackReported(item: UUID? = null) {
+		if (item != null && stopped?.item == item) stopped = null
 		stopReported.value = true
 	}
 
 	/** Until then the server tells the position from before the playback. Not longer than [limit] ms: the report may be lost. */
 	suspend fun awaitPlaybackReported(limit: Long = REPORT_WAIT_MS) {
-		withTimeoutOrNull(limit) { stopReported.first { it } } ?: playbackReported()
+		val told = withTimeoutOrNull(limit) { stopReported.first { it } }
+		// Nobody else waits as long again
+		if (told == null && limit >= REPORT_WAIT_MS) playbackReported()
 	}
 
 	private companion object {
 		const val MAX_CHANGED_ITEMS = 500
 		const val REPORT_WAIT_MS = 3_000L
+
+		/** Later the title may have been watched further elsewhere. */
+		val UNREPORTED_FOR: JavaDuration = JavaDuration.ofMinutes(5)
 	}
 }

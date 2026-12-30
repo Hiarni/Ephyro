@@ -25,7 +25,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.sync.Mutex
@@ -70,6 +69,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Manages channels on the android tv home screen.
@@ -172,6 +172,7 @@ class LeanbackChannelWorker(
 
 		// Retry later if no authenticated user is found
 		val owner = authenticationStore.awaitAccess(api, sessionRepository, SESSION_TIMEOUT) ?: return Result.retry()
+		val access = api.accessToken
 
 		return try {
 			// Get next up episodes
@@ -179,6 +180,8 @@ class LeanbackChannelWorker(
 			// Get latest media
 			val (latestEpisodes, latestMovies, latestMedia) = getLatestMedia()
 			val myMedia = getMyMedia()
+			// Somebody else signed in meanwhile: a part of the lists would be theirs
+			if (api.accessToken != access) return Result.retry()
 			channelStore.edit { putString(OWNER_KEY, "${owner.serverId}|${owner.userId}") }
 			// Delete current items from the channels
 			context.contentResolver.delete(TvContractCompat.PreviewPrograms.CONTENT_URI, null, null)

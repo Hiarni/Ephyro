@@ -77,9 +77,9 @@ import org.jellyfin.androidtv.ui.startup.composable.rememberListFocus
 import org.jellyfin.androidtv.ui.tv.details.SummaryDialog
 import org.jellyfin.androidtv.util.MarkdownRenderer
 import org.koin.compose.koinInject
-import java.util.UUID
 import kotlinx.coroutines.cancelAndJoin
 import org.jellyfin.androidtv.ui.base.dialog.PinDialog
+import java.util.UUID
 
 private val ActionsWidth = 500.dp
 
@@ -122,6 +122,14 @@ fun UsersScreen(viewModel: StartupViewModel, serverId: UUID) {
 				if (state == RequireSignInState) viewModel.pages.show(StartupPage.Login(server.id, user.name))
 				state.failure(context)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
 			}
+		}
+	}
+
+	/** A sign in still on its way would bring the account back. */
+	fun afterSignIn(block: () -> Unit) {
+		scope.launch {
+			signingIn?.second?.cancelAndJoin()
+			block()
 		}
 	}
 
@@ -191,8 +199,8 @@ fun UsersScreen(viewModel: StartupViewModel, serverId: UUID) {
 						user = user,
 						image = viewModel.getUserImage(server, user),
 						onClick = { choose(user) },
-						onSignOut = { viewModel.signOut(server, user) },
-						onRemove = { viewModel.removeUser(server, it) },
+						onSignOut = { afterSignIn { viewModel.signOut(server, user) } },
+						onRemove = { afterSignIn { viewModel.removeUser(server, it) } },
 						modifier = with(focus) { Modifier.listFocusEntry(user.id.toString()) },
 					)
 				}

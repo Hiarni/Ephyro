@@ -12,6 +12,7 @@ import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshChanges
 import org.jellyfin.androidtv.ui.playback.rewrite.PlaybackRefreshTracker
 import org.jellyfin.androidtv.ui.playback.rewrite.applyChanges
 import org.jellyfin.androidtv.ui.playback.rewrite.launchRefreshMarkers
+import org.jellyfin.androidtv.ui.playback.rewrite.onStopReported
 import org.jellyfin.androidtv.ui.playback.rewrite.playbackStoppedChanges
 import org.jellyfin.playback.core.backend.PlayerBackendEvent
 import org.jellyfin.playback.core.mediastream.MediaConversionMethod
@@ -266,11 +267,19 @@ class PlaybackRefreshTests : FunSpec({
 		val events = MutableSharedFlow<PlayerBackendEvent>(extraBufferCapacity = Int.MAX_VALUE)
 		val service = DataRefreshService()
 		val job = events.launchRefreshMarkers(CoroutineScope(Dispatchers.Unconfined), newTracker(), service)
+		val stream = streamFor(BaseItemKind.EPISODE)
 
-		events.tryEmit(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, streamFor(BaseItemKind.EPISODE), 10.seconds))
+		events.tryEmit(PlayerBackendEvent.PlayStateChanged(PlayState.STOPPED, stream, 10.seconds))
 
 		service.lastPlayback shouldBe now
 		service.lastTvPlayback shouldBe now
+		// Until the server knows it
+		val item = stream.queueEntry.baseItem!!.id
+		service.unreportedPosition(item) shouldBe 10.seconds
+		service.onStopReported(item, told = false)
+		service.unreportedPosition(item) shouldBe 10.seconds
+		service.onStopReported(item, told = true)
+		service.unreportedPosition(item) shouldBe null
 		job.cancel()
 	}
 })

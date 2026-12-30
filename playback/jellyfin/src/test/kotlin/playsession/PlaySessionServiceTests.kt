@@ -2,7 +2,6 @@ package org.jellyfin.playback.jellyfin.playsession
 
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import kotlinx.coroutines.CoroutineScope
-import java.io.IOException
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
@@ -41,6 +40,7 @@ import org.jellyfin.sdk.model.api.PlaybackStartInfo
 import org.jellyfin.sdk.model.api.PlaybackStopInfo
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.extensions.ticks
+import java.io.IOException
 import java.util.UUID
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
@@ -96,6 +96,19 @@ class PlaySessionServiceTests : FunSpec({
 				answer
 			}
 		}
+
+		/** The access of the user with [token], whoever is signed in. */
+		private fun account(token: String) = mockk<ApiClient> {
+			every { accessToken } returns token
+			every { getOrCreateApi(UserLibraryApi::class, any()) } returns userLibraryApi
+			every { getOrCreateApi(PlayStateApi::class, any()) } returns mockk<PlayStateApi> {
+				coEvery { reportPlaybackStopped(any()) } coAnswers {
+					playStateApi.reportPlaybackStopped(firstArg<PlaybackStopInfo>())
+					reports += "${reports.removeAt(reports.lastIndex)} for $token"
+					answer
+				}
+			}
+		}
 		var token = "me"
 		private val api = mockk<ApiClient> {
 			every { baseUrl } returns "http://server"
@@ -114,7 +127,7 @@ class PlaySessionServiceTests : FunSpec({
 			every { player.manager.getService(TrackSelectionService::class) } returns null
 			coEvery { player.queue.peekNext(any<Int>()) } returns emptyList()
 			val dispatcher = StandardTestDispatcher(scope.testScheduler)
-			service = player.start(PlaySessionService(api, dispatcher, dispatcher, marksWatched = { marksWatched }, lostStops = LostStops(CoroutineScope(dispatcher + job))) { _, known -> told += known })
+			service = player.start(PlaySessionService(api, dispatcher, dispatcher, marksWatched = { marksWatched }, accountOf = { account(token) }, lostStops = LostStops(CoroutineScope(dispatcher + job))) { _, known -> told += known })
 		}
 
 		fun at(position: Duration) {
@@ -299,27 +312,31 @@ class PlaySessionServiceTests : FunSpec({
 			reports shouldContainExactly listOf("lost")
 			lost = null
 			pass(10.minutes)
-			reports shouldContainExactly listOf("lost", "stop 40m")
+			reports shouldContainExactly listOf("lost", "stop 40m for me")
 			told shouldContainExactly listOf(false, true)
 		}
 	}
 
-	test("a stop is not told again after a new start, for another user, or when the server refused it") {
+	test("a stop is not told again after a new start, or when the server refused it") {
 		lost { stream ->
 			lost = null
 			change(PlayState.PLAYING, stream, 50.minutes)
 			pass(4.seconds)
 			reports shouldContainExactly listOf("start 50m")
 		}
-		lost {
-			lost = null
-			token = "somebody else"
-			pass(10.minutes)
-			reports.shouldBeEmpty()
-		}
 		lost(InvalidStatusException(404)) {
 			pass(10.minutes)
 			reports.shouldBeEmpty()
+		}
+	}
+
+	test("a stop told late goes to the account that watched, also when the next user starts the same title") {
+		lost { stream ->
+			lost = null
+			token = "somebody else"
+			change(PlayState.PLAYING, stream, 0.seconds)
+			pass(3.seconds)
+			reports shouldContainExactly listOf("start 0s", "stop 40m for me")
 		}
 	}
 

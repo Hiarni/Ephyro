@@ -85,6 +85,7 @@ class HomeViewModelTests : FunSpec({
 		val libraries = MutableStateFlow<List<BaseItemDto>?>(emptyList())
 		val items = mutableMapOf<UUID, () -> BaseItemDto>()
 		val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 10)
+		val arrived = MutableStateFlow(0)
 		val playing = MutableStateFlow<List<BaseRowItem>>(emptyList())
 		var deleted: UUID? = null
 		val happened = mutableMapOf<ChangeTriggerType, Instant>()
@@ -109,6 +110,7 @@ class HomeViewModelTests : FunSpec({
 			},
 			itemLoader = { id -> items.getValue(id)() },
 			serverChanges = changes,
+			settingsArrived = arrived,
 			nowPlaying = playing,
 			workContext = StandardTestDispatcher(scope.testScheduler),
 			now = { now },
@@ -210,6 +212,20 @@ class HomeViewModelTests : FunSpec({
 			settingsReady.complete(Unit)
 			settle()
 			names("resume") shouldBe listOf("A")
+		}
+	}
+
+	test("settings of the account that come after the sign in change the rows by themselves") {
+		home(sections) {
+			answers[resume] = { listOf(film("A")) }
+			answers[nextUp] = { listOf(film("B")) }
+			start()
+			settings = settings.copy(sections = listOf(HomeSectionType.NEXT_UP))
+			settle()
+			(rows().size > 1) shouldBe true
+			arrived.value++
+			settle()
+			rows().map { it.key } shouldBe listOf("nextup")
 		}
 	}
 

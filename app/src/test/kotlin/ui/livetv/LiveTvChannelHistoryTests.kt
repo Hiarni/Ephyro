@@ -35,4 +35,23 @@ class LiveTvChannelHistoryTests : FunSpec({
 		repository.lastChannel shouldBe b
 		repository.previousChannel shouldBe a
 	}
+
+	test("the channels watched last belong to one user, one stored without a user counts for everybody") {
+		val stored = mutableMapOf<Any, String>()
+		var user: String? = null
+		val repository = LiveTvRepository(FakeLiveTvServer(), liveTvPreferences(stored), { user }) { ChannelSorting(byLastPlayed = false, favoritesFirst = false) }
+		val (a, b) = List(2) { UUID.randomUUID() }
+		repository.watched(a)
+		user = "server|mara"
+		repository.lastChannel shouldBe a
+		repository.watched(b)
+		repository.previousChannel shouldBe a
+
+		user = "server|ben"
+		repository.lastChannel shouldBe null
+		repository.previousChannel shouldBe null
+		repository.watched(a)
+		repository.lastChannel shouldBe a
+		repository.previousChannel shouldBe null
+	}
 })

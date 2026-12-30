@@ -158,8 +158,9 @@ class StartupViewModel(
 		viewModelScope.launch { serverRepository.loadStoredServers() }
 	}
 
-	/** Reads the servers and the users on show again. */
+	/** Back from the settings: reads the servers and the users on show again, some may be gone. */
 	fun reload() {
+		onAccountGone()
 		reloadStoredServers()
 		(pages.current as? StartupPage.Users)?.let { getServer(it.serverId) }?.let(::loadUsers)
 	}

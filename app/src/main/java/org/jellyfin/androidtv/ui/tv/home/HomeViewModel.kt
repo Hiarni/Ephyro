@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
@@ -105,6 +106,8 @@ class HomeViewModel(
 	private val itemLoader: LibraryItemLoader,
 	/** Messages of the server that something changed; only listened to while the screen is visible. */
 	private val serverChanges: Flow<Unit> = emptyFlow(),
+	/** Emits a new value when settings of the account came late. */
+	private val settingsArrived: Flow<Any?> = emptyFlow(),
 	/** The music queue from the current track on, empty while nothing plays. */
 	nowPlaying: Flow<List<BaseRowItem>> = flowOf(emptyList()),
 	notifications: Flow<List<AppNotification>> = flowOf(emptyList()),
@@ -213,6 +216,7 @@ class HomeViewModel(
 				.collect { if (visible.value) reload() }
 		}
 
+		viewModelScope.launch { settingsArrived.drop(1).collect { refreshSettings() } }
 		viewModelScope.launch { store.prune() }
 	}
 

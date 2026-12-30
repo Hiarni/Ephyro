@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.ui.tv
 
-import java.time.Instant
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.kotest.core.spec.style.FunSpec
@@ -37,6 +36,7 @@ import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
+import java.time.Instant
 import java.util.UUID
 
 private object GroupCards : GroupRowFactory {

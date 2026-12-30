@@ -3,7 +3,6 @@ package org.jellyfin.androidtv.ui.tv.details
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import java.net.HttpURLConnection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -13,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -24,6 +24,7 @@ import org.jellyfin.androidtv.data.repository.ExternalPlayer
 import org.jellyfin.androidtv.ui.tv.browse.BrowsePages
 import org.jellyfin.androidtv.ui.tv.browse.BrowseRowSpec
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
+import org.jellyfin.androidtv.util.sdk.stoppedAt
 import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.model.api.BaseItemDto
 import org.jellyfin.sdk.model.api.BaseItemKind
@@ -33,6 +34,7 @@ import org.jellyfin.sdk.model.api.TimerInfoDto
 import org.jellyfin.sdk.model.api.UserItemDataDto
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
+import java.net.HttpURLConnection
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
@@ -74,7 +76,9 @@ data class PlaybackAnswer(val playback: FilePlayback?)
 /** The player reports a moment after it closed, and the server needs one to take it over. */
 const val DETAIL_RETURN_DELAY_MS = 750L
 
-/** Without word from the server the shown position counts this long: then the server is asked before a start. */
+/**
+ * The shown position counts this long, then the server is asked before a start: it does not tell while another device plays, only at the end.
+ */
 private val KNOWN_FOR: Duration = Duration.ofMinutes(1)
 
 /** A start waits this long at most for the position on the server. */
@@ -87,7 +91,7 @@ private const val CHANGE_DEBOUNCE_MS = 500L
 private const val RELOAD_ATTEMPTS = 3
 
 /** What has a position to go on from. */
-private val WITH_POSITION = setOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO)
+private val WITH_POSITION = setOf(BaseItemKind.MOVIE, BaseItemKind.EPISODE, BaseItemKind.VIDEO, BaseItemKind.MUSIC_VIDEO, BaseItemKind.RECORDING)
 
 /** A playback this short before the check may have been reported while the page was already loading. */
 private const val PLAYBACK_OVERLAP_MS = 2_000L
@@ -148,6 +152,10 @@ class ItemDetailsViewModel(
 	private var loadJob: Job? = null
 	private var extrasJob: Job? = null
 	private var returnJob: Job? = null
+
+	/** Reloads what changes on the server while the page is [visible]. */
+	private var followJob: Job? = null
+	private var visible = false
 	private var scheduleJob: Job? = null
 	private var versionJob: Job? = null
 	private var playbackJob: Job? = null
@@ -284,12 +292,18 @@ class ItemDetailsViewModel(
 	/** The screen is left: what was pressed there does not start the player on the way back. */
 	fun onPaused() {
 		playJob?.cancel()
-		returnJob?.cancel()
+		followJob?.cancel()
+		visible = false
 	}
 
 	/** The screen is shown (again), and follows what changes on the server until it is left. */
 	fun onResumed() {
-		if (_state.value == null) return
+		visible = true
+		followJob?.cancel()
+		if (_state.value == null) {
+			follow()
+			return
+		}
 		if (_playback.value.isNotEmpty()) loadPlayback()
 		returnJob?.cancel()
 		returnJob = viewModelScope.launch {
@@ -305,15 +319,24 @@ class ItemDetailsViewModel(
 				// The server did not answer for a while: the page would stay without episodes
 				state.title.type == BaseItemKind.SERIES && state.seasonList?.isEmpty() == true -> loadExtras(state.title)
 			}
-			if (state.seriesTimer == null && state.program == null) followChanges()
+			follow()
 		}
 	}
 
 	/** Watched further or marked on another device, or the server only now knows the playback that ended here. */
-	private suspend fun followChanges(): Unit = refresh.userDataUpdates.collectLatest {
-		if (!mayHaveChanged()) return@collectLatest
-		delay(CHANGE_DEBOUNCE_MS)
-		untilAnswered { reloadItem(onlyChanged = true) }
+	private fun follow() {
+		followJob?.cancel()
+		if (!visible) return
+		followJob = viewModelScope.launch {
+			// The first time the title is still on its way
+			val state = _state.first { it != null } ?: return@launch
+			if (state.seriesTimer != null || state.program != null) return@launch
+			refresh.userDataUpdates.collectLatest {
+				if (!mayHaveChanged()) return@collectLatest
+				delay(CHANGE_DEBOUNCE_MS)
+				untilAnswered { reloadItem(onlyChanged = true) }
+			}
+		}
 	}
 
 	private fun mayHaveChanged(): Boolean {
@@ -326,6 +349,8 @@ class ItemDetailsViewModel(
 		for (pause in ROW_RETRY_DELAYS_MS) {
 			if (request()) return
 			delay(pause)
+			// The next return asks again
+			if (!visible) return
 		}
 		request()
 	}
@@ -486,16 +511,17 @@ class ItemDetailsViewModel(
 		val state = _state.value ?: return false
 		if (state.program != null || state.item.type !in WITH_POSITION) return false
 		return refresh.lastPlayback?.isAfter(checkedAt) == true || mayHaveChanged() ||
-			(!refresh.listening && Duration.between(checkedAt, now()) > KNOWN_FOR)
+			Duration.between(checkedAt, now()) > KNOWN_FOR
 	}
 
-	/** [item] as the server has it now, or as it is known when the answer takes too long. */
+	/** [item] as the server has it now, or as it is known here when the server does not know yet or takes too long. */
 	private suspend fun latest(item: BaseItemDto): BaseItemDto {
 		val start = now()
 		val answer = withTimeoutOrNull(START_WAIT_MS) {
 			refresh.awaitPlaybackReported(START_WAIT_MS / 2)
+			refresh.unreportedPosition(item.id, now())?.let { return@withTimeoutOrNull item.stoppedAt(it) }
 			attempt("the position") { server.item(item.id) }
-		} ?: return item
+		} ?: return _state.value?.item?.takeIf { it.id == item.id } ?: item
 		val state = _state.value
 		if (state?.item === item) {
 			checkedAt = start

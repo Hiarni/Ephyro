@@ -57,6 +57,8 @@ class DataRefreshServiceTests : FunSpec({
 
 			service.playbackEnded()
 			service.awaitPlaybackReported(500)
+			// Another page still waits as long as it needs
+			service.awaitPlaybackReported()
 			val waited = currentTime
 			service.awaitPlaybackReported()
 			currentTime shouldBe waited

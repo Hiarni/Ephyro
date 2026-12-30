@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -48,6 +49,7 @@ import org.jellyfin.sdk.model.api.UserDto
 import timber.log.Timber
 import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.time.Instant
+import java.util.UUID
 
 /**
  * Repository to manage authentication of the user in the app.
@@ -55,6 +57,9 @@ import java.time.Instant
 interface AuthenticationRepository {
 	fun authenticate(server: Server, method: AuthenticateMethod): Flow<LoginState>
 	fun logout(user: User): Boolean
+
+	/** Signs out every account of [server], before it is removed. */
+	fun logoutAll(server: UUID)
 	fun getUserImageUrl(server: Server, user: User): String?
 }
 
@@ -215,17 +220,34 @@ class AuthenticationRepositoryImpl(
 
 	override fun logout(user: User): Boolean {
 		val authStoreUser = authenticationStore.getUser(user.serverId, user.id) ?: return false
-		authStoreUser.accessToken?.let { revoke(user, it) }
+		authStoreUser.accessToken?.let { revoke(user.serverId, user.id, it) }
 		return authenticationStore.putUser(user.serverId, user.id, authStoreUser.copy(accessToken = null))
 	}
 
+	override fun logoutAll(server: UUID) {
+		for ((id, user) in authenticationStore.getServer(server)?.users.orEmpty()) {
+			val token = user.accessToken ?: continue
+			revoke(server, id, token)
+			authenticationStore.putUser(server, id, user.copy(accessToken = null))
+		}
+	}
+
 	/** Without it nobody can use [token] anymore, wherever it was kept. Who is signed in right now needs it until they leave. */
-	private fun revoke(user: User, token: String) {
-		if (sessionRepository.currentSession.value?.userId == user.id) return
+	private fun revoke(server: UUID, user: UUID, token: String) {
+		// Known now, the server may be removed next
+		val address = authenticationStore.getServer(server)?.address
+		if (sessionRepository.currentSession.value?.accessToken != token) return end(address, user, token)
+		scope.launch {
+			sessionRepository.currentSession.first { it?.accessToken != token }
+			end(address, user, token)
+		}
+	}
+
+	private fun end(address: String?, user: UUID, token: String) {
 		if (telemetryPreferences[TelemetryPreferences.crashReportToken] == token) telemetryPreferences[TelemetryPreferences.crashReportToken] = ""
 
-		val address = authenticationStore.getServer(user.serverId)?.address ?: return
-		val api = jellyfin.createApi(baseUrl = address, accessToken = token, deviceInfo = defaultDeviceInfo.forUser(user.id))
+		if (address == null) return
+		val api = jellyfin.createApi(baseUrl = address, accessToken = token, deviceInfo = defaultDeviceInfo.forUser(user))
 		scope.launch {
 			try {
 				api.sessionApi.reportSessionEnded()

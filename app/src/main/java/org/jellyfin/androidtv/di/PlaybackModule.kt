@@ -46,6 +46,7 @@ import org.jellyfin.playback.media3.exoplayer.SubtitleLook
 import org.jellyfin.playback.media3.exoplayer.exoPlayerPlugin
 import org.jellyfin.playback.media3.session.MediaSessionOptions
 import org.jellyfin.playback.media3.session.media3SessionPlugin
+import org.jellyfin.sdk.Jellyfin
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.HttpClientOptions
 import org.jellyfin.sdk.api.okhttp.OkHttpFactory
@@ -149,6 +150,7 @@ fun Scope.createPlaybackManager() = playbackManager(androidContext()) {
 		lifecycle = ProcessLifecycleOwner.get().lifecycle,
 		languages = languages,
 		marksWatched = { item -> userPreferences.marksWatched(item.type) },
+		accountOf = { api -> get<Jellyfin>().createApi(baseUrl = api.baseUrl, accessToken = api.accessToken, deviceInfo = api.deviceInfo) },
 		lostStops = get(),
 		onStopReported = { entry, told -> if (!isMusicPath(entry)) dataRefreshService.onStopReported(entry.baseItem?.id, told) },
 	))

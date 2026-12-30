@@ -18,6 +18,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import java.time.Clock
 import java.time.Instant
 import java.util.UUID
+import kotlin.time.Duration
 
 /**
  * Changes to the [DataRefreshService] markers caused by one player event. Null fields stay as they are.
@@ -59,6 +60,15 @@ internal val PlayerBackendEvent.eventStream: PlayableMediaStream?
 		is PlayerBackendEvent.MediaStreamEnded -> stream
 		is PlayerBackendEvent.MediaStreamReplaced -> stream
 		is PlayerBackendEvent.PlayStateChanged -> stream
+		is PlayerBackendEvent.VideoSizeChanged -> null
+	}
+
+/** Where the next start goes on: from the beginning after the end. */
+private val PlayerBackendEvent.endPosition: Duration?
+	get() = when (this) {
+		is PlayerBackendEvent.MediaStreamEnded -> Duration.ZERO
+		is PlayerBackendEvent.MediaStreamReplaced -> position
+		is PlayerBackendEvent.PlayStateChanged -> position
 		is PlayerBackendEvent.VideoSizeChanged -> null
 	}
 
@@ -106,10 +116,7 @@ class PlaybackRefreshTracker(
 }
 
 fun DataRefreshService.applyChanges(changes: PlaybackRefreshChanges) {
-	changes.lastPlayback?.let {
-		lastPlayback = it
-		playbackEnded()
-	}
+	changes.lastPlayback?.let { lastPlayback = it }
 	changes.lastMoviePlayback?.let { lastMoviePlayback = it }
 	changes.lastTvPlayback?.let { lastTvPlayback = it }
 	changes.lastPlayedItem?.let { lastPlayedItem = it }
@@ -117,8 +124,8 @@ fun DataRefreshService.applyChanges(changes: PlaybackRefreshChanges) {
 
 /** The server knows where [item] was stopped ([told]), or can not be told now: the pages need not wait any longer. */
 fun DataRefreshService.onStopReported(item: UUID?, told: Boolean) {
+	playbackReported(item.takeIf { told })
 	if (told && item != null) userDataChanged(listOf(item))
-	playbackReported()
 }
 
 /**
@@ -130,7 +137,11 @@ internal fun Flow<PlayerBackendEvent>.launchRefreshMarkers(
 	scope: CoroutineScope,
 	tracker: PlaybackRefreshTracker,
 	dataRefreshService: DataRefreshService,
-): Job = onEach { event -> tracker.onEvent(event)?.let(dataRefreshService::applyChanges) }.launchIn(scope)
+): Job = onEach { event ->
+	val changes = tracker.onEvent(event) ?: return@onEach
+	dataRefreshService.applyChanges(changes)
+	if (changes.lastPlayback != null) dataRefreshService.playbackEnded(event.eventStream?.queueEntry?.baseItem?.id, event.endPosition)
+}.launchIn(scope)
 
 /**
  * Writes the [DataRefreshService] markers for the new player, so home rows, the library grid and the details page refresh after

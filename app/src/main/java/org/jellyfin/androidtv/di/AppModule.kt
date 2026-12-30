@@ -189,7 +189,7 @@ val appModule = module {
 		get<JellyfinSdk>().createApi(httpClientOptions = get<HttpClientOptions>())
 	}
 
-	single { SocketHandler(get(), get(), get(), get(), get(), get(), get(), get(), ProcessLifecycleOwner.get().lifecycle) }
+	single { SocketHandler(get(), get(), get(), get(), get(), get(), get(), get(), ProcessLifecycleOwner.get().lifecycle, isSignedIn = { get<SessionRepository>().currentSession.value != null }) }
 
 	// Coil (images)
 	single {
@@ -298,6 +298,7 @@ val appModule = module {
 			signals = DataRefreshRowSignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
 			serverChanges = homeServerChanges(get()),
+			settingsArrived = get<PreferencesRepository>().sessionStoresArrived,
 			nowPlaying = nowPlayingTracks(get()),
 			notifications = get<NotificationsRepository>().notifications,
 			onLibraries = { libraries ->
@@ -377,7 +378,7 @@ val appModule = module {
 	}
 
 	single<LiveTvServer> { ApiLiveTvServer(get()) }
-	single { LiveTvRepository(server = get(), systemPreferences = get(), sorting = { ChannelSorting(get<LiveTvPreferences>()) }) }
+	single { LiveTvRepository(server = get(), systemPreferences = get(), owner = { get<SessionRepository>().currentSession.value?.listOwner }, sorting = { ChannelSorting(get<LiveTvPreferences>()) }) }
 	viewModel {
 		LiveTvGuideViewModel(
 			repository = get(),
@@ -411,5 +412,5 @@ val appModule = module {
 	single { ItemLauncher(get(), get(), get(), get(), get()) }
 	single { ItemActionHandler(get(), get(), get(), get(), get(), get()) }
 	single { KeyProcessor(get()) }
-	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get(), get(), get()) }
+	single<PlaybackHelper> { SdkPlaybackHelper(get(), get(), get(), get(), get(), get(), get()) }
 }

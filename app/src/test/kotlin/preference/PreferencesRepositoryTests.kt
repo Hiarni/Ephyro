@@ -308,9 +308,11 @@ class PreferencesRepositoryTests : FunSpec({
 			advanceTimeBy(10.seconds)
 			runCurrent()
 			remote.gets shouldBe listOf("livetv", "usersettings", "livetv", "usersettings")
+			repository.sessionStoresArrived.value shouldBe 0
 
 			remote.failing = false
 			advanceUntilIdle()
+			repository.sessionStoresArrived.value shouldBe 1
 			liveTv.isLoaded shouldBe true
 			userSettings.isLoaded shouldBe true
 			liveTv[LiveTvPreferences.showHDIndicator] shouldBe true

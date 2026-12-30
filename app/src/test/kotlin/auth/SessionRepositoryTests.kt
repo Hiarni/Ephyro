@@ -27,12 +27,12 @@ import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.exception.TimeoutException
 import org.jellyfin.sdk.api.operations.UserApi
 import org.jellyfin.sdk.model.DeviceInfo
-import java.util.UUID
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.sdk.api.client.Response
 import org.jellyfin.sdk.api.operations.ClientLogApi
 import org.jellyfin.sdk.model.api.UserDto
+import java.util.UUID
 
 class SessionRepositoryTests : FunSpec({
 	val serverId = UUID.randomUUID()
@@ -143,6 +143,35 @@ class SessionRepositoryTests : FunSpec({
 
 			setup.sessions.destroyCurrentSession()
 			setup.sessions.lockedAccount.value.shouldBeNull()
+		}
+	}
+
+	test("an account signed out in the settings is gone once the app is left") {
+		runTest {
+			val setup = Setup()
+			coEvery { setup.userApi.getCurrentUser() } returns Response(UserDto(id = userId, name = "A", hasPassword = true, hasConfiguredPassword = true, hasConfiguredEasyPassword = false), 200, emptyMap())
+			setup.sessions.switchCurrentSession(serverId, userId) shouldBe true
+			every { setup.store.getUser(serverId, userId) } returns AuthenticationStoreUser(name = "A", accessToken = null)
+			setup.sessions.restoreSession(destroyOnly = true)
+			setup.sessions.currentSession.value.shouldBeNull()
+		}
+	}
+
+	test("an access taken back on the server ends the session, no answer does not") {
+		runTest {
+			val setup = Setup()
+			coEvery { setup.userApi.getCurrentUser() } returns Response(UserDto(id = userId, name = "A", hasPassword = true, hasConfiguredPassword = true, hasConfiguredEasyPassword = false), 200, emptyMap())
+			setup.sessions.endIfRevoked() shouldBe false
+			setup.sessions.switchCurrentSession(serverId, userId) shouldBe true
+			setup.sessions.endIfRevoked() shouldBe false
+			for (error in listOf(TimeoutException(), InvalidStatusException(503), InvalidStatusException(403))) {
+				coEvery { setup.userApi.getCurrentUser() } throws error
+				setup.sessions.endIfRevoked() shouldBe false
+			}
+			setup.sessions.currentSession.value?.userId shouldBe userId
+			coEvery { setup.userApi.getCurrentUser() } throws InvalidStatusException(401)
+			setup.sessions.endIfRevoked() shouldBe true
+			setup.sessions.currentSession.value.shouldBeNull()
 		}
 	}
 })

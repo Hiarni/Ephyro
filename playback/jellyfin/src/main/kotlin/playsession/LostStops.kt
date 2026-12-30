@@ -24,12 +24,13 @@ fun Throwable.mayPass(): Boolean = this !is CancellationException && (this as? I
  * "Continue watching" otherwise. A new start of the same title makes the old stop void.
  */
 class LostStops(private val scope: CoroutineScope, private val pauses: List<Duration> = PAUSES) {
-	private val waiting = HashMap<UUID, Job>()
+	/** Per account, by its access, and title. */
+	private val waiting = HashMap<Pair<String?, UUID>, Job>()
 
-	/** Repeats [tell] for the title [item] until it is through, or fails in a way that stays. */
-	fun retry(item: UUID, tell: suspend () -> Unit) = synchronized(waiting) {
-		waiting.remove(item)?.cancel()
-		waiting[item] = scope.launch {
+	/** Repeats [tell] for the title [item] of [account] until it is through, or fails in a way that stays. */
+	fun retry(account: String?, item: UUID, tell: suspend () -> Unit) = synchronized(waiting) {
+		waiting.remove(account to item)?.cancel()
+		waiting[account to item] = scope.launch {
 			for (pause in pauses) {
 				delay(pause)
 				val error = runCatching { tell() }.exceptionOrNull() ?: return@launch
@@ -40,6 +41,6 @@ class LostStops(private val scope: CoroutineScope, private val pauses: List<Dura
 		}
 	}
 
-	/** The title [item] starts again. */
-	fun forget(item: UUID) = synchronized(waiting) { waiting.remove(item)?.cancel() }
+	/** The title [item] starts again, for the same [account]. */
+	fun forget(account: String?, item: UUID) = synchronized(waiting) { waiting.remove(account to item)?.cancel() }
 }

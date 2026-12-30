@@ -41,6 +41,7 @@ import java.io.IOException
 import java.time.Instant
 import java.time.LocalDateTime
 import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
 internal class FakeServer : DetailServer {
 	val items = mutableMapOf<UUID, BaseItemDto>()
@@ -409,18 +410,54 @@ class ItemDetailsViewModelTests : FunSpec({
 		}
 	}
 
-	test("a page open for long asks for the position before it goes on, unless the server tells of changes") {
+	test("a page open for long asks for the position before it goes on") {
 		page(at(5)) {
 			server.put(at(50))
 			settle(30_000)
 			model.mayHaveGoneOn() shouldBe false
 			settle(60_000)
-			refresh.listening = true
-			model.mayHaveGoneOn() shouldBe false
-			refresh.listening = false
 			model.resume()
 			settle()
 			events shouldContainExactly listOf(DetailEvent.Resume(at(50)))
+		}
+	}
+
+	test("a stop the server does not know yet counts from here, without the old position") {
+		page(at(5)) {
+			play()
+			refresh.playbackEnded(movie.id, 40.minutes, now)
+			model.onResumed()
+			model.resume()
+			settle(1_100)
+			events.map { (it as DetailEvent.Resume).item.userData?.playbackPositionTicks } shouldContainExactly listOf(40 * TICKS_PER_MINUTE)
+
+			// Told: the server decides again
+			server.put(at(41))
+			refresh.playbackReported(movie.id)
+			settle(120_000)
+			model.resume()
+			settle()
+			events.last() shouldBe DetailEvent.Resume(at(41))
+		}
+	}
+
+	test("a recording goes on from the newest position too") {
+		page(movie.copy(type = BaseItemKind.RECORDING)) {
+			settle(120_000)
+			model.mayHaveGoneOn() shouldBe true
+		}
+	}
+
+	test("a page opened for the first time follows changes as well") {
+		val answer = CompletableDeferred<Unit>()
+		page({ wait = answer; DetailArguments(put(movie).id) }) {
+			model.onResumed()
+			answer.complete(Unit)
+			settle()
+			server.put(at(12))
+			refresh.userDataChanged(listOf(movie.id), now)
+			settle(2_000)
+			item shouldBe at(12)
 		}
 	}
 

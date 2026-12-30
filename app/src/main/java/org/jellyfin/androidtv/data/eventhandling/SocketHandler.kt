@@ -12,7 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -62,6 +61,8 @@ class SocketHandler(
 	private val playbackHelper: PlaybackHelper,
 	private val mediaManager: MediaManager,
 	private val lifecycle: Lifecycle,
+	/** Whether somebody is signed in: the client keeps its access while the next user is chosen. */
+	private val isSignedIn: () -> Boolean,
 ) {
 	init {
 		lifecycle.coroutineScope.launch(Dispatchers.IO) {
@@ -121,12 +122,10 @@ class SocketHandler(
 		state.map { it is SocketApiState.Connected }
 			.distinctUntilChanged()
 			.onEach { connected ->
-				dataRefreshService.listening = connected
 				if (!connected) return@onEach
 				if (!first || SystemClock.elapsedRealtime() - start > FIRST_CONNECTION_MS) dataRefreshService.userDataUnheard()
 				first = false
 			}
-			.onCompletion { dataRefreshService.listening = false }
 			.launchIn(coroutineScope)
 
 		// Media playback
@@ -175,6 +174,7 @@ class SocketHandler(
 	}
 
 	private fun onPlayMessage(message: PlayMessage) {
+		if (!isSignedIn()) return Timber.i("Not playing: nobody is signed in")
 		val itemIds = message.data?.itemIds ?: return
 		val command = message.data?.playCommand
 		if (command == PlayCommand.PLAY_NEXT || command == PlayCommand.PLAY_LAST) {
@@ -207,6 +207,10 @@ class SocketHandler(
 	}
 
 	private suspend fun onDisplayContent(itemId: UUID, itemKind: BaseItemKind) = withContext(Dispatchers.Main) {
+		if (!isSignedIn()) {
+			Timber.i("Not launching $itemId: nobody is signed in")
+			return@withContext
+		}
 		if (openVideoPlayers.any) {
 			Timber.i("Not launching $itemId: playback in progress")
 			return@withContext

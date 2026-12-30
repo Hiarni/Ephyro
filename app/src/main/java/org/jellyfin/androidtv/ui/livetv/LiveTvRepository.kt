@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.preference.LiveTvPreferences
 import org.jellyfin.androidtv.preference.SystemPreferences
 import org.jellyfin.androidtv.preference.constant.LiveTvChannelOrder
+import org.jellyfin.preference.Preference
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.extensions.liveTvApi
 import org.jellyfin.sdk.model.api.BaseItemDto
@@ -69,6 +70,8 @@ class ApiLiveTvServer(private val api: ApiClient) : LiveTvServer {
 class LiveTvRepository(
 	private val server: LiveTvServer,
 	private val systemPreferences: SystemPreferences,
+	/** Who is signed in: the channels watched last belong to one user. */
+	private val owner: () -> String? = { null },
 	private val sorting: () -> ChannelSorting,
 ) {
 	private val _channels = MutableStateFlow<List<BaseItemDto>>(emptyList())
@@ -86,8 +89,16 @@ class LiveTvRepository(
 	/** Counts the users: an answer for the one before must not reach the next. */
 	private var session = 0
 
-	val lastChannel: UUID? get() = systemPreferences[SystemPreferences.liveTvLastChannel].toUUIDOrNull()
-	val previousChannel: UUID? get() = systemPreferences[SystemPreferences.liveTvPrevChannel].toUUIDOrNull()
+	val lastChannel: UUID? get() = watchedChannel(SystemPreferences.liveTvLastChannel).toUUIDOrNull()
+	val previousChannel: UUID? get() = watchedChannel(SystemPreferences.liveTvPrevChannel).toUUIDOrNull()
+
+	/** Empty when another user watched it. Stored without a user by versions up to 1.4.0. */
+	private fun watchedChannel(preference: Preference<String>): String {
+		val stored = systemPreferences[preference]
+		return if ('|' !in stored || stored.substringBeforeLast('|') == owner()) stored.substringAfterLast('|') else ""
+	}
+
+	private fun ownChannel(id: String) = if (id.isEmpty()) id else listOfNotNull(owner(), id).joinToString("|")
 
 	fun indexOf(id: UUID?): Int = _channels.value.indexOfFirst { it.id == id }
 
@@ -96,13 +107,13 @@ class LiveTvRepository(
 	/** The channel with [id] is being watched. */
 	fun watched(id: UUID, at: LocalDateTime = LocalDateTime.now()) {
 		val history = LiveTvChannelHistory(
-			last = systemPreferences[SystemPreferences.liveTvLastChannel],
-			previous = systemPreferences[SystemPreferences.liveTvPrevChannel],
+			last = watchedChannel(SystemPreferences.liveTvLastChannel),
+			previous = watchedChannel(SystemPreferences.liveTvPrevChannel),
 		)
 		val watched = history.watch(id.toString())
 		if (watched != history) {
-			systemPreferences[SystemPreferences.liveTvPrevChannel] = watched.previous
-			systemPreferences[SystemPreferences.liveTvLastChannel] = watched.last
+			systemPreferences[SystemPreferences.liveTvPrevChannel] = ownChannel(watched.previous)
+			systemPreferences[SystemPreferences.liveTvLastChannel] = ownChannel(watched.last)
 			if (sorting().byLastPlayed) invalidate()
 		}
 		channel(id)?.userData?.let { patch(id, it.copy(lastPlayedDate = at)) }

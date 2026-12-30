@@ -15,11 +15,13 @@ import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.auth.repository.ServerRepository
+import org.jellyfin.androidtv.auth.repository.Session
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
@@ -46,6 +48,10 @@ import org.jellyfin.androidtv.wake.ServerWaker
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
+import kotlin.time.Duration.Companion.seconds
+
+/** The screen comes first. */
+private val ACCESS_CHECK_DELAY = 2.seconds
 
 class MainActivity : ComponentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
@@ -101,6 +107,10 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private var nudgeJob: Job? = null
+	private var accessJob: Job? = null
+
+	/** Who used this last: it may be opened again for another user. */
+	private var session: Session? = null
 
 	/** Opened once more, maybe by another user: at the page it was opened for. */
 	override fun onNewIntent(intent: Intent) {
@@ -114,12 +124,20 @@ class MainActivity : ComponentActivity() {
 		// Back after a while: the server may have gone to sleep
 		nudgeJob?.cancel()
 		nudgeJob = serverRepository.currentServer.value?.let { server -> lifecycleScope.launch { serverWaker.nudge(server) } }
+
+		// The access may have been taken back on the server meanwhile: nothing would load anymore
+		accessJob?.cancel()
+		accessJob = lifecycleScope.launch {
+			delay(ACCESS_CHECK_DELAY)
+			if (!openVideoPlayers.any && sessionRepository.endIfRevoked()) validateAuthentication()
+		}
 	}
 
 	override fun onResume() {
 		super.onResume()
 
 		if (!validateAuthentication()) return
+		session = sessionRepository.currentSession.value
 
 		interactionTrackerViewModel.activityPaused = false
 
@@ -158,6 +176,7 @@ class MainActivity : ComponentActivity() {
 	override fun onStop() {
 		super.onStop()
 		nudgeJob?.cancel()
+		accessJob?.cancel()
 
 		if (LeanbackChannelWorker.isWanted(this, userPreferences)) LeanbackChannelWorker.update(workManager)
 		SpeedCompile.enqueueIfDue(this)
@@ -168,8 +187,11 @@ class MainActivity : ComponentActivity() {
 		// An external player took over: its user comes back to where they were
 		if (openVideoPlayers.external) return
 
+		val left = session
 		// Not in the scope of the activity: closed with back it ends right now, and the session would stay open
 		ProcessLifecycleOwner.get().lifecycleScope.launch(Dispatchers.IO) {
+			// Stopped late, somebody else may be signed in by now
+			if (left != null && sessionRepository.currentSession.value !== left) return@launch
 			Timber.i("MainActivity stopped")
 			sessionRepository.restoreSession(destroyOnly = true)
 		}

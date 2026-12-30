@@ -62,6 +62,8 @@ interface ServerRepository {
 class ServerRepositoryImpl(
 	private val jellyfin: Jellyfin,
 	private val authenticationStore: AuthenticationStore,
+	/** Ends what is still open for the server. */
+	private val onRemove: (UUID) -> Unit = {},
 	/** Forgets what else is kept for the server. */
 	private val onRemoved: (UUID) -> Unit = {},
 ) : ServerRepository {
@@ -246,6 +248,7 @@ class ServerRepositoryImpl(
 	}
 
 	override suspend fun deleteServer(server: UUID): Boolean {
+		onRemove(server)
 		val success = authenticationStore.removeServer(server)
 		if (success) {
 			onRemoved(server)

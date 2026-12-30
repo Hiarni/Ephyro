@@ -1,6 +1,5 @@
 package org.jellyfin.androidtv.preference
 
-import kotlin.coroutines.ContinuationInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -23,6 +22,7 @@ import kotlinx.coroutines.withContext
 import org.jellyfin.preference.store.AsyncPreferenceStore
 import org.jellyfin.sdk.api.client.ApiClient
 import timber.log.Timber
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -66,6 +66,11 @@ class PreferencesRepository internal constructor(
 	private class CommitState(var again: Boolean = false)
 
 	private val commitStates = mutableMapOf<AsyncPreferenceStore<*, *>, CommitState>()
+
+	private val _sessionStoresArrived = MutableStateFlow(0)
+
+	/** Counts how often settings of the account came only after the sign in: screens read them again. */
+	val sessionStoresArrived: StateFlow<Int> = _sessionStoresArrived.asStateFlow()
 
 	private val _libraryPreferencesRevision = MutableStateFlow(0)
 
@@ -219,7 +224,8 @@ class PreferencesRepository internal constructor(
 				if (pending.isEmpty()) return@launch
 
 				// One request at a time, also next to the loads and saves of library preferences
-				libraryMutex.withLock { pending.forEach { it.update() } }
+				val arrived = libraryMutex.withLock { pending.count { it.update() } }
+				if (arrived > 0) _sessionStoresArrived.update { it + 1 }
 			}
 		}
 	}

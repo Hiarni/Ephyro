@@ -22,12 +22,14 @@ import org.jellyfin.androidtv.util.apiclient.primaryImage
 import org.jellyfin.androidtv.util.sdk.forUser
 import org.jellyfin.sdk.api.client.ApiClient
 import org.jellyfin.sdk.api.client.exception.ApiClientException
+import org.jellyfin.sdk.api.client.exception.InvalidStatusException
 import org.jellyfin.sdk.api.client.extensions.clientLogApi
 import org.jellyfin.sdk.api.client.extensions.userApi
 import org.jellyfin.sdk.model.DeviceInfo
 import org.jellyfin.sdk.model.api.UserDto
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 import timber.log.Timber
+import java.net.HttpURLConnection.HTTP_UNAUTHORIZED
 import java.util.UUID
 
 data class Session(
@@ -58,6 +60,9 @@ interface SessionRepository {
 	/** False when the session can not be used. Throws an [ApiClientException] when the server does not answer. */
 	suspend fun switchCurrentSession(serverId: UUID, userId: UUID): Boolean
 	fun destroyCurrentSession()
+
+	/** Ends the session when the server does not accept its access anymore; true then. Without an answer it stays. */
+	suspend fun endIfRevoked(): Boolean
 
 	/** The PIN of [lockedAccount] was not entered, somebody else may want in. */
 	fun forgetLockedAccount()
@@ -97,6 +102,8 @@ class SessionRepositoryImpl(
 				when {
 					alwaysAuthenticate -> destroyCurrentSession()
 					autoLoginBehavior == DISABLED -> destroyCurrentSession()
+					// Signed out or removed in the settings: it was only good until the app is left
+					destroyOnly && current != null && !current.isStored -> destroyCurrentSession()
 					// The app is left: it asks again when it is opened the next time
 					destroyOnly && current != null && current.hasPin -> lock(current)
 					autoLoginBehavior == LAST_USER && !destroyOnly -> restore(createLastUserSession())
@@ -114,6 +121,7 @@ class SessionRepositoryImpl(
 		}
 	}
 
+	private val Session.isStored get() = authenticationStore.getUser(serverId, userId)?.accessToken == accessToken
 	private val Session.hasPin get() = authenticationStore.getUser(serverId, userId)?.pin != null
 
 	private suspend fun restore(session: Session?) {
@@ -166,6 +174,21 @@ class SessionRepositoryImpl(
 		_lockedAccount.value = null
 		_currentSession.value = null
 		_state.value = SessionRepositoryState.READY
+	}
+
+	override suspend fun endIfRevoked(): Boolean {
+		val session = currentSession.value ?: return false
+		try {
+			withContext(Dispatchers.IO) { userApiClient.userApi.getCurrentUser() }
+			return false
+		} catch (err: ApiClientException) {
+			if ((err as? InvalidStatusException)?.status != HTTP_UNAUTHORIZED) return false
+		}
+		// Somebody else may have signed in meanwhile
+		if (currentSession.value !== session) return false
+		Timber.w("The server does not accept the access of the current session anymore")
+		destroyCurrentSession()
+		return true
 	}
 
 	/** False when the session can not be used. Throws when the server does not answer. */

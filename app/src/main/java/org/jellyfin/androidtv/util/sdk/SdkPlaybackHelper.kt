@@ -12,6 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.model.DataRefreshService
 import org.jellyfin.androidtv.data.repository.ItemRepository
 import org.jellyfin.androidtv.preference.UserPreferences
 import org.jellyfin.androidtv.ui.playback.OpenVideoPlayers
@@ -34,6 +35,7 @@ import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.ItemFilter
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.MediaType
+import org.jellyfin.sdk.model.extensions.inWholeTicks
 import org.jellyfin.sdk.model.extensions.ticks
 import timber.log.Timber
 import java.util.UUID
@@ -54,6 +56,17 @@ internal fun startIndexOf(requested: List<UUID>, found: List<UUID>, index: Int?)
 	return found.indexOf(requested.getOrNull(index ?: 0)).coerceAtLeast(0)
 }
 
+/** The server counts a title as not begun before this much of it, and as watched after [END_PERCENT]. */
+private const val BEGINNING_PERCENT = 5
+private const val END_PERCENT = 90
+
+/** The title with [position] to go on from, as the server would have it. */
+fun BaseItemDto.stoppedAt(position: Duration): BaseItemDto {
+	val runtime = runTimeTicks?.ticks ?: Duration.ZERO
+	val counts = runtime == Duration.ZERO || position in runtime * BEGINNING_PERCENT / 100..runtime * END_PERCENT / 100
+	return copy(userData = userData?.copy(playbackPositionTicks = if (counts) position.inWholeTicks else 0))
+}
+
 class SdkPlaybackHelper(
 	private val api: ApiClient,
 	private val userPreferences: UserPreferences,
@@ -61,6 +74,7 @@ class SdkPlaybackHelper(
 	private val openVideoPlayers: OpenVideoPlayers,
 	private val navigationRepository: NavigationRepository,
 	private val videoParts: VideoParts,
+	private val dataRefreshService: DataRefreshService,
 ) : PlaybackHelper {
 	companion object {
 		const val ITEM_QUERY_LIMIT = 500
@@ -316,10 +330,12 @@ class SdkPlaybackHelper(
 
 	override fun retrieveAndPlay(itemId: UUID, shuffle: Boolean, context: Context, fromBeginning: Boolean, unwatchedOnly: Boolean) {
 		launchPlayback(context) {
+			// Just stopped: the server may not know where yet
+			if (!fromBeginning) dataRefreshService.awaitPlaybackReported()
 			val item = withContext(Dispatchers.IO) {
 				val response by api.userLibraryApi.getItem(itemId)
 				response
-			}
+			}.let { item -> dataRefreshService.unreportedPosition(item.id)?.let(item::stoppedAt) ?: item }
 
 			val pos = if (fromBeginning) Duration.ZERO else resumePosition(item, preroll)
 			val items = getItems(item, if (fromBeginning) item.type == BaseItemKind.MOVIE else introsBefore(item, preroll), shuffle, unwatchedOnly)

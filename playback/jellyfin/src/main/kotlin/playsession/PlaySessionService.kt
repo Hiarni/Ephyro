@@ -55,6 +55,8 @@ class PlaySessionService(
 	private val reportDispatcher: CoroutineDispatcher = Dispatchers.Default,
 	/** Whether an item watched to the end may be marked as watched. */
 	private val marksWatched: (BaseItemDto) -> Boolean = { true },
+	/** The same access, that stays with the account while the client goes to the next user. */
+	private val accountOf: (ApiClient) -> ApiClient = { it },
 	/** Repeats the stops the server could not be told. */
 	private val lostStops: LostStops? = null,
 	/** The server knows about the stop of the stream (told), or could not be told now. */
@@ -191,7 +193,7 @@ class PlaySessionService(
 		lastReportedPlayState = PlayState.PLAYING
 
 		val item = stream.queueEntry.baseItem ?: return
-		lostStops?.forget(item.id)
+		lostStops?.forget(api.accessToken, item.id)
 		val tracks = tracksOf(stream)
 
 		Timber.d("Reporting playback start for ${item.id} at $position")
@@ -283,7 +285,7 @@ class PlaySessionService(
 			failed = false,
 			nowPlayingQueue = getQueue(),
 		)
-		val account = api.baseUrl to api.accessToken
+		val account = accountOf(api)
 		val error = runCatching { api.playStateApi.reportPlaybackStopped(info) }.exceptionOrNull()
 		if (error == null) {
 			withdrawWatchedMark(item)
@@ -292,17 +294,15 @@ class PlaySessionService(
 
 		Timber.w(error, "Failed to send playback stop event")
 		lastStopTold = false
-		if (error.mayPass()) lostStops?.retry(item.id) {
-			// The stop belongs to the user who watched
-			if (account != api.baseUrl to api.accessToken) return@retry
-			reports.withLock { api.playStateApi.reportPlaybackStopped(info) }
-			withdrawWatchedMark(item)
+		if (error.mayPass()) lostStops?.retry(account.accessToken, item.id) {
+			reports.withLock { account.playStateApi.reportPlaybackStopped(info) }
+			withdrawWatchedMark(item, account)
 			onStopReported(stream.queueEntry, true)
 		}
 		return false
 	}
 
-	private suspend fun withdrawWatchedMark(item: BaseItemDto) {
+	private suspend fun withdrawWatchedMark(item: BaseItemDto, api: ApiClient = this.api) {
 		if (item.userData?.played != true && !marksWatched(item)) {
 			runCatching { api.withdrawWatchedMark(item.id) }
 				.onFailure { error -> Timber.w(error, "Failed to withdraw the watched mark") }
