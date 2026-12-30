@@ -112,7 +112,10 @@ class ItemAhead(
 	/** The item as long as it still says what the server would: not after something was played or marked since. */
 	private fun valid(id: UUID): Loaded? {
 		val loaded = items[id] ?: return null
-		val changes = with(refresh) { listOf(lastPlayback, lastFavoriteUpdate, lastUserDataUpdate, lastLibraryChange) }
+		val changes = with(refresh) {
+			// Marking a title as watched only names what continues: movies and series
+			listOf(lastPlayback, lastMoviePlayback, lastTvPlayback, lastFavoriteUpdate, lastUserDataUpdate, lastLibraryChange)
+		}
 		val outdated = loaded.owner != owner() || Duration.between(loaded.at, now()) > MAX_AGE ||
 			changes.any { it != null && !it.isBefore(loaded.at) }
 		if (outdated) items.remove(id)

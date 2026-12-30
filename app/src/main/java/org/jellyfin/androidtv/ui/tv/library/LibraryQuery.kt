@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.jellyfin.androidtv.constant.QueryType
+import org.jellyfin.androidtv.data.repository.ItemAhead
 import org.jellyfin.androidtv.data.repository.ItemListStore
 import org.jellyfin.androidtv.ui.browsing.BrowsingUtils
 import org.jellyfin.androidtv.ui.browsing.SortOption
@@ -23,6 +24,7 @@ import org.jellyfin.sdk.model.api.SortOrder
 import org.jellyfin.sdk.model.api.request.GetAlbumArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetArtistsRequest
 import org.jellyfin.sdk.model.api.request.GetItemsRequest
+import java.io.IOException
 import java.util.UUID
 
 /** What a library grid lists: plain items, or the artists or album artists of a music library. */
@@ -412,6 +414,12 @@ fun apiLibrarySourceFactory(api: ApiClient) = LibrarySourceFactory { folder, kin
  */
 fun interface LibraryMediaDetailsLoader {
 	suspend fun load(id: UUID): MediaSourceInfo?
+}
+
+/** The media details of the title [ahead] loads for its details page; fails when it did not come, so they are asked for again. */
+fun aheadMediaDetailsLoader(ahead: ItemAhead) = LibraryMediaDetailsLoader { id ->
+	val item = ahead.item(id) ?: throw IOException("The title was not loaded")
+	item.mediaSources?.firstOrNull()
 }
 
 /** Loads single items from the server on the IO dispatcher. */

@@ -111,9 +111,9 @@ import org.jellyfin.androidtv.ui.tv.home.nowPlayingTracks
 import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
 import org.jellyfin.androidtv.ui.tv.library.LibraryQueryKind
-import org.jellyfin.androidtv.ui.tv.library.LibraryMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.library.StoredFirstCards
+import org.jellyfin.androidtv.ui.tv.library.aheadMediaDetailsLoader
 import org.jellyfin.androidtv.ui.tv.library.apiLibraryItemLoader
 import org.jellyfin.androidtv.ui.tv.library.readLibrariesAhead
 import org.jellyfin.androidtv.ui.tv.library.apiLibrarySourceFactory
@@ -323,7 +323,7 @@ val appModule = module {
 			refreshSignals = DataRefreshLibrarySignals(get()),
 			itemLoader = apiLibraryItemLoader(get()),
 			// With everything a details page needs: OK opens it at once
-			mediaDetailsLoader = LibraryMediaDetailsLoader { id -> get<ItemAhead>().item(id)?.mediaSources?.firstOrNull() },
+			mediaDetailsLoader = aheadMediaDetailsLoader(get()),
 			store = StoredFirstCards(get(), folder.id, LibraryQueryKind.forFolder(folder, includeType)),
 		)
 	}
