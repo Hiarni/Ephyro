@@ -1,12 +1,14 @@
 package org.jellyfin.androidtv.ui.tv.tracks
 
 import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
@@ -32,6 +34,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -42,6 +45,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -96,6 +100,7 @@ private val RowPadding = 10.dp
 private val NumberSize = 30.dp
 private val TextStart = 20.dp
 private val RowShape = RoundedCornerShape(16.dp)
+private val MovingShift = 14.dp
 
 /** Lines composed ahead of the screen and kept behind it. */
 private val LinesAhead = 240.dp
@@ -119,6 +124,11 @@ interface TrackActions {
 
 	/** Whether PLAY on a line belongs to the list; it goes to the player while there is music, playing or paused. */
 	val takesPlay: Boolean
+
+	/** For the line that is being moved. */
+	fun onMove(lines: Int)
+	fun onDrop()
+	fun onCancelMove()
 }
 
 /** What the list remembers besides the focus memory of the screen. */
@@ -150,6 +160,8 @@ fun TrackListScreen(
 	headerActions: DetailHeaderActions,
 	anchors: DetailAnchors,
 	tracks: List<Track>,
+	/** The key of the line that is being moved: up and down move it. */
+	moving: String?,
 	playing: PlayingTrack,
 	memory: FocusMemory,
 	focus: TrackListFocus,
@@ -168,7 +180,22 @@ fun TrackListScreen(
 	host.RestoreFocusOnResume(keys)
 	val scope = rememberCoroutineScope()
 
-	Box(modifier = modifier.itemMenuKeyGuard(menus)) {
+	BackHandler(enabled = moving != null) { actions.onCancelMove() }
+	val movingKeys = remember(actions) { MovingKeys(actions) }
+	LaunchedEffect(moving, tracks) {
+		val index = tracks.indexOfFirst { it.key == moving }
+		if (index < 0) return@LaunchedEffect
+		// The focus goes along with the line, but does not say so
+		memory.anchor = FocusAnchor(tracks[index].key, index + 1)
+		focus.index.intValue = index + 1
+		withFrameNanos { }
+		val layout = listState.layoutInfo
+		val line = layout.visibleItemsInfo.firstOrNull { it.key == moving }
+		if (line == null) listState.scrollToItem(index + 1)
+		else listState.animateScrollBy(trackScrollDistance(line.offset.toFloat(), layout.viewportSize.height.toFloat()))
+	}
+
+	Box(modifier = modifier.itemMenuKeyGuard(menus).onPreviewKeyEvent { moving != null && movingKeys.onKey(it.nativeKeyEvent) }) {
 		CompositionLocalProvider(LocalBringIntoViewSpec provides remember(listState, focus) { TrackScroll(listState, focus) }) {
 			LazyColumn(
 				state = listState,
@@ -191,6 +218,7 @@ fun TrackListScreen(
 						track = track,
 						playing = playing,
 						isPlayingLine = { playingTrack(tracks, playing.id, playing.index)?.key == track.key },
+						moving = track.key == moving,
 						actions = actions,
 						modifier = Modifier
 							.focusAnchor(track.key)
@@ -220,6 +248,7 @@ private fun TrackLine(
 	playing: PlayingTrack,
 	/** For a list with this song twice. */
 	isPlayingLine: () -> Boolean,
+	moving: Boolean,
 	actions: TrackActions,
 	modifier: Modifier,
 ) {
@@ -237,7 +266,8 @@ private fun TrackLine(
 		verticalAlignment = Alignment.CenterVertically,
 		modifier = modifier
 			.fillMaxWidth()
-			.padding(horizontal = ListMargin)
+			// Lifted: a step to the side of the others
+			.padding(start = if (moving) ListMargin + MovingShift else ListMargin, end = if (moving) ListMargin - MovingShift else ListMargin)
 			.onGloballyPositioned { place.coordinates = it }
 			.trackKeys(actions, pressed, openMenu)
 			.focusProperties {
@@ -267,7 +297,8 @@ private fun TrackLine(
 			tint = color,
 			modifier = Modifier.padding(end = RowPadding).size(WatchedSize),
 		)
-		TrackTime(track.item, playing.takeIf { isPlaying }, color)
+		if (moving) TrackLabel(stringResource(R.string.playlist_move_hint), color, 14.sp)
+		else TrackTime(track.item, playing.takeIf { isPlaying }, color)
 	}
 }
 
@@ -330,4 +361,27 @@ private fun Modifier.trackKeys(actions: TrackActions, pressed: PressedKey, openM
 /** The key that went down on a line; outlives a redraw of the line. */
 private class PressedKey {
 	var code = 0
+}
+
+/** The keys while a line is moved: up and down move it, OK leaves it there. Nothing else may leave the line but Back. */
+private class MovingKeys(private val actions: TrackActions) {
+	private var confirmPressed = false
+
+	fun onKey(event: KeyEvent): Boolean {
+		val down = event.action == KeyEvent.ACTION_DOWN
+		when (event.keyCode) {
+			KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE -> return false
+			KeyEvent.KEYCODE_DPAD_UP -> if (down) actions.onMove(-1)
+			KeyEvent.KEYCODE_DPAD_DOWN -> if (down) actions.onMove(1)
+			KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER ->
+				if (down) {
+					// The rest of the press that picked "move" does not count
+					if (event.repeatCount == 0) confirmPressed = true
+				} else if (confirmPressed) {
+					confirmPressed = false
+					actions.onDrop()
+				}
+		}
+		return true
+	}
 }

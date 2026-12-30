@@ -65,6 +65,7 @@ import org.jellyfin.androidtv.ui.tv.header.TvHeaderBar
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoice
 import org.jellyfin.androidtv.ui.tv.library.LibraryChoiceMenu
 import org.jellyfin.androidtv.ui.tv.menu.TvMenuAnchorSource
+import org.jellyfin.androidtv.ui.tv.playlist.PlaylistPicker
 import org.jellyfin.androidtv.ui.tv.rows.ItemRow
 import org.jellyfin.androidtv.ui.tv.rows.RowSelection
 import org.jellyfin.androidtv.ui.tv.rows.SELECTION_SETTLE_MS
@@ -118,6 +119,7 @@ private sealed interface DetailOverlay {
 	data object More : DetailOverlay
 	data object Tracks : DetailOverlay
 	data object Shuffle : DetailOverlay
+	data object Playlist : DetailOverlay
 	data object Summary : DetailOverlay
 	data class Delete(val item: BaseItemDto) : DetailOverlay
 
@@ -466,6 +468,7 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailAction.WATCHED -> model.togglePlayed()
 			DetailAction.FAVORITE -> model.toggleFavorite()
 			DetailAction.WATCHLIST -> model.toggleWatchlist()
+			DetailAction.PLAYLIST -> overlay = DetailOverlay.Playlist
 			DetailAction.PREVIOUS_EPISODE -> state.previous?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.GO_TO_SERIES -> item.seriesId?.let { navigationRepository.navigate(Destinations.itemDetails(it)) }
 			DetailAction.OPEN_ARTIST -> item.albumArtists?.firstOrNull()?.let { navigationRepository.navigate(Destinations.itemDetails(it.id)) }
@@ -660,6 +663,13 @@ class ItemDetailsPage(host: PageHost, private val arguments: DetailArguments) : 
 			DetailOverlay.Shuffle -> ShuffleMenu(
 				anchor = remember { anchors.of(DetailAction.SHUFFLE) },
 				onPick = { unwatched -> play(state.item, shuffle = true, unwatchedOnly = unwatched) },
+				onClose = onClose,
+			)
+
+			DetailOverlay.Playlist -> PlaylistPicker(
+				item = state.item,
+				anchor = remember { anchors.of(DetailAction.PLAYLIST) },
+				scope = activity.lifecycleScope,
 				onClose = onClose,
 			)
 

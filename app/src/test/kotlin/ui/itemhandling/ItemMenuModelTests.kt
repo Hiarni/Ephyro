@@ -6,6 +6,7 @@ import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.GridButton
+import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.AddToPlaylist
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.AddToQueue
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.AddToWatchlist
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction.ClearQueue
@@ -44,6 +45,7 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(MarkPlayed, R.string.lbl_mark_played),
 			ItemMenuEntry(MarkFavorite, R.string.lbl_add_favorite),
 			ItemMenuEntry(AddToWatchlist, R.string.watchlist_add),
+			ItemMenuEntry(AddToPlaylist, R.string.playlist_add),
 		)
 	}
 
@@ -74,11 +76,12 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(Play, R.string.lbl_play),
 			ItemMenuEntry(UnmarkPlayed, R.string.lbl_mark_unplayed),
 			ItemMenuEntry(UnmarkFavorite, R.string.lbl_remove_favorite),
+			ItemMenuEntry(AddToPlaylist, R.string.playlist_add),
 		)
 	}
 
 	test("without user data there is mark played but no favorite entry") {
-		actions(item(BaseItemKind.VIDEO, userData = null)) shouldBe listOf(Play, MarkPlayed)
+		actions(item(BaseItemKind.VIDEO, userData = null)) shouldBe listOf(Play, MarkPlayed, AddToPlaylist)
 	}
 
 	test("an item that cannot be played has no play entries") {
@@ -96,6 +99,7 @@ class ItemMenuModelTests : FunSpec({
 			ItemMenuEntry(MarkPlayed, R.string.lbl_mark_played),
 			ItemMenuEntry(MarkFavorite, R.string.lbl_add_favorite),
 			ItemMenuEntry(AddToWatchlist, R.string.watchlist_add),
+			ItemMenuEntry(AddToPlaylist, R.string.playlist_add),
 		)
 	}
 
@@ -116,13 +120,13 @@ class ItemMenuModelTests : FunSpec({
 
 	test("an album offers queue and instant mix instead of played, never first unwatched") {
 		actions(folder(BaseItemKind.MUSIC_ALBUM, userData = userData(unplayed = 5))) shouldBe
-			listOf(Play, PlayShuffle, AddToQueue, InstantMix, MarkFavorite)
+			listOf(Play, PlayShuffle, AddToQueue, InstantMix, MarkFavorite, AddToPlaylist)
 		actions(folder(BaseItemKind.MUSIC_ARTIST, userData = userData(unplayed = 5))) shouldBe
 			listOf(Play, PlayShuffle, AddToQueue, InstantMix, MarkFavorite)
 	}
 
 	test("a track offers play, queue and instant mix") {
-		actions(track()) shouldBe listOf(Play, AddToQueue, InstantMix, MarkFavorite)
+		actions(track()) shouldBe listOf(Play, AddToQueue, InstantMix, MarkFavorite, AddToPlaylist)
 	}
 
 	test("a music playlist has no instant mix, a video playlist is no music") {
@@ -135,7 +139,7 @@ class ItemMenuModelTests : FunSpec({
 	test("the user data passed in decides played and favorite") {
 		val movie = item(BaseItemKind.MOVIE)
 		ItemMenuModel.itemMenu(movie, userData(favorite = true, played = true)).map { it.action } shouldBe
-			listOf(Play, UnmarkPlayed, UnmarkFavorite)
+			listOf(Play, UnmarkPlayed, UnmarkFavorite, AddToPlaylist)
 	}
 
 	test("the play menu of a series starts with first unwatched") {
@@ -192,7 +196,8 @@ class ItemMenuModelTests : FunSpec({
 
 	test("other cards get the item menu, cards without an item none") {
 		val movie = item(BaseItemKind.MOVIE)
-		ItemMenuModel.menu(row(movie), movie.userData, AudioState()).map { it.action } shouldBe listOf(Play, MarkPlayed, MarkFavorite, AddToWatchlist)
+		ItemMenuModel.menu(row(movie), movie.userData, AudioState()).map { it.action } shouldBe
+			listOf(Play, MarkPlayed, MarkFavorite, AddToWatchlist, AddToPlaylist)
 		ItemMenuModel.menu(GridButtonBaseRowItem(GridButton(1, "x")), null, AudioState()) shouldBe emptyList()
 	}
 })

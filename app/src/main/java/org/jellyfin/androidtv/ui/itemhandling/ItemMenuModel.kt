@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.itemhandling
 
 import androidx.annotation.StringRes
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.repository.fitsPlaylist
 import org.jellyfin.androidtv.data.repository.offersWatchlist
 import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.util.sdk.canPlay
@@ -18,6 +19,7 @@ enum class ItemMenuAction {
 	UnmarkFavorite,
 	AddToWatchlist,
 	RemoveFromWatchlist,
+	AddToPlaylist,
 	MarkPlayed,
 	UnmarkPlayed,
 
@@ -40,6 +42,10 @@ enum class ItemMenuAction {
 
 	/** Only in track lists, on titles with a page of their own. */
 	Open,
+
+	/** Only in playlists the user may change. */
+	MoveInPlaylist,
+	RemoveFromPlaylist,
 }
 
 /** Whether only a part of this series, season, collection or list was watched, so the rest can be shuffled alone. */
@@ -111,6 +117,7 @@ object ItemMenuModel {
 			if (userData.onWatchlist) addEntry(ItemMenuAction.RemoveFromWatchlist, R.string.watchlist_remove)
 			else addEntry(ItemMenuAction.AddToWatchlist, R.string.watchlist_add)
 		}
+		if (item.fitsPlaylist()) addEntry(ItemMenuAction.AddToPlaylist, R.string.playlist_add)
 	}
 
 	fun playMenu(item: BaseItemDto, isMusic: Boolean): List<ItemMenuEntry> = buildList {

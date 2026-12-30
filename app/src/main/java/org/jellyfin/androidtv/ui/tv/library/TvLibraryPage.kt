@@ -435,7 +435,7 @@ class TvLibraryPage(
 				)
 			}
 		}
-		val reset = LibraryChoice(getString(R.string.filter_reset), checked = false, icon = R.drawable.ic_delete)
+		val reset = LibraryChoice(getString(R.string.filter_reset), checked = false, icon = R.drawable.ic_delete, divided = true)
 		LibraryChoiceMenu(
 			entries = if (chips.extraFilters > 0) entries + reset else entries,
 			anchor = anchors.filterChip,

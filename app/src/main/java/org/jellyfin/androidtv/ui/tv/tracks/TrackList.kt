@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.tracks
 
 import androidx.compose.runtime.Immutable
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.repository.fitsPlaylist
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
 import org.jellyfin.androidtv.ui.tv.details.DetailAction
@@ -44,7 +45,25 @@ data class TrackListState(
 	val loaded: Boolean = false,
 	/** Whose backdrop is shown: that of the list, else that of one of its titles. */
 	val backdrop: BaseItemDto? = null,
-)
+	/** The user may change this playlist. */
+	val editable: Boolean = false,
+	/** The line that is being moved, by its key. */
+	val moving: String? = null,
+) {
+	/** Whether [track] can be moved: the server cannot tell a title from its second one in the list. */
+	fun canMove(track: Track): Boolean {
+		val entry = track.item.playlistItemId ?: return false
+		return editable && tracks.size > 1 && tracks.count { it.item.playlistItemId == entry } == 1
+	}
+}
+
+/** [tracks] with the line [key] moved [by] places, as far as the list goes. */
+fun movedTrack(tracks: List<Track>, key: String, by: Int): List<Track> {
+	val from = tracks.indexOfFirst { it.key == key }
+	if (from < 0) return tracks
+	val to = (from + by).coerceIn(tracks.indices)
+	return if (to == from) tracks else tracks.toMutableList().apply { add(to, removeAt(from)) }
+}
 
 /** What a line says. */
 @Immutable
@@ -108,7 +127,13 @@ object TrackListActions {
 	fun canShuffleUnwatched(state: TrackListState): Boolean =
 		state.item.type == BaseItemKind.PLAYLIST && state.tracks.any { it.isWatched } && state.tracks.any { it.isVideo && !it.isWatched }
 
-	/** The menu of a line. */
+	/** The menu of a line of [state]. */
+	fun menu(state: TrackListState, track: Track): List<ItemMenuEntry> = buildList {
+		addAll(menu(track.item))
+		if (state.canMove(track)) add(ItemMenuEntry(ItemMenuAction.MoveInPlaylist, R.string.playlist_move))
+		if (state.editable && track.item.playlistItemId != null) add(ItemMenuEntry(ItemMenuAction.RemoveFromPlaylist, R.string.playlist_remove))
+	}
+
 	fun menu(item: BaseItemDto): List<ItemMenuEntry> = buildList {
 		val isSong = item.type == BaseItemKind.AUDIO
 		if (!isSong) add(ItemMenuEntry(ItemMenuAction.Open, R.string.lbl_open))
@@ -118,15 +143,16 @@ object TrackListActions {
 			add(ItemMenuEntry(ItemMenuAction.AddToQueue, R.string.lbl_add_to_queue))
 			add(ItemMenuEntry(ItemMenuAction.InstantMix, R.string.lbl_instant_mix))
 		}
-		val userData = item.userData ?: return@buildList
-		if (!isSong) add(
+		val userData = item.userData
+		if (!isSong && userData != null) add(
 			if (userData.played) ItemMenuEntry(ItemMenuAction.UnmarkPlayed, R.string.lbl_mark_unplayed)
 			else ItemMenuEntry(ItemMenuAction.MarkPlayed, R.string.lbl_mark_played)
 		)
-		add(
+		if (userData != null) add(
 			if (userData.isFavorite) ItemMenuEntry(ItemMenuAction.UnmarkFavorite, R.string.lbl_remove_favorite)
 			else ItemMenuEntry(ItemMenuAction.MarkFavorite, R.string.lbl_add_favorite)
 		)
+		if (item.fitsPlaylist()) add(ItemMenuEntry(ItemMenuAction.AddToPlaylist, R.string.playlist_add))
 	}
 }
 

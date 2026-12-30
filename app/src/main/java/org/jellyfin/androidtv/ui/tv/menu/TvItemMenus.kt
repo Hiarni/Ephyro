@@ -8,12 +8,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.ui.itemhandling.BaseRowItem
 import org.jellyfin.androidtv.ui.itemhandling.ItemKeyResult
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuAction
 import org.jellyfin.androidtv.ui.itemhandling.ItemMenuEntry
 import org.jellyfin.androidtv.util.KeyProcessor
+import org.jellyfin.sdk.model.api.BaseItemDto
 
 /** The card menu that is open: for which card, what it shows and where ([anchor] when it opened, [source] to follow). */
 @Immutable
@@ -26,6 +28,10 @@ class OpenItemMenu(
 	/** Asked first for the picked entry; false leaves it to the rules of the cards. */
 	val onPick: (ItemMenuAction) -> Boolean = { false },
 )
+
+/** The choice of a playlist for [item], after its menu asked for it. */
+@Immutable
+class OpenPlaylistPicker(val item: BaseItemDto, val source: TvMenuAnchorSource)
 
 /**
  * The card menus of one Compose screen: applies the key rules to MENU, Y, a long press of OK and PLAY on a card and
@@ -40,13 +46,19 @@ class TvItemMenus(
 	var open by mutableStateOf<OpenItemMenu?>(null)
 		private set
 
+	var picker by mutableStateOf<OpenPlaylistPicker?>(null)
+		private set
+
+	/** Outlives the menu and the screen. */
+	val scope get() = activity.lifecycleScope
+
 	/**
 	 * A key that reached the screen itself; whether the screen has to drop it. From the moment a menu opens until its
 	 * popup has the window focus (several frames on a slow TV), keys still go to the card, where OK would click it and
 	 * the arrows would move the focus away from under the menu. BACK closes the menu, as it would in the popup.
 	 */
 	fun onScreenKey(keyCode: Int, action: Int): Boolean {
-		if (open == null) return false
+		if (open == null && picker == null) return false
 		if (keyCode == KeyEvent.KEYCODE_BACK && action == KeyEvent.ACTION_UP) dismiss()
 		return true
 	}
@@ -74,7 +86,9 @@ class TvItemMenus(
 	fun pick(entry: ItemMenuEntry) {
 		val menu = open ?: return
 		open = null
-		if (!menu.onPick(entry.action)) keyProcessor.perform(entry, menu.rowItem, activity)
+		val item = menu.rowItem.baseItem
+		if (entry.action == ItemMenuAction.AddToPlaylist && item != null) picker = OpenPlaylistPicker(item, menu.source)
+		else if (!menu.onPick(entry.action)) keyProcessor.perform(entry, menu.rowItem, activity)
 	}
 
 	/** Opens a menu the screen puts together itself; what [onPick] does not take (false) does the same as on a card. */
@@ -85,6 +99,7 @@ class TvItemMenus(
 
 	fun dismiss() {
 		open = null
+		picker = null
 	}
 
 	private fun handle(keyCode: Int, rowItem: BaseRowItem, source: TvMenuAnchorSource, onOpen: (() -> Unit)? = null) {

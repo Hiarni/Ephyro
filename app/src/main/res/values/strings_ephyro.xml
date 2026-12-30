@@ -516,4 +516,19 @@
 	<string name="filter_studio_all">All studios</string>
 	<string name="filter_reset">Reset filters</string>
 	<string name="filter_nothing">The server knows nothing to choose from here</string>
+	<string name="playlist_add">Add to playlist</string>
+	<string name="playlist_button">Playlist</string>
+	<string name="playlist_new">New list …</string>
+	<string name="playlist_new_title">New playlist</string>
+	<string name="playlist_create">Create</string>
+	<string name="playlist_editable_only">Only lists you may change.</string>
+	<string name="playlist_added">Added to “%1$s”</string>
+	<string name="playlist_change_failed">The playlist could not be changed</string>
+	<string name="playlist_move">Move</string>
+	<string name="playlist_move_hint">▲▼ move · OK to place</string>
+	<string name="playlist_remove">Remove from the list</string>
+	<plurals name="playlist_titles">
+		<item quantity="one">%1$d title</item>
+		<item quantity="other">%1$d titles</item>
+	</plurals>
 </resources>

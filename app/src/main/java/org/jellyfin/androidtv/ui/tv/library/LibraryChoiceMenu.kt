@@ -2,6 +2,7 @@ package org.jellyfin.androidtv.ui.tv.library
 
 import android.view.KeyEvent
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -81,6 +83,7 @@ private val EntryFontSize = 15.sp
 private val DetailFontSize = 13.sp
 private val DetailGap = 28.dp
 private const val DETAIL_ALPHA = 0.7f
+private const val DIVIDER_ALPHA = 0.15f
 
 /** Labels measured for the width of a chip menu: the longest ones by characters (letters differ in width). */
 private const val MEASURED_LABELS = 8
@@ -90,10 +93,17 @@ private const val ENTRIES_ABOVE = 2
 
 /**
  * One line of a single choice menu of the library chips: its label, whether it is the active choice and a small [detail] at its end.
- * With a [title] another group of choices begins with it. An [icon] takes the place of the check: the line leads on, or switches something.
+ * With a [title] another group of choices begins with it. An [icon] takes the place of the check: the line leads on, or switches something. [divided]: a line sets it apart from the entry before.
  */
 @Immutable
-data class LibraryChoice(val label: String, val checked: Boolean, val detail: String? = null, val title: String? = null, @DrawableRes val icon: Int? = null)
+data class LibraryChoice(
+	val label: String,
+	val checked: Boolean,
+	val detail: String? = null,
+	val title: String? = null,
+	@DrawableRes val icon: Int? = null,
+	val divided: Boolean = false,
+)
 
 /**
  * The entries of the sort menu in the order of [choices], named by [label] and with their [direction]. The option sorting by [active] is
@@ -362,6 +372,13 @@ fun LibraryChoiceMenu(
 					fontSize = DetailFontSize,
 					color = JellyfinTheme.colorScheme.onButton.copy(alpha = DETAIL_ALPHA),
 					modifier = Modifier.padding(start = EntryPaddingH, top = if (index == 0) 0.dp else EntryPaddingV, bottom = MenuPadding / 2),
+				)
+				if (entry.divided) Box(
+					modifier = Modifier
+						.padding(horizontal = EntryPaddingH, vertical = MenuPadding / 2)
+						.fillMaxWidth()
+						.height(1.dp)
+						.background(JellyfinTheme.colorScheme.onButton.copy(alpha = DIVIDER_ALPHA)),
 				)
 				ChoiceRow(
 					entry = entry,

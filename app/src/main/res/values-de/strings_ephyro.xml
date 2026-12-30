@@ -516,4 +516,19 @@
 	<string name="filter_studio_all">Alle Studios</string>
 	<string name="filter_reset">Filter zurücksetzen</string>
 	<string name="filter_nothing">Der Server kennt hier nichts zur Auswahl</string>
+	<string name="playlist_add">Zu Wiedergabeliste hinzufügen</string>
+	<string name="playlist_button">Wiedergabeliste</string>
+	<string name="playlist_new">Neue Liste …</string>
+	<string name="playlist_new_title">Neue Wiedergabeliste</string>
+	<string name="playlist_create">Anlegen</string>
+	<string name="playlist_editable_only">Nur Listen, die du ändern darfst.</string>
+	<string name="playlist_added">Zu „%1$s“ hinzugefügt</string>
+	<string name="playlist_change_failed">Die Wiedergabeliste konnte nicht geändert werden</string>
+	<string name="playlist_move">Verschieben</string>
+	<string name="playlist_move_hint">▲▼ verschieben · OK legt ab</string>
+	<string name="playlist_remove">Aus der Liste entfernen</string>
+	<plurals name="playlist_titles">
+		<item quantity="one">%1$d Titel</item>
+		<item quantity="other">%1$d Titel</item>
+	</plurals>
 </resources>

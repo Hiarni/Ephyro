@@ -26,7 +26,7 @@ class DetailLayoutTests : FunSpec({
 			.map { it.key }
 
 	test("hidden buttons are gone, also from the menu, the ones that play stay") {
-		val result = buttons(movie, DetailLayout(hidden = setOf("PLAY", "RESUME", "TRAILER", "FAVORITE", "DELETE")))
+		val result = buttons(movie, DetailLayout(hidden = setOf("PLAY", "RESUME", "TRAILER", "FAVORITE", "PLAYLIST", "DELETE")))
 		result.shown.map { it.action } shouldContainExactly listOf(DetailAction.RESUME, DetailAction.PLAY, DetailAction.WATCHLIST, DetailAction.WATCHED)
 		result.menu shouldBe emptyList()
 	}
@@ -43,7 +43,7 @@ class DetailLayoutTests : FunSpec({
 		val result = buttons(movie, layout)
 		result.shown.first().action shouldBe DetailAction.FAVORITE
 		result.shown.last().action shouldBe DetailAction.MORE
-		result.menu.map { it.action } shouldContainExactly listOf(DetailAction.TRAILER, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.DELETE)
+		result.menu.map { it.action } shouldContainExactly listOf(DetailAction.TRAILER, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.PLAYLIST, DetailAction.DELETE)
 	}
 
 	test("rows follow the order and what is hidden") {

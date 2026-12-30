@@ -10,6 +10,7 @@ import org.jellyfin.androidtv.ui.tv.details.DetailAction
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListActions
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListState
 import org.jellyfin.androidtv.ui.tv.tracks.TrackText
+import org.jellyfin.androidtv.ui.tv.tracks.movedTrack
 import org.jellyfin.androidtv.ui.tv.tracks.playingTrack
 import org.jellyfin.androidtv.ui.tv.tracks.trackScrollDistance
 import org.jellyfin.androidtv.ui.tv.tracks.tracksOf
@@ -102,11 +103,33 @@ class TrackListTests : FunSpec({
 	test("the menu of a song and of an episode") {
 		TrackListActions.menu(song).map { it.action }.shouldContainExactly(
 			ItemMenuAction.PlayFromHere, ItemMenuAction.Play, ItemMenuAction.AddToQueue, ItemMenuAction.InstantMix, ItemMenuAction.MarkFavorite,
+			ItemMenuAction.AddToPlaylist,
 		)
 		TrackListActions.menu(episode).map { it.action }.shouldContainExactly(
 			ItemMenuAction.Open, ItemMenuAction.PlayFromHere, ItemMenuAction.Play, ItemMenuAction.UnmarkPlayed, ItemMenuAction.MarkFavorite,
+			ItemMenuAction.AddToPlaylist,
 		)
-		TrackListActions.menu(song.copy(userData = null)).map { it.action }.last() shouldBe ItemMenuAction.InstantMix
+		TrackListActions.menu(song.copy(userData = null)).map { it.action }.last() shouldBe ItemMenuAction.AddToPlaylist
+	}
+
+	test("only a playlist of one's own can be changed, and only a title that is on it once can be moved") {
+		val once = song.copy(playlistItemId = "a")
+		val twice = episode.copy(playlistItemId = "b")
+		val state = TrackListState(song.copy(type = BaseItemKind.PLAYLIST), tracks = tracksOf(listOf(once, twice, twice)), editable = true)
+		fun edits(state: TrackListState, index: Int) = TrackListActions.menu(state, state.tracks[index]).map { it.action }
+			.filter { it == ItemMenuAction.MoveInPlaylist || it == ItemMenuAction.RemoveFromPlaylist }
+		edits(state, 0) shouldContainExactly listOf(ItemMenuAction.MoveInPlaylist, ItemMenuAction.RemoveFromPlaylist)
+		edits(state, 1) shouldContainExactly listOf(ItemMenuAction.RemoveFromPlaylist)
+		edits(state.copy(editable = false), 0) shouldContainExactly emptyList()
+	}
+
+	test("a moved line stops at both ends of the list") {
+		val tracks = tracksOf(listOf(song, episode, song))
+		val key = tracks[1].key
+		fun order(by: Int) = movedTrack(tracks, key, by).indexOfFirst { it.key == key }
+		order(-1) shouldBe 0
+		order(5) shouldBe 2
+		movedTrack(tracks, "unknown", 1) shouldBe tracks
 	}
 
 	test("a song says who plays it") {

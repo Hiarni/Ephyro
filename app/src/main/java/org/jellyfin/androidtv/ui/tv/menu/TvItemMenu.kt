@@ -45,6 +45,7 @@ import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.ButtonBase
 import org.jellyfin.androidtv.ui.base.button.ButtonDefaults
 import org.jellyfin.androidtv.ui.base.popover.Popover
+import org.jellyfin.androidtv.ui.tv.playlist.PlaylistPicker
 
 internal val MenuGap = 12.dp
 internal val MenuMargin = 24.dp
@@ -63,6 +64,15 @@ fun TvItemMenu(menus: TvItemMenus, onClosed: () -> Unit = {}) {
 	// The menu belongs to this composition: a screen that is gone and comes back shows none
 	DisposableEffect(menus) {
 		onDispose { menus.dismiss() }
+	}
+
+	menus.picker?.let { picker ->
+		key(picker) {
+			PlaylistPicker(picker.item, picker.source, menus.scope, onClose = {
+				menus.dismiss()
+				onClosed()
+			})
+		}
 	}
 
 	val menu = menus.open ?: return

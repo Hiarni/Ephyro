@@ -234,17 +234,24 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 
 		override fun onMenu(track: Track, anchor: TvMenuAnchorSource) {
 			val rowItem = BaseItemDtoBaseRowItem(track.item)
-			menus.show(rowItem, TrackListActions.menu(track.item), anchor) { action ->
+			val state = model.state.value ?: return
+			menus.show(rowItem, TrackListActions.menu(state, track), anchor) { action ->
 				when (action) {
 					ItemMenuAction.Open -> itemLauncher.launch(rowItem, LaunchContext(listOf(rowItem), 0), context, shown)
 					ItemMenuAction.PlayFromHere -> model.play(model.state.value?.tracks.orEmpty().indexOfFirst { it.key == track.key })
 					ItemMenuAction.Play -> play(listOf(track.item))
 					ItemMenuAction.AddToQueue -> mediaManager.queueAudioItem(track.item)
+					ItemMenuAction.MoveInPlaylist -> model.startMove(track)
+					ItemMenuAction.RemoveFromPlaylist -> model.remove(track)
 					else -> return@show false
 				}
 				true
 			}
 		}
+
+		override fun onMove(lines: Int) = model.moveBy(lines)
+		override fun onDrop() = model.dropMoved()
+		override fun onCancelMove() = model.cancelMove()
 	}
 
 	/** While music plays, the keys of the player work on the whole page; paused music goes on with PLAY. */
@@ -310,6 +317,7 @@ class TrackListPage(host: PageHost, private val arguments: TrackListArguments) :
 			headerActions = headerActions,
 			anchors = anchors,
 			tracks = state.tracks,
+			moving = state.moving,
 			playing = playing,
 			memory = focusMemory.list,
 			focus = focus,

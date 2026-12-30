@@ -43,7 +43,7 @@ class DetailActionsTests : FunSpec({
 
 	test("a film that was not started") {
 		buttons(DetailState(movie)).actions shouldContainExactly
-			listOf(DetailAction.PLAY, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.FAVORITE)
+			listOf(DetailAction.PLAY, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.PLAYLIST)
 	}
 
 	test("the watchlist says whether the film is on it, a seen film is not offered") {
@@ -74,20 +74,20 @@ class DetailActionsTests : FunSpec({
 		buttons.actions shouldContainExactly listOf(
 			DetailAction.RESUME, DetailAction.PLAY, DetailAction.WATCHED, DetailAction.DELETE, DetailAction.MORE,
 		)
-		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE)
+		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE, DetailAction.PLAYLIST)
 	}
 
 	test("a film with versions that can be deleted keeps to five buttons as well") {
 		val versions = listOf(detailSource("a"), detailSource("b"))
 		val buttons = buttons(DetailState(movie.copy(canDelete = true, mediaSources = versions)))
 		buttons.actions.size shouldBe 5
-		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE)
+		buttons.menuActions shouldContainExactly listOf(DetailAction.WATCHLIST, DetailAction.FAVORITE, DetailAction.PLAYLIST)
 	}
 
 	test("without it five fit and nothing is hidden") {
-		val state = DetailState(series.copy(canDelete = true, userData = detailUserData(played = true)))
+		val state = DetailState(series.copy(userData = detailUserData(played = true)))
 		buttons(state).actions shouldContainExactly listOf(
-			DetailAction.PLAY, DetailAction.SHUFFLE, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.DELETE,
+			DetailAction.PLAY, DetailAction.SHUFFLE, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.PLAYLIST,
 		)
 		buttons(state).menu.shouldBeEmpty()
 	}
@@ -97,11 +97,11 @@ class DetailActionsTests : FunSpec({
 		val film = buttons(DetailState(movie), rights)
 		film.actions shouldContainExactly
 			listOf(DetailAction.PLAY, DetailAction.WATCHLIST, DetailAction.WATCHED, DetailAction.FAVORITE, DetailAction.MORE)
-		film.menu.map { it.player?.name } shouldContainExactly listOf("VLC", "mpv")
+		film.menu.mapNotNull { it.player?.name } shouldContainExactly listOf("VLC", "mpv")
 		// Five buttons and the one of the menu are too many
 		val full = buttons(DetailState(movie.copy(canDelete = true)), rights)
 		full.actions.size shouldBe 5
-		full.menuActions shouldContainExactly listOf(DetailAction.PLAY_WITH, DetailAction.PLAY_WITH, DetailAction.FAVORITE)
+		full.menuActions shouldContainExactly listOf(DetailAction.PLAY_WITH, DetailAction.PLAY_WITH, DetailAction.FAVORITE, DetailAction.PLAYLIST)
 		buttons(DetailState(series), rights).menuActions.contains(DetailAction.PLAY_WITH) shouldBe false
 		buttons(DetailState(program, program), rights).menuActions.contains(DetailAction.PLAY_WITH) shouldBe false
 	}
@@ -117,8 +117,9 @@ class DetailActionsTests : FunSpec({
 	test("the menu keeps its own order and says what the favorite does") {
 		val state = DetailState(series.copy(canDelete = true, userData = detailUserData(favorite = true, percentage = 10.0)))
 		val buttons = buttons(state, nobody.copy(trailer = true))
-		buttons.menuActions shouldContainExactly listOf(DetailAction.SHUFFLE, DetailAction.TRAILER, DetailAction.WATCHLIST, DetailAction.FAVORITE)
-		buttons.menu.last().text shouldBe R.string.lbl_remove_favorite
+		buttons.menuActions shouldContainExactly
+			listOf(DetailAction.SHUFFLE, DetailAction.TRAILER, DetailAction.WATCHLIST, DetailAction.FAVORITE, DetailAction.PLAYLIST)
+		buttons.menu.first { it.action == DetailAction.FAVORITE }.text shouldBe R.string.lbl_remove_favorite
 	}
 
 	test("a series goes on only when it was started and is not finished") {
@@ -204,6 +205,6 @@ class DetailActionsTests : FunSpec({
 
 	test("a title without user data has neither mark and does not crash") {
 		val bare: BaseItemDto = series.copy(userData = null)
-		all(DetailState(bare)) shouldContainExactly listOf(DetailAction.PLAY, DetailAction.SHUFFLE)
+		all(DetailState(bare)) shouldContainExactly listOf(DetailAction.PLAY, DetailAction.SHUFFLE, DetailAction.PLAYLIST)
 	}
 })

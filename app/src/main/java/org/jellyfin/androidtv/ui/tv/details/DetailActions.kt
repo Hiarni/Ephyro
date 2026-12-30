@@ -3,6 +3,7 @@ package org.jellyfin.androidtv.ui.tv.details
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.data.repository.fitsPlaylist
 import org.jellyfin.androidtv.data.repository.offersWatchlist
 import org.jellyfin.androidtv.data.repository.onWatchlist
 import org.jellyfin.androidtv.util.sdk.canPlay
@@ -31,6 +32,7 @@ enum class DetailAction(@StringRes val text: Int, @DrawableRes val icon: Int, va
 	WATCHLIST(R.string.watchlist_mark, R.drawable.ic_bookmark, 2),
 	WATCHED(R.string.lbl_watched, R.drawable.ic_watch),
 	FAVORITE(R.string.lbl_favorite, R.drawable.ic_heart, 2),
+	PLAYLIST(R.string.playlist_button, R.drawable.ic_add, 2),
 	PREVIOUS_EPISODE(R.string.lbl_previous_episode, R.drawable.ic_previous_episode, 3),
 	GO_TO_SERIES(R.string.lbl_goto_series, R.drawable.ic_tv),
 	OPEN_ARTIST(R.string.lbl_open_artist, R.drawable.ic_user, 4),
@@ -88,6 +90,7 @@ object DetailActions {
 
 	/** The buttons that move into the menu when there are too many, the first one first. */
 	private val collapsible = listOf(
+		DetailAction.PLAYLIST,
 		DetailAction.GO_TO_SERIES,
 		DetailAction.FAVORITE,
 		DetailAction.SHUFFLE,
@@ -98,7 +101,7 @@ object DetailActions {
 	)
 
 	/** Who started a title found it already: then the watchlist is the first to go. */
-	private val collapsibleStarted = listOf(DetailAction.WATCHLIST) + (collapsible - DetailAction.WATCHLIST)
+	private val collapsibleStarted = listOf(DetailAction.PLAYLIST, DetailAction.WATCHLIST) + (collapsible - DetailAction.PLAYLIST - DetailAction.WATCHLIST)
 	private val menuOrder = listOf(
 		DetailAction.TRACKS,
 		DetailAction.QUEUE,
@@ -106,6 +109,7 @@ object DetailActions {
 		DetailAction.TRAILER,
 		DetailAction.WATCHLIST,
 		DetailAction.FAVORITE,
+		DetailAction.PLAYLIST,
 		DetailAction.GO_TO_SERIES,
 	)
 
@@ -134,6 +138,7 @@ object DetailActions {
 		if (rights.trailer) add(DetailButton(DetailAction.TRAILER))
 		if (rights.manageRecordings) recording(state, now)
 		userData(state)
+		if (state.item.fitsPlaylist()) add(DetailButton(DetailAction.PLAYLIST))
 		if (state.item.type == BaseItemKind.EPISODE && state.item.seriesId != null) {
 			if (state.previous != null) add(DetailButton(DetailAction.PREVIOUS_EPISODE))
 			add(DetailButton(DetailAction.GO_TO_SERIES))
@@ -230,6 +235,7 @@ object DetailActions {
 			// More room than below a button: the menu says it in full
 			when (button.action) {
 				DetailAction.QUEUE -> button.copy(text = R.string.lbl_add_to_queue)
+				DetailAction.PLAYLIST -> button.copy(text = R.string.playlist_add)
 				DetailAction.WATCHLIST -> button.copy(text = if (button.active) R.string.watchlist_remove else R.string.watchlist_add)
 				DetailAction.FAVORITE -> button.copy(text = if (button.active) R.string.lbl_remove_favorite else R.string.lbl_add_favorite)
 				else -> button

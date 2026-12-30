@@ -14,8 +14,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.PlaylistRepository
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
 import org.jellyfin.sdk.model.api.BaseItemDto
+import org.jellyfin.sdk.model.api.BaseItemKind
 import org.jellyfin.sdk.model.api.MediaType
 import timber.log.Timber
 import java.time.Instant
@@ -37,6 +39,7 @@ sealed interface TrackListEvent {
 class TrackListViewModel(
 	private val arguments: TrackListArguments,
 	private val server: TrackListServer,
+	private val playlists: PlaylistRepository,
 	private val refresh: DataRefreshService,
 	/** The title the favorite songs of a library are shown under. */
 	private val favorites: (UUID) -> BaseItemDto,
@@ -56,6 +59,10 @@ class TrackListViewModel(
 	private var returnJob: Job? = null
 	private var playJob: Job? = null
 	private var favoriteJob: Job? = null
+	private var editJob: Job? = null
+
+	/** The order before the line that is moved was lifted. */
+	private var beforeMove: List<Track> = emptyList()
 
 	init {
 		viewModelScope.launch {
@@ -68,6 +75,9 @@ class TrackListViewModel(
 			}
 			_state.value = TrackListState(item, isFavorites = parent != null, backdrop = item.takeIf { it.hasBackdrop })
 			loadTracks()
+			if (item.type != BaseItemKind.PLAYLIST) return@launch
+			val editable = attempt("the rights") { playlists.canEdit(item.id) } == true
+			_state.value = _state.value?.copy(editable = editable)
 		}
 	}
 
@@ -115,6 +125,7 @@ class TrackListViewModel(
 	/** The screen is left: what was pressed there does not start the player on the way back. */
 	fun onPaused() {
 		playJob?.cancel()
+		cancelMove()
 	}
 
 	/** Favorite or played was changed in the menu of a line. */
@@ -130,6 +141,53 @@ class TrackListViewModel(
 				else shown.tracks.map { if (it.item.id == id) it.copy(item = item) else it }
 			)
 		}
+	}
+
+	/** Lifts the line [track]: [moveBy] moves it, [dropMoved] leaves it where it is then. */
+	fun startMove(track: Track) {
+		val state = _state.value ?: return
+		// The place of a line counts from the order the server has
+		if (editJob?.isActive == true || !state.canMove(track)) return
+		beforeMove = state.tracks
+		_state.value = state.copy(moving = track.key)
+	}
+
+	fun moveBy(lines: Int) {
+		val state = _state.value ?: return
+		val key = state.moving ?: return
+		_state.value = state.copy(tracks = movedTrack(state.tracks, key, lines))
+	}
+
+	fun cancelMove() {
+		val state = _state.value?.takeIf { it.moving != null } ?: return
+		_state.value = state.copy(tracks = beforeMove, moving = null)
+	}
+
+	fun dropMoved() {
+		val state = _state.value ?: return
+		val key = state.moving ?: return
+		_state.value = state.copy(moving = null)
+		val index = state.tracks.indexOfFirst { it.key == key }
+		val entry = state.tracks.getOrNull(index)?.item?.playlistItemId ?: return
+		if (beforeMove.getOrNull(index)?.key != key) edit { playlists.move(state.item.id, entry, index) }
+	}
+
+	/** Takes [track] off the playlist; a title that is on it twice goes with both lines, the server cannot tell them apart. */
+	fun remove(track: Track) {
+		val list = _state.value?.takeIf { it.editable && it.moving == null } ?: return
+		val entry = track.item.playlistItemId ?: return
+		edit {
+			playlists.remove(list.item.id, entry)
+			_state.value = _state.value?.let { state -> state.copy(tracks = state.tracks.filter { it.item.playlistItemId != entry }) }
+			// Its length and the number of titles
+			attempt("the list") { server.item(list.item.id) }?.let { item -> _state.value = _state.value?.copy(item = item) }
+		}
+	}
+
+	/** After a failure the list is shown as the server has it. */
+	private fun edit(change: suspend () -> Unit) {
+		if (editJob?.isActive == true) return
+		editJob = viewModelScope.launch { attempt("the playlist", R.string.playlist_change_failed, change) ?: loadTracks() }
 	}
 
 	fun toggleFavorite() {

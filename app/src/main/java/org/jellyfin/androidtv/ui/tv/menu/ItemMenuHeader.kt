@@ -70,7 +70,7 @@ fun ItemMenuAction.icon(): Int = when (this) {
 	ItemMenuAction.Play, ItemMenuAction.PlayFromHere -> R.drawable.ic_play
 	ItemMenuAction.PlayFromBeginning -> R.drawable.ic_previous
 	ItemMenuAction.PlayShuffle, ItemMenuAction.PlayShuffleUnwatched, ItemMenuAction.ShuffleQueue -> R.drawable.ic_shuffle
-	ItemMenuAction.AddToQueue -> R.drawable.ic_add
+	ItemMenuAction.AddToQueue, ItemMenuAction.AddToPlaylist -> R.drawable.ic_add
 	ItemMenuAction.InstantMix -> R.drawable.ic_mix
 	ItemMenuAction.MarkPlayed -> R.drawable.ic_check
 	ItemMenuAction.UnmarkPlayed -> R.drawable.ic_unwatch
@@ -78,7 +78,8 @@ fun ItemMenuAction.icon(): Int = when (this) {
 	ItemMenuAction.MarkFavorite, ItemMenuAction.UnmarkFavorite -> R.drawable.ic_heart
 	ItemMenuAction.AddToWatchlist, ItemMenuAction.RemoveFromWatchlist -> R.drawable.ic_bookmark
 	ItemMenuAction.GoToNowPlaying -> R.drawable.ic_music_album
-	ItemMenuAction.RemoveFromQueue -> R.drawable.ic_delete
+	ItemMenuAction.RemoveFromQueue, ItemMenuAction.RemoveFromPlaylist -> R.drawable.ic_delete
+	ItemMenuAction.MoveInPlaylist -> R.drawable.ic_sort
 	ItemMenuAction.Open -> R.drawable.ic_guide
 	ItemMenuAction.ClearQueue -> R.drawable.ic_trash
 }

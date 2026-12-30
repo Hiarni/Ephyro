@@ -18,6 +18,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.jellyfin.androidtv.R
 import org.jellyfin.androidtv.data.model.DataRefreshService
+import org.jellyfin.androidtv.data.repository.PlaylistChoice
+import org.jellyfin.androidtv.data.repository.PlaylistRepository
 import org.jellyfin.androidtv.ui.tv.details.DETAIL_RETURN_DELAY_MS
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListArguments
 import org.jellyfin.androidtv.ui.tv.tracks.TrackListEvent
@@ -60,12 +62,30 @@ private class FakeTrackServer(var list: BaseItemDto, var tracks: List<BaseItemDt
 	override suspend fun setFavorite(id: UUID, favorite: Boolean) = detailUserData(favorite = favorite).also { ask("favorite $favorite", failItem) }
 }
 
+private class FakePlaylists : PlaylistRepository {
+	val requests = mutableListOf<String>()
+	var fail = false
+
+	private fun ask(what: String) {
+		requests += what
+		if (fail) throw IOException(what)
+	}
+
+	override suspend fun editable() = emptyList<PlaylistChoice>()
+	override suspend fun canEdit(playlist: UUID) = true
+	override suspend fun add(playlist: UUID, item: UUID) = Unit
+	override suspend fun create(name: String, item: UUID) = Unit
+	override suspend fun remove(playlist: UUID, entry: String) = ask("remove $entry")
+	override suspend fun move(playlist: UUID, entry: String, index: Int) = ask("move $entry $index")
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrackListViewModelTests : FunSpec({
 	class Page(val scope: TestScope, val server: FakeTrackServer, arguments: TrackListArguments) {
 		val refresh = DataRefreshService()
+		val playlists = FakePlaylists()
 		val now: Instant get() = Instant.ofEpochMilli(scope.testScheduler.currentTime)
-		val model = TrackListViewModel(arguments, server, refresh, { detailItem(BaseItemKind.FOLDER, "Favoriten", it) }, now = { now })
+		val model = TrackListViewModel(arguments, server, playlists, refresh, { detailItem(BaseItemKind.FOLDER, "Favoriten", it) }, now = { now })
 		val events = mutableListOf<TrackListEvent>()
 		val state get() = requireNotNull(model.state.value)
 		val names get() = state.tracks.map { it.item.name }
@@ -119,6 +139,51 @@ class TrackListViewModelTests : FunSpec({
 			settle()
 			names shouldContainExactly listOf("Eins", "Zwei", "Drei")
 			events shouldContainExactly listOf(TrackListEvent.Play(songs, 0, false))
+		}
+	}
+
+	test("a line is moved on the server once, where it was dropped") {
+		val tracks = songs.mapIndexed { index, song -> song.copy(playlistItemId = "$index") }
+		page(tracks = tracks, list = detailItem(BaseItemKind.PLAYLIST)) {
+			settle()
+			state.editable shouldBe true
+			model.startMove(state.tracks[0])
+			model.moveBy(1)
+			model.moveBy(1)
+			names shouldContainExactly listOf("Zwei", "Drei", "Eins")
+			model.cancelMove()
+			names shouldContainExactly listOf("Eins", "Zwei", "Drei")
+
+			model.startMove(state.tracks[0])
+			model.dropMoved()
+			settle()
+			playlists.requests.shouldBeEmpty()
+
+			model.startMove(state.tracks[2])
+			model.moveBy(-1)
+			model.dropMoved()
+			settle()
+			playlists.requests shouldContainExactly listOf("move 2 1")
+			names shouldContainExactly listOf("Eins", "Drei", "Zwei")
+		}
+	}
+
+	test("what the server refuses to change is shown as it was") {
+		val tracks = songs.mapIndexed { index, song -> song.copy(playlistItemId = "$index") }
+		page(tracks = tracks, list = detailItem(BaseItemKind.PLAYLIST)) {
+			settle()
+			playlists.fail = true
+			model.startMove(state.tracks[0])
+			model.moveBy(1)
+			model.dropMoved()
+			settle()
+			names shouldContainExactly listOf("Eins", "Zwei", "Drei")
+			events shouldContainExactly listOf(TrackListEvent.Message(R.string.playlist_change_failed))
+
+			playlists.fail = false
+			model.remove(state.tracks[1])
+			settle()
+			names shouldContainExactly listOf("Eins", "Drei")
 		}
 	}
 
