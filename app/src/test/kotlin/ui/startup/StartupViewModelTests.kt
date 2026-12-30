@@ -22,7 +22,11 @@ import org.jellyfin.androidtv.auth.model.PublicUser
 import org.jellyfin.androidtv.auth.model.Server
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
+import org.jellyfin.androidtv.auth.repository.Session
+import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
+import org.jellyfin.androidtv.wake.ServerWaker
 import java.util.UUID
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -44,7 +48,8 @@ class StartupViewModelTests : FunSpec({
 		every { this@mockk[AuthenticationPreferences.sortBy] } returns AuthenticationSortBy.ALPHABETICAL
 	}
 
-	fun viewModel(users: ServerUserRepository) = StartupViewModel(servers, users, mockk(relaxed = true), preferences, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+	fun viewModel(users: ServerUserRepository, sessions: SessionRepository = mockk(relaxed = true), waker: ServerWaker = mockk(relaxed = true)) =
+		StartupViewModel(servers, users, mockk(relaxed = true), preferences, sessions, mockk(relaxed = true), waker)
 
 	test("the users of this device are there at once, the public ones follow without a second card") {
 		runTest(dispatcher) {
@@ -113,6 +118,28 @@ class StartupViewModelTests : FunSpec({
 			slow.complete(listOf(ben))
 			advanceUntilIdle()
 			viewModel.users.value shouldBe ServerUsers(second.id, emptyList())
+		}
+	}
+
+	test("the server of whoever is signed in is woken, not that of the user the app usually starts with") {
+		runTest(dispatcher) {
+			every { preferences[AuthenticationPreferences.autoLoginUserBehavior] } returns UserSelectBehavior.SPECIFIC_USER
+			every { preferences[AuthenticationPreferences.autoLoginServerId] } returns server.id.toString()
+			val session = MutableStateFlow<Session?>(Session(ben.id, second.id, "token"))
+			val sessions = mockk<SessionRepository>(relaxed = true) {
+				every { currentSession } returns session
+				every { lockedAccount } returns MutableStateFlow(null)
+			}
+			val woken = mutableListOf<UUID>()
+			val waker = mockk<ServerWaker> { coEvery { wake(any(), any()) } answers { woken += firstArg<Server>().id; true } }
+			val viewModel = viewModel(mockk(), sessions, waker)
+			viewModel.wakeServer()
+			viewModel.awaitServer() shouldBe true
+
+			session.value = null
+			viewModel.wakeServer()
+			viewModel.awaitServer()
+			woken shouldContainExactly listOf(second.id, server.id)
 		}
 	}
 

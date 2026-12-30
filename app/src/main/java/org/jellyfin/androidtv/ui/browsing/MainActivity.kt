@@ -14,6 +14,7 @@ import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.work.WorkManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -96,6 +97,8 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 
+	private var nudgeJob: Job? = null
+
 	/** Opened once more, maybe by another user: at the page it was opened for. */
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
@@ -106,7 +109,8 @@ class MainActivity : ComponentActivity() {
 		super.onStart()
 
 		// Back after a while: the server may have gone to sleep
-		serverRepository.currentServer.value?.let { server -> lifecycleScope.launch { serverWaker.nudge(server) } }
+		nudgeJob?.cancel()
+		nudgeJob = serverRepository.currentServer.value?.let { server -> lifecycleScope.launch { serverWaker.nudge(server) } }
 	}
 
 	override fun onResume() {
@@ -150,6 +154,7 @@ class MainActivity : ComponentActivity() {
 
 	override fun onStop() {
 		super.onStop()
+		nudgeJob?.cancel()
 
 		if (LeanbackChannelWorker.isWanted(this, userPreferences)) LeanbackChannelWorker.update(workManager)
 		SpeedCompile.enqueueIfDue(this)

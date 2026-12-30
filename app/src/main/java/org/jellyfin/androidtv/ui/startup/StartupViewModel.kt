@@ -22,14 +22,14 @@ import org.jellyfin.androidtv.auth.model.User
 import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
+import org.jellyfin.androidtv.auth.repository.SessionRepository
+import org.jellyfin.androidtv.auth.repository.UserPins
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
 import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
-import java.util.UUID
-import org.jellyfin.androidtv.auth.repository.SessionRepository
-import org.jellyfin.androidtv.auth.repository.UserPins
 import org.jellyfin.androidtv.wake.ServerWaker
 import org.jellyfin.sdk.model.serializer.toUUIDOrNull
+import java.util.UUID
 
 /** The users of a server. [users] is null as long as there are none, but the server was not asked for its public ones yet. */
 data class ServerUsers(val serverId: UUID, val users: List<User>?)
@@ -187,6 +187,9 @@ class StartupViewModel(
 
 	private suspend fun serverToWake(): Server? {
 		val last = getLastServer()
+		// Who is signed in, or only has to enter the PIN, goes on there
+		sessionRepository.currentSession.value?.let { getServer(it.serverId) }?.let { return it }
+		if (lockedAccount.value != null) return last
 		if (authenticationPreferences[AuthenticationPreferences.autoLoginUserBehavior] != UserSelectBehavior.SPECIFIC_USER) return last
 		return authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()?.let(::getServer) ?: last
 	}

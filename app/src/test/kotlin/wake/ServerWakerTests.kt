@@ -98,6 +98,28 @@ class ServerWakerTests : FunSpec({
 		).isReady() shouldBe false
 	}
 
+	test("back from standby the signal is repeated until there is a network and the server answers") {
+		runTest {
+			val network = FakeNetwork(awakeAfter = 3)
+			ServerWaker(store(), network).nudge(server)
+			network.sent.size shouldBe 3
+
+			val awake = FakeNetwork(awakeAfter = 0)
+			ServerWaker(store(), awake).nudge(server)
+			awake.sent.shouldBeEmpty()
+
+			val start = currentTime
+			ServerWaker(store(), FakeNetwork(awakeAfter = 1000)).nudge(server)
+			currentTime - start shouldBe 30.seconds.inWholeMilliseconds
+		}
+	}
+
+	test("only an IP address leads to the card of the server, behind a name may be another device") {
+		ipOf("http://192.168.1.20:8096") shouldBe "192.168.1.20"
+		ipOf("https://jellyfin.example.com") shouldBe null
+		ipOf("http://[fd00::1]:8096") shouldBe null
+	}
+
 	test("after ninety seconds it gives up") {
 		runTest {
 			ServerWaker(store(), FakeNetwork(awakeAfter = 1000)).wake(server) {} shouldBe false

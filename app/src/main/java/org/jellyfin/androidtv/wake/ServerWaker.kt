@@ -27,10 +27,12 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val WaitForServer = 90.seconds
+private val NudgeFor = 30.seconds
 private val FirstAnswer = 3.seconds
 private val NextAnswer = 5.seconds
 private val Pause = 2.seconds
 private val OneSecond = 1.seconds
+private val Ipv4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
 
 /** What the waker needs of the network. */
 interface WakeNetwork {
@@ -86,7 +88,20 @@ class ServerWaker(private val store: SharedPreferences, private val network: Wak
 
 	/** Like [wake], but nobody waits for it: what is on the screen tries again by itself. */
 	suspend fun nudge(server: Server) {
-		if (isOn(server.id) && mac(server.id) != null && !network.answers(server, FirstAnswer)) send(server.id)
+		if (!isOn(server.id) || mac(server.id) == null) return
+		withTimeoutOrNull(NudgeFor) {
+			// After standby the network of this device comes a while after the screen
+			while (!network.answers(server, FirstAnswer)) {
+				send(server.id)
+				delay(Pause)
+			}
+		}
+	}
+
+	/** The server was removed from this device. */
+	fun forget(server: UUID) = store.edit {
+		remove("on_$server")
+		remove("mac_$server")
 	}
 
 	companion object {
@@ -99,6 +114,9 @@ class ServerWaker(private val store: SharedPreferences, private val network: Wak
  * leaves every field empty here.
  */
 fun PublicSystemInfo.isReady() = startupWizardCompleted == true
+
+/** The IP address in [address]. Null for a name: behind that may be another device that only passes the connection on. */
+fun ipOf(address: String): String? = URI(address).host?.takeIf(Ipv4::matches)
 
 class LocalWakeNetwork(private val jellyfin: Jellyfin) : WakeNetwork {
 	override suspend fun answers(server: Server, within: Duration): Boolean = withTimeoutOrNull(within) {
@@ -139,9 +157,9 @@ class LocalWakeNetwork(private val jellyfin: Jellyfin) : WakeNetwork {
 
 	override suspend fun findMac(server: Server): String? = withContext(Dispatchers.IO) {
 		try {
-			val host = URI(server.address).host ?: return@withContext null
+			val address = ipOf(server.address) ?: return@withContext null
 			// Only up to Android 9: later versions keep it to themselves
-			macFromArp(File("/proc/net/arp").readText(), InetAddress.getByName(host).hostAddress.orEmpty())
+			macFromArp(File("/proc/net/arp").readText(), address)
 		} catch (error: IOException) {
 			Timber.d(error, "The address of the server's network card is not known")
 			null
