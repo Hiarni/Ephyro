@@ -275,6 +275,11 @@ class AuthenticationRepositoryImpl(
 	fun endRevoked() {
 		scope.launch {
 			for (access in authenticationStore.getRevoked()) {
+				// Signed in again with the same access: it has to stay
+				if (authenticationStore.getServers().values.any { server -> server.users.values.any { it.accessToken == access.accessToken } }) {
+					authenticationStore.removeRevoked(access)
+					continue
+				}
 				forgetCrashReports(access.accessToken)
 				end(access)
 				// A server that is gone for good

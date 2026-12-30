@@ -148,6 +148,9 @@ class ItemDetailsViewModel(
 
 	/** When the server was asked for what is shown of the title. */
 	private var checkedAt: Instant = loadedAt
+
+	/** When the server was asked for the next episode that is shown. */
+	private var nextUpAskedAt: Instant = loadedAt
 	private var loadJob: Job? = null
 	private var extrasJob: Job? = null
 	private var returnJob: Job? = null
@@ -259,8 +262,11 @@ class ItemDetailsViewModel(
 			when {
 				item.type == BaseItemKind.SERIES -> {
 					val seasons = async { attempt("the seasons") { server.seasons(item.id) } }
-					attempt("the next episode") { NextUp(nextUpNow(item.id)) }
-						?.let { answer -> showNextUp(item.id, answer.item) }
+					val start = now()
+					attempt("the next episode") { NextUp(nextUpNow(item.id)) }?.let { answer ->
+						nextUpAskedAt = start
+						showNextUp(item.id, answer.item)
+					}
 					// After the next episode, which says with which season the page starts
 					showSeasons(item.id, seasons.await())
 				}
@@ -556,11 +562,17 @@ class ItemDetailsViewModel(
 				refresh.awaitPlaybackReported(START_WAIT_MS / 2)
 				NextUp(attempt("the next episode") { nextUpNow(item.id) })
 			}
-			val answer = if (known == null) request() else withTimeoutOrNull(START_WAIT_MS) { request() }
-			val next = if (answer != null) answer.item else known?.let { refresh.withOwnPosition(it, checkedAt, now()) }
+			// Another episode was watched since, or this one to its end: only the server knows which one is next
+			val certain = known != null && refresh.stoppedUnknown(nextUpAskedAt, now()).let { stopped ->
+				stopped == null || stopped == known.id && hasPosition(refresh.withOwnPosition(known, nextUpAskedAt, now()))
+			}
+			val answer = if (certain) withTimeoutOrNull(START_WAIT_MS) { request() } else request()
+			val next = if (answer != null) answer.item else known?.let { refresh.withOwnPosition(it, nextUpAskedAt, now()) }
 			_events.trySend(if (next == null) DetailEvent.Message(R.string.msg_video_playback_error) else DetailEvent.Resume(next))
 		} ?: playJob
 	}
+
+	private fun hasPosition(item: BaseItemDto) = (item.userData?.playbackPositionTicks ?: 0L) > 0L
 
 	fun playLocalTrailers() {
 		playJob = change(DetailAction.TRAILER) {

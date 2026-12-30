@@ -23,11 +23,13 @@ import org.jellyfin.androidtv.preference.PreferencesRepository
 import org.jellyfin.androidtv.preference.displayPreferencesDto
 import org.jellyfin.androidtv.preference.libraryPreferences
 import org.jellyfin.androidtv.ui.tv.library.DataRefreshLibrarySignals
+import org.jellyfin.androidtv.ui.tv.library.LibraryChanges
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettings
 import org.jellyfin.androidtv.ui.tv.library.LibrarySettingsRepositoryAccess
 import org.jellyfin.androidtv.ui.tv.rows.DataRefreshRowSignals
 import org.jellyfin.sdk.model.api.ItemSortBy
 import org.jellyfin.sdk.model.api.SortOrder
+import java.time.Instant
 import java.util.UUID
 
 private fun TestScope.repository(remote: FakeDisplayPreferencesRemote) = PreferencesRepository(
@@ -190,6 +192,18 @@ class LibrarySettingsRepositoryAccessTests : FunSpec({
 	test("a library that was never loaded has no current values") {
 		val access = LibrarySettingsRepositoryAccess(mockk(relaxed = true))
 		access.current("shows").shouldBeNull()
+	}
+
+	test("titles known to have changed are not lost when nobody listened for a while") {
+		val service = DataRefreshService()
+		val signals = DataRefreshLibrarySignals(service)
+		val later = Instant.now().plusSeconds(1)
+		val id = UUID.randomUUID()
+		signals.takeChanges() shouldBe LibraryChanges(emptySet(), any = false)
+		service.userDataChanged(listOf(id), later)
+		signals.takeChanges() shouldBe LibraryChanges(setOf(id), any = false)
+		service.userDataUnheard(later)
+		signals.takeChanges() shouldBe LibraryChanges(setOf(id), any = true)
 	}
 
 	test("refresh signals read the deleted item without and with taking it") {

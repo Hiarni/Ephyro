@@ -88,7 +88,8 @@ class MainActivity : ComponentActivity() {
 				if (watching) return@collectLatest
 				// One page follows the other, between them there is none for a moment
 				delay(UPDATE_QUESTION_DELAY)
-				Updater.ask(this@MainActivity)
+				// Left meanwhile: the next return asks
+				if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) Updater.ask(this@MainActivity)
 			}
 		}
 

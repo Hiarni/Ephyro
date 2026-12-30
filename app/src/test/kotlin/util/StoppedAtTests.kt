@@ -23,5 +23,8 @@ class StoppedAtTests : FunSpec({
 		film.stoppedAt(2.minutes).userData?.playbackPositionTicks shouldBe 0
 		film.stoppedAt(95.minutes).userData?.playbackPositionTicks shouldBe 0
 		item(null).stoppedAt(2.minutes).userData?.playbackPositionTicks shouldBe 2.minutes.inWholeTicks
+		// Live television starts where it is now
+		val channel = item(null).copy(type = BaseItemKind.TV_CHANNEL)
+		channel.stoppedAt(2.minutes) shouldBe channel
 	}
 })

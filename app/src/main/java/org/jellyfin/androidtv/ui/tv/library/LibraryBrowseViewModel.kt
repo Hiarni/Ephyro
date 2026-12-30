@@ -744,8 +744,9 @@ class LibraryBrowseViewModel(
 	/** The titles watched or marked elsewhere, wherever they stand in the grid, as long as it is shown. */
 	private suspend fun followChanges(): Unit = refreshSignals.changes.collectLatest {
 		delay(CHANGE_DEBOUNCE_MS)
-		val taken = refreshSignals.takeChangedItems()
-		if (taken == null) anyChanged = true else changed += taken
+		val taken = refreshSignals.takeChanges()
+		changed += taken.items
+		if (taken.any) anyChanged = true
 		for (pause in listOf(0L) + ROW_RETRY_DELAYS_MS) {
 			delay(pause)
 			if (refreshChanged()) break

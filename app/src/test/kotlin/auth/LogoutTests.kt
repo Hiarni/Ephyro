@@ -42,6 +42,7 @@ class LogoutTests : FunSpec({
 			every { getUser(serverId, user.id) } answers { stored }
 			every { getServer(serverId) } answers { AuthenticationStoreServer(name = "Demo", address = "http://demo.test", users = mapOf(user.id to stored)) }
 			every { putUser(serverId, user.id, any()) } answers { stored = thirdArg(); true }
+			every { getServers() } answers { mapOf(serverId to AuthenticationStoreServer(name = "Demo", address = "http://demo.test", users = mapOf(user.id to stored))) }
 			every { getRevoked() } answers { revoked.toList() }
 			every { addRevoked(any()) } answers { revoked.add(firstArg()) }
 			every { removeRevoked(any()) } answers { revoked.remove(firstArg()) }
@@ -115,6 +116,15 @@ class LogoutTests : FunSpec({
 			revoked.size shouldBe 0
 			repository.endRevoked()
 			coVerify(exactly = 3) { sessions.reportSessionEnded() }
+		}
+	}
+
+	test("an access somebody is signed in with again is not ended") {
+		Setup(session = null).apply {
+			revoked += RevokedAccess("http://demo.test", user.id, "geheim", revokedAt = System.currentTimeMillis())
+			repository.endRevoked()
+			coVerify(exactly = 0) { sessions.reportSessionEnded() }
+			revoked.size shouldBe 0
 		}
 	}
 

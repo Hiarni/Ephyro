@@ -117,9 +117,15 @@ class DataRefreshService {
 	 * not know that then.
 	 */
 	fun withOwnPosition(item: BaseItemDto, asked: Instant, now: Instant = Instant.now()): BaseItemDto {
-		val own = stopped?.takeIf { it.item == item.id } ?: return item
-		val known = if (own.toldAt == null) JavaDuration.between(own.at, now) > UNREPORTED_FOR else !asked.isBefore(own.toldAt)
-		return if (known) item else item.stoppedAt(own.position)
+		val own = notKnownAt(asked, now)?.takeIf { it.item == item.id } ?: return item
+		return item.stoppedAt(own.position)
+	}
+
+	/** The title stopped here last, in case the server could not know that yet when it was asked at [asked]. */
+	fun stoppedUnknown(asked: Instant, now: Instant = Instant.now()): UUID? = notKnownAt(asked, now)?.item
+
+	private fun notKnownAt(asked: Instant, now: Instant): Stopped? = stopped?.takeIf { own ->
+		if (own.toldAt == null) JavaDuration.between(own.at, now) <= UNREPORTED_FOR else asked.isBefore(own.toldAt)
 	}
 
 	/** Marked as watched or not, or its position deleted by hand: that counts from now on. */

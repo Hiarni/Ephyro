@@ -34,6 +34,7 @@ import org.jellyfin.androidtv.ui.tv.focus.AnchorKeys
 import org.jellyfin.androidtv.ui.tv.focus.anchorKeys
 import org.jellyfin.androidtv.ui.tv.library.FIRST_PAGE_RETRY_DELAYS_MS
 import org.jellyfin.androidtv.ui.tv.library.LibraryBrowseViewModel
+import org.jellyfin.androidtv.ui.tv.library.LibraryChanges
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntry
 import org.jellyfin.androidtv.ui.tv.library.LibraryEntryFactory
 import org.jellyfin.androidtv.ui.tv.library.LibraryFirstCards
@@ -103,7 +104,7 @@ private class FakeSignals(var deleted: UUID? = null) : LibraryRefreshSignals {
 	val changed = MutableStateFlow<Set<UUID>?>(emptySet())
 	override val changes: Flow<Any?> = changed
 	override suspend fun awaitPlaybackReported() = Unit
-	override fun takeChangedItems(): Set<UUID>? = changed.value
+	override fun takeChanges() = LibraryChanges(changed.value.orEmpty(), any = changed.value == null)
 }
 
 /**

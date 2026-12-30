@@ -148,40 +148,40 @@ class AuthenticationStore(context: Context) {
 		revokedAccess.removeAll { it.accessToken == access.accessToken } && save()
 	}
 
-	fun getServers(): Map<UUID, AuthenticationStoreServer> = store
+	fun getServers(): Map<UUID, AuthenticationStoreServer> = synchronized(storeFile) { store.toMap() }
 
 	fun getUsers(server: UUID): Map<UUID, AuthenticationStoreUser>? = getServer(server)?.users
 
-	fun getServer(serverId: UUID) = store[serverId]
+	fun getServer(serverId: UUID) = synchronized(storeFile) { store[serverId] }
 
 	fun getUser(serverId: UUID, userId: UUID) = getUsers(serverId)?.get(userId)
 
-	fun putServer(id: UUID, server: AuthenticationStoreServer): Boolean {
+	fun putServer(id: UUID, server: AuthenticationStoreServer): Boolean = synchronized(storeFile) {
 		store[id] = server
-		return save()
+		save()
 	}
 
-	fun putUser(server: UUID, userId: UUID, userInfo: AuthenticationStoreUser): Boolean {
+	fun putUser(server: UUID, userId: UUID, userInfo: AuthenticationStoreUser): Boolean = synchronized(storeFile) {
 		val serverInfo = store[server] ?: return false
 
 		store[server] = serverInfo.copy(users = serverInfo.users + (userId to userInfo))
 
-		return save()
+		save()
 	}
 
 	/**
 	 * Removes the server and stored users from the credential store.
 	 */
-	fun removeServer(server: UUID): Boolean {
+	fun removeServer(server: UUID): Boolean = synchronized(storeFile) {
 		store -= server
-		return save()
+		save()
 	}
 
-	fun removeUser(server: UUID, user: UUID): Boolean {
+	fun removeUser(server: UUID, user: UUID): Boolean = synchronized(storeFile) {
 		val serverInfo = store[server] ?: return false
 
 		store[server] = serverInfo.copy(users = serverInfo.users - user)
 
-		return save()
+		save()
 	}
 }

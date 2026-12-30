@@ -61,8 +61,9 @@ internal fun startIndexOf(requested: List<UUID>, found: List<UUID>, index: Int?)
 private const val BEGINNING_PERCENT = 5
 private const val END_PERCENT = 90
 
-/** The title with [position] to go on from, as the server would have it. */
+/** The title with [position] to go on from, as the server would have it; a channel has none. */
 fun BaseItemDto.stoppedAt(position: Duration): BaseItemDto {
+	if (type == BaseItemKind.TV_CHANNEL) return this
 	val runtime = runTimeTicks?.ticks ?: Duration.ZERO
 	val counts = runtime == Duration.ZERO || position in runtime * BEGINNING_PERCENT / 100..runtime * END_PERCENT / 100
 	return copy(userData = userData?.copy(playbackPositionTicks = if (counts) position.inWholeTicks else 0))

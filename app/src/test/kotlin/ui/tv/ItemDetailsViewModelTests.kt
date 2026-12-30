@@ -52,6 +52,9 @@ internal class FakeServer : DetailServer {
 	/** Only this request fails. */
 	var failing: String? = null
 	var wait: CompletableDeferred<Unit>? = null
+
+	/** Only what is next takes that long. */
+	var waitNext: CompletableDeferred<Unit>? = null
 	var current: BaseItemDto? = null
 	var next: BaseItemDto? = null
 	var before: UUID? = null
@@ -87,6 +90,7 @@ internal class FakeServer : DetailServer {
 
 	override suspend fun nextUp(series: UUID): BaseItemDto? {
 		ask("next")
+		waitNext?.await()
 		return next
 	}
 
@@ -490,6 +494,47 @@ class ItemDetailsViewModelTests : FunSpec({
 			model.resume()
 			settle(2_100)
 			(events.last() as DetailEvent.Resume).item.userData?.playbackPositionTicks shouldBe 20 * TICKS_PER_MINUTE
+		}
+	}
+
+	/** The page of a series whose next episode is known at minute 20, [then] a playback; the server answers all but what is next. */
+	fun seriesWaiting(then: Page.(BaseItemDto) -> Unit, block: Page.(BaseItemDto) -> Unit) {
+		val known = episode.copy(userData = detailUserData(minutes = 20))
+		page({ next = known; DetailArguments(put(series).id) }) {
+			play()
+			then(known)
+			server.waitNext = CompletableDeferred()
+			// The series itself is known anew, its next episode still on the way
+			model.onItemChanged(series.id)
+			settle()
+			model.resume()
+			block(known)
+		}
+	}
+
+	test("the next episode shown from before a playback goes on where it was stopped, also once the server was told") {
+		seriesWaiting({ known ->
+			refresh.playbackEnded(known.id, 40.minutes, now)
+			settle(1_000)
+			refresh.playbackReported(known.id, now)
+			settle(1_000)
+		}) {
+			settle(2_100)
+			(events.last() as DetailEvent.Resume).item.userData?.playbackPositionTicks shouldBe 40 * TICKS_PER_MINUTE
+		}
+	}
+
+	test("after another episode only the server knows which one is next") {
+		val second = detailItem(BaseItemKind.EPISODE, "2").copy(seriesId = series.id)
+		seriesWaiting({ refresh.playbackEnded(second.id, 20.minutes, now) }) {
+			settle(5_000)
+			events.filterIsInstance<DetailEvent.Resume>().shouldBeEmpty()
+			server.next = second
+			server.waitNext?.complete(Unit)
+			settle(2_100)
+			val started = (events.last() as DetailEvent.Resume).item
+			started.id shouldBe second.id
+			started.userData?.playbackPositionTicks shouldBe 20 * TICKS_PER_MINUTE
 		}
 	}
 
