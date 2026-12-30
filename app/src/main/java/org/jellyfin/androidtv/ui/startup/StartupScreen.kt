@@ -37,7 +37,7 @@ fun StartupScreen(viewModel: StartupViewModel, loginViewModel: UserLoginViewMode
 		}
 		holder.SaveableStateProvider(entry.id) {
 			when (val page = entry.page) {
-				StartupPage.Splash -> SplashScreen()
+				StartupPage.Splash -> SplashScreen(viewModel)
 				StartupPage.Servers -> WithToolbar(viewModel) { ServersScreen(viewModel) }
 				is StartupPage.Users -> WithToolbar(viewModel) { UsersScreen(viewModel, page.serverId) }
 				StartupPage.AddServer -> ServerAddScreen(viewModel)

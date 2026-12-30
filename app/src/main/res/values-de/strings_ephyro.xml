@@ -531,4 +531,15 @@
 		<item quantity="one">%1$d Titel</item>
 		<item quantity="other">%1$d Titel</item>
 	</plurals>
+	<string name="server_wake">Server aufwecken</string>
+	<string name="server_wake_description">Wenn er beim Start nicht antwortet. Nur im Heimnetz.</string>
+	<string name="server_wake_mac">Netzwerkadresse (MAC)</string>
+	<string name="server_wake_mac_description">Zwölf Zeichen, einmal eintippen. Wo möglich, findet Ephyro sie selbst.</string>
+	<string name="server_wake_mac_hint">Der Netzwerkkarte im Server, etwa A4:BB:6D:01:02:03</string>
+	<string name="server_wake_mac_wrong">Sie hat zwölf Zeichen: 0 bis 9 und A bis F</string>
+	<string name="server_wake_test">Jetzt testen</string>
+	<string name="server_wake_test_description">Schickt das Wecksignal sofort</string>
+	<string name="server_wake_sent">Wecksignal gesendet</string>
+	<string name="server_wake_failed">Das Wecksignal konnte nicht gesendet werden</string>
+	<string name="server_waking">Server wird geweckt … %1$d s</string>
 </resources>

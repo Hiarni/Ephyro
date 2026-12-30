@@ -105,6 +105,7 @@ class StartupActivity : ComponentActivity() {
 	}
 
 	private fun onPermissionsGranted() {
+		if (isStart) startupViewModel.wakeServer()
 		lifecycleScope.launch {
 			// Another start of the app: what is still open asks for its PIN again. Leaving the app locks it already, but not while an
 			// external player was open, or before there was anything to leave
@@ -123,6 +124,8 @@ class StartupActivity : ComponentActivity() {
 				Timber.i("Found a session in the session repository, waiting for the currentUser in the application class.")
 
 				startupViewModel.pages.reset(StartupPage.Splash)
+				// Still signed in from before, but the server may have gone to sleep since
+				startupViewModel.awaitServer()
 
 				val currentUser = userRepository.currentUser.first { it != null }
 				Timber.i("CurrentUser changed to ${currentUser?.id} while waiting for startup.")
@@ -133,6 +136,12 @@ class StartupActivity : ComponentActivity() {
 			} else {
 				// Clear audio queue in case left over from last run
 				mediaManager.clearAudioQueue()
+
+				if (startupViewModel.awaitServer()) {
+					// It slept when the session was restored
+					sessionRepository.restoreSession(destroyOnly = false)
+					if (sessionRepository.currentSession.value != null) return@onEach
+				}
 
 				val server = startupViewModel.getLastServer()
 				// A new activity, for example after the language changed, stays on the page it was on

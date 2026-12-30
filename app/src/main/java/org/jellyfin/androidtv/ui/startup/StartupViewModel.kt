@@ -2,8 +2,10 @@ package org.jellyfin.androidtv.ui.startup
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -21,10 +23,13 @@ import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.auth.store.AuthenticationPreferences
+import org.jellyfin.androidtv.preference.constant.UserSelectBehavior
 import org.jellyfin.androidtv.ui.tv.rows.ROW_RETRY_DELAYS_MS
 import java.util.UUID
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserPins
+import org.jellyfin.androidtv.wake.ServerWaker
+import org.jellyfin.sdk.model.serializer.toUUIDOrNull
 
 /** The users of a server. [users] is null as long as there are none, but the server was not asked for its public ones yet. */
 data class ServerUsers(val serverId: UUID, val users: List<User>?)
@@ -36,6 +41,7 @@ class StartupViewModel(
 	private val authenticationPreferences: AuthenticationPreferences,
 	private val sessionRepository: SessionRepository,
 	private val pins: UserPins,
+	private val waker: ServerWaker,
 	/** An account signed out or is gone, on the home screen of the device too. */
 	private val onAccountGone: () -> Unit = {},
 ) : ViewModel() {
@@ -52,6 +58,12 @@ class StartupViewModel(
 	private val _users = MutableStateFlow<ServerUsers?>(null)
 	val users = _users.asStateFlow()
 
+	private val _waking = MutableStateFlow<Int?>(null)
+
+	/** For how many seconds the server is being woken, null when it is not. */
+	val waking = _waking.asStateFlow()
+
+	private var wakeJob: Deferred<Boolean>? = null
 	private var usersJob: Job? = null
 	private var discoveryJob: Job? = null
 
@@ -156,6 +168,39 @@ class StartupViewModel(
 		serverRepository.loadStoredServers()
 		return lockedAccount.value?.let { getServer(it.serverId) }
 			?: serverRepository.storedServers.value.maxByOrNull { it.dateLastAccessed }
+	}
+
+	/** Wakes the server the app starts with if it sleeps, see [awaitServer]. */
+	fun wakeServer() {
+		wakeJob = viewModelScope.async {
+			val server = serverToWake() ?: return@async false
+			try {
+				waker.wake(server) { second ->
+					_waking.value = second
+					if (pages.current == null) pages.reset(StartupPage.Splash)
+				}
+			} finally {
+				_waking.value = null
+			}
+		}
+	}
+
+	private suspend fun serverToWake(): Server? {
+		val last = getLastServer()
+		if (authenticationPreferences[AuthenticationPreferences.autoLoginUserBehavior] != UserSelectBehavior.SPECIFIC_USER) return last
+		return authenticationPreferences[AuthenticationPreferences.autoLoginServerId].toUUIDOrNull()?.let(::getServer) ?: last
+	}
+
+	/** Waits for [wakeServer]; true when the server slept and is there now. */
+	suspend fun awaitServer(): Boolean {
+		val job = wakeJob ?: return false
+		job.join()
+		wakeJob = null
+		return !job.isCancelled && job.await()
+	}
+
+	fun stopWaking() {
+		wakeJob?.cancel()
 	}
 
 	/** Asks the server for its name, version and notice; what changed shows up in [storedServers]. */

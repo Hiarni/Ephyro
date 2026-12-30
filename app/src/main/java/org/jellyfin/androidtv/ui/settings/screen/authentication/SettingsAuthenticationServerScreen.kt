@@ -1,16 +1,21 @@
 package org.jellyfin.androidtv.ui.settings.screen.authentication
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.flow.map
@@ -20,14 +25,19 @@ import org.jellyfin.androidtv.auth.repository.AuthenticationRepository
 import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.ServerUserRepository
 import org.jellyfin.androidtv.ui.base.Icon
+import org.jellyfin.androidtv.ui.base.JellyfinTheme
 import org.jellyfin.androidtv.ui.base.ProfilePicture
 import org.jellyfin.androidtv.ui.base.Text
 import org.jellyfin.androidtv.ui.base.button.IconButtonDefaults
+import org.jellyfin.androidtv.ui.base.dialog.TextInputDialog
+import org.jellyfin.androidtv.ui.base.form.Checkbox
 import org.jellyfin.androidtv.ui.base.list.ListButton
 import org.jellyfin.androidtv.ui.navigation.LocalRouter
 import org.jellyfin.androidtv.ui.navigation.focus.focusKey
 import org.jellyfin.androidtv.ui.settings.Routes
 import org.jellyfin.androidtv.ui.settings.composable.SettingsColumn
+import org.jellyfin.androidtv.wake.ServerWaker
+import org.jellyfin.androidtv.wake.macAddress
 import org.koin.compose.koinInject
 import java.time.Instant
 import java.time.LocalDateTime
@@ -51,6 +61,30 @@ fun SettingsAuthenticationServerScreen(serverId: UUID) {
 	}.collectAsState(null)
 
 	val users = remember(server) { server?.let(serverUserRepository::getStoredServerUsers) }
+
+	val context = LocalContext.current
+	val waker = koinInject<ServerWaker>()
+	var wakes by remember { mutableStateOf(waker.isOn(serverId)) }
+	var mac by remember { mutableStateOf(waker.mac(serverId)) }
+	var askMac by remember { mutableStateOf(false) }
+	LaunchedEffect(server) { server?.let { mac = waker.findMac(it) } }
+
+	if (askMac) TextInputDialog(
+		title = stringResource(R.string.server_wake_mac),
+		label = stringResource(R.string.server_wake_mac_hint),
+		confirm = stringResource(R.string.lbl_ok),
+		initial = mac.orEmpty(),
+		onText = { text ->
+			val address = macAddress(text)
+			if (address == null) Toast.makeText(context, R.string.server_wake_mac_wrong, Toast.LENGTH_LONG).show()
+			else {
+				waker.setMac(serverId, address)
+				mac = address
+			}
+			address != null
+		},
+		onClose = { askMac = false },
+	)
 
 	SettingsColumn(
 		title = server?.name.orEmpty(),
@@ -96,6 +130,49 @@ fun SettingsAuthenticationServerScreen(serverId: UUID) {
 					modifier = Modifier.focusKey("user_${user.id}")
 				)
 			}
+		}
+
+		group(R.string.server_wake)
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.server_wake)) },
+				captionContent = { Text(stringResource(R.string.server_wake_description)) },
+				trailingContent = { Checkbox(checked = wakes) },
+				onClick = {
+					wakes = !wakes
+					waker.setOn(serverId, wakes)
+					if (wakes && mac == null) askMac = true
+				},
+				modifier = Modifier.focusKey("wake")
+			)
+		}
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.server_wake_mac)) },
+				captionContent = { Text(stringResource(R.string.server_wake_mac_description)) },
+				trailingContent = {
+					Text(mac ?: stringResource(R.string.pin_not_set), fontSize = 13.sp, color = JellyfinTheme.colorScheme.listCaption)
+				},
+				onClick = { askMac = true },
+				modifier = Modifier.focusKey("wake_mac")
+			)
+		}
+
+		item {
+			ListButton(
+				headingContent = { Text(stringResource(R.string.server_wake_test)) },
+				captionContent = { Text(stringResource(R.string.server_wake_test_description)) },
+				onClick = {
+					if (mac == null) askMac = true
+					else lifecycleScope.launch {
+						val sent = waker.send(serverId)
+						Toast.makeText(context, if (sent) R.string.server_wake_sent else R.string.server_wake_failed, Toast.LENGTH_SHORT).show()
+					}
+				},
+				modifier = Modifier.focusKey("wake_test")
+			)
 		}
 
 		group(R.string.lbl_server)

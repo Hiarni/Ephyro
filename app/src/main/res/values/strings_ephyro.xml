@@ -531,4 +531,15 @@
 		<item quantity="one">%1$d title</item>
 		<item quantity="other">%1$d titles</item>
 	</plurals>
+	<string name="server_wake">Wake the server</string>
+	<string name="server_wake_description">If it does not answer at the start. Only in the home network.</string>
+	<string name="server_wake_mac">Network address (MAC)</string>
+	<string name="server_wake_mac_description">Twelve characters, typed in once. Where possible, Ephyro finds it by itself.</string>
+	<string name="server_wake_mac_hint">Of the network card in the server, like A4:BB:6D:01:02:03</string>
+	<string name="server_wake_mac_wrong">It has twelve characters: 0 to 9 and A to F</string>
+	<string name="server_wake_test">Test now</string>
+	<string name="server_wake_test_description">Sends the wake signal at once</string>
+	<string name="server_wake_sent">Wake signal sent</string>
+	<string name="server_wake_failed">The wake signal could not be sent</string>
+	<string name="server_waking">Waking the server … %1$d s</string>
 </resources>

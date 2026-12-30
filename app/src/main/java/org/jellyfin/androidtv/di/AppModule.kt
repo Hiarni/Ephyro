@@ -129,6 +129,8 @@ import org.jellyfin.androidtv.util.coil.imageDiskCache
 import org.jellyfin.androidtv.util.coil.imageMemoryCache
 import org.jellyfin.androidtv.util.profile.createDeviceProfile
 import org.jellyfin.androidtv.util.sdk.SdkPlaybackHelper
+import org.jellyfin.androidtv.wake.LocalWakeNetwork
+import org.jellyfin.androidtv.wake.ServerWaker
 import org.jellyfin.sdk.Jellyfin as JellyfinSdk
 import org.jellyfin.sdk.android.androidDevice
 import org.jellyfin.sdk.api.client.HttpClientOptions
@@ -240,6 +242,7 @@ val appModule = module {
 	}
 	single<NotificationsRepository> { NotificationsRepositoryImpl(get(), get()) }
 	single<ItemMutationRepository> { ItemMutationRepositoryImpl(get(), get()) }
+	single { ServerWaker(androidContext().getSharedPreferences(ServerWaker.NAME, Context.MODE_PRIVATE), LocalWakeNetwork(get())) }
 	single<PlaylistRepository> { ApiPlaylistRepository(get(), get()) }
 	single { UserConfigurationRepository(get(), get(), get()) }
 	single<CustomMessageRepository> { CustomMessageRepositoryImpl() }
@@ -256,7 +259,7 @@ val appModule = module {
 	single { VimuExternalPlayerApi() } bind ExternalPlayerApi::class
 	single { DefaultExternalPlayerApi() }
 
-	viewModel { StartupViewModel(get(), get(), get(), get(), get(), get(), onAccountGone = { LeanbackChannelWorker.update(get()) }) }
+	viewModel { StartupViewModel(get(), get(), get(), get(), get(), get(), get(), onAccountGone = { LeanbackChannelWorker.update(get()) }) }
 	viewModel { UserLoginViewModel(get(), get(), get(), get(defaultDeviceInfo)) }
 	viewModel { NextUpViewModel(get(), get(), get()) }
 	viewModel { NextFilmPartViewModel(get(), get(), get(), get(), get()) }

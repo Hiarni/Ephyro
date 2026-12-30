@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.jellyfin.androidtv.R
+import org.jellyfin.androidtv.auth.repository.ServerRepository
 import org.jellyfin.androidtv.auth.repository.SessionRepository
 import org.jellyfin.androidtv.auth.repository.UserRepository
 import org.jellyfin.androidtv.integration.LeanbackChannelWorker
@@ -39,6 +40,7 @@ import org.jellyfin.androidtv.ui.startup.StartupActivity
 import org.jellyfin.androidtv.update.SpeedCompile
 import org.jellyfin.androidtv.update.Updater
 import org.jellyfin.androidtv.util.UiScale
+import org.jellyfin.androidtv.wake.ServerWaker
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import timber.log.Timber
@@ -47,6 +49,8 @@ class MainActivity : ComponentActivity() {
 	override fun attachBaseContext(newBase: Context) = super.attachBaseContext(UiScale.wrap(newBase))
 
 	private val navigationRepository by inject<NavigationRepository>()
+	private val serverRepository by inject<ServerRepository>()
+	private val serverWaker by inject<ServerWaker>()
 	private val sessionRepository by inject<SessionRepository>()
 	private val userRepository by inject<UserRepository>()
 	private val interactionTrackerViewModel by viewModel<InteractionTrackerViewModel>()
@@ -96,6 +100,13 @@ class MainActivity : ComponentActivity() {
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
 		settingsViewModel.hide()
+	}
+
+	override fun onStart() {
+		super.onStart()
+
+		// Back after a while: the server may have gone to sleep
+		serverRepository.currentServer.value?.let { server -> lifecycleScope.launch { serverWaker.nudge(server) } }
 	}
 
 	override fun onResume() {
