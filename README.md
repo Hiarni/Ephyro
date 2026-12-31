@@ -29,6 +29,10 @@ Für Android TV, Google TV und Fire TV ab Android 6 · kostenlos · ohne Werbung
 
 - **Bibliotheken laden im Hintergrund ganz nach**, danach springt die Buchstabenleiste sofort zum Ziel
 - **Startseite sofort da:** Weiterschauen, Als Nächstes und neue Titel kommen aus dem Zwischenspeicher, noch bevor der Server antwortet
+- **Filme und Serien öffnen ohne Warten:** Der markierte Titel lädt schon vorab, seine Seite ist nach OK meist sofort vollständig da
+- **Schneller Filmstart:** Vorspänne fragt Ephyro schon ab, während die Filmseite offen ist
+- **Bibliotheken sofort gefüllt:** Die Karten vom letzten Besuch sind gleich da und werden im Hintergrund erneuert
+- **Hellwach nach jeder Pause:** Das WLAN bleibt wach, solange Ephyro zu sehen ist, und jeder Druck wird schnell beantwortet
 - **Sparsam mit Speicher:** Hintergrundbilder in Bildschirmgröße statt in voller 4K-Auflösung
 
 ### Altlasten über Bord
@@ -46,9 +50,13 @@ Leanback ist raus, jede Seite ist mit Jetpack Compose neu gebaut, und statt zwei
 - **Größe von 50 bis 120 %** für die Oberfläche, dazu eigene Cover-Größen je Bibliothek und je Reihe
 - **„Kürzlich hinzugefügt“ nach Maß:** 5 bis 100 Titel, für jede Reihe einzeln, auf Wunsch auch mit schon Gesehenem
 - **Fokusrahmen, Abzeichen und Uhr** in vielen Formen und Farben, Abzeichen für jede Medienart einzeln
-- **Reihenfolge selbst bestimmen:** Leiste oben, Knöpfe und Reihen der Detailseite, Knöpfe im Player
+- **Reihenfolge selbst bestimmen:** Leiste oben, Reihen der Startseite, Knöpfe und Reihen der Detailseite, Knöpfe im Player; auch die Seite, mit der Ephyro startet
 - **Übersichtliche Einstellungen:** nach Bereichen sortiert, am Rand siehst du immer, wo du bist und wie viel noch kommt
 - **Einstellungen mitnehmen:** beim eigenen Benutzer auf dem Server sichern und auf dem nächsten Gerät einlesen
+
+<img src=".github/screenshots/anpassen.webp" width="100%" alt="Fokusrahmen, Abzeichen, Uhr und Untertitel einstellen, die Vorschau steht immer oben">
+
+Fokusrahmen, Abzeichen, Uhr und Untertitel zeigen beim Einstellen sofort eine Vorschau.
 
 ### Sehen, was wirklich passiert
 
@@ -60,7 +68,7 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 
 | | |
 |:--|:--|
-| **Ein Player, drei Stile** | Info-Pause, Kino-Leiste oder Leiste mit Seitenfach; die Pause zeigt Beschreibung, Formate und Kapitel oder die nächsten Folgen, auf Wunsch auch nur das Bild |
+| **Ein Player, drei Stile** | Info-Pause, Kino-Leiste oder Leiste mit Seitenfach; die Pause zeigt Beschreibung, Formate und Kapitel oder die nächsten Folgen, auf Wunsch auch nur das Bild; danach geht es, wenn du magst, ein paar Sekunden früher weiter |
 | **Spulen mit der Fernbedienung** | Links/Rechts spult direkt, mit Vorschaubild der Zielstelle, wenn der Server welche hat; gedrückt halten wird schneller |
 | **Untertitel im Griff** | Online suchen, wenn der Server einen Anbieter hat, zeitlich verschieben in Schritten von 0,1 Sekunden, und bei offener Steuerung rutschen sie nach oben |
 | **Bild und Ton im Lot** | Ton zeitlich verschieben, und die Wiedergabeinformationen sagen live, ob Gerät, Netz oder Server bremst |
@@ -68,6 +76,10 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Ton und Untertitel vorab** | Schon auf der Filmseite wählen, und einen einzelnen Film auf Wunsch mit einem anderen Player abspielen |
 | **Weiterschauen, auch nach Stromausfall** | Die Stelle wird laufend am Server gespeichert; was du nicht zu Ende sehen willst, nimmst du über das Menü aus der Reihe |
 | **Als gesehen markieren, oder nicht** | Für Filme und Folgen getrennt abschaltbar |
+| **Menü auf jeder Karte** | OK gedrückt halten: abspielen, mischen, einreihen, als gesehen markieren, merken oder zur Wiedergabeliste hinzufügen |
+| **Intro, Rückblick und Abspann** | Für jede Art einzeln: fragen, von selbst überspringen oder laufen lassen; danach kommt die nächste Folge, die Wartezeit stellst du ein |
+| **Schläfst du schon?** | Auf Wunsch fragt Ephyro nach mehreren Folgen oder Stunden nach, ob noch jemand zuschaut |
+| **Untertitel nach Maß** | Größe, Farben, Umrandung und Abstand vom Rand, mit Vorschau |
 | **Schlaf-Timer und Nachtmodus** | Pause nach 15 bis 90 Minuten oder am Ende der Folge; der Nachtmodus gleicht laute und leise Stellen an |
 | **Spoiler-Schutz** | Auf Wunsch bleiben Bild und Beschreibung ungesehener Folgen verborgen |
 | **Serien ohne Umwege** | Staffeln als Reiter, die Folgen gleich darunter, ein Knopf macht bei der nächsten ungesehenen weiter; Intro und Rückblick auf Wunsch erst ab der zweiten Folge am Stück überspringen |
@@ -76,7 +88,13 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | **Mischen und Wiedergabelisten** | Alles oder nur Ungesehenes mischen; Wiedergabelisten am Fernseher anlegen, füllen und sortieren, sie machen beim ersten nicht gesehenen Titel weiter |
 | **Programmführer** | Lädt Sendungen in Portionen und bleibt auch mit über hundert Sendern flüssig; Zeitzone selbst wählbar |
 | **Favoriten und Filter** | Herz und Lesezeichen oben führen direkt zu Favoriten und Merkliste; Favoriten auf Wunsch auch als Reihe auf der Startseite; in der Bibliothek Chips für Sortierung (umkehrbar), Ungesehen, Favoriten, Genre und A–Z, dazu Jahrzehnt, 4K und Studio |
-| **Suche mit Gedächtnis** | Die letzten acht Suchen stehen bereit, solange das Suchfeld leer ist; der Verlauf lässt sich löschen |
+| **Suche mit Gedächtnis** | Tippen oder sprechen; die letzten acht Suchen stehen bereit, solange das Suchfeld leer ist; der Verlauf lässt sich löschen |
+| **Musik mit Liedtext** | Der Text läuft mit, wenn der Server einen hat, dazu Warteschlange und Instant-Mix; beim Stöbern spielt die Musik weiter |
+| **Live-TV aufnehmen** | Einzelne Sendungen oder ganze Serien direkt aus dem Programmführer, wenn dein Server und dein Konto es erlauben |
+| **Fotos** | Alben ansehen oder als Diashow abspielen |
+| **Anmelden fast ohne Tippen** | Ephyro findet Server im Heimnetz und meldet dich mit Quick Connect an; mehrere Server und Konten nebeneinander |
+| **Auf dem Startbildschirm** | Eigene Kanäle und „Weiterschauen“ auf Android TV ab Version 8, Treffer aus deiner Mediathek in der Suche des Geräts |
+| **Bild passend zum Fernseher** | Bildwiederholrate an den Film anpassen, HDR-Formate einzeln übersteuern, Zoom und Tempo beim Ansehen ändern |
 | **Transkodieren im Griff** | Automatisch, Nie oder Immer |
 | **Großer Puffer** | Nutzt den Speicher des Geräts, statt bei 4K nach wenigen Sekunden aufzuhören |
 | **Trailer mit deiner App** | Trailer aus dem Internet öffnen in SmartTube, YouTube oder einer anderen App deiner Wahl |
@@ -105,6 +123,18 @@ Die technischen Details zeigen schon vor dem Start, ob der Film direkt läuft od
 | :---: | :---: |
 | <img src=".github/screenshots/player.webp" width="420" alt="Pause im Player"> | <img src=".github/screenshots/livetv.webp" width="420" alt="Programmführer"> |
 
+| Favoriten | Suche |
+| :---: | :---: |
+| <img src=".github/screenshots/favoriten.webp" width="420" alt="Favoriten nach Filmen und Serien"> | <img src=".github/screenshots/suche.webp" width="420" alt="Suche mit Treffern in Filmen, Alben und Sammlungen"> |
+
+| Nächste Folge | Nächster Film der Reihe |
+| :---: | :---: |
+| <img src=".github/screenshots/folge.webp" width="420" alt="Als Nächstes: die nächste Folge startet gleich"> | <img src=".github/screenshots/teil.webp" width="420" alt="Der nächste Teil der Filmreihe mit Abspielen, Merken und Fertig"> |
+
+| Bist du noch am schauen? | Anmelden mit Quick Connect |
+| :---: | :---: |
+| <img src=".github/screenshots/schlaf.webp" width="420" alt="Frage nach mehreren Folgen am Stück: Verlassen oder Weiterschauen"> | <img src=".github/screenshots/anmelden.webp" width="420" alt="Anmelden mit einem Code statt mit Passwort"> |
+
 | Musik | Bildschirmschoner |
 | :---: | :---: |
 | <img src=".github/screenshots/musik.webp" width="420" alt="Musik"> | <img src=".github/screenshots/schoner.webp" width="420" alt="Bildschirmschoner"> |
@@ -130,6 +160,8 @@ Paket, dessen Signatur zum fest eingebauten Schlüssel passt.
 
 Auf Android 7 bis 11 (Fire OS 6 bis 8) lässt sich Ephyro nach jedem Update einmal im Hintergrund vollständig
 vorübersetzen und läuft danach gleich mit vollem Tempo. Das dauert etwa eine Minute.
+
+Ab Android 12 öffnet sich die App etwas schneller, weil jeder Version ein aufgenommenes Startprofil beiliegt.
 
 ## Grundlage
 

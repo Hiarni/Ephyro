@@ -10,6 +10,50 @@
 
 </div>
 
+## 1.5.0
+
+- Eine Film- oder Serienseite ist nach OK schneller und meist sofort vollständig da: Der markierte Titel lädt schon vorab
+- Filme starten schneller: Vorspänne fragt Ephyro schon ab, während die Filmseite offen ist
+- Bibliotheken zeigen sofort die Karten vom letzten Besuch und erneuern sie im Hintergrund
+- Auch nach einer Pause reagiert jeder Druck schnell: Das WLAN bleibt wach, solange Ephyro zu sehen ist
+- Ab Android 12 öffnet sich die App etwas schneller
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-de-26.svg" alt="26 Fehlerbehebungen – Liste anzeigen"></picture></summary>
+
+<br>
+
+| Bereich | Was jetzt besser ist |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Fortsetzen beginnt immer beim neuesten Stand, auch wenn am Handy weitergesehen wurde oder gleich nach der Rückkehr OK gedrückt wird |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Geöffnete Seiten zeigen von selbst, was auf einem anderen Gerät gesehen oder markiert wurde |
+| <picture><img src="https://img.shields.io/badge/Detailseite-0EA5E9?style=flat-square" alt="Detailseite"></picture> | Ein Herz oder „Gesehen“, gedrückt während die Seite neu lädt, bleibt gesetzt |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | War das Netz am Ende eines Films kurz weg, wird der Stand nachgemeldet |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Mit einem externen Player geht die Seite nach mehreren Folgen zur zuletzt gesehenen mit |
+| <picture><img src="https://img.shields.io/badge/Wiedergabe-F59E0B?style=flat-square" alt="Wiedergabe"></picture> | Fortsetzen stimmt auch, wenn der Server das Ende des letzten Films noch nicht kennt, bei Serien und mit externem Player |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Nach einer kurzen Verbindungslücke werden Änderungen von anderen Geräten nachgeholt |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Kommen die eigenen Einstellungen erst nach der Anmeldung, ändern sie die Reihen von selbst |
+| <picture><img src="https://img.shields.io/badge/Startseite-8B5CF6?style=flat-square" alt="Startseite"></picture> | Weiterschauen wartet nach einem Film, bis der Server den neuen Stand kennt |
+| <picture><img src="https://img.shields.io/badge/Serien-10B981?style=flat-square" alt="Serien"></picture> | Staffelreihen und Übersichten zeigen Haken von anderen Geräten |
+| <picture><img src="https://img.shields.io/badge/Serien-10B981?style=flat-square" alt="Serien"></picture> | Nach einer zu Ende gesehenen Folge startet bei langsamem Server nie wieder dieselbe, auch mit externem Player |
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Treffer zeigen nach dem Ansehen Haken und Fortschritt |
+| <picture><img src="https://img.shields.io/badge/Suche-06B6D4?style=flat-square" alt="Suche"></picture> | Treffer folgen Änderungen auf anderen Geräten, solange sie zu sehen sind |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Gesehene Titel zeigen ihren Haken überall, nicht nur unter den ersten 100 |
+| <picture><img src="https://img.shields.io/badge/Bibliothek-3B82F6?style=flat-square" alt="Bibliothek"></picture> | Nach dem Standby werden auch Titel weiter hinten aufgefrischt |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Abmelden und Entfernen in den Einstellungen gelten, sobald die App verlassen wird, und beenden den Zugang auch auf dem Server |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Wurde das Gerät auf dem Server entfernt, erscheint die Anmeldung statt eines Verbindungsfehlers |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | Ein während der Anmeldung entferntes Konto kommt nicht zurück |
+| <picture><img src="https://img.shields.io/badge/Anmeldung-22C55E?style=flat-square" alt="Anmeldung"></picture> | War der Server beim Abmelden nicht erreichbar, wird der Zugang beim nächsten Start beendet |
+| <picture><img src="https://img.shields.io/badge/Fernsteuerung-6366F1?style=flat-square" alt="Fernsteuerung"></picture> | Solange niemand angemeldet ist, startet das Handy keine Wiedergabe |
+| <picture><img src="https://img.shields.io/badge/Live--TV-EF4444?style=flat-square" alt="Live-TV"></picture> | Der zuletzt gesehene Sender gilt je Benutzer |
+| <picture><img src="https://img.shields.io/badge/Startbildschirm-9333EA?style=flat-square" alt="Startbildschirm"></picture> | Kacheln eines entfernten Kontos verschwinden sofort, zwei Konten werden nicht gemischt |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | Wurde ein gefundenes Update inzwischen durch ein neueres ersetzt, lädt Ephyro gleich das neueste |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | Die Frage nach der Installation erscheint nicht mehr über einem laufenden Film oder einer anderen App |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | Der Update-Hinweis bleibt auch nach einem Abbruch oder Fehler stehen, zu wenig Speicher wird als Grund genannt |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | Keine Installationsfrage zwischen zwei Folgen, ein gerade nicht verfügbares Update wird auch so genannt |
+
+</details>
+
 ## 1.4.0
 
 - Wiedergabelisten bearbeiten: Filme, Folgen und Lieder über ihr Menü hinzufügen, neue Listen anlegen, Titel in der Liste verschieben und entfernen

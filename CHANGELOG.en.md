@@ -10,6 +10,50 @@
 
 </div>
 
+## 1.5.0
+
+- A movie or series page is there sooner after pressing OK, mostly complete at once: the focused title loads ahead
+- Movies start faster: Ephyro asks for intros while the movie page is still open
+- Libraries show the cards of your last visit at once and refresh them in the background
+- Every press is answered quickly even after a pause: the Wi-Fi stays awake while Ephyro is on the screen
+- On Android 12 or later the app opens a little faster
+
+<details>
+<summary><picture><img align="absmiddle" src="https://cdn.jsdelivr.net/gh/Hiarni/Ephyro@main/docs/badges/fix-en-26.svg" alt="26 bug fixes – Show list"></picture></summary>
+
+<br>
+
+| Area | What is better now |
+|:--|:--|
+| <picture><img src="https://img.shields.io/badge/Detail_page-0EA5E9?style=flat-square" alt="Detail page"></picture> | Resume always starts at the latest position, even after watching further on the phone or pressing OK right after coming back |
+| <picture><img src="https://img.shields.io/badge/Detail_page-0EA5E9?style=flat-square" alt="Detail page"></picture> | Open pages show by themselves what was watched or marked on another device |
+| <picture><img src="https://img.shields.io/badge/Detail_page-0EA5E9?style=flat-square" alt="Detail page"></picture> | A heart or "watched" pressed while the page reloads stays set |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | If the network was briefly gone at the end of a movie, the position is reported afterwards |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | With an external player the page follows to the episode watched last |
+| <picture><img src="https://img.shields.io/badge/Playback-F59E0B?style=flat-square" alt="Playback"></picture> | Resume is right even if the server does not know yet where the last film was stopped, for series and external players too |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | After a short connection gap changes from other devices are caught up on |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Settings that arrive after the sign in change the rows by themselves |
+| <picture><img src="https://img.shields.io/badge/Home_screen-8B5CF6?style=flat-square" alt="Home screen"></picture> | Continue watching waits after a film until the server knows the new position |
+| <picture><img src="https://img.shields.io/badge/Series-10B981?style=flat-square" alt="Series"></picture> | Season rows and overviews show marks from other devices |
+| <picture><img src="https://img.shields.io/badge/Series-10B981?style=flat-square" alt="Series"></picture> | After an episode was watched to its end a slow server never makes the same one start again, with an external player too |
+| <picture><img src="https://img.shields.io/badge/Search-06B6D4?style=flat-square" alt="Search"></picture> | Results show the watched mark and progress after watching |
+| <picture><img src="https://img.shields.io/badge/Search-06B6D4?style=flat-square" alt="Search"></picture> | Results follow changes on other devices while they are shown |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | Watched titles show their mark everywhere, not only among the first 100 |
+| <picture><img src="https://img.shields.io/badge/Library-3B82F6?style=flat-square" alt="Library"></picture> | After standby titles further down are refreshed too |
+| <picture><img src="https://img.shields.io/badge/Sign--in-22C55E?style=flat-square" alt="Sign-in"></picture> | Signing out and removing in the settings count as soon as the app is left and end the access on the server too |
+| <picture><img src="https://img.shields.io/badge/Sign--in-22C55E?style=flat-square" alt="Sign-in"></picture> | If the device was removed on the server the sign in appears instead of a connection error |
+| <picture><img src="https://img.shields.io/badge/Sign--in-22C55E?style=flat-square" alt="Sign-in"></picture> | An account removed during the sign in does not come back |
+| <picture><img src="https://img.shields.io/badge/Sign--in-22C55E?style=flat-square" alt="Sign-in"></picture> | If the server could not be reached when signing out, the access is ended at the next start |
+| <picture><img src="https://img.shields.io/badge/Remote_control-6366F1?style=flat-square" alt="Remote control"></picture> | While nobody is signed in the phone starts no playback |
+| <picture><img src="https://img.shields.io/badge/Live_TV-EF4444?style=flat-square" alt="Live TV"></picture> | The channel watched last belongs to each user |
+| <picture><img src="https://img.shields.io/badge/Launcher-9333EA?style=flat-square" alt="Launcher"></picture> | Tiles of a removed account disappear at once, two accounts are never mixed |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | If an update found earlier was replaced by a newer one, Ephyro loads the newest right away |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | The question whether to install no longer appears over a running film or another app |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | The update hint stays after a cancelled or failed attempt, missing storage is named as the reason |
+| <picture><img src="https://img.shields.io/badge/Updates-CA8A04?style=flat-square" alt="Updates"></picture> | No install question between two episodes, an update that is not available right now is called so |
+
+</details>
+
 ## 1.4.0
 
 - Edit playlists: add films, episodes and songs from their menu, create new lists, move and remove titles in the list
