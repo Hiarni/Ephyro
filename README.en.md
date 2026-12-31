@@ -23,9 +23,9 @@ For Android TV, Google TV and Fire TV from Android 6 · free · no ads, account 
 
 ### Smooth, and measured
 
-<img src=".github/screenshots/tempo-en.webp" width="100%" alt="Browsing, Jellyfin for Android TV 0.20.2 against Ephyro 1.3. Movies, slowest frame: 402 ms against 41 ms. Movies, dropped frames per second: 39.8 against 0.9. Home screen, dropped frames per second: 27.2 against 1.1.">
+<img src=".github/screenshots/tempo-en.webp" width="100%" alt="Jellyfin for Android TV 0.20.2, Ephyro 0.1 and Ephyro 1.4 compared. Browsing: movies, dropped frames per second 38.7, 38.5 and 1.3; movies, slowest frame 357, 364 and 42 ms; home screen, dropped frames per second 25.3, 24.2 and 0.0. Waiting: open a movie 402, 472 and 352 ms; start a movie 1.36, 1.46 and 1.18 s; open a library 1.09, 1.20 and 0.93 s; app start until the first frame 1.59, 1.58 and 1.85 s, until the first cover 2.40, 2.31 and 2.23 s.">
 
-<sub>Measured on a Fire TV television with around 700 movies, factory settings, key held down, median of at least five runs.</sub>
+<sub>Measured on a Fire TV television with around 700 movies, factory settings, all three versions in turn. Browsing with the key held down, median of six runs; waiting, median of eight.</sub>
 
 - **Libraries finish loading in the background**, after that the letter rail jumps to its target at once
 - **Home screen right away:** Continue watching, Next up and new titles come from the cache before the server answers
